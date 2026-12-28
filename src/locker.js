@@ -1,5 +1,6 @@
 'use strict';
 const Locker = (() => {
+  const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
   const coats = [
     ['Team', null, null],
     ['Lagoon', '#00dabb', '#006d92'],
@@ -15,13 +16,13 @@ const Locker = (() => {
   function kit(id, choices = {}, badges = 0) {
     const coat = coats[choices.coat] ? Number(choices.coat) : 0;
     const board = decks[choices.board]?.[2] <= badges ? Number(choices.board) : 0;
-    const nova = id === 'nova';
+    const profile = roster.get(id);
     return {
       coat,
       board,
-      color: coats[coat][1] || (nova ? '#fe007f' : '#ff5005'),
-      trim: coats[coat][2] || (nova ? '#930259' : '#ab2306'),
-      deck: decks[board][1] || (nova ? '#05efff' : '#e1ff0b')
+      color: coats[coat][1] || profile.color,
+      trim: coats[coat][2] || profile.trim,
+      deck: decks[board][1] || profile.deck
     };
   }
   // Reuse the articulated in-game rig. Animating bones keeps both bindings
@@ -46,9 +47,12 @@ const Locker = (() => {
       make = riderFactory(T, scene);
     } else c = canvas.getContext('2d');
     let frame;
-    const start = (id, gear) => {
+    let current;
+    const start = (id, gear, show = false) => {
       cancelAnimationFrame(frame);
-      if (make) {
+      const key = [id, gear.coat, gear.board].join('/');
+      if (make && current !== key) {
+        current = key;
         if (model) {
           model.releasePrints();
           scene.remove(model.root);
@@ -58,29 +62,38 @@ const Locker = (() => {
       const began = performance.now();
       function draw(now) {
         const t = preferences.reduced ? 0 : (now - began) / 1000;
-        const entry = preferences.reduced ? 1 : Math.min(1, t / 0.65);
+        // Slow the one-second trick down for inspection. Reduced motion
+        // shows a single key pose and never schedules an animation loop.
+        const phase = show ? (preferences.reduced ? (id === 'jett' ? 0.35 : 0.5) : Math.min(1, t / 2.15)) : 0;
+        const entry = preferences.reduced || show ? 1 : Math.min(1, t / 0.65);
         const turn = 2.64 + 0.45 * Math.sin(1.65 * t) - Math.pow(1 - entry, 3) * 3.55;
-        const hop = Math.sin(Math.PI * entry);
+        const hop = Math.sin(Math.PI * (show ? phase : entry));
+        const zoom = 1 - hop * (id === 'vesper' ? 0.46 : 0.24);
         const pose = {
           rider: id,
           time: t,
-          salute: preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
+          special: phase,
+          salute: show || preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
           gear,
           spin: turn,
           lean: 0.17 * Math.sin(t * 2.1),
           air: hop > 0.02 ? 0.25 : 0,
-          h: hop * 0.32,
-          hand: hop * 0.3,
+          h: hop * (show ? 0.14 : 0.32),
+          hand: show ? 0 : hop * 0.3,
           flip: 0,
           squat: Math.max(0, 1 - Math.abs(t - 0.69) * 8) * entry
         };
         if (model) {
+          if (camera.zoom !== zoom) {
+            camera.zoom = zoom;
+            camera.updateProjectionMatrix();
+          }
           model.pose(pose, t);
           model.root.position.y = pose.h;
           renderer.render(scene, camera);
         } else {
           c.clearRect(0, 0, 480, 480);
-          drawRider(c, pose, 240, 396 - 65 * hop, 181, gear.color, true);
+          drawRider(c, pose, 240, 240 + (156 - 48 * hop) * zoom, 181 * zoom, gear.color, true);
         }
         if (!preferences.reduced) frame = requestAnimationFrame(draw);
       }

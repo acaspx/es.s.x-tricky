@@ -2,6 +2,7 @@
 // Paint only when a course or a kit is built. No canvas painting during a 3D run.
 'use strict';
 const FieldPrint = (() => {
+  const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
   const ink = '#091838',
     ice = '#e6f3ff',
     blue = '#095bea',
@@ -107,22 +108,22 @@ const FieldPrint = (() => {
     c.restore();
   }
   function bib(c, id) {
-    const accent = id === 'nova' ? cyan : lime;
+    const accent = roster.get(id).deck;
     block(c, ink, 0, 0, 256, 256);
     block(c, ice, 9, 9, 238, 238);
     block(c, ink, 10, 10, 236, 42);
     type(c, id.toUpperCase() + '   //   DL', accent, 128, 29, 42, 217, 'center');
-    type(c, id === 'nova' ? '01' : '02', ink, 126, 132, 222, 198, 'center');
+    type(c, roster.get(id).number, ink, 126, 132, 222, 198, 'center');
     block(c, accent, 10, 213, 236, 33);
     rule(c, ink, 15, 214, 222, 25, 29);
   }
   // A 1024 x 192 plate fits each face. Keep the centre legible between boots.
   function deck(c, id, gear, base = false) {
     const n = gear?.board || 0;
-    const color = gear?.deck || (id === 'nova' ? '#05efff' : '#e1ff0b');
+    const color = gear?.deck || roster.get(id).deck;
     const fg = base ? color : ink,
       bg = base ? ink : color;
-    const accent = n === 1 ? lime : n === 2 ? blue : n === 3 ? '#ff5726' : id === 'nova' ? '#fe007f' : blue;
+    const accent = n === 1 ? lime : n === 2 ? blue : n === 3 ? '#ff5726' : roster.get(id).color;
     c.save();
     c.beginPath();
     c.rect(0, 0, 1024, 192);
@@ -134,7 +135,19 @@ const FieldPrint = (() => {
     c.beginPath();
     c.rect(0, 6, base ? 284 : 265, 180);
     c.clip();
-    if (n === 0) {
+    if (n === 0 && id === 'vesper') {
+      for (let i = 0; i < 6; i++) {
+        c.beginPath();
+        c.arc(137 + i * 8, 96, 82 - i * 8, 0, tau);
+        c.strokeStyle = i === 0 ? fg : accent;
+        c.lineWidth = 6;
+        c.stroke();
+      }
+    } else if (n === 0 && id === 'rook') {
+      for (let i = 0; i < 4; i++) block(c, i === 1 ? fg : accent, 58 + i * 48, 25 + i * 12, 34, 147 - i * 24);
+    } else if (n === 0 && id === 'jett') signal(c, fg, 26, 96, 260, 86);
+    else if (n === 0 && id === 'mika') compass(c, 155, 96, 88, fg, accent);
+    else if (n === 0) {
       for (let i = 0; i < 5; i++) {
         c.beginPath();
         c.moveTo(27 + i * 28, 173);
@@ -160,7 +173,7 @@ const FieldPrint = (() => {
       type(c, 'DL  //  0' + (n + 1) + '    ' + id.toUpperCase(), ice, 512, 158, 37, 210, 'center');
     }
     block(c, accent, 762, 6, 37, 180);
-    type(c, id === 'nova' ? '01' : '02', fg, 891, 82, 178, 156, 'center');
+    type(c, roster.get(id).number, fg, 891, 82, 178, 156, 'center');
     rule(c, fg, 820, 151, 133, 15, 23);
     c.restore();
   }

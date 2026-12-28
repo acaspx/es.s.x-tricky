@@ -307,14 +307,17 @@ const Festival = (() => {
           const d = i % 2 ? 1 : -1,
             a = phase + (course ? i * 1.91 : 0.04 * i);
           const x = course ? 18 * sin(a) : 23 * sin(a) + d * i * 2.4;
+          const lift = s.reduced
+            ? 0
+            : Math.max(0, 1 - Math.abs(z - s.z - 6) / 42) * Math.max(0, 1 - Math.abs(x - (s.x || 0)) / 17);
           const at = z + (course ? 13 : 6) * cos(a) + i * 2.3;
           if (near(at))
             add(
               'kite',
               x,
               at,
-              13 + 1.75 * cos(t * 0.76 + i) + i * 1.39,
-              -0.36 * sin(a) + 0.11 * sin(3 * t + i),
+              13 + 4.2 * lift + 1.75 * cos(t * 0.76 + i) + i * 1.39,
+              -0.36 * sin(a) + d * 0.48 * lift + 0.11 * sin(3 * t + i),
               course ? 1.42 : 0.88
             );
         }
@@ -372,7 +375,13 @@ const Festival = (() => {
           if (!near(z)) continue;
           const x = side * (12.12 + 0.41 * sin(i * 3)),
             phase = t * 5 - i * 0.72 + side * 0.68 + 0.42 * sin(i * 12),
-            cheer = s.reduced ? 0 : (s.applause || 0) * Math.max(0, 1 - Math.abs(z - s.z - 9) / 31);
+            cheer = s.reduced
+              ? 0
+              : Math.max(
+                  s.applause || 0,
+                  s.signature ? 1.35 : 0,
+                  (0.45 * Math.max(0, side * (s.x || 0) - 7)) / 3
+                ) * Math.max(0, 1 - Math.abs(z - s.z - 9) / 31);
           const y = 0.26 + (s.reduced ? 0 : Math.max(0, sin(phase)) * (0.094 + 0.43 * cheer));
           add('fan' + ((i + side + base) % 4), x, z, y);
           add('wave', x + 0.31, z - 0.03, y + 1.36, -0.87 + 0.42 * cheer + 0.61 * sin(phase));

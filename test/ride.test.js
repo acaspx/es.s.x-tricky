@@ -87,8 +87,9 @@ test('a rail catches the board, lifts the rider, and pays out on exit', () => {
   assert.ok(s.air && s.score && s.grinds === 1);
 });
 
-test('the full meter special requires a fresh grab in the air', () => {
+test('v1 replays keep the original full boost meter and fresh grab rules', () => {
   const s = Ride.start();
+  s.legacy = true;
   s.charge = 100;
   advance(s, 0.45, { jump: true, grab: true });
   advance(s, 0.1, { grab: true });
@@ -162,20 +163,21 @@ test('assisted boost toggles once per press and a late flip is ignored', () => {
   assert.equal(s.flips, 0);
 });
 
-test('both signatures require charge and finish with the same reward', () => {
+test('all signatures require power and finish with the same reward', () => {
   const totals = [];
-  for (const rider of ['jett', 'nova']) {
+  for (const rider of Ride.roster.ids) {
     const s = Ride.start('style', rider);
-    s.charge = 100;
+    s.stylePower = 100;
     s.assist = true;
-    advance(s, 0.08, { grab: true });
+    advance(s, 0.08, { special: true });
     assert.equal(Ride.names(s), Ride.signatures[rider]);
     advance(s, 1.5);
     assert.equal(s.specials, 1);
-    assert.equal(s.charge, 42);
+    assert.equal(s.stylePower, 0);
+    assert.equal(s.charge, 90);
     totals.push(s.score);
   }
-  assert.equal(totals[0], totals[1]);
+  assert.equal(new Set(totals).size, 1);
 });
 
 test('a precise manual release extends the apex and lands at the predicted time', () => {
@@ -361,7 +363,7 @@ test('mountains change geometry and equipment, then restore Kestrel exactly', ()
 test('locker unlocks boards at one, three and five badges and preserves rider colors', () => {
   const locker = require('../src/locker.js');
   for (const [i, need] of [0, 1, 3, 5].entries()) {
-    for (const id of ['nova', 'jett']) {
+    for (const id of Ride.roster.ids) {
       assert.equal(locker.kit(id, { board: i }, need).board, i);
       if (i) assert.equal(locker.kit(id, { board: i }, need - 1).board, 0);
     }

@@ -1,0 +1,105 @@
+// IDs are part of challenge replay headers. Keep this list append-only.
+'use strict';
+const Roster = (() => {
+  const riders = [
+    {
+      id: 'nova',
+      name: 'Nova',
+      role: 'Freestyle',
+      signature: 'Comet Kick',
+      rotation: '360°',
+      move: 'Kicks the board into a barrel roll beneath a star jump.',
+      stats: { boost: 6, turn: 7, air: 9 },
+      color: '#fe007f',
+      trim: '#930259',
+      deck: '#05efff',
+      calls: ['Two turns. No brakes!', 'Watch me fly!']
+    },
+    {
+      id: 'jett',
+      name: 'Jett',
+      role: 'Downhill',
+      signature: 'Orbit Break',
+      rotation: '720°',
+      move: 'Tucks low and scissors the board through two flat spins.',
+      stats: { boost: 10, turn: 7, air: 5 },
+      color: '#ff5005',
+      trim: '#ab2306',
+      deck: '#e1ff0b',
+      calls: ['Low and fast. Stay tight.', 'Make this one count.']
+    },
+    {
+      id: 'mika',
+      name: 'Mika',
+      role: 'Slalom',
+      signature: 'Catwheel',
+      rotation: '360°',
+      move: 'Cartwheels sideways, reaching for the snow with one hand.',
+      stats: { boost: 5, turn: 10, air: 7 },
+      color: '#00bfa5',
+      trim: '#005b61',
+      deck: '#ffcf10',
+      calls: ['Thread the needle!', 'Paws off the ground!']
+    },
+    {
+      id: 'rook',
+      name: 'Rook',
+      role: 'Big air',
+      signature: 'Hammer Drop',
+      rotation: '360°',
+      move: 'Tucks into a front flip, then punches both fists down.',
+      stats: { boost: 9, turn: 5, air: 8 },
+      color: '#ffbb0a',
+      trim: '#302335',
+      deck: '#ffe095',
+      calls: ['Clear the runway!', 'Going heavy!']
+    },
+    {
+      id: 'vesper',
+      name: 'Vesper',
+      role: 'All mountain',
+      signature: 'Eclipse',
+      rotation: '360°',
+      move: 'Splits into a skywalk as the board traces a vertical halo.',
+      stats: { boost: 8, turn: 8, air: 6 },
+      color: '#903adc',
+      trim: '#451479',
+      deck: '#ff48bd',
+      calls: ['Follow my shadow.', 'Into the night!']
+    }
+  ];
+  const ids = riders.map((r) => r.id);
+  const profiles = new Map(
+    riders.map((r, i) => {
+      r.number = String(i + 1).padStart(2, '0');
+      r.tuning = {
+        boost: 39.5 + (r.stats.boost - 7) * 0.65,
+        turn: 10.4 + (r.stats.turn - 7) * 0.95,
+        air: 1 + (r.stats.air - 7) * 0.012
+      };
+      return [r.id, r];
+    })
+  );
+  const get = (id) => profiles.get(id) || riders[0];
+  // Reuse personal records, including runs completed before the roster update.
+  function progress(id, best) {
+    const records = [0, 1, 2].map((i) => best.records?.[i]);
+    const peaks = records.filter((r) => r?.time > 0).length;
+    const points = Math.max(0, ...records.map((r) => r?.score || 0));
+    switch (id) {
+      case 'mika':
+        return { open: peaks >= 1, hint: 'Finish a Race on any mountain.' };
+      case 'rook':
+        return {
+          open: points >= 6000,
+          hint: 'Score 6,000 in one Trick Run · Best ' + points.toLocaleString('en-US')
+        };
+      case 'vesper':
+        return { open: peaks >= 3, hint: 'Finish a Race on every mountain · ' + peaks + ' / 3' };
+      default:
+        return { open: id === 'nova' || id === 'jett', hint: '' };
+    }
+  }
+  return { get, ids, progress };
+})();
+if (typeof module !== 'undefined') module.exports = Roster;

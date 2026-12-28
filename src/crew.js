@@ -88,8 +88,13 @@ function riderFactory(T, scene) {
   }
   let teamDeck;
   const kits = {
-    nova: [0xfe007f, 0x05efff, white, 0x930259],
-    jett: [0xff5005, 0xe1ff0b, ink, 0xab2306],
+    ...Object.fromEntries(
+      Ride.roster.ids.map((id) => {
+        const r = Ride.roster.get(id);
+        const hats = { nova: white, jett: ink, mika: 0x00bca8, rook: 0xffbc10, vesper: 0x50219a };
+        return [id, [r.color, r.deck, hats[id], r.trim]];
+      })
+    ),
     AZUL: [0x0083ed, 0x72fff8, 0x102978, 0x0031ac],
     KAI: [0x53e531, 0xd6ff00, 0xff5d1a, 0x0e7934],
     SOL: [0xffb000, 0xff483a, ink, 0x955319],
@@ -102,7 +107,10 @@ function riderFactory(T, scene) {
       trim = gear?.trim || shade,
       top = gear?.deck || accent;
     const nova = id === 'nova',
-      hero = nova || id === 'jett';
+      hero = Ride.roster.ids.includes(id),
+      rook = id === 'rook',
+      mika = id === 'mika',
+      vesper = id === 'vesper';
     const root = group(scene),
       pivot = group(root),
       body = group(pivot),
@@ -177,7 +185,17 @@ function riderFactory(T, scene) {
     form(head, tube, ink, 0, 0.043, 0, 0.21, 0.065, 0.203);
     box(head, accent, 0.006, 0.046, 0.194, 0.091, 0.045, 0.022);
     oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
-    oval(head, nova ? 0x00d6fa : 0xff8a00, 0, 0.027, -0.157, 0.183, 0.081, 0.082, hero);
+    oval(
+      head,
+      nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
+      0,
+      0.027,
+      -0.157,
+      0.183,
+      0.081,
+      0.082,
+      hero
+    );
     // Goggle reflection, ear pieces and the same high-vis tape as the bindings.
     box(head, white, -0.057, 0.054, -0.232, 0.086, 0.017, 0.009).rotation.z = 0.17;
     if (hero) {
@@ -188,6 +206,35 @@ function riderFactory(T, scene) {
       form(torso, tube, accent, 0, -0.08, 0, 0.34, 0.038, 0.247);
     }
     if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
+    // Permanent gear keeps the silhouette legible even in a custom jacket.
+    if (id === 'jett') {
+      box(head, ink, 0, 0.134, -0.159, 0.376, 0.036, 0.208).rotation.x = 0.13;
+      box(head, accent, 0, 0.16, 0.168, 0.32, 0.034, 0.04);
+      for (const d of [-1, 1])
+        box(torso, accent, d * 0.23, 0.26, 0.157, 0.053, 0.33, 0.058).rotation.z = -d * 0.32;
+    }
+    if (mika) {
+      oval(torso, accent, 0, 0.45, 0.15, 0.34, 0.145, 0.255);
+      for (const d of [-1, 1]) {
+        box(head, hat, d * 0.149, 0.214, 0, 0.151, 0.194, 0.118).rotation.z = d * 0.5;
+        box(head, 0xff3184, d * 0.154, 0.225, 0, 0.086, 0.107, 0.123).rotation.z = d * 0.5;
+      }
+    }
+    if (rook) {
+      oval(torso, 0xffedcf, 0, 0.394, 0.042, 0.409, 0.143, 0.279);
+      for (const d of [-1, 1]) {
+        oval(head, 0xffedcf, d * 0.185, -0.032, 0.043, 0.07, 0.17, 0.141);
+        oval(head, hat, d * 0.212, -0.024, 0.04, 0.059, 0.129, 0.108);
+        oval(torso, trim, d * 0.287, 0.309, 0, 0.146, 0.145, 0.185);
+      }
+    }
+    if (vesper) {
+      oval(head, 0x7b2eeb, 0, 0.035, 0.112, 0.265, 0.32, 0.25);
+      for (const d of [-1, 1]) {
+        oval(head, 0x451479, d * 0.19, -0.014, 0.002, 0.072, 0.245, 0.148);
+        oval(head, white, d * 0.166, -0.047, -0.123, 0.043, 0.222, 0.055).rotation.z = d * 0.22;
+      }
+    }
     const limbs = [],
       plaits = [];
     for (const d of [-1, 1]) {
@@ -207,12 +254,12 @@ function riderFactory(T, scene) {
       };
       const thigh = bone(slate, 0.164),
         shin = bone(ink, 0.143);
-      const sleeve = bone(coat, 0.131),
+      const sleeve = bone(coat, rook ? 0.159 : 0.131),
         forearm = bone(coat, 0.113);
       const shinTape = hero && bone(accent, 0.145);
-      const stripe = bone(hero && d === 1 ? accent : white, 0.134),
+      const stripe = bone(rook ? ink : hero && d === 1 ? accent : white, rook ? 0.162 : 0.134),
         cuff = bone(trim, 0.116);
-      const mitt = oval(body, ink, 0, 0, 0, 0.106, 0.12, 0.1);
+      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, 0.106, 0.12, 0.1);
       const thumb = oval(body, slate, 0, 0, 0, 0.05, 0.073, 0.05);
       const knee = oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
       const elbow = oval(body, coat, 0, 0, 0, 0.115, 0.122, 0.124);
@@ -222,9 +269,11 @@ function riderFactory(T, scene) {
         c = new V(),
         m = new V(),
         n = new V();
-      if (nova)
+      if (nova || vesper)
         for (let i = 0; i < 10; i++) {
-          const hair = oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.039, 0.043, 0.05);
+          const hair = vesper
+            ? oval(torso, i === 6 ? accent : 0xe4e6ff, 0, 0, 0, 0.057 - i * 0.003, 0.07 - i * 0.004, 0.106)
+            : oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.039, 0.043, 0.05);
           plaits.push({ d, i, hair });
         }
       // Two segments of equal length, bending toward the supplied hint.
@@ -244,14 +293,14 @@ function riderFactory(T, scene) {
         a.set(d * 0.135, -0.043, 0.015)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
-        c.set(d * (0.345 + 0.15 * p.kick), 0.174 + (0.255 + d * 0.09) * p.kick, 0);
+        c.set(d * (0.345 + p.move.spread), 0.174 + p.move.lift * (1 + d * 0.3), 0);
         joint(0.429, d * 0.48 + 0.37 * p.lean, -0.1, -1);
         thigh(a, b);
         shin(b, c);
         if (shinTape) shinTape(m.lerpVectors(b, c, 0.56), n.lerpVectors(b, c, 0.62));
         knee.position.copy(b);
         boot.position.copy(c);
-        boot.rotation.set(0.34 * p.kick, -d * 0.16 - 0.28 * p.kick, d * 0.31 * p.kick);
+        boot.rotation.set(p.move.lift, -d * 0.16 - p.move.lift, d * p.move.lift);
         a.set(d * 0.242, 0.351, -0.015)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
@@ -283,31 +332,30 @@ function riderFactory(T, scene) {
       if (child.isMesh && !hero) child.castShadow = false;
     });
     function pose(s, t) {
-      const p = Rhythm.pose(s, t, nova);
-      const { kick, top } = p;
-      const special = s.special || 0;
+      const p = Rhythm.pose(s, t, nova, id);
+      const { move, top } = p;
       // Rotate about the board contact on a rail and during carves. In air,
       // use the centre of mass, so an inversion does not orbit the feet.
       const pivotHeight = p.air ? 0.74 : 0.13;
       pivot.position.y = pivotHeight + Math.abs(p.tilt) * 0.092;
       body.position.y = -pivotHeight;
-      pivot.rotation.set((s.flip || 0) + p.crash * 3.2, s.spin || 0, p.bank, 'XYZ');
+      pivot.rotation.set((s.flip || 0) + p.crash * 3.2 + move.flip, s.spin || 0, p.bank + move.bank, 'XYZ');
       body.rotation.y = p.boardYaw;
-      deck.position.set(nova ? kick * 0.31 : 0, -kick * 0.36, 0);
-      deck.rotation.set(
-        nova ? Math.PI * 2 * special : 0,
-        (nova ? -2 : 4) * Math.PI * special,
-        nova ? -0.5 * kick : 0
-      );
+      deck.position.set(move.x, move.y, move.z);
+      deck.rotation.set(move.rx, move.ry, move.rz);
       torso.position.set(p.hips, top, p.shift);
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
       head.rotation.set(-p.pitch * 0.62 + 0.36 * p.reach, p.head, -p.roll * 0.5);
       for (const limb of limbs) limb(p);
       for (const { d, i, hair } of plaits)
         hair.position.set(
-          d * (0.105 + 0.02 * i) + i * (0.012 * Math.sin(7 * t - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn),
-          0.61 - (0.028 - 0.018 * p.speed) * i + 0.02 * Math.sin(t * 8 - i) - 0.065 * p.bend,
-          0.116 + 0.049 * i
+          d * ((vesper ? 0.164 : 0.105) + 0.02 * i) +
+            i * (0.012 * Math.sin(7 * t - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn),
+          (vesper ? 0.714 : 0.61) -
+            ((vesper ? 0.047 : 0.028) - 0.018 * p.speed) * i +
+            0.02 * Math.sin(t * 8 - i) -
+            0.065 * p.bend,
+          0.116 + (vesper ? 0.059 : 0.049) * i
         );
     }
     function releasePrints() {
@@ -316,7 +364,7 @@ function riderFactory(T, scene) {
         material.dispose();
       }
     }
-    return { root, pose, releasePrints };
+    return { root, deck, pose, releasePrints };
   };
 }
 

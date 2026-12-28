@@ -25,6 +25,7 @@ const RidePad = (() => {
       a: down(0),
       b: down(1),
       trick: down(2),
+      special: down(5),
       retry: down(3),
       start: down(9),
       back: down(8),
@@ -46,6 +47,8 @@ const RidePad = (() => {
     return pad;
   }
   const impulses = {
+    orbit: [130, 0.19, 0.52],
+    signature: [145, 0.65, 0.25],
     bail: [165, 0.75, 0.2],
     rush: [160, 0.28, 0.68],
     snap: [85, 0.4, 0.65],

@@ -48,11 +48,16 @@ const Plates = (() => {
       menu.style.setProperty('--paint', gear.deck);
       menu.dataset.light = best.light;
       menu.dataset.selected = best.rider;
-      el('boardSpin').textContent = best.rider === 'jett' ? '720°' : '360°';
+      const profile = ride.roster.get(best.rider);
+      el('boardSpin').textContent = profile.rotation;
+      el('pilotName').textContent = profile.name;
+      el('pilotRole').textContent = profile.role;
+      el('pilotArt').dataset.pilot = profile.id;
+      el('watchMove').setAttribute('aria-label', 'Preview ' + profile.signature + ' in the rider locker');
       el('courseNo').textContent = index(id, ride.courses.length);
       el('courseLength').textContent = (ride.length / 1000).toFixed(2);
       el('routeCount').textContent = (best.routes[id]?.length || 0) + ' / ' + ride.forks.length * 2 + ' routes';
-      el('riderNo').textContent = index(best.rider === 'jett' ? 1 : 0, 2);
+      el('riderNo').textContent = index(ride.roster.ids.indexOf(best.rider), ride.roster.ids.length);
       el('moveName').textContent = ride.signatures[best.rider];
       el('deckName').textContent = locker.decks[gear.board][0];
       // Tours, ghost invitations and multiplayer can temporarily borrow a

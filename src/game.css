@@ -576,18 +576,6 @@ article p b,
   display: none;
 }
 
-#energy.ready #bar {
-  box-shadow:
-    0 0 0 3px #ff4f13,
-    0 0 18px #ff8019;
-}
-
-#energy.ready #hint {
-  background: var(--ink);
-  color: var(--lime);
-  display: inline-block;
-  padding: 0.2em 0.5em;
-}
 
 @media (max-aspect-ratio: 1/1) {
   #banter {
@@ -898,7 +886,7 @@ summary:hover {
   top: calc(var(--safe) + 101px);
 }
 #energy.boosting #bar i {
-  background: #46f7ff;
+  background: #fff77b;
 }
 #energy.boosting #hint {
   color: #46f7ff;

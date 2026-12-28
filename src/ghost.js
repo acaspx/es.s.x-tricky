@@ -3,6 +3,7 @@
 // vertically, then lean, rotations, grab and special as scaled integers.
 'use strict';
 const Ghost = (() => {
+  const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
   const framesPerSecond = 12,
     stride = 9;
   const fields = ['z', 'x', 'h', 'lean', 'spin', 'flip', 'hand', 'special', 'air'];
@@ -32,7 +33,7 @@ const Ghost = (() => {
   function valid(track) {
     return (
       track?.version === 1 &&
-      ['nova', 'jett'].includes(track.rider) &&
+      roster.ids.includes(track.rider) &&
       Array.isArray(track.frames) &&
       track.frames.length >= stride * 2 &&
       track.frames.length <= stride * framesPerSecond * 180 &&

@@ -331,87 +331,324 @@ body[data-view='menu'] {
   border-color: var(--ink);
 }
 .riderPlate {
-  background: linear-gradient(#0754d6 35%, #071c43 79%);
-  justify-content: flex-end;
+  background: linear-gradient(#095be9, #071c43 61%, #071634);
   color: white;
-  gap: var(--pad);
-  container-type: size;
-}
-
-/* Keep the two faces in the frame. The artwork fades inside its own box,
-   so the signature remains readable on taller windows. */
-.portraits {
-  position: absolute;
-  z-index: -1;
-  inset: calc(var(--pad) + 1.6 * var(--small)) 0 auto;
-  height: min(76cqh, 139cqw);
-  background: url(../assets/title.png) 89% 0 / max(195%, min(137cqh, 270cqw)) auto no-repeat;
-  mask-image: linear-gradient(transparent, #000 5%, #000 54%, transparent 97%);
+  gap: min(1.8vh, var(--pad));
+  container: rider / size;
 }
 .riderPlate .legend {
-  position: absolute;
-  top: var(--pad);
-  left: var(--pad);
-  right: var(--pad);
+  border-color: #eef5ffba;
+  text-shadow: 0 1px 5px #061b4e;
 }
-.kitInfo {
-  line-height: 1;
-  align-self: stretch;
+[data-pilot='nova'] {
+  --cell: 0.2% 0.2%;
 }
-.kitInfo span {
-  display: inline-block;
-  color: var(--ink);
-  background: var(--cyan);
-  padding: 0.27em 0.52em;
-  font-size: var(--small);
-  letter-spacing: 0.05em;
+[data-pilot='jett'] {
+  --cell: 50% 0.2%;
 }
-.kitInfo strong {
+[data-pilot='mika'] {
+  --cell: 99.8% 0.2%;
+}
+[data-pilot='rook'] {
+  --cell: 0.2% 99.8%;
+}
+[data-pilot='vesper'] {
+  --cell: 50% 99.8%;
+}
+.photo {
   display: block;
-  margin-top: 0.15em;
-  font-size: min(14cqw, 9cqh);
-  letter-spacing: -0.035em;
-  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
 }
-.roster {
+.photo::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1;
+  top: 0;
+  left: 0;
+  background: url('../assets/riders.webp') var(--cell) / 301% 201% no-repeat;
+}
+.pilotArt {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(76cqh, 136cqw);
+  mask-image: linear-gradient(black 52%, transparent 99%);
+}
+.pilotArt::before {
+  width: max(100%, min(76cqh, 136cqw));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pilotArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#041548a8, transparent 18%, transparent 48%, #061939 94%);
+}
+.pilotProfile {
+  margin-top: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gutter);
+  gap: min(1.7cqh, 3.5cqw);
 }
-.roster button {
-  background: var(--ink);
-  min-height: var(--bottom);
+.pilotName {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  text-shadow: 0 2px 9px #061842ab;
+}
+.pilotName strong {
+  font-size: min(22cqw, 10.6cqh);
+  line-height: 0.92;
+  letter-spacing: -0.032em;
+}
+.pilotName span {
+  font-size: clamp(13px, min(4.8cqw, 2.8cqh), 34px);
+  padding-bottom: 0.2em;
+}
+#watchMove {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.45em;
-  border-radius: 7px;
-  border: 1px solid #b5d7ff;
-  font-size: clamp(19px, 1.9vw, 48px);
+  gap: 0.5em;
+  text-align: left;
+  border-block: 1px solid #bfeeff9e;
+  padding: 0.54em 0;
+  font-size: clamp(14px, min(6.1cqw, 3.6cqh), 48px);
+  color: var(--cyan);
 }
-.roster button i {
-  width: 0.65em;
-  height: 0.65em;
-  border-radius: 50%;
-}
-.roster [aria-pressed='true'] {
-  background: white;
-  color: var(--ink);
-  border-color: white;
-}
-.roster [aria-pressed='true']::after {
-  content: '✓';
+#boardSpin {
   font:
-    700 0.7em Arial,
-    sans-serif;
+    400 1em/1 Georgia,
+    serif;
+  letter-spacing: -0.04em;
 }
-.roster .champion::before {
-  content: '♛';
-  color: #ffb517;
+.playMove {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  margin-left: auto;
+  color: white;
+  font-size: max(0.67em, 12px);
 }
-.roster [aria-pressed='false']:hover {
-  background: var(--blue);
+.playMove svg {
+  width: 0.76em;
+  height: 0.76em;
 }
+#watchMove:hover,
+#watchMove:hover .playMove {
+  color: var(--lime);
+}
+.ratings {
+  display: grid;
+  gap: 0.4em;
+  line-height: 1;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+#homeStats {
+  font-size: clamp(13px, min(4.9cqw, 2.6cqh), 32px);
+}
+.ratings > div {
+  display: grid;
+  grid-template-columns: 2.55em auto 1.5em;
+  align-items: center;
+  gap: 0.5em;
+}
+.ratings b {
+  text-align: right;
+  font: 700 0.85em/1 var(--tabular);
+}
+.ratings i {
+  height: 0.57em;
+  background: linear-gradient(90deg, var(--cyan) var(--level), #49628a var(--level));
+  mask: repeating-linear-gradient(to right, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+}
+.pilotList {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2%;
+  line-height: 1;
+}
+.pilotList button {
+  position: relative;
+  border-radius: 6px;
+  background: #203967;
+  padding: 0;
+  overflow: hidden;
+  color: white;
+  font-size: inherit;
+}
+#homeRiders {
+  font-size: clamp(12px, min(4.7cqw, 2.25cqh), 26px);
+}
+.pilotList b {
+  display: block;
+  padding: 0.33em 0;
+  letter-spacing: 0.01em;
+}
+.pilotList .photo {
+  aspect-ratio: 1.15;
+  max-height: 10.5cqh;
+}
+.pilotList .photo::before {
+  width: 128%;
+  left: -14%;
+  top: -6%;
+}
+.pilotList button[aria-pressed='true'] {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--lime);
+}
+.pilotList button:hover {
+  box-shadow: 0 0 0 2px white;
+}
+.pilotList button.locked .photo::before {
+  filter: saturate(0.55) brightness(0.74);
+}
+.pilotList button.locked::after,
+.pilotList .champion::after {
+  content: '';
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 1.28em;
+  height: 1.28em;
+  border-radius: 5px;
+  top: 2px;
+  right: 2px;
+  background: var(--ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8V5a3.5 3.5 0 017 0v3' fill='none' stroke='white' stroke-width='2'/%3E%3Crect x='2' y='7' width='12' height='8.5' rx='1.5' fill='white'/%3E%3C/svg%3E")
+    center / 65% no-repeat;
+}
+.pilotList .champion::after {
+  content: '★';
+  color: var(--lime);
+  background: var(--ink);
+}
+#riderPick {
+  font-size: 17px;
+}
+#riderPick .photo {
+  max-height: clamp(48px, 8vh, 77px);
+}
+#pilotStatus {
+  font-size: 18px;
+  margin: 0.72em 0;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+#pilotStatus.locked {
+  color: var(--lime);
+}
+#dialog #signature {
+  border: 1px solid #ffffff78;
+  padding: 7px 12px;
+  background: #06183dcc;
+}
+#dialog #signature:hover {
+  color: var(--lime);
+}
+#lockerStats {
+  margin: 4px 0 15px;
+}
+#dialog:has(.garage) {
+  width: min(740px, 94vw);
+}
+@media (max-width: 570px) {
+  #riderPick {
+    font-size: 14px;
+  }
+  #pilotStatus,
+  #lockerStats {
+    font-size: 16px;
+  }
+}
+@container rider (min-aspect-ratio: 4/5) {
+  .pilotArt::before {
+    top: calc(13cqh - 13cqw);
+  }
+  .pilotName strong {
+    font-size: min(17cqw, 10cqh);
+  }
+  .pilotProfile {
+    gap: 1.65cqh;
+  }
+  .pilotList .photo::before {
+    top: -16%;
+  }
+}
+@container rider (max-width:300px) {
+  #boardSpin {
+    display: none;
+  }
+  .pilotList button.locked::after {
+    width: 15px;
+    height: 15px;
+    top: 0;
+    right: 0;
+  }
+  .playMove {
+    font-size: 12px;
+  }
+}
+@container rider (max-height:490px) {
+  .pilotName strong {
+    font-size: min(18cqw, 10.2cqh);
+  }
+  .pilotProfile {
+    gap: 1.6cqh;
+  }
+  #watchMove {
+    padding: 0.4em 0;
+  }
+  .ratings {
+    gap: 0.31em;
+  }
+}
+@container rider (max-height:350px) {
+  .pilotArt {
+    height: 65cqh;
+  }
+  .pilotArt::before {
+    top: calc(12cqh - 16cqw);
+  }
+  .pilotName strong {
+    font-size: min(17cqw, 10cqh);
+  }
+  #watchMove {
+    padding: 0.25em 0;
+  }
+  .pilotList .photo {
+    height: 8.4cqh;
+  }
+  .pilotList .photo::before {
+    top: -20%;
+  }
+  #homeStats {
+    gap: 0.22em;
+  }
+}
+@container rider (max-height:270px) {
+  .riderPlate .legend,
+  .pilotName span {
+    display: none;
+  }
+  .pilotArt {
+    height: 64cqh;
+  }
+  .pilotProfile {
+    gap: 3px;
+  }
+  .pilotList b {
+    padding: 0.25em 0;
+  }
+  .pilotList .photo {
+    min-height: 16px;
+  }
+}
+
 .eventsPlate {
   background: var(--ink);
   gap: var(--pad);
@@ -571,42 +808,6 @@ body[data-view='menu'] {
   color: var(--ink);
   background: white;
 }
-/* Board rotations for the selected signature. */
-.rotationKey {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5em;
-  border-bottom: 1px solid #ffffffa1;
-  padding-block: 0.4em 0.65em;
-  margin-bottom: var(--pad);
-  color: var(--cyan);
-  text-shadow: 0 1px 3px var(--ink);
-}
-.rotationKey b {
-  font:
-    400 min(10.3cqw, 6dvh) / 1 Georgia,
-    serif;
-  letter-spacing: -0.04em;
-}
-.rotationKey svg {
-  height: min(17cqw, 9cqh);
-  width: auto;
-  flex-shrink: 1;
-  stroke-width: 1.2;
-}
-.rotationKey small {
-  display: block;
-  font-size: var(--meta);
-  letter-spacing: 0.045em;
-  margin-bottom: 0.18em;
-}
-#menu[data-selected='jett'] .arcRoll {
-  display: none;
-}
-#menu[data-selected='nova'] .arcSpin {
-  display: none;
-}
 @media (min-aspect-ratio: 21/10) {
   #menu {
     --pad: min(1.35vw, 2.3dvh);
@@ -648,9 +849,6 @@ body[data-view='menu'] {
   #lighting {
     font-size: clamp(14px, 1.55vw, 30px);
   }
-  .kitInfo strong {
-    white-space: normal;
-  }
   .eventsPlate {
     gap: 1.45dvh;
   }
@@ -671,7 +869,6 @@ body[data-view='menu'] {
   .chart > span b,
   .distance,
   .deckInfo,
-  .kitInfo span,
   .change svg,
   #help svg,
   #settings svg {
@@ -711,24 +908,8 @@ body[data-view='menu'] {
     padding-top: 3px;
   }
   .eventsPlate,
-  .roster {
-    gap: 6px;
-  }
-  .kitInfo strong {
-    font-size: min(13cqw, 11cqh);
-  }
   .extras button {
     padding-left: 8px;
-  }
-  .roster button {
-    font-size: 17px;
-  }
-  .riderPlate .legend {
-    border: 0;
-  }
-  .riderPlate .legend b {
-    background: var(--ink);
-    padding: 3px;
   }
 }
 @media (max-height: 365px) and (min-aspect-ratio: 6/5) {
@@ -830,16 +1011,6 @@ body[data-view='menu'] {
   .mountainPlate .legend span {
     font-size: var(--meta);
   }
-  .kitInfo strong {
-    font-size: min(15cqw, 12cqh);
-  }
-  .roster button {
-    font-size: clamp(17px, 3.1vw, 30px);
-    gap: 0.25em;
-  }
-  .kitInfo span {
-    font-size: var(--meta);
-  }
   .eventsPlate {
     gap: var(--gutter);
     padding: var(--gutter);
@@ -930,20 +1101,12 @@ body[data-view='menu'] {
   #mountains {
     gap: 5px;
   }
-  .riderPlate .legend {
-    border: none;
-  }
-  .riderPlate .legend span {
-    display: none;
-  }
   .eventCard span {
     font-size: 12px;
   }
 }
 @media (max-aspect-ratio: 6/5) and (max-height: 540px) {
   .chart,
-  .riderPlate .legend,
-  .kitInfo span,
   .events .print,
   .mountainPlate .legend {
     display: none;
@@ -958,28 +1121,7 @@ body[data-view='menu'] {
     margin-right: 24cqw;
   }
 }
-@media (aspect-ratio > 3/2) {
-  .portraits {
-    height: 73cqh;
-    background-size: max(184%, 130cqh) auto;
-  }
-  .rotationKey {
-    margin-bottom: 0.65em;
-    padding-block: 0.36em;
-    text-shadow: 0 1px 3px var(--ink);
-  }
-  .rotationKey b {
-    font-size: min(8cqw, 5cqh);
-  }
-  .rotationKey svg {
-    height: min(13cqw, 8cqh);
-  }
-}
 @media (aspect-ratio > 6/5) and (max-aspect-ratio: 3/2) {
-  .portraits {
-    background-size: min(137cqh, 250cqw) auto;
-    height: min(76cqh, 138cqw);
-  }
   .print {
     width: 56%;
     height: 55%;
@@ -990,26 +1132,7 @@ body[data-view='menu'] {
     font-size: var(--small);
   }
 }
-@media (min-aspect-ratio: 21/10), (max-height: 620px), (min-aspect-ratio: 7/10) and (max-aspect-ratio: 6/5) {
-  .rotationKey {
-    display: none;
-    text-shadow: 0 1px 3px var(--ink);
-  }
-}
 @media (aspect-ratio > 6/5) and (max-height: 560px) {
-  .portraits {
-    inset: 0 0 auto;
-    height: 90%;
-    background-size: max(180%, 165cqh) auto;
-    mask-image: linear-gradient(#000 57%, transparent 96%);
-  }
-  .riderPlate .legend {
-    top: 8px;
-    left: 7px;
-  }
-  .riderPlate .legend b {
-    border-radius: 3px;
-  }
   .discipline {
     display: none;
   }
@@ -1026,28 +1149,6 @@ body[data-view='menu'] {
     bottom: 7%;
   }
 }
-@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 6/5) {
-  .portraits {
-    inset: 0 0 auto;
-    height: 98%;
-    background-position: 90% 0;
-    background-size: 172% auto;
-    mask-image: linear-gradient(#000 54%, transparent 96%);
-  }
-  .riderPlate .legend {
-    border: 0;
-  }
-  .riderPlate .legend b {
-    background: var(--ink);
-    padding: 0.2em;
-  }
-  .riderPlate .legend span {
-    display: none;
-  }
-  .kitInfo span {
-    display: none;
-  }
-}
 @media (max-width: 750px) and (aspect-ratio > 6/5) {
   .legend > span:not(.ticks),
   .edition span,
@@ -1056,18 +1157,11 @@ body[data-view='menu'] {
   #settings svg {
     display: none;
   }
-  .roster button {
-    font-size: 15px;
-    gap: 0.22em;
-  }
   .extras button {
     font-size: 14px;
   }
 }
 @media (max-width: 370px) and (max-aspect-ratio: 6/5) {
-  .roster button {
-    font-size: 16px;
-  }
   .eventCard span {
     font-size: 12px;
   }
@@ -1077,26 +1171,6 @@ body[data-view='menu'] {
 }
 
 @media (max-aspect-ratio: 6/5) {
-  .portraits {
-    height: min(65cqh, 129cqw);
-    background-size: max(185%, min(129cqh, 238cqw)) auto;
-  }
-  .rotationKey {
-    margin-bottom: 9px;
-    padding-block: 0 7px;
-    text-shadow: 0 1px 3px var(--ink);
-  }
-
-  .rotationKey small {
-    font-size: 12px;
-  }
-  .rotationKey b {
-    font-size: min(10cqw, 5.5cqh);
-  }
-  .rotationKey svg {
-    height: 10cqh;
-    max-width: 64%;
-  }
   #mountains {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1141,16 +1215,6 @@ body[data-view='menu'] {
   }
 }
 @media (max-aspect-ratio: 6/5) and (max-height: 733px) {
-  .portraits {
-    inset: 0 0 auto;
-    height: min(90%, 126cqw);
-    background-size: max(178%, min(165cqh, 230cqw)) auto;
-    mask-image: linear-gradient(#000 54%, transparent 96%);
-  }
-  .riderPlate .legend b {
-    background: var(--ink);
-    padding: 3px;
-  }
   #mountains .chart {
     grid-column: 1/-1;
   }
@@ -1160,10 +1224,6 @@ body[data-view='menu'] {
   }
 }
 @media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 6/5) {
-  .portraits {
-    background-position: 90% 0;
-    background-size: 183% auto;
-  }
   #menu {
     --pad: min(1.9vw, 1.6dvh);
     --bottom: clamp(38px, 5.05dvh, 73px);
@@ -1178,9 +1238,6 @@ body[data-view='menu'] {
   }
   .chart > span {
     display: none;
-  }
-  .kitInfo strong {
-    font-size: min(10cqw, 10cqh);
   }
   .print {
     height: 46%;
@@ -1198,9 +1255,6 @@ body[data-view='menu'] {
   }
 }
 @media (max-aspect-ratio: 6/5) and (max-width: 365px) {
-  .roster button:before {
-    display: none;
-  }
   .imprint .edition span {
     font-size: 12px;
     letter-spacing: -0.1em;
@@ -1512,4 +1566,101 @@ body[data-view='menu'] {
 }
 .still .eventCard:is(:hover, :focus-visible) .print {
   transform: none;
+}
+/* Signature power is earned by landing, independent of the boost bar. */
+#stylePanel {
+  margin-top: 0.48em;
+  border-top: 1px solid #6381a9;
+  padding-top: 0.45em;
+  color: var(--cyan);
+  font-size: clamp(14px, 1.23vw, 25px);
+}
+#stylePanel > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+#powerValue {
+  font: 700 0.9em/1 var(--tabular);
+}
+#powerGauge {
+  background: #354971;
+  height: 0.6em;
+  margin: 0.33em 0;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(20% - 2px), transparent calc(20% - 2px) 20%);
+}
+#powerGauge i {
+  display: block;
+  transform-origin: left;
+  transform: scaleX(0);
+  height: 100%;
+  background: currentColor;
+}
+body:not(.still) #powerGauge i {
+  transition: transform 0.18s ease-out;
+}
+#powerHint {
+  color: #deeefe;
+  display: block;
+  font-size: max(14px, 0.89em);
+}
+#stylePanel.paid #powerHint {
+  color: var(--cyan);
+}
+#stylePanel.charged #powerHint {
+  color: var(--ink);
+  background: var(--cyan);
+  text-align: center;
+  padding: 0.24em;
+  border-radius: 0.15em;
+}
+#stylePanel.charged #powerGauge {
+  box-shadow: 0 0 12px var(--cyan);
+}
+#touch #specialButton {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  background: var(--cyan);
+  color: var(--ink);
+  width: clamp(90px, 22vw, 146px);
+}
+#riderPick .photo,
+#homeRiders .photo {
+  width: 100%;
+}
+#riderPick .photo::before {
+  top: -16%;
+}
+#dialog:has(.garage) #actions button {
+  font-size: clamp(16px, 2.1vw, 22px);
+}
+#dialog:has(.garage) #actions button:disabled {
+  opacity: 0.45;
+}
+@media (max-aspect-ratio: 1/1), (max-height: 560px) {
+  #stylePanel {
+    margin-top: 4px;
+    padding-top: 4px;
+    font-size: 14px;
+  }
+  #stylePanel > div:first-child {
+    gap: 0.35em;
+  }
+  #powerHint:not(:empty) {
+    font-size: 13px;
+  }
+  #stylePanel:not(.charged, .paid) #powerHint {
+    display: none;
+  }
+  #energy {
+    min-width: 148px;
+  }
+}
+@media (max-height: 460px) and (pointer: coarse) {
+  #energy #hint,
+  #stylePanel #powerHint {
+    display: none;
+  }
 }

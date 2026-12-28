@@ -185,7 +185,7 @@ test('printed boards keep both faces, team colours and distinct kit maps in a mi
   const Locker = require('../src/locker');
   const scene = new THREE.Scene();
   const make = riderFactory(THREE, scene);
-  const roster = ['nova', 'jett', 'nova', 'jett', 'SOL', 'KAI'];
+  const roster = ['mika', 'rook', 'vesper', 'jett', 'SOL', 'KAI'];
   const group = roster.map((id, board) => make(id, board < 4 ? Locker.kit(id, { board }, 5) : undefined));
   const update = batchRiders(THREE, scene, group);
   group.forEach((m, i) => m.pose({ ...Ride.start('style', roster[i]), air: 0.4, spin: 1.8, special: 0.64 }, 0.4));
@@ -296,5 +296,34 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   s.time = s.z = 0;
   draw(s);
   assert.equal(tracks.visible, false);
+  const smoke = scene.getObjectByName('Snow plume'),
+    ribbon = scene.getObjectByName('Signature trails');
+  Object.assign(s, {
+    time: 1,
+    z: 25,
+    landingTime: 0.94,
+    landingX: 0.2,
+    landingZ: 23,
+    edgeLoad: 1,
+    braking: 1,
+    powder: 1
+  });
+  draw(s);
+  assert.ok(smoke.visible && smoke.count > 0 && smoke.count <= smoke.instanceMatrix.count);
+  assert.ok(smoke.instanceMatrix.array.every(Number.isFinite));
+  Object.assign(s, { signature: true, h: 3, air: 0.4, special: 0.35 });
+  for (let i = 0; i < 30; i++) {
+    s.time += 1 / 60;
+    s.z += 0.5;
+    s.special += 1 / 60;
+    draw(s);
+  }
+  assert.ok(ribbon.visible);
+  const pos = ribbon.geometry.attributes.position;
+  assert.ok(ribbon.geometry.drawRange.count > 0 && ribbon.geometry.drawRange.count <= pos.count);
+  assert.ok(pos.array.every(Number.isFinite));
+  s.reduced = true;
+  draw(s);
+  assert.ok(!ribbon.visible && !smoke.visible);
   draw.dispose();
 });

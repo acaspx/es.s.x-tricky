@@ -169,7 +169,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
           );
       for (const key of ['x', 'h', 'hand', 'lean', 'special', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
         const last = a[key] ?? 0;
-        a[key] = last + ((p[key] ?? 0) - last) * mix;
+        a[key] = key === 'special' && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
       }
       a.grabType = p.grabType;
       a.rail = p.rail;

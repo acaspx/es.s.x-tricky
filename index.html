@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#095bea" />
     <title>Driftline • Arcade Snowboarding</title>
     <link rel="icon" href="assets/mark.svg" />
-    <link rel="preload" as="image" href="assets/title.png" />
+    <link rel="preload" as="image" href="assets/riders.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
@@ -54,7 +54,7 @@
         <svg class="emblem" aria-hidden="true"><use href="#peaks" /></svg>
         <h1>Driftline</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.7.0</span><b></b></div>
+        <div class="edition"><span>V. 0.8.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and lighting">
@@ -90,39 +90,21 @@
       </section>
 
       <section class="folio riderPlate" aria-label="Rider selection">
-        <div class="portraits" aria-hidden="true"></div>
-        <div class="legend"><b>Rider</b><span id="riderNo">01 / 02</span></div>
-        <div class="kitInfo" aria-live="polite">
-          <div class="rotationKey">
-            <div><small>Board spin</small><b id="boardSpin">360°</b></div>
-            <svg viewBox="0 0 192 64" aria-hidden="true">
-              <defs>
-                <pattern id="graduations" width="8" height="8" patternUnits="userSpaceOnUse">
-                  <path d="M4 1V6" />
-                </pattern>
-              </defs>
-              <path d="M1 32H191M31 1V63M62 11H190M62 53H190" stroke-dasharray="2 3" />
-              <circle cx="31" cy="32" r="26" />
-              <circle cx="31" cy="32" r="20" stroke-dasharray="1 4.24" stroke-width="3.6" />
-              <circle cx="31" cy="32" r="3" fill="currentColor" />
-              <path d="M12 50 27 28 50 14 35 36Z M50 14 27 28 35 36Z" />
-              <rect x="64" y="0" width="128" height="7" stroke="none" fill="url(#graduations)" />
-              <rect x="64" y="56" width="128" height="7" stroke="none" fill="url(#graduations)" />
-              <path
-                class="arcRoll"
-                d="M64 32C85 32 76 10 96 10S108 32 128 32 140 54 160 54 171 32 191 32"
-                stroke-width="2"
-              />
-              <path class="arcSpin" d="M64 32Q80 -12 96 32T128 32T160 32T191 32" stroke-width="2" />
-              <path d="M64 10V54M96 10V54M128 10V54M160 10V54M191 10V54" opacity=".55" />
-            </svg>
-          </div>
-          <span>Signature trick</span><strong id="moveName">Comet Kick</strong>
+        <div class="legend"><b>Rider</b><span id="riderNo">01 / 05</span></div>
+        <div id="pilotArt" class="pilotArt photo" aria-hidden="true"></div>
+        <div class="pilotProfile" aria-live="polite" aria-atomic="true">
+          <div class="pilotName"><strong id="pilotName">Nova</strong><span id="pilotRole">Freestyle</span></div>
+          <button type="button" id="watchMove">
+            <span id="boardSpin">360°</span><b id="moveName">Comet Kick</b>
+            <span class="playMove"
+              ><svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 1L14 8L3 15Z" fill="currentColor" stroke="none" /></svg
+              >Preview</span
+            >
+          </button>
+          <div class="ratings" id="homeStats"></div>
         </div>
-        <div class="roster" role="group" aria-label="Choose rider">
-          <button data-rider="nova" aria-pressed="true"><i></i>Nova</button>
-          <button data-rider="jett" aria-pressed="false"><i></i>Jett</button>
-        </div>
+        <div class="pilotList" id="homeRiders" role="group" aria-label="Choose or preview a rider"></div>
       </section>
 
       <section class="folio eventsPlate" aria-label="Select event">
@@ -275,6 +257,20 @@
           <div><i id="charge"></i></div>
         </div>
         <b id="hint">Shift · Boost</b>
+        <div id="stylePanel">
+          <div><b id="powerName">Signature</b><span id="powerValue">0%</span></div>
+          <div
+            id="powerGauge"
+            role="meter"
+            aria-label="Signature power"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <i></i>
+          </div>
+          <span id="powerHint"></span>
+        </div>
       </div>
       <div id="message"><strong id="call"></strong><span id="note"></span><i id="airbar"></i></div>
       <div id="keys"></div>
@@ -285,6 +281,7 @@
           ><button class="brake" data-key="ArrowDown">Brake</button>
         </div>
         <div>
+          <button id="specialButton" data-key="Signature" hidden>Special</button>
           <button id="trickButton" data-key="KeyX">Trick</button
           ><button class="complex" data-key="ArrowUp">Flip</button><button data-key="ShiftLeft">Boost</button
           ><button class="complex" data-key="Space">Jump</button>
@@ -301,17 +298,19 @@
       </article>
     </section>
     <template id="garage">
+      <div id="riderPick" class="pilotList" role="group" aria-label="Choose or preview a rider"></div>
+      <div id="pilotStatus" role="status"></div>
       <div class="garage">
         <div class="stand">
           <canvas id="model" width="480" height="480" aria-label="Rider preview"></canvas>
-          <strong id="signature"></strong>
+          <button type="button" id="signature"></button>
           <button type="button" id="deckView" aria-label="Show board base">
             <canvas id="deckPreview" width="1024" height="192"></canvas>
             <span>Flip board</span>
           </button>
         </div>
         <div class="equipment">
-          <div id="riderPick" class="choices"></div>
+          <div class="ratings" id="lockerStats"></div>
           <div class="kitTitle">Jacket <span id="coatName"></span></div>
           <div id="coats" class="choices"></div>
           <div class="kitTitle">Board <span id="badgeCount"></span></div>
@@ -360,6 +359,7 @@
         <div><b data-bind="flip"></b><span>Flip in the air. Down brakes on snow.</span></div>
         <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
         <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
+        <div><b>Shift + Return</b><span>Signature · full cyan meter</span></div>
         <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
       </div>
       <p>
@@ -372,6 +372,10 @@
         your trail map.
       </p>
       <p>
+        Rider stats are out of ten. Boost sets top boost speed, Turn sets edge response and Air sets ramp airtime.
+        Practice, Challenges and Online use equal handling. Races and Trick Runs unlock new riders.
+      </p>
+      <p>
         Enter <b>Peak Cup</b> to compete across all three mountains. Each rider has a separate season. Retry a
         round or save the result to move on.
       </p>
@@ -382,8 +386,9 @@
       </p>
       <p>
         Link three different moves within a chain for <b>Rush</b> and four seconds of free boost. Each landing buys
-        5.4 seconds to extend the chain. With a full meter, tap Trick or Grab early in a big jump for
-        <b id="move"></b>.
+        5.4 seconds to extend the chain. Land tricks or finish grinds to fill the cyan signature meter. Once full,
+        press <b>Shift + Return</b> (or Return), tap <b>Special</b> or press <b>RB</b> to launch <b id="move"></b>.
+        Use it from the snow or early in the air. Boost uses the separate lime bar.
       </p>
       <details>
         <summary>Advanced tips</summary>
@@ -466,6 +471,7 @@
     </template>
     <audio id="music" preload="auto" loop src="assets/kickflip.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
+    <script src="src/roster.js"></script>
     <script src="src/ride.js"></script>
     <script src="src/ghost.js"></script>
     <script src="src/challenges.js"></script>

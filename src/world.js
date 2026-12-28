@@ -432,6 +432,14 @@ function mountain(canvas, slowDevice=false) {
     for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
   }
   const tracks = [], particles = [];
+  const traces = Rhythm.ribbons();
+  const mist=document.createElement('canvas');
+  mist.width=mist.height=64;
+  const m=mist.getContext('2d');
+  const fade=m.createRadialGradient(32,32,0,32,32,32);
+  fade.addColorStop(0,'#fff');fade.addColorStop(1,'#ffffff00');
+  m.fillStyle=fade;
+  m.fillRect(0,0,64,64);
   let lastZ = -2, lastT = 0;
   const kits = ['#08d7f6', '#ef2585', '#c69eff','#ffdc42','#ff6969'];
 
@@ -450,7 +458,8 @@ function mountain(canvas, slowDevice=false) {
     F = Math.min(H * 0.948, W * 1.03) * (1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) + wide * 5.4;
+    const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
+    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) + wide * 5.4 - highlight*.24;
     horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly);
     ground = s.z;
     camZ = ground - distance;
@@ -500,15 +509,16 @@ function mountain(canvas, slowDevice=false) {
     haze.addColorStop(1, '#e3f4ff00');
     rect(-20, horizon - 30, W + 40, H * 0.1 + 30, haze);
     if (!s.air && !s.rail && s.z - lastZ > 0.58) {
-      tracks.push([s.x, s.z]);
+      tracks.push([s.x,s.z,.122+.18*s.braking+.093*s.edgeLoad+.17*s.squat*s.powder]);
       lastZ = s.z;
     }
     while (tracks.length && tracks[0][1] < camZ + 0.1) tracks.shift();
     for (let i = 1; i < tracks.length; i++) {
       const a = tracks[i - 1], b = tracks[i];
       if (b[1] - a[1] > 3.5) continue;
-      stroke(point(...a), point(...b), point(...b)[2] * 0.122, '#bddaf4');
-      stroke(point(...a), point(...b), point(...b)[2] * 0.045, '#91bde2');
+      const from=point(a[0],a[1]),to=point(b[0],b[1]);
+      stroke(from,to,to[2]*b[2],'#bddaf4');
+      stroke(from,to,to[2]*b[2]*.36,'#91bde2');
     }
     const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
     Festival.visit(Ride.course,s,depth,(kind,x,z,y,turn=0,size=1)=>{
@@ -560,7 +570,7 @@ function mountain(canvas, slowDevice=false) {
       objects.push({z:ghost.z,draw:()=>{
         const [x,y,k]=point(ghost.x,ghost.z,ghost.h);
         c.save();c.globalAlpha=.45;
-        drawRider(c,ghost,x,y,k,'#00ecff');
+        drawRider(c,ghost,x,y,k,'#00ecff',true);
         c.globalAlpha=1;
         const size=clamp(k*.55,13,19);
         rect(x-1.6*size,y-1.76*k-size*1.62,3.2*size,1.32*size,'#32eeff');
@@ -609,12 +619,13 @@ function mountain(canvas, slowDevice=false) {
     const shadowY = foot[1] - k * (s.air ? 0 : s.h);
     ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
     ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
+    const style=Ride.roster.get(s.rider);
     if (!s.reduced && (s.signature || s.burst > 1.6)) {
       for (let i = 0; i < 28; i++) {
         const a = i * 2.399 + now * 1.8, d = (rand(i + 3) + now * 1.5) % 1, r = (0.6 + d) * k;
         const xx = x + Math.cos(a) * r, yy = y - 0.7 * k + Math.sin(a) * r;
         c.globalAlpha = 1 - d;
-        stroke([xx, yy], [xx + Math.cos(a) * k * 0.23, yy + Math.sin(a) * k * 0.23], k * 0.026, i % 2 ? lime : '#ff4081');
+        stroke([xx, yy], [xx + Math.cos(a) * k * 0.23, yy + Math.sin(a) * k * 0.23], k * 0.026, i % 2 ? style.deck : style.color);
       }
       c.globalAlpha = 1;
     }
@@ -633,7 +644,17 @@ function mountain(canvas, slowDevice=false) {
       }
     }
     if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
-      const splash=s.squat*s.powder+(s.carry||0)*.32;
+      const splash=s.squat*s.powder+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;
+      const load = s.edgeLoad + .74*s.braking + splash;
+      if(load>.05 && !s.rail) {
+        for(let j=0;j<(quality ? 18 : 9);j++){
+          const t=(s.time*3.5+j*.618)%1, d=j%2?-1:1;
+          const r=k*load*(.4+t*.83);
+          c.globalAlpha=.29*(1-t);
+          c.drawImage(mist,x+k*(d*(.31+t*.79)-s.lean*t)-r,y+k*(.32*t-.15*Math.sin(pi*t))-r*.48,2*r,r);
+        }
+        c.globalAlpha=1;
+      }
       for (let j = 0; j < 3 + Math.abs(s.lean) * 4 + splash*12; j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([
@@ -647,7 +668,13 @@ function mountain(canvas, slowDevice=false) {
         ]);
       }
     }
-    drawRider(c, s, x, y, k, '#ff521b', true);
+    const tips=drawRider(c, s, x, y, k, '#ff521b', true);
+    traces(now,!s.reduced && s.signature && s.special<1,tips[0],tips[5],(a,b,fade)=>{
+      c.globalAlpha=.86*fade;
+      stroke([x+a.a[0]*k,y+a.a[1]*k],[x+b.a[0]*k,y+b.a[1]*k],k*.084*fade,style.color);
+      stroke([x+a.b[0]*k,y+a.b[1]*k],[x+b.b[0]*k,y+b.b[1]*k],k*.084*fade,style.deck);
+    });
+    c.globalAlpha=1;
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p[0] += p[2] * elapsed;

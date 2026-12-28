@@ -1,6 +1,7 @@
 /* Driftline | Simulation in metres and seconds. The renderer and input layer are separate. */
 'use strict';
 const Ride = (() => {
+  const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
   const length = 1680,
     dt = 1 / 120,
     edge = 10.25,
@@ -186,16 +187,7 @@ const Ride = (() => {
       s.routes.push(s.route.key);
       s.gates = 0;
       s.talk = 1.45;
-      s.taunt =
-        s.rider.toUpperCase() +
-        '  /  ' +
-        (s.rider === 'nova'
-          ? s.route.high
-            ? 'Watch me fly!'
-            : 'Two turns. No brakes!'
-          : s.route.high
-            ? 'Make this one count.'
-            : 'Low and fast. Stay tight.');
+      s.taunt = s.rider.toUpperCase() + '  /  ' + roster.get(s.rider).calls[Number(!!s.route.high)];
     }
     constrain(s, f, s.route.side);
     if (!s.route.high)
@@ -332,7 +324,7 @@ const Ride = (() => {
   }
   setCourse(0);
 
-  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false });
+  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false, special: false });
   const aiData = [
     ['AZUL', -5.5, 32, 0],
     ['KAI', 4.6, 29.5, 1.7],
@@ -360,7 +352,10 @@ const Ride = (() => {
     };
   }
 
-  const signatures = { nova: 'COMET KICK', jett: 'ORBIT BREAK' };
+  const signatures = Object.fromEntries(roster.ids.map((id) => [id, roster.get(id).signature.toUpperCase()]));
+  // Shared sections (including older ghosts) and multiplayer use the same handling for everyone.
+  const standard = { boost: 39.5, turn: 10.4, air: 1 };
+  const tuning = (s) => (s.practice || s.online ? standard : roster.get(s.rider).tuning);
   function start(mode = 'race', rider = 'jett') {
     return {
       mode,
@@ -381,6 +376,9 @@ const Ride = (() => {
       carveSide: 0,
       carves: 0,
       compression: 0,
+      edgeLoad: 0,
+      looseSnow: 0,
+      braking: 0,
       grade: 0,
       assist: false,
       reduced: false,
@@ -432,6 +430,17 @@ const Ride = (() => {
       load: 0,
       lockJump: false,
       special: 0,
+      stylePower: 0,
+      styleGain: 0,
+      styleFlash: 0,
+      signatureQueue: 0,
+      prevSpecial: false,
+      styleTip: '',
+      styleTipTime: 0,
+      landingTime: -1,
+      landingX: 0,
+      landingZ: 0,
+      celebration: 0,
       shortcuts: 0,
       specials: 0,
       rushes: 0,
@@ -501,6 +510,7 @@ const Ride = (() => {
   }
 
   function impact(s) {
+    s.signatureQueue = 0;
     s.signature = false;
     s.special = 0;
     s.ring = false;
@@ -557,6 +567,15 @@ const Ride = (() => {
     if (!repeat && (s.chain >= 3 || s.ring || s.swapFrom || s.press || s.signature)) {
       s.salute = 0.74;
       s.applause = 1.24;
+    }
+    // Only banked tricks and completed grinds build signature power.
+    // Scoring already accounts for rings, difficulty, repeats and chains.
+    if (!s.signature && !s.legacy && s.stylePower < 100) {
+      const earned = Math.min(58, 14 + Math.round(Math.sqrt(pts) * 0.7) + (s.perfect ? 6 : 0));
+      s.styleGain = Math.min(100 - s.stylePower, repeat ? Math.floor(earned * 0.4) : earned);
+      s.stylePower += s.styleGain;
+      s.styleFlash = 1.15;
+      s.styleTipTime = 0;
     }
     s.charge = clamp(s.charge + Math.min(52, base / 36 + 11) * (repeat ? 0.7 : 1), 0, 100);
     if (!repeat) s.burst = Math.max(s.burst, 0.5);
@@ -630,6 +649,7 @@ const Ride = (() => {
     s.edgeIntent = s.carry = 0;
     s.highLaunch = source === 'ramp' && s.route?.high ? s.route : null;
     if (s.highLaunch) force += 1.45;
+    if (source === 'ramp') force *= tuning(s).air;
     if (source !== 'rail') s.railLink = false;
     s.swapFrom = '';
     s.switchBuffer = s.swapAge = s.salute = 0;
@@ -710,6 +730,10 @@ const Ride = (() => {
   function land(s, transfer = false) {
     const bail = wouldBail(s);
     s.powder = clamp(-s.vy / 18, 0, 1);
+    s.landingTime = transfer ? -1 : s.time;
+    s.landingX = s.x;
+    s.landingZ = s.z;
+    s.celebration = !bail && s.signature ? 0.72 : 0;
     s.vy = s.h = s.air = 0;
     s.squat = 1;
     s.reload = 0.16;
@@ -757,7 +781,7 @@ const Ride = (() => {
         if (s.signature) {
           s.specials++;
           s.burst = 2.6;
-          s.charge = 42;
+          if (s.legacy) s.charge = 42;
           sound(s, 'signature');
         }
         if (s.edgeIntent && !transfer) {
@@ -783,6 +807,38 @@ const Ride = (() => {
     s.roll = s.pitch = s.spin = s.flip = s.hand = s.held = 0;
   }
 
+  function styleTip(s, message) {
+    s.styleTip = message;
+    s.styleTipTime = 1.15;
+  }
+  function queueSignature(s) {
+    if (s.down || s.signature) return;
+    if (s.stylePower < 100) return styleTip(s, 'Land tricks to fill');
+    if (s.air && (s.stale || s.swapFrom || s.airLength - s.air <= 1.04 + dt))
+      return styleTip(s, 'Next jump · try earlier');
+    if (
+      !s.air &&
+      !s.rail &&
+      s.flatCooldown > 0 &&
+      !ramps.some(
+        (f) =>
+          !!f.secret === s.onShelf &&
+          !s.used.has(f.id) &&
+          s.z >= f.z - s.v * 0.24 &&
+          s.z < f.end &&
+          Math.abs(f.x - s.x) <= f.w
+      )
+    )
+      return styleTip(s, 'Find a ramp or wait');
+    // A press on snow provides its own jump, in either control scheme.
+    // Keep the input through the lip, then spend only once flight is safe.
+    s.signatureQueue = 0.82;
+    s.styleTipTime = 0;
+    if (!s.air) {
+      s.buffer = 0.42;
+      s.load = 1;
+    }
+  }
   function aerial(s, k, t) {
     s.air += t;
     // Stretch the apex of big jumps, then accelerate the descent. The mapping
@@ -846,16 +902,16 @@ const Ride = (() => {
       : k.x || (trickTap && !k.y && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
     const flip = k.y || (trickTap && !k.x && s.landed % 2 === 1 ? (s.landed % 4 === 1 ? -1 : 1) : 0);
 
-    // A full meter is an explicit choice between speed and one board-off move.
-    if (
-      !s.stale &&
-      !s.swapFrom &&
-      !s.signature &&
-      s.charge >= 100 &&
-      ((k.grab && !s.prevGrab) || trickTap) &&
-      left > 1.04
-    ) {
-      s.charge = 0;
+    // Replay v1 used a fresh grab and a shared boost meter.
+    const requested = s.legacy
+      ? s.charge >= 100 && ((k.grab && !s.prevGrab) || trickTap)
+      : s.stylePower === 100 && s.signatureQueue > 0;
+    if (!s.stale && !s.swapFrom && !s.signature && requested && left > 1.04) {
+      if (s.legacy) s.charge = 0;
+      else {
+        s.stylePower = s.styleFlash = s.signatureQueue = 0;
+        s.autoGrab = false;
+      }
       s.signature = true;
       s.special = 0.001;
       sound(s, 'orbit');
@@ -911,7 +967,7 @@ const Ride = (() => {
     s.hand += (reach - s.hand) * Math.min(1, 24 * t);
     // Cross an unused rail from above. Skyline is entered only through
     // its speed gate. Touching a rail never cancels an unfinished rotation.
-    if (s.vy < 0 && !(s.assist && wouldBail(s))) {
+    if (s.vy < 0 && !(s.assist && wouldBail(s)) && (s.legacy || !s.signature || s.special >= 1)) {
       const rail = features.find(
         (f) =>
           !s.onShelf &&
@@ -1106,6 +1162,10 @@ const Ride = (() => {
     s.time += t;
     for (const key of [
       'carry',
+      'styleFlash',
+      'styleTipTime',
+      'signatureQueue',
+      'celebration',
       'switchBuffer',
       'flatCooldown',
       'draft',
@@ -1129,8 +1189,11 @@ const Ride = (() => {
       s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
     }
+    const specialTap = k.special && !s.prevSpecial;
+    s.prevSpecial = !!k.special;
+    const boost = k.boost && !k.special;
     if (s.assist) {
-      if (k.boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
+      if (boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
       const trick = k.grab && !s.prevGrab;
       if (trick && !s.down && !(s.air && (s.autoGrab || s.swapFrom))) s.queueTrick = 0.65;
       if ((!s.air || s.airLength - s.air < 0.14) && ((k.jump && !s.prevJump) || (trick && !s.air))) {
@@ -1147,6 +1210,7 @@ const Ride = (() => {
     } else if (!s.lockJump && !s.air && !s.down) {
       s.windup = Math.min(1, s.windup + t * 1.75);
     }
+    if (specialTap && !s.legacy) queueSignature(s);
     if (!s.buffer) s.load = 0;
     s.prevBoost = k.boost;
     s.prevJump = k.jump;
@@ -1158,13 +1222,13 @@ const Ride = (() => {
     s.edgeChange += (steer - s.lean - s.edgeChange) * Math.min(1, 12 * t);
     const prepare = s.air && s.edgeIntent ? s.edgeIntent * clamp((0.35 - s.airLength + s.air) * 0.78, 0, 0.26) : 0;
     s.lean += (steer + prepare - s.lean) * Math.min(1, 10 * t);
-    s.boost = !s.down && (s.rush > 0 || ((s.assist ? s.boostLatch : k.boost) && s.charge > 0));
+    s.boost = !s.down && (s.rush > 0 || ((s.assist ? s.boostLatch : boost) && s.charge > 0));
     s.tuck += (Number(s.boost && !s.air && !s.rail) - s.tuck) * Math.min(1, 8 * t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
     if (!s.rail) s.balance *= Math.max(0, 1 - 14 * t);
     if (s.boost && !s.rush) s.charge = Math.max(0, s.charge - 24 * t);
     if (!s.charge || s.down) s.boostLatch = false;
-    let target = s.down ? 10 : s.boost ? 39.5 : s.burst ? 37 : 26 - 1.4 * Math.abs(steer);
+    let target = s.down ? 10 : s.boost ? tuning(s).boost : s.burst ? 37 : 26 - 1.4 * Math.abs(steer);
     if (!s.air && !s.rail && k.y < 0 && !s.down) target = 14;
     if (s.rail) target = Math.max(s.rail === skyline ? 48 : 31, target);
     const previousX = s.x,
@@ -1174,8 +1238,15 @@ const Ride = (() => {
     const slope = s.z < 96 ? 0 : grade(s.x, s.z) * clamp((s.z - 96) / 40, 0, 1);
     const contact = !s.air && !s.rail && !s.down;
     if (contact && carry) target = Math.max(target, 30 + carry * 11) + 2 * carry;
+    const powder = clamp((Math.abs(s.x) - 8.3) / 2, 0, 1);
+    // Model pressure on the downhill edge independently of steering. It
+    // peaks as the board cuts across its old velocity and relaxes on release.
+    const slip = Math.abs(steer - s.vx / 15.2);
+    const pressure = contact ? clamp(((Math.abs(s.lean) * 0.65 + 0.42 * slip + carry * 0.4) * s.v) / 26, 0, 1) : 0;
+    s.edgeLoad += (pressure - s.edgeLoad) * Math.min(1, t * 14);
+    s.looseSnow += ((contact ? powder : 0) - s.looseSnow) * Math.min(1, t * 11);
+    s.braking += (Number(contact && k.y < 0) - s.braking) * Math.min(1, t * 10);
     if (contact && k.y >= 0) {
-      const powder = clamp((Math.abs(s.x) - 8.3) / 2, 0, 1);
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
     }
     const load = contact ? clamp((slope - s.grade) * 14, 0, 1) : 0;
@@ -1207,7 +1278,7 @@ const Ride = (() => {
         launch(s, s.buffer ? 10 + s.load * 2 : 5.7, 'rail');
       }
     } else {
-      s.vx += (steer * 15.2 - s.vx) * Math.min(1, (s.air ? 5.2 : 10.4) * t);
+      s.vx += (steer * 15.2 - s.vx) * Math.min(1, (s.air ? 5.2 : tuning(s).turn) * t);
 
       // A small outward pull in corners keeps straight-line runs steerable.
       const force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
@@ -1259,17 +1330,22 @@ const Ride = (() => {
         }
         break;
       }
-      if (s.assist && s.buffer && !s.air && !s.rail) {
+      if ((s.assist || s.signatureQueue) && s.buffer && !s.air && !s.rail) {
         // Preserve a tap made just before the ramp. At braking speeds the
         // approach alone can consume most of the normal jump buffer.
         const approach =
           onRamp ||
           ramps.some(
-            (f) => !!f.secret === s.onShelf && f.z > s.z && f.z - s.z <= s.v * 0.14 && Math.abs(s.x - f.x) <= f.w
+            (f) =>
+              !!f.secret === s.onShelf &&
+              f.z > s.z &&
+              f.z - s.z <= s.v * (s.signatureQueue ? 0.24 : 0.14) &&
+              Math.abs(s.x - f.x) <= f.w
           );
         if (approach) {
           s.buffer = Math.max(s.buffer, 0.15);
           if (s.queueTrick) s.queueTrick = Math.max(s.queueTrick, 0.18);
+          if (s.signatureQueue) s.signatureQueue = Math.max(s.signatureQueue, 0.18);
           onRamp = true;
         }
       }
@@ -1307,6 +1383,16 @@ const Ride = (() => {
   function lines() {
     const rail = features.find((f) => f.type === 'rail' && f.z >= 140 && f.z < 185);
     return [
+      {
+        id: 'signature',
+        title: 'Signature session',
+        goal: 'Full meter · Use your signature on the center jump',
+        start: 18,
+        end: 162,
+        x: 0,
+        v: 24,
+        stat: 'specials'
+      },
       {
         id: 'switch',
         title: 'Double grab',
@@ -1397,6 +1483,7 @@ const Ride = (() => {
     if (!line) throw new RangeError('Unknown line');
     const s = start('style', rider);
     s.practice = line;
+    if (id === 'signature') s.stylePower = 100;
     s.routeCleared = false;
     s.z = line.start;
     s.x = line.x;
@@ -1423,6 +1510,8 @@ const Ride = (() => {
     if (previous) {
       next.v = previous.v;
       next.charge = previous.charge;
+      next.stylePower = previous.stylePower;
+      next.prevSpecial = previous.prevSpecial;
       next.burst = previous.burst;
       next.rush = previous.rush;
       next.boostLatch = previous.boostLatch;
@@ -1468,6 +1557,7 @@ const Ride = (() => {
     grade,
     skyline,
     railX,
+    roster,
     signatures,
     lines,
     summit,

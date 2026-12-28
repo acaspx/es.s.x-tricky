@@ -18,6 +18,9 @@ const Run = (() => {
     'edgeChange',
     'grade',
     'compression',
+    'edgeLoad',
+    'looseSnow',
+    'braking',
     'grindPose'
   ];
   const turns = ['spin', 'flip'];
@@ -37,6 +40,9 @@ const Run = (() => {
   function blend(old, current, phase, buffer) {
     const out = buffer ? Object.assign(buffer, current) : { ...current };
     for (const key of linear) if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
+    // A signature resets on touchdown. Blending backwards would replay
+    // half an inversion for one frame on the snow.
+    if (!current.special) out.special = current.special;
     for (const key of turns) {
       const delta = current[key] - old[key];
       out[key] = old[key] + Math.atan2(Math.sin(delta), Math.cos(delta)) * phase;

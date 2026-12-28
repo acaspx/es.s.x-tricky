@@ -18,7 +18,7 @@ function seat(input, racers, now) {
     id,
     token: crypto.randomUUID(),
     seen: now,
-    rider: input.rider === 'jett' ? 'jett' : 'nova',
+    rider: ['nova', 'jett', 'mika', 'rook', 'vesper'].includes(input.rider) ? input.rider : 'nova',
     coat: option(input.coat, 3),
     board: option(input.board, 3),
     z: 0,

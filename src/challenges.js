@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
   const maxTicks = 30 * 120;
-  const version = 1;
+  const version = 2;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -17,7 +17,7 @@ const Challenges = ((ride, ghosts) => {
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
     if (id < 0) throw Error('Choose a section');
-    return { bytes: [version, s.course, id, Number(s.assist) + 2 * Number(s.rider === 'jett')], ticks: 0 };
+    return { bytes: [version, s.course, id, Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider)], ticks: 0 };
   }
   // Quantize the stick before simulating, so playback receives exactly
   // the same samples. Keyboard and touch axes already use -1, 0 and 1.
@@ -27,7 +27,7 @@ const Challenges = ((ride, ghosts) => {
     k.x = x / 127;
     k.y = y;
     if (++log.ticks > maxTicks) return;
-    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0);
+    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0);
     const b = log.bytes,
       i = b.length - 3;
     if (i >= 4 && b[i] === x + 127 && b[i + 1] === flags && b[i + 2] < 255) b[i + 2]++;
@@ -44,9 +44,17 @@ const Challenges = ((ride, ghosts) => {
     if (typeof code !== 'string' || code.length > 14406 || !/^[-_A-Za-z0-9]+$/.test(code))
       throw Error('Invalid ghost');
     const b = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (x) => x.charCodeAt(0));
-    if (b.length < 7 || (b.length - 4) % 3 || b[0] !== version || !ride.courses[b[1]] || !ids[b[2]] || b[3] > 3)
+    if (
+      b.length < 7 ||
+      (b.length - 4) % 3 ||
+      (b[0] !== 1 && b[0] !== version) ||
+      (b[0] === 1 && b[3] > 3) ||
+      !ride.courses[b[1]] ||
+      !ids[b[2]] ||
+      b[3] >= 2 * ride.roster.ids.length
+    )
       throw Error('Unknown replay');
-    return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), rider: b[3] & 2 ? 'jett' : 'nova', b };
+    return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), rider: ride.roster.ids[b[3] >> 1], b };
   }
   function resolve(code) {
     const { course, id, assist, rider, b } = inspect(code);
@@ -56,17 +64,19 @@ const Challenges = ((ride, ghosts) => {
       k = ride.empty();
     let ticks = 0;
     s.assist = assist;
+    s.legacy = b[0] === 1;
     for (let i = 4; i < b.length; i += 3) {
       const axis = b[i],
         flags = b[i + 1],
         count = b[i + 2];
-      if (axis > 254 || flags > 31 || (flags & 3) > 2 || !count || (ticks += count) > maxTicks)
+      if (axis > 254 || flags > (s.legacy ? 31 : 63) || (flags & 3) > 2 || !count || (ticks += count) > maxTicks)
         throw Error('Invalid input');
       k.x = (axis - 127) / 127;
       k.y = (flags & 3) - 1;
       k.jump = !!(flags & 4);
       k.boost = !!(flags & 8);
       k.grab = !!(flags & 16);
+      k.special = !!(flags & 32);
       for (let j = 0; j < count; j++) {
         if (s.finish) throw Error('Trailing input');
         ride.tick(s, k);

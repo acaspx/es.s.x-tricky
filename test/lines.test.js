@@ -83,13 +83,13 @@ test('a bailed manual rotation forfeits a pending switch and chain', () => {
   assert.equal(s.switches + s.score + s.bestLinePoints + s.applause, 0);
   assert.equal(s.sequence.length, 0);
 });
-test('both signature animations must reattach the board before a second grip', () => {
-  for (const rider of ['nova', 'jett']) {
+test('all signature animations must reattach the board before a second grip', () => {
+  for (const rider of Ride.roster.ids) {
     const s = Ride.practice('switch', rider);
     s.assist = true;
-    s.charge = 100;
+    s.stylePower = 100;
     rideUntil(s, (s) => s.air);
-    single(s, { grab: true });
+    single(s, { special: true });
     assert.ok(s.signature);
     rideUntil(s, (s) => s.special > 0.78);
     assert.equal(Ride.switchOpen(s), false);
@@ -121,7 +121,7 @@ test('a short steer corrects balance without paying a press, entry glides onto t
   assert.equal(s.presses, 0);
   assert.equal(s.railLinks, 0);
 });
-test('all nine practice starts, finishes, and immediate retries use the active terrain', () => {
+test('all twelve practice starts, finishes, and immediate retries use the active terrain', () => {
   for (const [course] of Ride.courses.entries()) {
     Ride.setCourse(course);
     for (const line of Ride.lines()) {
@@ -131,6 +131,7 @@ test('all nine practice starts, finishes, and immediate retries use the active t
         s,
         (s) => s.finish,
         (s) => {
+          if (line.id === 'signature') return { special: !!s.air && s.air < 0.04 };
           if (line.id === 'switch') return { grab: !!s.air && (s.air < 0.05 || Ride.switchOpen(s)) };
           if (line.id === 'press' && s.rail) return { x: s.press ? 0 : -1, grab: !!s.press };
           if (line.id === 'sky') return { boost: s.time < 0.1, x: s.time < 0.21 ? -1 : 0 };

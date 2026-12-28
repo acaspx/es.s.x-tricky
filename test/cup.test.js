@@ -111,7 +111,7 @@ test('Fir Crest jump clears the rollers and keeps the advertised landing time', 
   assert.equal(s.air, 0);
   assert.equal(s.h, 0);
 });
-test('rollers affect speed, different riders share the same physics and use different poses', () => {
+test('rollers affect speed, different riders share the same coasting speed and use different poses', () => {
   Ride.setCourse(1);
   const at = (z, id = 'nova') => {
     const s = Ride.start('style', id);
@@ -128,7 +128,7 @@ test('rollers affect speed, different riders share the same physics and use diff
   assert.notDeepEqual(Rhythm.arm(a, 1), Rhythm.arm(b, 1));
 });
 test('six-event career can be won by each rider with regular play and survives serialization', () => {
-  for (const rider of ['nova', 'jett']) {
+  for (const rider of Ride.roster.ids) {
     let history = [];
     for (const [round, e] of Cup.events.entries()) {
       Ride.setCourse(e.course);
