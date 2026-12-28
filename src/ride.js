@@ -11,41 +11,14 @@ const Ride = (() => {
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   // One active mountain per game window. Course geometry is shared by the
   // fixed-step simulation and both renderers, including the trick rings.
-  const courses = [
-    { name: 'Kestrel Ridge', line: 'Pine forests · balanced lines', sector: 'High pass' },
-    { name: 'Ember Canyon', line: 'Red cliffs · sweeping turns', sector: 'Red gorge' },
-    { name: 'Prism Heights', line: 'City rooftops · rail park', sector: 'Sky plaza' }
-  ];
+  const mountains = typeof module !== 'undefined' ? require('./courses') : Mountains;
+  const { courses, descent } = mountains;
   let course = 0;
-  const bend = (z) =>
-    course === 1
-      ? 47 * Math.sin(z / 108 + 0.8) - 14 * Math.cos(z / 46)
-      : course === 2
-        ? 13 * Math.cos(z / 35) + 19 * Math.sin(z / 58) + 4 * Math.sin(z / 22)
-        : 25 * Math.sin(z / 94) + 16 * Math.sin(z / 51 + 0.4) + 7 * Math.cos(z / 36 + 2);
+  const bend = (z) => courses[course].bend(z);
   const heading = (z) => (bend(z + 3) - bend(z - 3)) / 6;
-  const rise = (z) =>
-    course === 1
-      ? 3.3 * Math.sin(z / 63) + 1.4 * Math.cos(z / 32)
-      : course === 2
-        ? 0.85 * Math.cos(z / 23) + 1.5 * Math.sin(z / 40)
-        : 1.8 * Math.sin(z / 53) + 0.88 * Math.sin(z / 27);
+  const rise = (z) => courses[course].rise(z);
   // Keep x in board-control space for ghosts and rooms. Project each side onto
   // its own corridor. The centre strip widens into a spine of unrideable snow.
-  const atlas = [
-    [
-      ['Fir Crest', 'Otter Run'],
-      ['Cloud Nine', 'Creek Bed']
-    ],
-    [
-      ['Flint Wash', 'Red Hawk'],
-      ['Switchback', 'Eagle Bluff']
-    ],
-    [
-      ['Sky Garden', 'Metro Cut'],
-      ['Underpass', 'Moon Deck']
-    ]
-  ];
   const forks = [
     { id: 0, start: 266, end: 458, span: 10.4 },
     { id: 1, start: 1198, end: 1330, span: 8.1 }
@@ -62,20 +35,22 @@ const Ride = (() => {
     return x < 0 ? -1 : 1;
   }
   function highSide(f, id = course) {
-    return id === 1 || (id === 2 && f.id === 1) ? 1 : -1;
+    return id === 1 || (id >= 2 && f.id === 1) ? 1 : -1;
   }
   function route(f, side, id = course) {
     const i = side > 0 ? 1 : 0;
-    return { key: f.id * 2 + i, name: atlas[id][f.id][i], high: side === highSide(f, id), side };
+    return { key: f.id * 2 + i, name: courses[id].routes[f.id][i], high: side === highSide(f, id), side };
   }
   // A narrow entrance opens onto a banked shelf outside the main trail.
   // Board coordinates stay compact for rooms and recordings. The outer
   // scenery follows the shelf while the inner trail keeps its usual width.
-  const shelves = [
-    { name: 'Foxglove', side: 1, start: 1018, end: 1154, lip: 1046, span: 8.6, drop: 2.1 },
-    { name: 'Copper Vein', side: -1, start: 1024, end: 1158, lip: 1054, span: 9.6, drop: 3.7 },
-    { name: 'Afterglow', side: -1, start: 1016, end: 1152, lip: 1042, span: 10.4, drop: 2.8 }
-  ];
+  const shelves = courses.map((c) => c.shelf);
+  const gapAt = (z) => {
+    for (const g of courses[course].gaps) if (z >= g.start && z < g.end) return g;
+    return null;
+  };
+  const insideGap = (g, x) => Math.abs(x - g.x) < g.w;
+
   function shelfWeight(x, z) {
     const r = shelves[course];
     if (z <= r.start || z >= r.end || x * r.side <= 7) return 0;
@@ -101,6 +76,7 @@ const Ride = (() => {
         strength *
         (course === 2 ? 0.52 : 1) *
         (0.75 * Math.sin(phase) + 0.28 * Math.sin(z * 0.103 + Math.sin(z * 0.042)) + 0.12 * Math.cos(z * 0.15));
+      for (const g of courses[course].gaps) terrain[z * 3] -= descent(g, z);
       terrain[z * 3 + 1] = strength * clamp((heading(z - 13) - heading(z + 13)) * 0.33, -0.115, 0.115);
       terrain[z * 3 + 2] = (0.42 + 0.25 * Math.sin(phase * 0.75) + 0.14 * Math.cos(z * 0.137)) * strength;
     }
@@ -270,6 +246,7 @@ const Ride = (() => {
     features.splice(original.length);
     for (const base of original) {
       const f = Object.assign(features[base.id], base);
+      f.gap = null;
       // Keep the tutorial lip and Skyline Express in the same places.
       if (!course || f.z < 100 || (f.z >= 785 && f.z < 970)) continue;
       if (course === 1) {
@@ -278,6 +255,25 @@ const Ride = (() => {
         f.z += offset;
         f.end += offset;
         if (f.type === 'jump') f.w += f.z > 1500 ? 0.15 : 0.32;
+      } else if (course === 3) {
+        // Cross back and forth between the sheltered gullies and the windward ridge.
+        if ((f.z >= 415 && f.z < 700) || f.z >= 1198) f.x = -f.x;
+        // Stagger the final two launches so a normal landing leaves room
+        // to carve across, and even a boosted finale lands before the line.
+        if (f.z >= 1435) {
+          const last = f.z >= 1540;
+          const gap = courses[course].gaps[last ? 2 : 1];
+          if (f.type === 'jump') {
+            f.x = gap.x;
+            f.w = 4.65;
+          }
+          f.z = gap.start - (f.end - f.z);
+          f.end = gap.start;
+        }
+        if (f.type === 'pad') f.w *= 0.92;
+        if (f.z === 226) f.x = -5.3;
+        if (f.z === 230) f.x = 3.9;
+        if (f.z === 1160) f.x = -6.7;
       } else {
         if (f.z >= 400 && f.z <= 1370) f.x = -f.x;
         if (f.type === 'rail') f.end += 12;
@@ -301,13 +297,19 @@ const Ride = (() => {
       add('rail', 80, -7.9, 1.65, 54);
       add('rail', 1462, -6.3, 2, 51);
     }
+    if (course === 3) {
+      add('rail', 86, 7.1, 1.6, 48);
+      add('pad', 383, -6.8, 2.05);
+      add('rail', 714, 7.4, 1.6, 43);
+      add('pad', 1292, -6.5, 2.1);
+    }
     const shelf = shelves[course];
     add('jump', shelf.lip, 9.26 * shelf.side, 1.05);
     features.at(-1).secret = true;
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
-      if (f.x === 0) f.x = course === 2 ? 4.4 : -4.4;
+      if (f.x === 0) f.x = course >= 2 ? 4.4 : -4.4;
       if (f.type === 'jump') {
         f.x = Math.sign(f.x) * Math.max(4.95, Math.abs(f.x));
         f.w = Math.min(f.w, Math.abs(f.x) - 0.85);
@@ -316,9 +318,10 @@ const Ride = (() => {
     ramps.length = rings.length = 0;
     for (const f of features)
       if (f.type === 'jump') {
+        f.gap = courses[course].gaps.find((g) => g.start >= f.end && g.start <= f.end + 3) || null;
         const i = ramps.length;
         ramps.push(f);
-        rings.push({ id: i, secret: !!f.secret, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: 7.3 });
+        rings.push({ id: i, secret: !!f.secret, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: f.gap ? 8.3 + descent(f.gap, f.end + 26) : 7.3 });
       }
     return course;
   }
@@ -365,6 +368,10 @@ const Ride = (() => {
       routes: [],
       mastered: [],
       gates: 0,
+      gaps: 0,
+      gapTricks: 0,
+      gapLaunch: null,
+      missedGap: null,
       highLaunch: null,
       onShelf: false,
       secrets: 0,
@@ -534,7 +541,9 @@ const Ride = (() => {
       s.chain = s.link = 0;
       s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
-      const small = Math.max(10, Math.round(base * 0.012) * 10);
+      // Give a repeated flat hop 5% of base value, rounded to tens.
+      // Otherwise spamming Trick can beat clean ramp timing on long runs.
+      const small = Math.max(10, Math.round((base * 0.05) / 10) * 10);
       s.points = small;
       s.score += small;
       announce(s, title, '+' + small + '  /  Chain ended · try a ramp or rail');
@@ -638,7 +647,9 @@ const Ride = (() => {
   }
 
   const level = (x, z) => rise(z) + surface(x, z);
-  function launch(s, force, source = 'flat', perfect = false) {
+  function launch(s, force, source = 'flat', perfect = false, gap = null) {
+    s.gapLaunch = gap;
+    if (gap) force += 0.65 + 0.06 * gap.drop;
     s.stale = source === 'flat' && s.flatCooldown > 0;
     // Terrain always pays in full. It cannot reset the flat jump cooldown.
     if (source === 'flat') s.flatCooldown = 4.8;
@@ -662,11 +673,12 @@ const Ride = (() => {
     s.air = 0.0001;
     s.autoGrab = false;
     s.buffer = 0;
-    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * s.h)) / gravity;
+    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * (s.h + (gap?.drop || 0)))) / gravity;
     // Bridge rollers in world space instead of carrying every undulation
     // into the flight. Retain the promised landing time for the trick window.
     s.takeoffLevel = level(s.x, s.z);
-    s.landingLevel = level(s.x, s.z + s.v * s.airLength);
+    const predicted = s.z + s.v * s.airLength;
+    s.landingLevel = level(s.x, predicted) + (gap ? descent(gap, predicted) : 0);
     s.spins = s.flips = s.spin = s.flip = s.roll = s.pitch = s.held = s.hand = 0;
     s.signature = false;
     s.special = 0;
@@ -727,8 +739,23 @@ const Ride = (() => {
       (s.spins || s.flips || s.held > 0.12 || s.signature)
     );
   }
+  // A failed crossing costs one impact. The rescue net carries the board
+  // to the landing, including after the normal wipeout timer expires.
+  function missGap(s, g) {
+    if (s.missedGap === g) return;
+    s.missedGap = g;
+    if (!s.down) impact(s);
+    announce(s, 'CAUGHT BY NET', g.name + ' · Boost onto the orange jump', 1.55);
+  }
+
   function land(s, transfer = false) {
-    const bail = wouldBail(s);
+    const g = s.gapLaunch;
+    s.gapLaunch = null;
+    const hole = gapAt(s.z);
+    const short = hole && insideGap(hole, s.x);
+    const bail = short || wouldBail(s);
+    const cleared = g && s.z >= g.end && !transfer && !bail;
+    if (cleared) s.gaps++;
     s.powder = clamp(-s.vy / 18, 0, 1);
     s.landingTime = transfer ? -1 : s.time;
     s.landingX = s.x;
@@ -737,7 +764,8 @@ const Ride = (() => {
     s.vy = s.h = s.air = 0;
     s.squat = 1;
     s.reload = 0.16;
-    if (bail) impact(s);
+    if (short) missGap(s, hole);
+    else if (bail) impact(s);
     else {
       if (s.roll >= 0.83) s.spins++;
       if (s.pitch >= 0.87) s.flips++;
@@ -753,7 +781,9 @@ const Ride = (() => {
         const summitBonus = s.highLaunch && !s.mastered.includes(s.highLaunch.key);
         if (summitBonus) s.mastered.push(s.highLaunch.key);
         if (s.shelfLaunch) s.secretTricks++;
+        if (cleared) s.gapTricks++;
         const bonus =
+          (cleared ? g.bonus : 0) +
           (s.shelfLaunch ? 1200 : 0) + (summitBonus ? 700 : 0) + (s.swapFrom ? 600 : 0) + (link ? 480 : 0);
         if (s.swapFrom) s.switches++;
         if (link) s.railLinks++;
@@ -768,7 +798,9 @@ const Ride = (() => {
             '+' +
             s.points.toLocaleString('en-US') +
             '  /  ' +
-            (s.shelfLaunch
+            (cleared
+              ? g.name + ' +' + g.bonus.toLocaleString('en-US')
+              : s.shelfLaunch
               ? 'Hidden line +1,200'
               : summitBonus
                 ? 'High line +700'
@@ -792,7 +824,10 @@ const Ride = (() => {
           s.note += ' · ' + (s.carveSide < 0 ? '← Carve' : 'Carve →');
           sound(s, 'passGate');
         }
-      } else sound(s, 'land');
+      } else {
+        if (cleared) announce(s, g.name, g.span + ' m clear · Land a trick for +' + g.bonus.toLocaleString('en-US'));
+        sound(s, 'land');
+      }
     }
     s.edgeIntent = 0;
     s.shelfLaunch = false;
@@ -850,10 +885,11 @@ const Ride = (() => {
     const arc = s.launchHeight + s.launchSpeed * tau - 0.5 * gravity * tau * tau;
     let correction = 0;
     if (s.takeoffLevel !== undefined) {
+      const fall = s.gapLaunch ? descent(s.gapLaunch, s.z) : 0;
       const chord = s.takeoffLevel + u * (s.landingLevel - s.takeoffLevel);
       // Allow for a boost, a changing line or a crest under the touchdown.
       const envelope = Math.min(1, 6 * u * (1 - u));
-      correction = clamp(chord - level(s.x, s.z), -1.45, 1.45) * envelope;
+      correction = clamp(chord - level(s.x, s.z) - fall, -1.45, 1.45) * envelope + fall;
     }
     s.h = Math.max(0, arc + correction);
     s.vy = (s.h - lastHeight) / t;
@@ -1128,7 +1164,7 @@ const Ride = (() => {
       // Give each rival a recognizable airborne style. Commit once
       // through the lip so a later steering correction can't snap them down.
       a.h = a.air = a.hand = a.flip = a.spin = 0;
-      if (a.takeoff && a.z >= a.takeoff.end + 42) {
+      if (a.takeoff && a.z >= a.takeoff.end + (a.takeoff.gap ? a.takeoff.gap.span + 12 : 42)) {
         a.takeoff = null;
         a.squat = 1;
       }
@@ -1139,10 +1175,13 @@ const Ride = (() => {
             a.takeoff = f;
             break;
           }
+      const ditch = gapAt(a.z);
+      if (ditch && !a.takeoff && insideGap(ditch, a.x))
+        a.x = ditch.x + sideOf(a.x - ditch.x) * (ditch.w + 0.05);
       if (a.takeoff) {
         const f = a.takeoff;
-        const p = clamp((a.z - f.end) / 42, 0, 1);
-        a.h = a.z < f.end ? (1.55 * (a.z - f.z)) / 12 : 1.55 * (1 - p) + 14 * p * (1 - p);
+        const p = clamp((a.z - f.end) / (f.gap ? f.gap.span + 12 : 42), 0, 1);
+        a.h = a.z < f.end ? (1.55 * (a.z - f.z)) / 12 : 1.55 * (1 - p) + (f.gap ? 38 : 14) * p * (1 - p);
         a.air = p * 1.45;
         a.airLength = 1.45;
         a.grabType = a.name === 'KAI' ? 'TAIL' : a.name === 'BEA' ? 'MELON' : 'NOSE';
@@ -1292,8 +1331,17 @@ const Ride = (() => {
     }
     shelfTick(s, previousZ, true);
     trail(s, previousX, previousZ);
+    const gap = gapAt(s.z);
+    if (gap && !s.air && !s.rail && insideGap(gap, s.x) && s.missedGap !== gap) {
+      // The bypass has a continuous guard on either side. A short landing
+      // or riding directly over the lip reaches the catch net instead.
+      if (previousZ >= gap.start || !insideGap(gap, previousX)) {
+        s.x = gap.x + sideOf(previousX - gap.x) * (gap.w + 0.03);
+        s.vx = 0;
+      }
+    }
     if (s.air) aerial(s, k, t);
-    else if (!s.rail && !s.down) {
+    else if (!s.rail && !s.down && !(gap && gap === s.missedGap && insideGap(gap, s.x))) {
       s.h = 0;
       let onRamp = false;
       for (const f of features) {
@@ -1302,14 +1350,15 @@ const Ride = (() => {
         if (f.type === 'jump') {
           onRamp = true;
           s.h = 1.6 * clamp((s.z - f.z) / 12, 0, 1);
-          if (s.z >= f.end || (s.buffer && s.z > f.z + 6)) {
+          if (s.z >= f.end || (s.buffer && s.z > f.z + (f.gap ? 10 : 6))) {
             s.used.add(f.id);
             const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7;
             launch(
               s,
               14.5 + Math.max(s.windup, s.load) * 3 + (s.buffer ? 1 : 0) + Math.max(0, s.v - 26) * 0.07,
               'ramp',
-              perfect
+              perfect,
+              f.gap
             );
             if (perfect) sound(s, 'ready');
           }
@@ -1350,6 +1399,14 @@ const Ride = (() => {
         }
       }
       if (s.buffer && !s.reload && !s.air && !s.rail && !onRamp) launch(s, 8.5 + 3.4 * s.load);
+    }
+    // Resolve takeoff first, including lips that coincide with the cut.
+    if (gap && !s.air && !s.rail && insideGap(gap, s.x)) missGap(s, gap);
+    if (gap && gap === s.missedGap && insideGap(gap, s.x)) {
+      s.buffer = s.signatureQueue = 0;
+      s.down = Math.max(s.down, 0.1);
+      s.v = Math.max(s.v, 19);
+      s.h = 0;
     }
     // Fixed-clock damping keeps the camera consistent at different refresh
     // rates. Bound the lag so the landing and takeoff remain in frame.
@@ -1419,10 +1476,20 @@ const Ride = (() => {
         goal: 'Boost onto the gold rail and ride it out',
         start: 831,
         end: 1050,
-        x: -2.2,
+        x: -3.05,
         v: 26,
         stat: 'shortcuts'
-      }
+      },
+      ...courses[course].gaps.map((g, i) => ({
+        id: i ? 'gap' + i : 'gap',
+        title: g.name,
+        goal: 'Land a trick · ' + g.span + ' m gap · ' + g.drop + ' m drop',
+        start: g.start - 40,
+        end: Math.min(length, g.start + 136),
+        x: g.x,
+        v: 26,
+        stat: 'gapTricks'
+      }))
     ];
   }
   function branchLine(key) {
@@ -1497,7 +1564,8 @@ const Ride = (() => {
   const objectives = [
     ['switches', 'Land a grab switch'],
     ['railLinks', 'Link a press to an air trick'],
-    ['shortcuts', 'Finish Skyline Express']
+    ['shortcuts', 'Finish Skyline Express'],
+    ['gapTricks', 'Land a trick across a gap']
   ];
   function summit(rider, previous = null) {
     if (previous && (!previous.finish || !previous.tour || previous.tour.stage >= courses.length - 1))
@@ -1537,6 +1605,10 @@ const Ride = (() => {
   }
   return {
     courses,
+    sky: mountains.sky,
+    lighting: mountains.lighting,
+    gapAt,
+    insideGap,
     setCourse,
     get course() {
       return course;

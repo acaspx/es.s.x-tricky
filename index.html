@@ -54,15 +54,23 @@
         <svg class="emblem" aria-hidden="true"><use href="#peaks" /></svg>
         <h1>Driftline</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.8.0</span><b></b></div>
+        <div class="edition"><span>V. 0.9.0</span><b></b></div>
       </div>
 
-      <section class="folio mountainPlate" aria-label="Mountain and lighting">
+      <section class="folio mountainPlate" aria-label="Mountain and conditions">
+        <div class="peakArt" id="peakArt" aria-hidden="true">
+          <i class="gust"></i><i class="flakes far"></i><i class="flakes near"></i>
+        </div>
         <button id="mountains" title="Choose a mountain">
-          <span class="legend"><b>Mountain</b><span id="courseNo">01 / 03</span></span>
+          <span class="legend"><b>Mountain</b></span>
           <strong id="courseName">Kestrel Ridge</strong>
-          <span class="exposure" aria-hidden="true"><i></i><b></b></span>
-          <span class="distance"><span id="courseLength">1.68</span> km</span>
+          <span class="forecast">
+            <svg viewBox="0 0 28 28" aria-hidden="true"><path id="weatherIcon" /></svg>
+            <b id="conditions"></b><span id="temperature"></span>
+          </span>
+          <span class="peakSpace"></span>
+          <span class="peakData"><b id="difficulty"></b><span id="windSpeed"></span></span>
+          <span class="distance"><span id="courseLength">1.68</span> km <b id="gapCount"></b></span>
           <span class="chart">
             <span>Course map <b id="routeCount"></b></span>
             <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
@@ -75,6 +83,7 @@
               <path id="trackLine" />
               <path id="trackForks" />
               <path id="trackShelf" />
+              <path id="trackDrops" />
               <circle id="startPin" cx="5" r="4" />
               <circle id="endPin" cx="235" r="4" />
             </svg>
@@ -83,14 +92,10 @@
             ><svg><use href="#peaks" /></svg>Change mountain</span
           >
         </button>
-        <button id="lighting" title="Switch between Aurora and daylight" aria-pressed="false">
-          <svg viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.2 9.2 0 0 0 11 11Z" /></svg
-          ><span id="lightName">Daylight</span>
-        </button>
       </section>
 
       <section class="folio riderPlate" aria-label="Rider selection">
-        <div class="legend"><b>Rider</b><span id="riderNo">01 / 05</span></div>
+        <div class="legend"><b>Rider</b></div>
         <div id="pilotArt" class="pilotArt photo" aria-hidden="true"></div>
         <div class="pilotProfile" aria-live="polite" aria-atomic="true">
           <div class="pilotName"><strong id="pilotName">Nova</strong><span id="pilotRole">Freestyle</span></div>
@@ -345,7 +350,7 @@
       <p>
         Beat five rivals in <b>Race</b> or aim for <b>20,000 points</b> for gold in Trick Run. Platinum starts at
         45,000. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
-        run. For <b>Summit Tour</b>, choose the mountain name and ride all three in sequence. Each goal adds 5,000
+        run. For <b>Summit Tour</b>, choose the mountain name and ride all four in sequence. Each goal adds 5,000
         points to your tour score.
       </p>
       <p>
@@ -376,7 +381,11 @@
         Practice, Challenges and Online use equal handling. Races and Trick Runs unlock new riders.
       </p>
       <p>
-        Enter <b>Peak Cup</b> to compete across all three mountains. Each rider has a separate season. Retry a
+        Orange ramps mark gaps. Use boost for the long jumps or steer around the striped edge. A clean trick
+        beyond the far flags earns 25 extra base points per metre. Try <b>Practice lines</b> to rehearse any gap.
+      </p>
+      <p>
+        Enter <b>Peak Cup</b> to compete across all four mountains. Each rider has a separate season. Retry a
         round or save the result to move on.
       </p>
       <p>
@@ -424,12 +433,6 @@
             <option value=".6">60%</option>
           </select></label
         >
-        <label
-          >Lighting<select id="light">
-            <option value="night">Aurora</option>
-            <option value="day">Daylight</option>
-          </select></label
-        >
         <label>Controller vibration<input id="rumble" type="checkbox" /></label>
         <label>Show frame rate<input id="showFPS" type="checkbox" /></label>
         <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
@@ -438,6 +441,12 @@
         <label>On-screen tips<input type="checkbox" id="tips" /></label>
         <label>Reduce motion<input type="checkbox" id="reduced" /></label>
         <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
+        <label
+          >Lighting<select id="light">
+            <option value="day">Course default</option>
+            <option value="night">Night</option>
+          </select></label
+        >
         <label
           >Graphics<select id="graphics">
             <option value="auto">Auto</option>
@@ -472,6 +481,7 @@
     <audio id="music" preload="auto" loop src="assets/kickflip.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
     <script src="src/roster.js"></script>
+    <script src="src/courses.js"></script>
     <script src="src/ride.js"></script>
     <script src="src/ghost.js"></script>
     <script src="src/challenges.js"></script>

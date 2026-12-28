@@ -1,17 +1,19 @@
 # Driftline 2027 release checklist
 
-Version 0.6.0 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
+Version 0.9.0 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
 
 ## What a player can test today
 
 1. Start a Race with the default controls. Take the middle ramp, tap Trick in the air, then tap again when the switch prompt appears. On the next run, compare the blue pad route with the center ramp.
 2. Open the mountain selector and try Press to air. Record missed presses, late exits and how often the rider retries without prompting. Try one failed attempt in Manual to see whether the feedback explains the mistake.
-3. Complete Summit Tour. Check that the second stage retains speed and boost, the score reflects the first stage, each objective pays once and the final total equals the three stage scores.
+3. Complete Summit Tour. Check that the second stage retains speed and boost, the score reflects the first stage, each objective pays once and the final total equals all four stage scores.
 4. Turn off audio and enable reduced motion. Verify that trick timing, route markers, the press lock and the result are understandable. Repeat using only the keyboard, then one gamepad, then a touch device.
 5. Host a six-player session across separate devices. Compare the finish order and check how other riders move during network delays.
 6. Practice both sides of each fork. Check that the board tracks the slope, the landing cue matches touchdown and neither branch snaps sideways at the merge. Compare the route map after practice, an abandoned run and a full finish.
-7. Save a Peak Cup round, reload, switch riders and switch back. Retry a round before accepting it. Verify one points award per saved round and the final standings after six events.
+7. Save a Peak Cup round, reload, switch riders and switch back. Retry a round before accepting it. Verify one points award per saved round and the final standings after eight events.
 8. Test **3D · Full quality** and **Auto** separately with **Show frame rate** enabled. See the [browser benchmark](Performance-and-Replay.md#browser-test). Record the device, browser, resolution, renderer, average FPS and p95 frame time on each mountain. Include a cold start, a full field of rivals, a ghost, both forks and repeated restarts. Check for stalls on a renderer change separately because it resets the report.
+
+9. Check the [weather and gap tests](Course-Rendering.md) on all four mountains. Look for a clear forecast on the smallest supported phone, visible flags in the blizzard and enough time to link Icefall to Last Light.
 
 ## Proposed milestones
 

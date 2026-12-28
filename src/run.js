@@ -79,6 +79,11 @@ const Run = (() => {
       ['grinds', 'Finish 3 grinds', 3, (s) => s.grinds],
       ['signature', 'Land a signature', 1, (s) => s.specials],
       ['link', 'Link a 4× chain', 4, (s) => s.maxCombo]
+    ],
+    [
+      ['crossings', 'Clear 2 gaps', 2, (s) => s.gaps],
+      ['storm', 'Trick across a gap', 1, (s) => s.gapTricks],
+      ['signal', 'Take the hidden line', 1, (s) => s.secrets]
     ]
   ];
   function goals(course, completed = [], s) {

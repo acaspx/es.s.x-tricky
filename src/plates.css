@@ -156,9 +156,35 @@ body[data-view='menu'] {
   );
 }
 .mountainPlate {
-  background: linear-gradient(155deg, #f8fcff, #d4e7fa 65%, #eaf5ff);
-  color: var(--ink);
+  background: #0a2045;
+  color: white;
   gap: var(--gutter);
+  container: mountain / size;
+}
+.peakArt,
+.peakArt::before,
+.peakArt::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.peakArt {
+  z-index: -1;
+  overflow: hidden;
+  --speed: 8s;
+  --drift: 0px;
+  --fall: 168px;
+}
+.peakArt::before {
+  content: '';
+  background: var(--scene) center 41% / cover no-repeat;
+}
+#menu[data-light=night] .peakArt::before {
+  filter: saturate(1.25) brightness(.6) hue-rotate(18deg);
+}
+.peakArt::after {
+  content: '';
+  background: linear-gradient(#03122ee6, #0616367d 21%, transparent 39%, #07173a1a 49%, #071734dc 66%, #061536 94%);
 }
 #mountains {
   display: flex;
@@ -166,7 +192,8 @@ body[data-view='menu'] {
   flex: 1;
   min-height: 0;
   text-align: left;
-  gap: clamp(6px, 1.55dvh, 28px);
+  gap: clamp(6px, 1.35dvh, 28px);
+  text-shadow: 0 2px 6px #051431aa;
   border-radius: 5px;
 }
 #courseName {
@@ -175,73 +202,87 @@ body[data-view='menu'] {
   letter-spacing: -0.035em;
   max-width: 6.1em;
   text-wrap: balance;
-  min-height: 1.85em;
 }
-.exposure {
-  container-type: size;
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  display: block;
-  overflow: hidden;
-  background: #92bdec;
-  box-shadow:
-    inset 0 0 0 1px #06183ba3,
-    0 3px 6px #05153533;
-  border-radius: 4px;
+.peakSpace { flex: 1; }
+.forecast, .peakData {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  font-size: clamp(14px, min(9cqw, 3.6cqh), 34px);
+  white-space: nowrap;
 }
-.exposure::before {
-  content: '';
-  background: url(../assets/mountains.webp) var(--scene, 0%) center / 300% auto no-repeat;
+.forecast {
+  width: fit-content;
+  padding: .25em .42em;
+  border-radius: .22em;
+  background: #03112ea8;
+}
+.forecast svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--cyan);
+  stroke-width: 2;
+}
+.forecast span, .peakData span, #gapCount {
+  font: 600 var(--meta)/1 var(--tabular);
+  letter-spacing: -.05em;
+}
+.forecast span { border-left: 1px solid #ffffff88; padding-left: .48em; }
+.peakData, #gapCount { margin-left: auto; }
+.peakData { width: 100%; justify-content: space-between; }
+.peakData b { color: var(--lime); }
+.peakData span::before { content: 'Wind '; color: var(--cyan); }
+.flakes, .gust {
   position: absolute;
-  inset: 0;
-  width: max(100%, 100cqh);
-  left: 50%;
-  transform: translateX(-50%);
+  inset: -185px;
+  pointer-events: none;
+  animation: sweep var(--speed) linear infinite;
+  background: radial-gradient(circle at 14% 31%, #fff 1px, transparent 2px),
+    radial-gradient(circle at 37% 78%, #fff 1.4px, transparent 2.5px),
+    radial-gradient(circle at 66% 10%, #fffe .9px, transparent 1.7px),
+    radial-gradient(circle at 79% 58%, #fff 1px, transparent 2px),
+    radial-gradient(circle at 92% 84%, #fffd .7px, transparent 1.6px);
+  background-size: 168px 168px;
 }
-.exposure i,
-.exposure b {
-  position: absolute;
-  inset: 4%;
-  color: #fff;
+.far { opacity: .7; background-size: 84px 84px; animation-duration: calc(var(--speed) * 1.63); }
+.gust {
+  background: radial-gradient(ellipse 50% 10% at 49% 47%, #ecffff57, transparent);
+  animation: cloudDrift 8s ease-in-out infinite alternate;
 }
-.exposure i {
-  background:
-    linear-gradient(currentColor 0 0) center/17% 1px no-repeat,
-    linear-gradient(currentColor 0 0) center/1px 17% no-repeat;
-  border: 1px solid #ffffff61;
+.peakArt[data-peak="1"] {
+  --drift: 168px;
+  --fall: 0px;
+  --speed: 3.5s;
 }
-.exposure i::before,
-.exposure i::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 4%;
-  background: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 5%);
+.peakArt[data-peak="1"] .flakes {
+  background: radial-gradient(ellipse 12px 1px at 10% 25%, #fffac3, transparent),
+    radial-gradient(ellipse 7px 1.4px at 54% 65%, #ffe7ba, transparent),
+    radial-gradient(ellipse 23px 1px at 88% 84%, #fff8faab, transparent);
+  background-size: 168px 168px;
 }
-.exposure i::after {
-  right: 0;
+.peakArt[data-peak="1"] .gust {
+  animation-duration: 3s;
+  background: radial-gradient(ellipse 48% 12% at center, #ffcf817d, transparent);
 }
-.exposure b::before,
-.exposure b::after {
-  content: '';
-  position: absolute;
-  width: 9%;
-  height: 9%;
-  border: 2px solid;
+.peakArt[data-peak="2"] { --speed: 12s; --drift: 0px; }
+.peakArt[data-peak="2"] .far { opacity: .42; }
+.peakArt[data-peak="3"] { --speed: 1.05s; --drift: 168px; }
+.peakArt[data-peak="3"] .flakes {
+  background-size: 56px 56px;
+  transform-origin: center;
 }
-.exposure b::before {
-  top: 0;
-  left: 0;
-  border-right: none;
-  border-bottom: none;
+.peakArt[data-peak="3"] .far { background-size: 84px 84px; }
+.peakArt[data-peak="3"] .gust { animation-duration: 1.9s; }
+@keyframes sweep { to { transform: translate(var(--drift), var(--fall)); } }
+@keyframes cloudDrift {
+  from { transform: translate(-28%, 6%) scale(.96); opacity: .12; }
+  to { transform: translate(28%, -3%) scale(1.3); opacity: .86; }
 }
-.exposure b::after {
-  bottom: 0;
-  right: 0;
-  border-left: none;
-  border-top: none;
+.still .peakArt i, #menu[inert] .peakArt i, body:not([data-view=menu]) .peakArt i {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .peakArt i { animation: none; }
 }
 .distance {
   padding-bottom: 0.15em;
@@ -271,22 +312,13 @@ body[data-view='menu'] {
 #trackForks,
 #trackShelf {
   stroke-width: 2.65;
-  stroke: var(--blue);
+  stroke: var(--cyan);
 }
-#trackForks {
-  stroke: var(--ink);
-}
-#trackShelf {
-  stroke: #9224d1;
-}
-#startPin {
-  fill: var(--lime);
-  stroke-width: 2;
-}
-#endPin {
-  fill: var(--ink);
-}
-#lighting,
+#trackForks { stroke: white; }
+#trackShelf { stroke: #ec9aff; }
+#startPin { fill: var(--lime); stroke-width: 2; }
+#endPin { fill: white; }
+#trackDrops { fill: #ff783d; stroke: white; }
 .change,
 .deckInfo,
 .extras button,
@@ -302,33 +334,15 @@ body[data-view='menu'] {
   border-radius: 7px;
   text-align: center;
 }
-#lighting {
-  color: var(--ink);
-  background: transparent;
-}
 .change {
   color: white;
-  background: var(--ink);
+  background: var(--blue);
   border-color: transparent;
   transition: background 0.18s;
 }
 .change svg {
   width: 1.5em;
   stroke: none;
-}
-#mountains:is(:hover, :focus-visible) .change,
-#lighting:hover {
-  background: var(--blue);
-  color: white;
-}
-#lighting svg {
-  width: 1.18em;
-  height: 1.18em;
-}
-#menu[data-light='night'] #lighting {
-  background: var(--ink);
-  color: var(--cyan);
-  border-color: var(--ink);
 }
 .riderPlate {
   background: linear-gradient(#095be9, #071c43 61%, #071634);
@@ -845,8 +859,7 @@ body[data-view='menu'] {
   #settings svg {
     display: none;
   }
-  .change,
-  #lighting {
+  .change {
     font-size: clamp(14px, 1.55vw, 30px);
   }
   .eventsPlate {
@@ -889,7 +902,6 @@ body[data-view='menu'] {
   .change,
   #settings,
   #help,
-  #lighting,
   .extras button {
     font-size: 14px;
   }
@@ -1004,12 +1016,8 @@ body[data-view='menu'] {
     font-size: var(--small);
     padding-bottom: 0.27em;
   }
-  .change,
-  #lighting {
+  .change {
     font-size: var(--small);
-  }
-  .mountainPlate .legend span {
-    font-size: var(--meta);
   }
   .eventsPlate {
     gap: var(--gutter);
@@ -1091,7 +1099,6 @@ body[data-view='menu'] {
     grid-template-rows: 9dvh minmax(0, 1fr) 26dvh 48px;
   }
   .distance,
-  .mountainPlate .legend span,
   .chart > span {
     display: none;
   }
@@ -1165,43 +1172,10 @@ body[data-view='menu'] {
   .eventCard span {
     font-size: 12px;
   }
-  .mountainPlate .legend span {
-    display: none;
-  }
 }
 
 @media (max-aspect-ratio: 6/5) {
-  #mountains {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    column-gap: var(--gutter);
-    align-items: stretch;
-  }
-  #mountains > * {
-    grid-column: 1/-1;
-  }
-  #mountains .distance {
-    grid-column: 1;
-    align-items: center;
-    align-self: center;
-    flex-wrap: wrap;
-    gap: 0.18em;
-    flex-direction: column;
-    padding: 0;
-    border: 0;
-    font-size: var(--meta);
-  }
-  #mountains .distance span {
-    font-size: min(7vw, 4.8dvh);
-  }
-  #mountains .chart {
-    grid-column: 2;
-    align-self: center;
-  }
-  #mountains .chart > span {
-    font-size: var(--meta);
-  }
+  #mountains .distance span { font-size: min(7vw, 4.8dvh); }
   .chart svg {
     height: clamp(32px, 5dvh, 78px);
   }
@@ -1243,8 +1217,7 @@ body[data-view='menu'] {
     height: 46%;
     bottom: 27%;
   }
-  .change,
-  #lighting {
+  .change {
     font-size: var(--small);
   }
   .eventCard strong {
@@ -1663,4 +1636,35 @@ body:not(.still) #powerGauge i {
   #stylePanel #powerHint {
     display: none;
   }
+}
+
+/* Forecast stays readable even when the lower chart gives way to controls. */
+.peakArt[data-peak="0"] .far { --drift: 84px; }
+#mountains .distance { align-items: baseline; }
+#mountains .chart svg { height: clamp(30px, min(30cqw, 8.2cqh), 140px); }
+#mountains .change { background: #1260f2; text-shadow: none; }
+#mountains:is(:hover, :focus-visible) .change { background: var(--lime); color: var(--ink); }
+@container mountain (max-width: 180px) {
+  .forecast { padding: .2em .25em; gap: .2em; }
+  .forecast span, .peakData span, #gapCount { font-size: 11px; }
+  .forecast span { padding-left: .3em; }
+  .peakData span::before { content: ''; }
+  #mountains .change svg { display: none; }
+}
+@container mountain (max-width: 129px) {
+  .forecast svg, #gapCount { display: none; }
+  #mountains .forecast { font-size: 13px; }
+  #mountains .change { font-size: 13px; }
+}
+@container mountain (max-height: 480px) {
+  #mountains .distance, #mountains .chart > span { display: none; }
+  #mountains .peakData { font-size: 14px; }
+  .peakArt::after { background: linear-gradient(#041534ef, #03173959 32%, transparent 43%, #041633ed 76%); }
+}
+@container mountain (max-height: 350px) {
+  #mountains .chart, #mountains .peakData { display: none; }
+}
+@container mountain (max-height: 260px) {
+  #mountains .legend { display: none; }
+  #mountains #courseName { font-size: 21px; }
 }

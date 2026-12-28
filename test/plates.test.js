@@ -61,7 +61,9 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   const kit = Locker.kit('jett', { board: 2 }, 5);
   update(best, kit);
   assert.equal(nodes.moveName.textContent, Ride.signatures.jett);
-  assert.equal(nodes.riderNo.textContent, '02 / 05');
+  assert.equal(nodes.conditions.textContent, Ride.courses[0].conditions);
+  assert.equal(nodes.courseNo, undefined);
+  assert.equal(nodes.riderNo, undefined);
   assert.equal(nodes.pilotName.textContent, 'Jett');
   assert.equal(nodes.pilotRole.textContent, 'Downhill');
   assert.equal(nodes.boardSpin.textContent, '720°');

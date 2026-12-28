@@ -25,9 +25,9 @@ function trail(s, f, r) {
   if (!r.high && s.practice) assert.equal(s.gates, 2);
 }
 
-test('all 12 routes can be mastered from the starting gate and from trail map practice', () => {
+test('all 16 routes can be mastered from the starting gate and from trail map practice', () => {
   const names = new Set();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);
     for (const f of Ride.forks)
       for (const d of [-1, 1]) {
@@ -43,11 +43,11 @@ test('all 12 routes can be mastered from the starting gate and from trail map pr
         assert.deepEqual(Run.goals(i, [], drill).earned, []);
       }
   }
-  assert.equal(names.size, 12);
+  assert.equal(names.size, 4 * Ride.courses.length);
   assert.throws(() => Ride.branchLine(4), RangeError);
 });
 test('fork surfaces separate vertically and horizontally then rejoin with continuous slopes', () => {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);
     for (const f of Ride.forks) {
       const z = (f.start + f.end) / 2,
@@ -127,7 +127,7 @@ test('rollers affect speed, different riders share the same coasting speed and u
   assert.ok(a.top > b.top);
   assert.notDeepEqual(Rhythm.arm(a, 1), Rhythm.arm(b, 1));
 });
-test('six-event career can be won by each rider with regular play and survives serialization', () => {
+test('eight-event career can be won by each rider with regular play and survives serialization', () => {
   for (const rider of Ride.roster.ids) {
     let history = [];
     for (const [round, e] of Cup.events.entries()) {
@@ -156,7 +156,7 @@ test('six-event career can be won by each rider with regular play and survives s
     assert.equal(table[0].name, rider);
     assert.equal(
       table.reduce((sum, row) => sum + row.total, 0),
-      222
+      296
     );
     assert.deepEqual(Cup.restore(history, rider === 'nova' ? 'jett' : 'nova'), []);
     assert.deepEqual(Cup.restore([...history.slice(0, 2), { order: [], mark: 0 }], rider), history.slice(0, 2));

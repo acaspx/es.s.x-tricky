@@ -39,7 +39,7 @@ function move(player, s, elapsed) {
   player.z = Math.min(s.z, 1680);
   player.x = number(s.x, -10.25, 10.25);
   player.v = number(s.v, 0, 49);
-  player.h = number(s.h, 0, 24);
+  player.h = number(s.h, 0, 36);
   for (const k of ['spin', 'flip']) player[k] = number(s[k], -6.29, 6.29);
   for (const k of ['lean', 'balance']) player[k] = number(s[k], -1, 1);
   for (const k of ['hand', 'special', 'grindPose', 'tuck', 'squat', 'salute']) player[k] = number(s[k], 0, 1);
@@ -85,7 +85,7 @@ export async function rooms(request, db, clock = Date.now) {
     for (let i = 0; i < 3; i++) {
       const code = makeCode(),
         player = seat(input, [], now);
-      const room = { code, course: option(input.course, 2), night: !!input.night, startAt: 0, players: [player] };
+      const room = { code, course: option(input.course, 3), night: !!input.night, startAt: 0, players: [player] };
       const result = await sql(
         'INSERT OR IGNORE INTO rooms(code,version,expires,body) VALUES(?,0,?,?)',
         code,

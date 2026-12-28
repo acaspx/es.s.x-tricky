@@ -1,12 +1,12 @@
 # Driftline
 
-Start with Nova or Jett, unlock three more riders and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for a six-round championship.
+Start with Nova or Jett, unlock three more riders and ride one of four 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for an eight-round championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
 ## On the mountain
 
-The field guide on the menu continues onto the snow. Look for blue compass banners on **Kestrel Ridge**, orange waveforms on **Ember Canyon** and pink skyline bars on **Prism Heights**. The large 01–03 numbers identify mountains. Cyan and gold still mark the two lines at a fork. Violet diamonds mark the hidden entrances.
+The field guide on the menu continues onto the snow. Look for blue compass banners on **Kestrel Ridge**, orange waveforms on **Ember Canyon**, pink skyline bars on **Prism Heights** and cyan contour lines on **Whiteout Pass**. Cyan and gold still mark the two lines at a fork. Violet diamonds mark the hidden entrances.
 
 Each rider has a numbered bib, a distinct helmet or hood and a matching Factory board. In 3D, board tracks widen when you lean and break on airtime and rails. Watch the crowd cheer, birds bank and an airship drift over Prism. Reduced motion holds the new scenery still and disables the new 3D tracks.
 
@@ -46,7 +46,7 @@ Section records are separate from full runs. Choose Assisted or Manual before st
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](assets/mountains.webp)
 
-Choose the mountain name, then **Practice lines**. Each mountain has four short runs with separate local bests. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+Choose the mountain name, then **Practice lines**. Each mountain has four core drills and a separate practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
 
 | Line | Try it in Assisted | Scoring |
 | --- | --- | --- |
@@ -54,10 +54,11 @@ Choose the mountain name, then **Practice lines**. Each mountain has four short 
 | Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
 | Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
+| Gap jumps | Choose a named gap. Boost straight onto the orange ramp and tap Trick in the air. Land beyond the flags. | A clean trick adds 25 base points per metre of gap. A short landing ends the chain and the rescue net gets you back on course. |
 
 In Manual, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
 
-**Summit Tour** links Kestrel Ridge, Ember Canyon and Prism Heights for a 5.04 km score attack. Your speed, boost, signature power and score carry across the two course changes. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember and finish Skyline on Prism for 5,000 bonus points each. Restarting resets the whole tour. The tour has its own local record. Practice and tours leave career stamps, race ghosts and solo records untouched.
+**Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights and Whiteout Pass for a 6.72 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism and land a gap trick on Whiteout for 5,000 bonus points each. Restarting resets the whole tour. The four-mountain tour has a separate record from the old three-mountain tour. Practice and tours leave career stamps, race ghosts and solo records untouched.
 
 ## Pick a line
 
@@ -66,11 +67,11 @@ At 266 m and 1,198 m, each course splits into two paths. The signs appear 98 m a
 - **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
 - **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
 
-Select any of the twelve routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
+Select any of the sixteen routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
 
 ## Peak Cup
 
-Every rider has a separate saved season. Solo play uses the ratings on the rider panel. Ride one Race and one Trick Run per mountain, ending with a race on Prism Heights. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
+Every rider has a separate saved season. Solo play uses the ratings on the rider panel. Ride one Race and one Trick Run per mountain, ending with a race on Whiteout Pass. The original first six round results carry forward. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
 
 First through sixth place earn 12, 9, 7, 5, 3 and 1 point respectively. The most recent placing breaks a tie in the standings. Retry a round as often as you like before selecting **Save round** or **Save final**. The highest total wins the cup. Progress saves in this browser when local storage is available. Cup rounds leave solo records and ghosts intact.
 
@@ -86,7 +87,7 @@ The standalone server stores temporary seats, appearance, race updates and finis
 
 ## Mountains and locker
 
-Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
+Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. **Whiteout Pass** has a moving blizzard, ice towers and three gaps, with a 68 m crossing above a 12 m drop on the final approach. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
 
 The three stats run from 1 to 10. Boost controls top boost speed, Turn controls response on snow and Air controls ramp airtime. All five riders have 22 points. Online races, practice and challenges use equal handling. Existing local records count toward unlocks.
 
@@ -96,7 +97,7 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Jett 02 | 10 | 7 | 5 | Orbit Break · double horizontal board spin | Starter |
 | Mika 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
 | Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
-| Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on each mountain |
+| Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
 
 Select a portrait on the home screen to ride or inspect a locked character. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
@@ -104,9 +105,9 @@ Open **Locker** to preview any rider, choose a jacket and equip a board. Use **F
 
 The announcer has 15 event calls. Settings provides separate options for the announcer and captions. Muting audio keeps captions available. Reduce motion also freezes the animated preview.
 
-## Aurora and your personal ghost
+## Forecast, lighting and your personal ghost
 
-New profiles start in daylight. Switch to **Aurora** using the course button on the home screen or Lighting in Settings. Both views use the same course and timing.
+The full mountain card shows the forecast and animates the current conditions. Choose **Settings → Lighting** for **Course default** (daylight, sunset, twilight or overcast) or **Night** (aurora or polar night). Visibility changes with the weather. Handling and scoring stay the same. **Reduce motion** stops the card animation.
 
 Set a new personal best in Race to record your line. The next race shows a translucent rider labelled **BEST** and the distance to that run. The ghost fades when you overlap, cannot draft or score and never changes the six-rider standings. Switch off **Personal race ghost** in Settings to hide it. Existing records without replays keep their time until you improve it. The recording stays in the browser and requires storage to persist between sessions.
 
@@ -114,7 +115,7 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 - **Skyline Express** starts 882 m down the course. After the tunnel, move left and boost onto the wide gold rail at 98 km/h or faster. Stay on for the full 84 m. The blue pad on the right is another way through.
 - **Drafting** rewards staying close behind a rival for about half a second. Each rival gives one draft boost per run. Overtake while the burst is available to provoke a counterattack.
-- **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeating a flat jump within 4.8 seconds cuts the award and breaks the chain. Ramps and rails still score normally.
+- **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeating a flat jump within 4.8 seconds pays 5% of base points rounded to tens and breaks the chain. Ramps and rails still score normally.
 - **Rail transfer** rewards landing on a pink rail from above with 10 boost and a grind. Align before takeoff and complete your rotation by the time you reach the rail.
 - **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Bronze, silver and gold start at 6,000, 12,000 and 20,000. A 45,000-point platinum run is an extra challenge with no additional gear requirement.
 - **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A signature pays 2,200 base points on landing and gives a 2.6 s burst. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
@@ -127,11 +128,12 @@ Read the [development interviews, gameplay research, UI decisions and current ba
 
 The [release checklist](docs/Release-2027.md) separates repeatable checks from playtesting on hardware.
 
-Run `npm run check` with Node 22.13 or newer. No npm install or compilation is needed. The checks validate syntax and exercise the simulation, gear, course layouts, HTTP server and room protocol. Run `npm run balance` to compare all three courses. See the [earlier review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
+Run `npm run check` with Node 22.13 or newer. No npm install or compilation is needed. The checks validate syntax and exercise the simulation, gear, course layouts, HTTP server and room protocol. Run `npm run balance` to compare all four courses. See the [earlier review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
 
 | Path | Responsibility |
 | --- | --- |
-| `src/cup.js` | Six-event schedule, rival targets, round results, standings and saved season validation |
+| `src/courses.js` | Shared mountain terrain, conditions, lighting, routes, shortcuts and gaps |
+| `src/cup.js` | Eight-event schedule, rival targets, round results, standings and saved season validation |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
 | `src/roster.js` | Rider profiles, handling, colors and record-based unlocks |
@@ -149,9 +151,11 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. The histogram records 0.5 ms increments up to 1,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
-Run `npm run benchmark` to time two simulation steps and one scene update per sample across all three courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
+Run `npm run benchmark` to time two simulation steps and one scene update per sample across all four courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
+
+See the [course rendering notes](docs/Course-Rendering.md) for browser checks, frame captures, open-source references and device test plans.
 
 ## Assets and licenses
 
-The title art, rider portraits, two background panoramas, mountain selection illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
+The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
 The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). Driftline uses its own game logic, courses, characters and audio. No EA executable or game data is included.

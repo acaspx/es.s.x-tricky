@@ -49,7 +49,8 @@ async function main() {
     for (const [course, light] of [
       [0, 'day'],
       [1, 'day'],
-      [2, 'night']
+      [2, 'night'],
+      [3, 'day']
     ]) {
       await page.evaluate(
         (opts) => {

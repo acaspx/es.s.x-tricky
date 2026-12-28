@@ -9,8 +9,8 @@ function advance(s, seconds, keys = {}) {
   for (let i = 0; i < Math.round(seconds / Ride.dt); i++) Ride.tick(s, controls);
 }
 
-function play(mode, choose) {
-  const s = Ride.start(mode);
+function play(mode, choose, rider) {
+  const s = Ride.start(mode, rider);
   while (!s.finish && s.time < 140) {
     Ride.tick(s, { ...Ride.empty(), ...choose(s) });
     assert.ok(Math.abs(s.x) <= Ride.edge);
@@ -336,7 +336,7 @@ test('mountains change geometry and equipment, then restore Kestrel exactly', ()
   const baseline = JSON.stringify(Ride.features);
   const paths = new Set();
   try {
-    for (const id of [0, 1, 2]) {
+    for (const [id] of Ride.courses.entries()) {
       Ride.setCourse(id);
       paths.add(Ride.bend(280));
       assert.ok(Ride.features.includes(Ride.skyline));
@@ -353,7 +353,7 @@ test('mountains change geometry and equipment, then restore Kestrel exactly', ()
       assert.equal(new Set(race.rivals.map((r) => r.name)).size, 5);
       assert.equal(play('style', skilled).rivals.length, 0);
     }
-    assert.equal(paths.size, 3);
+    assert.equal(paths.size, Ride.courses.length);
   } finally {
     Ride.setCourse(0);
   }
@@ -438,16 +438,18 @@ test('deliberate timing beats repeated flat hops in both time and points on ever
   try {
     for (let id = 0; id < Ride.courses.length; id++) {
       Ride.setCourse(id);
-      const mash = play('style', (s) => {
-        s.assist = true;
-        return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
-      });
-      const timed = play('style', (s) => {
-        s.assist = true;
-        return { grab: !!s.air && s.air < 0.03 };
-      });
-      assert.ok(timed.score > mash.score && timed.time < mash.time, Ride.courses[id].name);
-      assert.equal(timed.bails, 0);
+      for (const rider of Ride.roster.ids) {
+        const mash = play('style', (s) => {
+          s.assist = true;
+          return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
+        }, rider);
+        const timed = play('style', (s) => {
+          s.assist = true;
+          return { grab: !!s.air && s.air < 0.03 };
+        }, rider);
+        assert.ok(timed.score > mash.score && timed.time < mash.time, Ride.courses[id].name + ' ' + rider);
+        assert.equal(timed.bails, 0);
+      }
     }
   } finally {
     Ride.setCourse(0);

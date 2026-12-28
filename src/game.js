@@ -112,7 +112,7 @@
     segmentTimes: {},
     daily: {},
     discoveries: {},
-    tourBest: 0,
+    fourPeakBest: 0,
     showFPS: false,
     seasons: {},
     titles: {},
@@ -141,6 +141,7 @@
   for (const id of Roster.ids) best.seasons[id] = Cup.restore(best.seasons[id], id);
   const booth = commentary(best, $('caption'));
   const outfit = () => Locker.kit(best.rider, best.gear[best.rider], best.medals[best.rider]?.length || 0);
+  const tourLength = (Ride.courses.length * Ride.length / 1000).toFixed(2) + ' km';
   const mountainName = () => Ride.courses[Ride.course].name;
   let ghostKey;
   let replay = null,
@@ -210,27 +211,15 @@
   function store() {
     best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
     $('courseName').textContent = Ride.courses[best.course].name;
-    $('mountains').setAttribute('aria-label', 'Choose mountain · ' + $('courseName').textContent);
     document.body.classList.toggle('still', best.reduced);
     markRiders($('homeRiders'), best.rider);
     ratings($('homeStats'), best.rider);
-    const night = best.light === 'night';
-    $('lightName').textContent = night ? 'Aurora' : 'Daylight';
-    $('lighting').setAttribute('aria-pressed', night);
-    $('lighting')
-      .querySelector('path')
-      .setAttribute(
-        'd',
-        night
-          ? 'M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z'
-          : 'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
-      );
     try {
       localStorage.setItem('driftline.records.v1', JSON.stringify(best));
     } catch {}
     const rounds = best.seasons[best.rider].length;
     $('season').textContent =
-      rounds === Cup.events.length ? 'Finals' : rounds ? 'Round ' + (rounds + 1) + '/6' : 'Career';
+      rounds === Cup.events.length ? 'Finals' : rounds ? 'Round ' + (rounds + 1) + '/' + Cup.events.length : 'Career';
     updatePlates(best, outfit());
     $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '5 rivals';
     $('bestScore').textContent = best.score ? 'Best ' + format(best.score) : 'Solo';
@@ -612,7 +601,7 @@
     dialog(
       'Paused',
       (state.round != null
-        ? 'Cup · ' + (state.round + 1) + '/6'
+        ? 'Cup · ' + (state.round + 1) + '/' + Cup.events.length
         : state.tour
           ? 'Summit Tour'
           : state.practice?.title || (state.mode === 'race' ? 'Race' : 'Trick Run')) +
@@ -696,7 +685,7 @@
     const today = best.daily[Ride.course];
     const completed = today?.day === daily.day && today.id === daily.id;
     const card = node('button', null, 'dailyCard');
-    card.style.setProperty('--mountain', Ride.course * 50 + '%');
+    card.style.setProperty('--mountain', 'url(../assets/peaks/' + Ride.course + '.webp)');
     card.append(
       node('small', completed ? '✓ Today · ' + Ride.clock(today.time) : 'Daily · ' + mountainName()),
       node('strong', line.title),
@@ -975,6 +964,7 @@
       signature: 'Press Shift + Return, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
       press: 'Stay straight until the grind starts. Hold left or right until the press locks, then jump and grab.',
+      gapTricks: 'Boost onto the orange ramp. Grab in the air and land beyond the flags.',
       sky: 'Aim left for the gold rail. Boost past 98 km/h and stay on until the end.'
     };
     view('result');
@@ -982,7 +972,7 @@
     const summary = document.createElement('p');
     summary.textContent = success
       ? format(s.score) + ' pts  ·  ' + (previous >= s.score ? 'Best ' + format(previous) : 'New line best')
-      : tips[line.id];
+      : tips[line.id] || tips[line.stat];
     info.append(summary);
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
     const lines = Ride.lines();
@@ -1014,9 +1004,9 @@
     }
     view('result');
     const score = Ride.total(s);
-    const record = score > best.tourBest;
+    const record = score > best.fourPeakBest;
     if (record) {
-      best.tourBest = score;
+      best.fourPeakBest = score;
       store();
     }
     const cleared = tour.legs.filter((l) => l.cleared).length;
@@ -1032,13 +1022,13 @@
     const summary = document.createElement('p');
     summary.textContent =
       cleared +
-      '/3 goals · ' +
+      '/' + Ride.courses.length + ' goals · ' +
       Ride.clock(tour.legs.reduce((n, leg) => n + leg.time, 0)) +
       ' · ' +
-      (record ? 'New tour best' : 'Best ' + format(best.tourBest));
+      (record ? 'New tour best' : 'Best ' + format(best.fourPeakBest));
     panel.append(summary);
     booth.call(record ? 'record' : 'finish');
-    dialog(format(score) + ' pts', 'Summit Tour · 5.04 km', panel, [
+    dialog(format(score) + ' pts', 'Summit Tour · ' + tourLength, panel, [
       ['Ride again', restart],
       ['Menu', menu]
     ]);
@@ -1101,7 +1091,7 @@
     const panel = seasonPanel(history, id);
     const name = Roster.get(id).name;
     const lead = Cup.standings(history, id)[0].name;
-    const label = event ? name + ' · Round ' + (n + 1) + ' / 6' : name + ' · Final standings';
+    const label = event ? name + ' · Round ' + (n + 1) + ' / ' + Cup.events.length : name + ' · Final standings';
     const next = event
       ? Ride.courses[event.course].name + '  /  ' + Cup.title(event)
       : lead === id
@@ -1165,7 +1155,7 @@
       store();
       cup();
     }
-    dialog(labels[rank] + ' place', 'Peak Cup · Round ' + history.length + '/6', panel, [
+    dialog(labels[rank] + ' place', 'Peak Cup · Round ' + history.length + '/' + Cup.events.length, panel, [
       [last ? 'Save final' : 'Save round', commit],
       ['Retry', restart],
       ['Discard', cup]
@@ -1228,6 +1218,7 @@
       ...(prior ? [['vs previous best', comparison]] : []),
       [race ? 'Draft passes' : 'Top chain', race ? s.passes : '×' + s.maxCombo],
       [s.rider + ' · Badges', goals.length + ' / ' + badges.length],
+      ['Gaps cleared', s.gaps + ' / ' + Ride.courses[s.course].gaps.length],
       ['Mountain stamps', stamps.saved.length + ' / 3'],
       ['Routes mastered', best.mastered[Ride.course].length + ' / 4']
     ];
@@ -1378,7 +1369,7 @@
     show(
       'clock',
       tour
-        ? tour.stage + 1 + '/3' + (s[tour.stat] ? ' ✓' : '')
+        ? tour.stage + 1 + '/' + Ride.courses.length + (s[tour.stat] ? ' ✓' : '')
         : line
           ? s.challenge
             ? Ride.clock(s.time)
@@ -1392,6 +1383,7 @@
               : Run.medal(s.score).target
     );
     show('speed', scene === 'count' ? 0 : Math.round(s.v * 3.6));
+    const gapAhead = !s.air && Ride.courses[s.course].gaps.find(g => s.z > g.start - 83 && s.z < g.start);
     const nextFork = (line?.key != null || !line) && Ride.forks.find((f) => s.z < f.start && s.z >= f.start - 98);
     const fork = $('fork');
     fork.hidden = !nextFork;
@@ -1609,6 +1601,9 @@
     else if (line?.id === 'press') say('', 'Stay straight · Hold ' + steer + ' on the rail');
     else if (line?.id === 'switch')
       say('', 'Center ramp · ' + (s.assist ? 'Tap ' : 'Hold ') + trick + ' at takeoff');
+    else if (gapAhead)
+      say('', (gapAhead.x < 0 ? '← Left' : gapAhead.x > 0 ? 'Right →' : 'Center') + ' · ' + gapAhead.name + ' · ' +
+        gapAhead.span + ' m gap' + (gapAhead.span >= 52 ? ' · Boost!' : ''));
     else if (s.z > 815 && s.z < 882) say('', '← Skyline · Boost left at 98 km/h');
     else if (s.z < 60 && s.assist) say('', touch ? 'Tap Trick for air' : 'Tap ' + trick + ' to trick');
     else if (s.z < 60)
@@ -1667,16 +1662,17 @@
     menuReturn = menu;
     const choices = document.createElement('div');
     choices.className = 'trails';
-    Ride.courses.forEach(({ name, line }, i) => {
+    Ride.courses.forEach(({ name, conditions, temperature, level, gaps }, i) => {
       const button = document.createElement('button');
       button.setAttribute('aria-pressed', best.course === i);
       const title = document.createElement('strong');
       title.textContent = name;
       const sub = document.createElement('span');
-      sub.textContent = line.split(' · ')[0] + ' · ' + (best.routes[i]?.length || 0) + '/4 routes';
+      button.style.setProperty('--peak', 'url(../assets/peaks/' + i + '.webp)');
+      sub.textContent = conditions + ' · ' + temperature + '°C · ' + level + ' · ' + gaps.length + ' gaps';
       const stamps = Run.goals(i, best.stamps[i]);
       const progress = document.createElement('small');
-      progress.textContent = stamps.saved.length + '/3 stamps · ' + stamps.hint;
+      progress.textContent = (best.routes[i]?.length || 0) + '/4 routes · ' + stamps.saved.length + '/3 stamps · ' + stamps.hint;
       button.append(title, sub, progress);
       button.onclick = () => {
         selectCourse(i);
@@ -1688,13 +1684,13 @@
     tour.className = 'tour';
     const title = document.createElement('strong'),
       description = document.createElement('span');
-    title.textContent = 'Summit Tour · 5.04 km';
+    title.textContent = 'Summit Tour · ' + tourLength;
     description.textContent =
-      'Three mountains in a row · ' + (best.tourBest ? 'Best ' + format(best.tourBest) : '5,000 per goal');
+      'Four mountains in a row · ' + (best.fourPeakBest ? 'Best ' + format(best.fourPeakBest) : '5,000 per goal');
     tour.append(title, description);
     tour.onclick = () => start('tour');
     choices.append(tour);
-    dialog('Select mountain', 'Three runs · 1,680 m each', choices, [
+    dialog('Select mountain', Ride.courses.length + ' runs · 1,680 m each', choices, [
       ['Practice lines', practiceMenu],
       ['Trail map', trailMap],
       ['Back', menu]
@@ -1883,7 +1879,7 @@
       const panel = document.createElement('div');
       panel.innerHTML =
         '<button id="copyCode" class="invite" title="Copy room code"></button><div id="rosterList"></div><p id="roomHint" role="status"></p>';
-      dialog('Race room', Ride.courses[info.course].name + ' · ' + (info.night ? 'Aurora' : 'Daylight'), panel, [
+      dialog('Race room', Ride.courses[info.course].name + ' · ' + Ride.lighting(info.course, info.night), panel, [
         [
           'Start race',
           () => {
@@ -2006,10 +2002,6 @@
   $('locker').onclick = () => locker();
   $('watchMove').onclick = () => locker(best.rider, true);
   $('online').onclick = () => online();
-  $('lighting').onclick = () => {
-    best.light = best.light === 'night' ? 'day' : 'night';
-    store();
-  };
   picker($('homeRiders'), (id, button) => {
     if (!access(id).open) return locker(id, true);
     best.rider = id;
@@ -2323,7 +2315,7 @@
               0.043 * state.braking +
               0.047 * state.looseSnow +
               0.075 * state.powder * state.squat) *
-            best.effects) /
+            best.effects * (state.course === 3 ? 1 + Festival.weather(3, state.z) * 0.48 : 1)) /
             75) *
             state.v) /
             30,

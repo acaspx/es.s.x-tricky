@@ -1188,31 +1188,34 @@ button:disabled {
 #roomHint {
   min-height: 2.75em;
 }
+#dialog:has(.trails) {
+  width: min(575px, 95vw);
+  padding: clamp(12px, 2.4dvh, 25px);
+}
+#dialog:has(.trails) h2 {
+  font-size: clamp(28px, 5dvh, 52px);
+  margin: .25em 0;
+}
+#dialog:has(.trails) #actions { margin-top: 10px; }
 .trails {
   display: grid;
-  gap: 12px;
+  gap: 7px;
 }
 .trails button {
   display: grid;
   text-align: left;
-  grid-template-columns: 86px 1fr;
+  grid-template-columns: clamp(55px, 8.5dvh, 80px) minmax(0, 1fr);
   gap: 2px 12px;
   align-items: center;
-  padding: 16px 12px;
+  padding: 8px 11px;
 }
 .trails button:before {
   content: '';
-  background: url(../assets/mountains.webp) 0% center / 300% 100%;
+  background: var(--peak) 50% 41% / cover;
   aspect-ratio: 1;
   width: 100%;
   grid-row: span 3;
   border-radius: 5px;
-}
-.trails button:nth-child(2):before {
-  background-position: 50% center;
-}
-.trails button:nth-child(3):before {
-  background-position: 100% center;
 }
 .trails strong {
   font-size: 1.4em;
@@ -1369,7 +1372,7 @@ body:has(#overlay:not([hidden])) #caption {
 @media (max-width: 520px) {
   .trails button {
     grid-template-columns: 60px 1fr;
-    padding: 12px 8px;
+    padding: 8px;
   }
   #call {
     font-size: clamp(21px, 6vw, 30px);
@@ -1515,7 +1518,7 @@ body:has(#overlay:not([hidden])) #caption {
 }
 .calendar {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   margin-bottom: 16px;
 }
@@ -1756,7 +1759,7 @@ body:has(#overlay:not([hidden])) #caption {
 .challengeHub .dailyCard {
   background:
     linear-gradient(90deg, #041539eb, #09296599 69%, #06235a33),
-    url('../assets/mountains.webp') var(--mountain) center/300% auto;
+    var(--mountain) center 41% / cover;
   padding-block: 22px;
   box-shadow: inset 5px 0 var(--lime);
 }

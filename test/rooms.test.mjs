@@ -123,6 +123,17 @@ test('races reject impossible jumps in distance and agree on immutable finishes'
   }
 });
 
+test('a Whiteout room syncs the high arc of a boosted gap jump', async () => {
+  const { call, setTime } = controlled();
+  const host = await call({ action: 'create', course: 3 });
+  const guest = await call({ action: 'join', code: host.code });
+  assert.equal(guest.course, 3);
+  const { startAt } = await call(as(host, 'start'));
+  setTime(startAt + 2000);
+  await call(as(host, 'sync', { z: 62, h: 28, time: 2, air: true }));
+  assert.equal((await call(as(guest))).players[0].h, 28);
+});
+
 test('stale seats transfer the lobby and old invites expire', async () => {
   const { setTime, call } = controlled();
   const a = await call({ action: 'create' });

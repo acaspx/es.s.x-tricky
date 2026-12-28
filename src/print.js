@@ -12,7 +12,8 @@ const FieldPrint = (() => {
   const courses = [
     ['KESTREL', blue, ice, lime],
     ['EMBER', '#ff5627', ink, ice],
-    ['PRISM', '#fe007f', ink, cyan]
+    ['PRISM', '#fe007f', ink, cyan],
+    ['WHITEOUT', cyan, ink, '#ff602b']
   ];
   function block(c, fill, ...rect) {
     c.fillStyle = fill;
@@ -101,6 +102,7 @@ const FieldPrint = (() => {
     rule(c, fg, 15, 148, 526, 45, 34);
     c.restore();
     block(c, ink, 0, 561, 192, 143);
+    if (course === 3) contour(c, accent, 96, 632, 58);
     if (course === 0) compass(c, 96, 632, 60, ice, lime);
     if (course === 1) signal(c, base, 15, 632, 157, 61);
     if (course === 2)

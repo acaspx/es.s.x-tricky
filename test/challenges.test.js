@@ -69,9 +69,9 @@ test('an incomplete manual flip, stale hop and rail transfer cannot bank a landi
   assert.equal(flat.transfers, 1);
   assert.equal(flat.carves, 0);
 });
-test('three hidden paths have continuous entry and exit and a distinct trick reward', () => {
+test('all hidden paths have continuous entry and exit and a distinct trick reward', () => {
   const names = new Set();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < R.courses.length; i++) {
     R.setCourse(i);
     const r = R.shelf;
     names.add(r.name);
@@ -103,20 +103,20 @@ test('three hidden paths have continuous entry and exit and a distinct trick rew
       assert.equal(s.onShelf, false);
     }
   }
-  assert.equal(names.size, 3);
+  assert.equal(names.size, R.courses.length);
   R.setCourse(0);
 });
 test('daily objectives stay stable for a UTC day and visit all ten sections per mountain', () => {
   const t = Date.UTC(2026, 11, 28);
   for (let day = 0; day < 10; day++) {
     const now = t + day * 86400000;
-    assert.equal(new Set([0, 1, 2].map((i) => C.daily(i, now).id)).size, 3);
+    assert.equal(new Set(R.courses.map((_, i) => C.daily(i, now).id)).size, R.courses.length);
     assert.deepEqual(C.daily(0, now), C.daily(0, now + 86399999));
   }
   assert.equal(new Set(Array.from({ length: 10 }, (_, d) => C.daily(2, t + d * 86400000).id)).size, 10);
 });
-test('all 30 ghost challenges can be completed and their input links rebuild the original time, score and pose', () => {
-  for (let course = 0; course < 3; course++) {
+test('all 40 ghost challenges can be completed and their input links rebuild the original time, score and pose', () => {
+  for (let course = 0; course < R.courses.length; course++) {
     R.setCourse(course);
     for (const id of C.ids) {
       const s = R.practice(id, 'nova');

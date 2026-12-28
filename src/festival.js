@@ -278,12 +278,53 @@ const Festival = (() => {
     box(0, 0.39, 0, 0.18, 0.82, 0.2, snow);
     box(0, 0.82, 0, 0.27, 0.24, 0.26, ink);
   });
+  // The weather station, rotating anemometer and ridged ice share the same
+  // facets in 3D and the rasterized fallback. Each kind uses one draw batch.
+  model('station', (box, bar, solid, face) => {
+    box(0, 2.4, 0, 12, 8.8, 7, 0x1b3451);
+    box(0, 7, 0, 13, 0.63, 7.5, snow);
+    box(0, 7.8, 0, 8, 1.25, 6.3, 0x466e86);
+    for (const side of [-1, 1]) {
+      box(5.9 * side, 4.5, 0, 0.4, 4.1, 7.4, red);
+      box(5.2 * side, 11.1, 0, 0.13, 7.6, 0.13, ink);
+      box(5.2 * side, 14.97, 0, 0.34, 0.48, 0.34, 0xff3b1f);
+      for (let j = 0; j < 4; j++) {
+        box(6.04 * side, 4.97, -2.5 + j * 1.61, 0.11, 1.1, 1.22, amber);
+        box((0.68 + 1.34 * j) * side, 5, 3.52, 1.02, 1.24, 0.07, j % 3 ? amber : 0xffefb3);
+      }
+      bar(1.2 * side, 0, 4.7 * side, 3.8, 3.56, .31, 0x6086ae);
+    }
+    const point = (j, i) => {
+      const a = (i + j * 0.5) * tau / 12, b = j * PI / 8;
+      return [4.7 * cos(a) * cos(b), 8.45 + 4.7 * sin(b), 4.7 * sin(a) * cos(b)];
+    };
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) {
+      const c = [0xa6bfd5, 0xc5dced, 0xe6f7ff, snow][Math.min(3, j + (i % 2))];
+      face(c, point(j,i), point(j,i+1), point(j+1,i));
+      if (j < 3) face(sideShade(j), point(j,i+1), point(j+1,i+1), point(j+1,i));
+    }
+    function sideShade(j) { return [0x79a3c7, 0xa3c6e1, 0xc7e0ed][j]; }
+  });
+  model('turbine', (box, bar, solid) => {
+    for (let i = 0; i < 3; i++) {
+      const a = i * tau / 3;
+      const blade = (r, d) => [r * cos(a) - d * sin(a), r * sin(a) + d * cos(a)];
+      solid([blade(.42, -.4), blade(6, -.15), blade(6, .08), blade(1.6, .54)], 0, .25, snow);
+      solid([blade(5, -.2), blade(5.6, -.17), blade(5.6, .13), blade(5, .18)], .15, .05, red);
+    }
+    box(0,0,0,1,1,1,amber);
+  });
+  model('mast', (box) => {
+    box(0, 5.4, 0, .44, 12.4, .44, 0x4b7494);
+    for(let i = 0; i < 3; i++) box(0, 9.6 + i * .68, 0, .48, .34, .48, red);
+  });
+  const stations = [65, 481, 882, 1172, 1420, 1638];
   const lifts = [78, 436, 835, 1339, 1610],
     arches = [98, 459, 1167, 1616],
     wheels = [72, 493, 1140, 1602];
   const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662];
   function clear(course, z) {
-    return (course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);
+    return (course === 3 ? stations : course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);
   }
   // Double-sided wayfinding at open edges, clear of fork signs and the hidden shelf.
   const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656];
@@ -294,7 +335,19 @@ const Festival = (() => {
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
-    for (const z of flight) {
+    if (course === 3) {
+      for (let i = 0; i < stations.length; i++) {
+        const z = stations[i], d = i % 2 ? -1 : 1;
+        if (near(z)) add('station', d * 22, z, 0, 0, 1.22);
+        for (let j = 0; j < 2; j++) {
+          const at = z + 18 * j + 3;
+          if (!near(at)) continue;
+          const x = -d * (22 + 7 * j);
+          add('mast', x, at, 0);
+          add('turbine', x, at - .45, 11.6, z + j * 1.3 + t * 1.25);
+        }
+      }
+    } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
       if (course === 2) {
         if (z !== 74 && z !== 387 && z !== 983 && z !== 1453) continue;
@@ -368,6 +421,7 @@ const Festival = (() => {
         }
       }
     for (const base of stands) {
+      if (course === 3 && base > 30 && base < 1600) continue;
       if (base < s.z - 30 || base > s.z + Math.min(range, 78)) continue;
       for (const side of [-1, 1])
         for (let i = 0; i < 12; i++) {
@@ -388,12 +442,19 @@ const Festival = (() => {
         }
     }
   }
+  // Sample weather by distance. Rendering quality and reduced motion may
+  // change density but never alter the course, challenge replay or handling.
   function weather(course, z) {
-    if (course === 1) return 0;
-    const intensity = 0.58 + 0.42 * sin(z / 78 + 1.3);
     const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
-    return intensity * shelter * (course === 2 ? 0.52 : 1);
+    const front = 0.5 + 0.32 * sin(z / 78 + 1.3) + 0.18 * sin(z / 23);
+    if (course === 3) return shelter * (0.62 + 0.38 * front);
+    if (course === 1) return 0;
+    return (0.16 + 0.84 * front) * shelter * (course === 2 ? 0.52 : 1);
   }
-  return { models, visit, clear, weather, marker };
+  function gust(course, z) {
+    if (course !== 1) return weather(course, z);
+    return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26));
+  }
+  return { models, visit, clear, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

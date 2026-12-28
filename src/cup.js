@@ -10,7 +10,9 @@ const Cup = (() => {
     { course: 1, mode: 'race' },
     { course: 1, mode: 'style', scores: [16400, 24900, 21800, 10500, 13200] },
     { course: 2, mode: 'style', scores: [21600, 26500, 32200, 12800, 17900] },
-    { course: 2, mode: 'race' }
+    { course: 2, mode: 'race' },
+    { course: 3, mode: 'style', scores: [22500, 29300, 34700, 16000, 20400] },
+    { course: 3, mode: 'race' }
   ];
   const title = (event) => (event.mode === 'race' ? 'Race' : 'Trick Run');
   const field = (rider) => [rider, ...rivals];

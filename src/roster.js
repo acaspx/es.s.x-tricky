@@ -83,7 +83,7 @@ const Roster = (() => {
   const get = (id) => profiles.get(id) || riders[0];
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {
-    const records = [0, 1, 2].map((i) => best.records?.[i]);
+    const records = [0, 1, 2, 3].map((i) => best.records?.[i]);
     const peaks = records.filter((r) => r?.time > 0).length;
     const points = Math.max(0, ...records.map((r) => r?.score || 0));
     switch (id) {
@@ -95,7 +95,7 @@ const Roster = (() => {
           hint: 'Score 6,000 in one Trick Run · Best ' + points.toLocaleString('en-US')
         };
       case 'vesper':
-        return { open: peaks >= 3, hint: 'Finish a Race on every mountain · ' + peaks + ' / 3' };
+        return { open: peaks >= 3, hint: 'Finish a Race on any three mountains · ' + Math.min(3, peaks) + ' / 3' };
       default:
         return { open: id === 'nova' || id === 'jett', hint: '' };
     }

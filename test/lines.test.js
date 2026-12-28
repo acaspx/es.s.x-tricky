@@ -121,7 +121,7 @@ test('a short steer corrects balance without paying a press, entry glides onto t
   assert.equal(s.presses, 0);
   assert.equal(s.railLinks, 0);
 });
-test('all twelve practice starts, finishes, and immediate retries use the active terrain', () => {
+test('all practice starts, finishes, and immediate retries use the active terrain', () => {
   for (const [course] of Ride.courses.entries()) {
     Ride.setCourse(course);
     for (const line of Ride.lines()) {
@@ -134,6 +134,7 @@ test('all twelve practice starts, finishes, and immediate retries use the active
           if (line.id === 'signature') return { special: !!s.air && s.air < 0.04 };
           if (line.id === 'switch') return { grab: !!s.air && (s.air < 0.05 || Ride.switchOpen(s)) };
           if (line.id === 'press' && s.rail) return { x: s.press ? 0 : -1, grab: !!s.press };
+          if (line.stat === 'gapTricks') return { boost: s.time < 0.1, grab: !!s.air && s.air < 0.04 };
           if (line.id === 'sky') return { boost: s.time < 0.1, x: s.time < 0.21 ? -1 : 0 };
           return {};
         }
@@ -209,7 +210,7 @@ test('animated landmarks stay in budget, have depth and freeze with reduced moti
     Festival.visit(course, { z, time, applause: 1, reduced }, 176, (...p) => scene.push(p));
     return scene;
   };
-  for (const [course, kind] of ['cabin', 'balloon', 'wheel'].entries()) {
+  for (const [course, kind] of ['cabin', 'balloon', 'wheel', 'turbine'].entries()) {
     assert.ok(props(course, 0, 0).some(([k]) => k === kind));
     assert.notDeepEqual(props(course, 0, 0), props(course, 0, 2));
     assert.deepEqual(props(course, 0, 0, true), props(course, 0, 2, true));
@@ -234,7 +235,7 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
   let s = Ride.summit('nova');
   s.assist = true;
   let points = 0;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < Ride.courses.length; i++) {
     assert.equal(Ride.course, i);
     assert.equal(s.used.size, 0);
     assert.equal(s.time + s.z + s.score, 0);
@@ -249,6 +250,7 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
           if (s.rail) return { x: s.press ? 0 : 1, grab: !!s.press };
           if (!s.air && s.z < 170) return { x: Ride.clamp((4.7 - s.x - s.vx * 0.08) / 1.5, -1, 1) };
         }
+        if (i === 3) return { x: s.air ? 0 : Ride.clamp(-s.x, -1, 1), grab: !!s.air && s.air < 0.04 };
         if (i === 2 && s.z > 770 && s.z < 900)
           return { boost: s.z > 826, x: s.air || s.rail ? 0 : Ride.clamp((-5.2 - s.x - s.vx * 0.08) / 2, -1, 1) };
         return {};
@@ -259,7 +261,7 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
     assert.equal(s.tour.legs.length, i + 1);
     assert.equal(Ride.total(s), points);
     assert.equal(Run.goals(i, [], s).earned.length, 0);
-    if (i < 2) {
+    if (i < Ride.courses.length - 1) {
       const last = s;
       s = Ride.summit('nova', last);
       assert.equal(s.v, last.v);
