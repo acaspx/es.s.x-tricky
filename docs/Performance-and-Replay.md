@@ -1,0 +1,83 @@
+# Driftline 0.5.1 — frame pacing and replay value
+
+## What would make the next run feel different?
+
+**Let players land into their next turn.** In the current game the first fork already offers two different rewards. Fir Crest pays 700 extra base points for a trick landing. Otter Run pays boost for weaving through two gates. The most interesting new decision is how a trick on the approach sets up the next few seconds of riding.
+
+### First experiment, Kestrel Ridge
+
+1. Use the existing ramp on the right at 226 m, the left pad at 230 m and the split at 266 m. Mark where the two routes lead before takeoff. Preserve a simple straight approach on either side.
+2. After the last rotation, let a brief steering input set an edge for touchdown. A clean landing carries momentum into that carve. Neutral keeps the current landing. Do not turn a held spin into an unexpected steering command. Provide the same cue for keyboard, controller and touch, with a wider timing window in Assisted.
+3. A rider can set up the next launch on Fir Crest or drive through the first gate on Otter Run. The route locks at 266 m, often while airborne. Preview the intended side before the divider and apply the carve within the selected corridor. Test fast and slow approaches so a late landing never crosses the barrier.
+4. Show the result through the board angle, a short spray arc and a directional mark that also works with sound off and reduced motion. Keep the reward tied to speed through the turn. Avoid an extra button, resource meter or mandatory timing check.
+
+**Give the rider a reason to press Retry.** Compare the exit from the fork at 458 m with the player's best on the same branch. A result like “Otter Run · 0.34 s faster · missed gate 2” explains what to try next. Offer a direct retry from the approach using the existing practice system, or show the opposite branch. Save a practice ghost independently of the full race record. Later, let friends challenge one another on a specific section with equal starting speed and gear.
+
+These are design proposals. This performance release preserves scoring, controls, physics, records and multiplayer rules.
+
+### Why test this?
+
+- [Ryan, Rigby and Przybylski, The Motivational Pull of Video Games](https://www.rochester.edu/warner/lida/wp-content/uploads/2022/11/02bfe513dd59366750000000.pdf) link perceived choice and competence to enjoyment. In their multiplayer study, social connection also mattered. This supports testing a skill riders can express in different ways. It cannot predict Driftline retention.
+- Roll7 describes [branching paths and hidden opportunities](https://blog.playstation.com/2021/04/14/flip-grind-and-bust-tricks-through-your-own-adventure-in-olliolli-world-this-winter/) and [practising from checkpoints and studying replays](https://blog.playstation.com/?p=360511) in OlliOlli World. A useful transfer is to practise one hard transition, then try to link the entire descent.
+- [Megagon on designing Lonely Mountains: Snow Riders](https://www.sixoneindie.com/post/interview-with-the-developer-of-lonely-mountains-snow-riders) describes how trick scoring made a slower route attractive. At each Driftline split, test whether a time trial and a trick challenge lead experienced riders to different choices.
+- [Trackmania's Track of the Day criteria](https://doc.trackmania.com/play/what-is-totd/) emphasize readable directions, distinct tracks and recoverable mistakes. A player who misses the setup should be able to finish both paths and immediately understand where time was lost.
+
+### Playtest before expanding
+
+Alternate the order of the current and prototype versions across first-time and experienced riders. Give each player an unprompted ten-minute session per build. Keep course, controls, graphics and starting speed matched. Record voluntary retries after a finish separately from retries after a crash. Watch the chosen route, successful gate sequences, clean landings, first finish and whether players can explain their next attempt. Ask which line they would come back for. With consent, check whether they return for a second session.
+
+Keep the mechanic only if more riders intentionally replay a section and can reproduce their chosen line, without harming first finishes or increasing accidental spins. Check each control scheme separately. A higher restart count paired with more crashes is a warning. No tracking has been added to the game.
+
+## Where the frame time went
+
+The simulation runs at 120 steps per simulated second. At a 60 Hz display the entire frame has about 16.67 ms, including two typical simulation steps, scene updates, draw submission, rendering and compositing. A standalone CPU timing run of 2,880 samples per course measured 0.47–0.71 ms at the 95th percentile for two steps and a scene update with a stand-in renderer. The browser measurements below include much more work. Rendering was the main constraint here.
+
+- A 64 m snow strip now stores 957 vertices and reuses them for the same 1,792 triangles. Previously it stored 5,376 vertices. The slope, winding, texture coordinates and collision surface are unchanged.
+- The shadow pass reuses terrain buffers and limits the receiving area around a solo rider. Online races keep the wider coverage. The snow texture is prepared once in linear light and reused across course changes.
+- The camera skips off-screen scenery and riders. Small round details on computer opponents use fewer triangles when their projected radius falls below 4.5 pixels and return to full detail above 5 pixels. This protects the silhouettes of nearby opponents and avoids repeated switching.
+- The sky moves as a separate layer. Progress markers use transforms. Resizing avoids duplicate drawing-buffer allocations. Classic batches snow strokes and caches unbanked sky views.
+
+### Browser test
+
+Matched full-quality software rendering comparison, one run per build on each course. Lower frame intervals are better. The p95 column is the interval at the 95th percentile, so about 5% of intervals exceeded it.
+
+| Course | FPS 0.5.0 → 0.5.1 | Median ms | p95 ms | p99 ms |
+| --- | --- | --- | --- | --- |
+| Kestrel Ridge, day | 11.7 → 15.0 | 91.6 → 66.2 | 165.8 → 129.2 | 188.1 → 186.6 |
+| Ember Canyon, day | 10.0 → 11.7 | 105.9 → 79.2 | 202.9 → 225.4 | 270.0 → 270.8 |
+| Prism Heights, night | 9.3 → 13.2 | 115.9 → 78.2 | 199.3 → 161.4 | 262.9 → 197.9 |
+
+Average FPS rose on each course. Ember's slow frames remain a problem. Its p95 rose 22.5 ms in this pair. In a separate 0.5.1 run the three averages were 15.4, 13.7 and 10.4 FPS and p95 values were 137.7, 149.9 and 232.1 ms. This variability warrants repeated hardware traces. A separate Auto run hit a 2.45 s stall on Prism and switched renderers during the run. Capture the switch in a dedicated trace before attributing the stall to a particular pass. **Consistent 60 FPS is unverified.**
+
+In a separate development check, 13 fixed camera views across the three courses showed mean absolute channel differences under 0.5 on a 0–255 scale per view. The images still differ in some details. Check distant kit details, sky edges and airborne shadows in motion on a target display.
+
+Headless Chromium 149 on Linux, SwiftShader software WebGL 2, 1280 × 720, pixel ratio 1. The test starts Race with five rivals and the normal interface. It measures 12 seconds of hands-off riding after the countdown. The earlier build had its adaptive quality setter disabled for this comparison. Each course remained in 3D at the same drawing-buffer size throughout. This covers the crowded start and the first fork approach. Different frame schedules can produce slightly different travel distances.
+
+The benchmark measures the interval between successive calls to draw the course. It can see the effects of a backed-up graphics queue, but it cannot tell whether every frame was presented to the display. The draw submission number measures time inside the JavaScript draw function and can include driver waits. Neither number isolates GPU execution. Compare traces on the same machine and report the actual renderer. The software results do not establish a hardware frame rate.
+
+### Reproduce the test
+
+The game has no new runtime dependencies. To run the optional browser benchmark locally with Node 22.13 or newer, use a development checkout and install Playwright there.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run benchmark:browser
+HEADED=1 WIDTH=1920 SECONDS_PER_RUN=70 npm run benchmark:browser
+GRAPHICS=auto HEADED=1 SECONDS_PER_RUN=70 npm run benchmark:browser
+```
+
+The script serves the checkout on loopback and launches a fresh browser with separate storage. It defaults to full 3D. The other GRAPHICS values are 3d, auto and classic. WIDTH sets a 16∶9 viewport. The drawing buffer can be smaller due to the game's existing pixel ceiling. Set CHROMIUM_PATH to use an installed Chromium executable. SOFTWARE_GL=1 requests SwiftShader for a software comparison. Check the reported device before comparing runs.
+
+For hardware acceptance, repeat each course at least three times, including a cold load and a restart. Manually test both branches, the tunnel, ghost playback, landing spray and touch controls. Log the display refresh rate, device, resolution, 95th and 99th percentiles, longest frame, intervals above 25 ms and any quality switches. For a 60 Hz target, look for intervals clustered near 16.67 ms with no recurring missed refreshes. Inspect dropped and partially presented frames in a browser trace. Test Auto separately because it can lower detail or change renderer. In-game counters reset at a renderer switch, while the browser script retains the transition.
+
+### Which tools would help?
+
+| Tool | First question for Driftline | How to use it |
+| --- | --- | --- |
+| [Chrome DevTools Performance](https://developer.chrome.com/docs/devtools/performance/reference) | Did the browser display the frame on time? | Record the first jump and a fork. Compare the Frames track to script, paint and compositor activity. |
+| [Spector.js](https://github.com/BabylonJS/Spector.js) | Which WebGL passes still submit unnecessary work? | Capture one frame at the start and one at night on Prism. Inspect draw calls, shadow receivers, texture bindings and overdraw. Time normal play with capture disabled. |
+| [stats-gl](https://github.com/RenaudRohlinger/stats-gl) | Is the CPU waiting on rendering? | Use a developer-only overlay for CPU and GPU timings when timer queries are supported. Missing GPU samples are unknown. |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Will denser authored mountain props fit the budget? | Test vertex reuse, fetch order and overdraw at asset build time if static meshes become a bottleneck. The regular snow grid already has predictable indices. |
+
+Start with a browser trace and a frame capture on the target GPU. None of these tools needs to run in the shipped game.

@@ -1,5 +1,8 @@
 // Fixed scenery is grouped into 64 m strips. Only nearby groups reach the GPU.
 'use strict';
+// Keep one procedural tile across courses and retries. The wrapped Three.js
+// texture belongs to each WebGL context, the backing canvas is shared.
+let powderTile;
 function alpine(canvas, gl, lineup) {
   const canyon = Ride.course === 1,
     city = Ride.course === 2,
@@ -38,35 +41,66 @@ function alpine(canvas, gl, lineup) {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   }
-  function texture(w, h, draw) {
+  function texture(w, h, draw, options) {
     const surface = document.createElement('canvas');
     surface.width = w;
     surface.height = h;
-    draw(surface.getContext('2d'), w, h);
+    draw(surface.getContext('2d', options), w, h);
     const map = new T.CanvasTexture(surface);
     map.colorSpace = T.SRGBColorSpace;
     return map;
   }
-  const powder = texture(512, 512, (c, w, h) => {
-    c.fillStyle = '#fcfeff';
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 36500; i++) {
-      c.fillStyle = i % 3 ? '#6ba4df16' : '#c1d3ef3b';
-      c.fillRect(random() * w, random() * h, random() * 2 + 0.25, random() * 2);
+  // Convert this opaque, bright texture to linear light once. Interpolation
+  // and mipmaps still operate in linear space, with no sRGB decode per tap.
+  function createPowder() {
+    if (powderTile) {
+      seed = powderTile.seed;
+      const map = new T.CanvasTexture(powderTile.image);
+      map.colorSpace = powderTile.colorSpace;
+      return map;
     }
-    for (let i = 0; i < 300; i++) {
-      c.fillStyle = i % 7 ? '#72a8e518' : '#ffffffbf';
-      c.fillRect(random() * w, random() * h, random() * 1.5, random() * 120);
+    const powder = texture(
+      512,
+      512,
+      (c, w, h) => {
+        c.fillStyle = '#fcfeff';
+        c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 36500; i++) {
+          c.fillStyle = i % 3 ? '#6ba4df16' : '#c1d3ef3b';
+          c.fillRect(random() * w, random() * h, random() * 2 + 0.25, random() * 2);
+        }
+        for (let i = 0; i < 300; i++) {
+          c.fillStyle = i % 7 ? '#72a8e518' : '#ffffffbf';
+          c.fillRect(random() * w, random() * h, random() * 1.5, random() * 120);
+        }
+        for (let i = 0; i < 8; i++) {
+          c.strokeStyle = '#9cc1e758';
+          c.lineWidth = i % 2 ? 1 : 2;
+          c.beginPath();
+          c.moveTo(61 * i, 0);
+          c.bezierCurveTo(61 * i - 52, 230, 61 * i + 52, 280, 61 * i, 512);
+          c.stroke();
+        }
+      },
+      { willReadFrequently: true }
+    );
+    const surface = powder.image.getContext('2d');
+    const pixels = surface.getImageData(0, 0, 512, 512);
+    if (pixels) {
+      const linear = Uint8ClampedArray.from(
+        { length: 256 },
+        (_, i) => 255 * new T.Color(i / 255, 0, 0).convertSRGBToLinear().r
+      );
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        for (let j = i; j < i + 3; j++) pixels.data[j] = linear[pixels.data[j]];
+      }
+      surface.putImageData(pixels, 0, 0);
+      powder.colorSpace = T.NoColorSpace;
     }
-    for (let i = 0; i < 8; i++) {
-      c.strokeStyle = '#9cc1e758';
-      c.lineWidth = i % 2 ? 1 : 2;
-      c.beginPath();
-      c.moveTo(61 * i, 0);
-      c.bezierCurveTo(61 * i - 52, 230, 61 * i + 52, 280, 61 * i, 512);
-      c.stroke();
-    }
-  });
+    powderTile = { image: powder.image, colorSpace: powder.colorSpace, seed };
+    return powder;
+  }
+  const powder = createPowder();
   powder.wrapS = powder.wrapT = T.RepeatWrapping;
   powder.anisotropy = Math.min(4, driver.capabilities.getMaxAnisotropy());
   const snowMaterial = new T.MeshBasicMaterial({ map: powder, vertexColors: true, side: T.DoubleSide });
@@ -98,7 +132,7 @@ function alpine(canvas, gl, lineup) {
   }
   function batch(z, mat) {
     const { batches } = strip(z);
-    if (!batches.has(mat)) batches.set(mat, { positions: [], colors: [], uvs: [] });
+    if (!batches.has(mat)) batches.set(mat, { positions: [], colors: [], uvs: [], indices: [] });
     return batches.get(mat);
   }
   function vert(data, p, c) {
@@ -225,10 +259,21 @@ function alpine(canvas, gl, lineup) {
     -58, -36, -25, -18, -14, -12, -11, -10, -9, -7, -5, -3, -1, -0.34, 0, 0.34, 1, 3, 5, 7, 9, 10, 11, 12, 14, 18,
     25, 36, 58
   ];
+  // Share the 29 samples of each snow row between neighboring quads.
+  // Keep the original diagonal, winding, vertex colours and texture UVs.
+  function addRow(data, row) {
+    for (const p of row) vert(data, p, p.tint);
+  }
+  const stride = lateral.length;
   let row = lateral.map((x) => snow(x, -16));
   for (let z = -16; z < 1872; z += 2) {
     const next = lateral.map((x) => snow(x, z + 2));
-    for (let i = 1; i < row.length; i++) quad(z, row[i - 1], row[i], next[i], next[i - 1], white, snowMaterial);
+    const data = batch(z, snowMaterial);
+    if (!data.positions.length) addRow(data, row);
+    const start = data.positions.length / 3 - stride;
+    addRow(data, next);
+    for (let i = start; i < start + stride - 1; i++)
+      data.indices.push(i, i + 1, i + 1 + stride, i, i + 1 + stride, i + stride);
     row = next;
   }
   function pine(x, z, h) {
@@ -542,10 +587,18 @@ function alpine(canvas, gl, lineup) {
       geo.setAttribute('position', new T.Float32BufferAttribute(data.positions, 3));
       geo.setAttribute('color', new T.Float32BufferAttribute(data.colors, 3));
       if (data.uvs.length) geo.setAttribute('uv', new T.Float32BufferAttribute(data.uvs, 2));
-      if (mat === lit) geo.computeVertexNormals();
+      if (data.indices.length) geo.setIndex(data.indices);
+      // Flat-shaded landmarks derive their face normals in the shader.
+      geo.computeBoundingSphere();
       g.add(new T.Mesh(geo, mat));
       if (mat === snowMaterial) {
-        const shade = new T.Mesh(geo, shadows);
+        // Local races have a single caster. Reuse the same vertex buffers
+        // but submit just the snow cells under the projected silhouette.
+        const receiver = new T.BufferGeometry();
+        receiver.setAttribute('position', geo.attributes.position);
+        receiver.setIndex(geo.index);
+        receiver.boundingSphere = geo.boundingSphere;
+        const shade = new T.Mesh(receiver, shadows);
         shade.receiveShadow = true;
         part.shade = shade;
         g.add(shade);
@@ -616,7 +669,13 @@ function alpine(canvas, gl, lineup) {
     const rider = makeRider(model || id, gear);
     const shadow = new T.Mesh(
       new T.PlaneGeometry(2.78, 1.67),
-      new T.MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false, side: T.DoubleSide })
+      new T.MeshBasicMaterial({
+        map: contact,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        forceSinglePass: true
+      })
     );
     scene.add(shadow);
     shadow.rotation.x = -pi / 2 - 0.072;
@@ -646,6 +705,9 @@ function alpine(canvas, gl, lineup) {
       const geom = new T.BufferGeometry();
       geom.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
       geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      geom.computeBoundingSphere();
+      // Rotation is about the local origin, not the bounding sphere centre.
+      geom.userData.extent = geom.boundingSphere.radius + geom.boundingSphere.center.length();
       mesh = new T.InstancedMesh(geom, paint, kind === 'wave' ? 96 : 32);
       mesh.count = 0;
       mesh.frustumCulled = false;
@@ -655,6 +717,7 @@ function alpine(canvas, gl, lineup) {
     }
     if (kind.startsWith('fan') || kind === 'wave') place(placement.position, x, z, y);
     else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
+    if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
     placement.rotation.z = turn;
     placement.scale.setScalar(size);
     placement.updateMatrix();
@@ -671,15 +734,25 @@ function alpine(canvas, gl, lineup) {
   spray.frustumCulled = false;
   scene.add(spray);
   const spark = new T.Object3D();
+  const panorama = document.getElementById?.('panorama');
+  let skyWidth = 0;
   let currentLight = null;
   let quality = 1,
     width = 0,
     height = 0;
   const aim = (a) => Math.atan(0.71 * Ride.heading(a.z) + Ride.tangent(a.x, a.z));
   const sunOffset = new V(-9, 16, 6);
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4(),
+    bound = new T.Sphere();
+  function inView(center, radius) {
+    bound.center.copy(center);
+    bound.radius = radius;
+    return frustum.intersectsSphere(bound);
+  }
   function draw(s) {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
+    const w = width || canvas.clientWidth,
+      h = width ? height : canvas.clientHeight;
     if (!w || !h) return;
     if (w !== width || h !== height || currentLight !== s.night) {
       currentLight = s.night;
@@ -698,24 +771,32 @@ function alpine(canvas, gl, lineup) {
               : 0xffffff
       );
       lit.color.set(s.night ? 0x7599db : 0xffffff);
-      canvas.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
       width = w;
       height = h;
-      driver.setPixelRatio(
-        Math.min(
-          window.devicePixelRatio || 1,
-          Math.sqrt((quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
-        )
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        Math.sqrt((quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
       );
-      driver.setSize(w, h, false);
+      // setPixelRatio followed by setSize allocates the framebuffer twice.
+      if (
+        canvas.width !== Math.floor(w * ratio) ||
+        canvas.height !== Math.floor(h * ratio) ||
+        ratio !== driver.getPixelRatio()
+      )
+        driver.setDrawingBufferSize(w, h, ratio);
       camera.aspect = w / h;
-      canvas.style.backgroundBlendMode = 'normal';
-
-      const tint = canyon ? '#fd541934' : city ? '#842fff32' : '#00000000';
-      canvas.style.backgroundImage =
-        'linear-gradient(' + tint + ',' + tint + '), url("assets/' + (s.night ? 'aurora' : 'ridge') + '.png")';
-      canvas.style.backgroundSize = '100% 100%, ' + Math.max(1.1 * w, 1.94 * h) + 'px auto';
-      canvas.style.backgroundRepeat = 'no-repeat';
+      if (panorama) {
+        // Move a single cached layer. Animating canvas.backgroundPosition
+        // repaints the entire sky and the tint on each camera turn.
+        skyWidth = Math.max(1.1 * w, 1.94 * h);
+        panorama.hidden = false;
+        panorama.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
+        panorama.style.setProperty('--sky-tint', canyon ? '#fd541934' : city ? '#842fff32' : 'transparent');
+        const image = panorama.firstElementChild;
+        image.style.width = skyWidth + 'px';
+        image.style.height = Math.ceil(skyWidth / 2.33) + 'px';
+        image.style.backgroundImage = 'url("assets/' + (s.night ? 'aurora' : 'ridge') + '.png")';
+      }
     }
     const z = s.z,
       angle = Math.atan(0.71 * Ride.heading(z + 4) + 0.9 * Ride.tangent(s.x, z)),
@@ -752,12 +833,6 @@ function alpine(canvas, gl, lineup) {
     const snowfall = Festival.weather(Ride.course, z);
     scene.fog.far = 124 + quality * 52 - snowfall * 29;
     paint.color.set(s.night ? 0xdbdeff : white);
-    for (const mesh of props.values()) mesh.count = 0;
-    Festival.visit(Ride.course, s, scene.fog.far, scenery);
-    for (const mesh of props.values()) {
-      mesh.visible = !!mesh.count;
-      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
-    }
     flurries.count = moving ? Math.round((58 + quality * 122) * snowfall) : 0;
     const drift = Ride.offset(s.x, z),
       deck = Ride.surface(s.x, z);
@@ -778,7 +853,16 @@ function alpine(canvas, gl, lineup) {
     sun.position.copy(sun.target.position).add(sunOffset);
     for (const { g, start, shade } of chunks.values()) {
       g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
-      if (shade) shade.visible = quality === 1 && start < z + 14 && start + 64 > z - 12;
+      if (shade) {
+        // A strip starting at -64 only contains the last 16 metres.
+        const origin = Math.max(-16, start);
+        const rowSize = (stride - 1) * 6;
+        const first = s.online ? 0 : Math.max(0, Math.floor((z - 4 - origin) / 2));
+        const rows = shade.geometry.index.count / rowSize;
+        const end = s.online ? rows : Math.min(rows, Math.ceil((z + 6 + 0.5 * s.h - origin) / 2));
+        shade.visible = quality === 1 && start < z + 14 && start + 64 > z - 12 && end > first;
+        if (shade.visible) shade.geometry.setDrawRange(first * rowSize, (end - first) * rowSize);
+      }
     }
     for (const { hoop, badge, r } of hoops)
       hoop.visible = badge.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
@@ -797,10 +881,25 @@ function alpine(canvas, gl, lineup) {
       moving ? -0.034 * s.lean : 0,
       'YXZ'
     );
-    const skyHeight = Math.max(1.1 * w, 1.94 * h) / 2.33;
-    const y = Math.min(0, h * (0.395 - (moving ? 0.05 * airborne : 0)) - skyHeight * (s.night ? 0.56 : 0.69));
-    const backdrop = 'center, ' + (50 + Math.round(angle * 265) / 5) + '% ' + Math.round(y) + 'px';
-    if (canvas.style.backgroundPosition !== backdrop) canvas.style.backgroundPosition = backdrop;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    );
+    for (const mesh of props.values()) mesh.count = 0;
+    Festival.visit(Ride.course, s, scene.fog.far, scenery);
+    for (const mesh of props.values()) {
+      mesh.visible = !!mesh.count;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (panorama) {
+      const y = Math.min(
+        0,
+        h * (0.395 - (moving ? 0.05 * airborne : 0)) - (skyWidth / 2.33) * (s.night ? 0.56 : 0.69)
+      );
+      const x = (w - skyWidth) * (0.5 + Math.round(angle * 265) / 500);
+      panorama.firstElementChild.style.transform =
+        'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+    }
 
     for (const { id, root, pose, shadow, tag } of crew) {
       const hero = id === s.rider;
@@ -809,6 +908,8 @@ function alpine(canvas, gl, lineup) {
       if (tag) tag.visible = root.visible && a.z > z + 0.5 && a.z < z + 49;
       if (!root.visible) continue;
       place(root.position, a.x, a.z, a.h + 0.06);
+      // Keep nameplates and contact shadows independent of body visibility.
+      if (!hero && !s.online) root.visible = inView(root.position, 2.65);
       const yaw = aim(a);
       const slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
       const sign = a.x < 0 ? -1 : 1;
@@ -820,7 +921,7 @@ function alpine(canvas, gl, lineup) {
         a.air || a.rail ? 0 : Math.atan(bank),
         'YXZ'
       );
-      pose(a, s.time);
+      if (root.visible) pose(a, s.time);
       const heightAtFeet = !a.air && !a.rail && a.h < 1.62 ? a.h : 0;
       place(shadow.position, a.x, a.z, heightAtFeet + 0.084);
       shadow.material.opacity = a.h > 2 ? 0.42 : 1;
@@ -833,7 +934,7 @@ function alpine(canvas, gl, lineup) {
         tag.scale.set(k * 1.43, k * 0.54, 1);
       }
     }
-    updateCrew();
+    updateCrew(camera, canvas.height);
     bestTag.visible = false;
     for (const model of ghosts) {
       const a = s.ghost;
@@ -842,7 +943,8 @@ function alpine(canvas, gl, lineup) {
       if (!model.root.visible) continue;
       place(model.root.position, a.x, a.z, a.h + 0.07);
       model.root.rotation.set(a.air ? 0 : Math.atan(Ride.grade(a.x, a.z) - 0.072), -aim(a), 0, 'YXZ');
-      model.pose(a, s.time);
+      model.root.visible = inView(model.root.position, 2.65);
+      if (model.root.visible) model.pose(a, s.time);
       bestTag.visible = a.z > z + 0.6;
       bestTag.position.copy(model.root.position);
       bestTag.position.y += 2.3;
@@ -889,12 +991,18 @@ function alpine(canvas, gl, lineup) {
 
     driver.render(scene, camera);
   }
+  draw.resize = () => {
+    width = 0;
+  };
   draw.setQuality = (value) => {
     quality = value;
     width = 0;
     driver.shadowMap.enabled = value === 1;
-    powder.anisotropy = value ? Math.min(4, driver.capabilities.getMaxAnisotropy()) : 1;
-    powder.needsUpdate = true;
+    const taps = value ? Math.min(4, driver.capabilities.getMaxAnisotropy()) : 1;
+    if (powder.anisotropy !== taps) {
+      powder.anisotropy = taps;
+      powder.needsUpdate = true;
+    }
     shadows.visible = value === 1;
   };
   draw.dispose = () => {
@@ -904,15 +1012,17 @@ function alpine(canvas, gl, lineup) {
       node.material?.map?.dispose();
       node.material?.dispose();
     });
+    if (panorama) panorama.hidden = true;
+    sun.shadow.dispose();
     driver.dispose();
     if (!gl.isContextLost()) driver.forceContextLoss();
   };
   return draw;
 }
 // Keep the Canvas renderer usable with GPU acceleration disabled or after context loss.
-function createCourse(canvas, preference, lineup) {
+function createCourse(canvas, preference, lineup, slowDevice = false) {
   if (preference !== 'classic' && window.THREE) {
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: true });
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
     if (gl) {
       try {
         const render = alpine(canvas, gl, lineup);
@@ -927,5 +1037,5 @@ function createCourse(canvas, preference, lineup) {
     }
   }
   canvas.dataset.graphics = 'classic';
-  return mountain(canvas);
+  return mountain(canvas, slowDevice);
 }

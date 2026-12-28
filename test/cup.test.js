@@ -202,3 +202,11 @@ test('frame pacing uses real elapsed time and recovers cautiously after a slowdo
   run(60, 540);
   assert.equal(q, 1);
 });
+
+test('full quality records slow frames without triggering adaptive changes', () => {
+  const m = Run.meter();
+  for (let i = 0; i < 150; i++) assert.equal(Run.frame(m, 1 / 24, 1, true), 1);
+  assert.equal(m.stalls, 150);
+  assert.equal(m.debt, 0);
+  assert.equal(Run.timing(m).fps, 24);
+});

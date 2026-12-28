@@ -14,8 +14,17 @@ const source = (name) => fs.readFileSync(path.join(__dirname, '../src', name + '
 class MatrixDriver {
   shadowMap = {};
   capabilities = { getMaxAnisotropy: () => 4 };
-  setPixelRatio() {}
-  setSize() {}
+  constructor({ canvas }) {
+    this.canvas = canvas;
+  }
+  getPixelRatio() {
+    return this.ratio || 1;
+  }
+  setDrawingBufferSize(w, h, ratio) {
+    this.ratio = ratio;
+    this.canvas.width = Math.floor(w * ratio);
+    this.canvas.height = Math.floor(h * ratio);
+  }
   render(scene, camera) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();

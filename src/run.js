@@ -132,6 +132,7 @@ const Run = (() => {
       elapsed: 0,
       frames: 0,
       misses: 0,
+      stalls: 0,
       fps: 0,
       stable: 0,
       cooldown: 0,
@@ -139,7 +140,7 @@ const Run = (() => {
       retries: 0
     };
   }
-  function frame(m, seconds, quality) {
+  function frame(m, seconds, quality, locked = false) {
     if (seconds <= 0) return quality;
     // A fixed-size histogram keeps the full run's 0.5 ms frame-time
     // distribution without allocating an array or sorting on each frame.
@@ -149,11 +150,13 @@ const Run = (() => {
     m.elapsed += seconds;
     m.frames++;
     if (seconds > 1 / 54) m.misses++;
+    if (seconds > 0.025) m.stalls++;
     if (m.elapsed >= 1) {
       m.fps = Math.round(m.frames / m.elapsed);
       m.stable = m.fps >= 59 && m.misses <= 1 ? m.stable + 1 : 0;
       m.frames = m.elapsed = m.misses = 0;
     }
+    if (locked) return 1;
     m.cooldown = Math.max(0, m.cooldown - seconds);
     if (m.cooldown > 0) return quality;
     m.debt = load(m.debt, seconds, quality);

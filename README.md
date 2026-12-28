@@ -92,6 +92,8 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 ## Development
 
+See [frame pacing measurements, the browser benchmark and a proposed landing mechanic](docs/Performance-and-Replay.md).
+
 Read the [development interviews, gameplay research, UI decisions and current balance results](docs/Gameplay-and-UI.md).
 
 The [release checklist](docs/Release-2027.md) separates repeatable checks from playtesting on hardware.
@@ -112,9 +114,9 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `src/game.js` and `src/game.css` | Input, menus, audio, preferences, records and run feedback |
 | `test/ride.test.js` and `scripts/balance.js` | Gameplay checks and repeatable comparisons |
 
-**Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** skips the performance switch. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
+**Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** keeps adaptive 3D. **3D · Full quality** holds the highest existing quality and 1.58-million-pixel ceiling even when the device slows down. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
 
-Enable **Settings → Show frame rate** for live FPS and the active renderer. Pause offline or open **Run details** after a solo run for average FPS and the 95th-percentile frame interval since the start or last renderer switch. The histogram records 0.5 ms increments up to 1,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
+Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. The histogram records 0.5 ms increments up to 1,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
 Run `npm run benchmark` to time two simulation steps and one scene update per sample across all three courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 

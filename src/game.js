@@ -55,7 +55,8 @@
       old.replaceWith(fresh);
     }
     graphics = best.graphics;
-    render = createCourse($('world'), slowDevice && graphics === 'auto' ? 'classic' : graphics, lineup);
+    const fallback = slowDevice && graphics === 'auto';
+    render = createCourse($('world'), fallback ? 'classic' : graphics, lineup, fallback);
     if ($('world').dataset.graphics === '3D')
       $('world').addEventListener(
         'webglcontextlost',
@@ -72,12 +73,10 @@
         },
         { once: true }
       );
-    quality = slowDevice && graphics === 'auto' ? 0 : 1;
-    if (!quality) render.setQuality(0);
-    meter.debt = meter.frames = meter.fps = meter.elapsed = meter.stable = 0;
-    meter.cooldown = 0;
-    meter.samples = meter.duration = 0;
-    meter.hist.fill(0);
+    // Give the replacement renderer a full-quality trial, independent of
+    // the GPU's overload history. It has its own rendering budget.
+    quality = 1;
+    meter = Run.meter();
     $('fps').textContent = '';
   }
   const music = $('music');
@@ -518,6 +517,10 @@
     $('move').textContent = Ride.signatures[best.rider];
   }
 
+  function rendererLabel() {
+    const canvas = $('world');
+    return canvas.dataset.graphics + ' ' + canvas.width + '×' + canvas.height;
+  }
   function timing(prefix = '  /  ') {
     if (!meter.samples) return '';
     const report = Run.timing(meter);
@@ -525,8 +528,9 @@
       prefix +
       report.fps +
       ' FPS · ' +
-      $('world').dataset.graphics +
-      (best.showFPS ? ' · p95 ' + report.p95.toFixed(1) + ' ms' : '')
+      (best.showFPS
+        ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms'
+        : $('world').dataset.graphics)
     );
   }
   function showPause() {
@@ -1003,14 +1007,9 @@
     show('note', detail);
     $('airbar').classList.toggle('on', left > 0);
     if (!left) return;
-    $('airbar').style.background =
-      'linear-gradient(to right,' +
-      (left < 0.34 ? '#ff5921' : '#e0ff18') +
-      ' ' +
-      100 * left +
-      '%,#071737 ' +
-      100 * left +
-      '%)';
+    const style = $('airbar').style;
+    style.setProperty('--left', Ride.clamp(left, 0, 1));
+    style.setProperty('--fill', left < 0.34 ? '#ff5921' : '#e0ff18');
   }
 
   let displayPose = {};
@@ -1024,7 +1023,7 @@
     for (let i = 0; i < dots.length; i++) {
       const r = s.rivals[i];
       dots[i].hidden = !r;
-      if (r) dots[i].style.left = Ride.clamp((100 * r.z) / Ride.length, 0, 100) + '%';
+      if (r) dots[i].style.transform = 'translateX(' + Ride.clamp((100 * r.z) / Ride.length, 0, 100) + '%)';
     }
     const race = s.mode === 'race';
     show(
@@ -1115,8 +1114,9 @@
       : line
         ? (s.z - line.start) / (line.end - line.start)
         : s.z / Ride.length;
-    $('done').style.width = $('mark').style.left = 100 * progress + '%';
-    $('charge').style.width = s.charge + '%';
+    $('done').style.transform = 'scaleX(' + progress + ')';
+    $('mark').style.transform = 'translateX(' + 100 * progress + '%)';
+    $('charge').style.transform = 'scaleX(' + s.charge / 100 + ')';
     const touch = touchScreen.matches;
     const trick = padActive ? 'X' : touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
     const jump = padActive ? 'A' : touch ? 'Jump' : binding('Space');
@@ -1779,7 +1779,7 @@
       } else if (n !== Math.ceil(count / beat)) fx('tick');
       paint();
     } else if (scene === 'ride') {
-      const budget = Run.frame(meter, elapsed, quality);
+      const budget = Run.frame(meter, elapsed, quality, graphics === 'full');
       if (budget !== quality) {
         quality = budget;
         render.setQuality(quality);
@@ -1790,7 +1790,7 @@
         $('status').textContent = 'Switched to classic graphics for smoother playback.';
       }
       if (best.showFPS && meter.samples && !meter.frames) {
-        show('fps', meter.fps + ' FPS · ' + $('world').dataset.graphics);
+        show('fps', meter.fps + ' FPS · ' + rendererLabel());
       }
       if (state.online) {
         network.interpolate(dt);

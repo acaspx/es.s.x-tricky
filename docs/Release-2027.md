@@ -1,6 +1,6 @@
 # Driftline 2027 release checklist
 
-Version 0.5 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
+Version 0.5.1 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
 
 ## What a player can test today
 
@@ -11,7 +11,7 @@ Version 0.5 is a playable browser prototype. A 2027 launch is a target. The foll
 5. Host a six-player session across separate devices. Compare the finish order and check how other riders move during network delays.
 6. Practice both sides of each fork. Check that the board tracks the slope, the landing cue matches touchdown and neither branch snaps sideways at the merge. Compare the route map after practice, an abandoned run and a full finish.
 7. Save a Peak Cup round, reload, switch riders and switch back. Retry a round before accepting it. Verify one points award per saved round and the final standings after six events.
-8. Enable **Show frame rate**. Record the device, browser, resolution, renderer, average FPS and p95 frame time on each mountain. Include a cold start, a full field of rivals, a ghost, both forks and repeated restarts. Check for stalls on a renderer change separately because it resets the report.
+8. Test **3D · Full quality** and **Auto** separately with **Show frame rate** enabled. See the [browser benchmark](Performance-and-Replay.md#browser-test). Record the device, browser, resolution, renderer, average FPS and p95 frame time on each mountain. Include a cold start, a full field of rivals, a ghost, both forks and repeated restarts. Check for stalls on a renderer change separately because it resets the report.
 
 ## Proposed milestones
 

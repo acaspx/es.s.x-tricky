@@ -41,8 +41,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   };
   const seg = (a, b, col, w) => {
     c.beginPath();
-    c.moveTo(...a.slice(0, 2));
-    c.lineTo(...b.slice(0, 2));
+    c.moveTo(a[0],a[1]);
+    c.lineTo(b[0],b[1]);
     c.lineWidth = w;
     c.strokeStyle = col;
     c.stroke();
@@ -67,9 +67,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     b = transform(b);
     layer((a[2] + b[2]) * 0.5 + offset, () => {
       const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const nx=-sin(angle),ny=cos(angle);
       const p = (t, n) => {
         const w = (w1 * (1 - t) + w2 * t) * n;
-        return push(mix(a, b, t), -sin(angle) * w, cos(angle) * w);
+        return [a[0]*(1-t)+b[0]*t+nx*w,a[1]*(1-t)+b[1]*t+ny*w];
       };
       const outline = [p(0, 0.78), p(-0.09, 0), p(0, -0.8), p(0.22, -1), p(0.89, -1.04), p(1, -0.8), p(1.07, 0), p(1, 0.9), p(0.7, 1.03), p(0.35, 0.94)];
       poly(outline, base, ink, 0.018);

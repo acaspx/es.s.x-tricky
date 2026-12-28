@@ -246,23 +246,32 @@ function riderFactory(T, scene) {
 // to the renderer, so adding a racer doesn't add another draw per limb.
 function batchRiders(T, scene, crew) {
   const batches = new Map();
+  // A spherical detail with radius r projects a silhouette error of
+  // r*(1-cos(pi/n)) for an n-sided ring. Below 5 output pixels a ten-sided
+  // ring stays within a quarter pixel. Keep near details at full density.
+  const small = new T.SphereGeometry(1, 10, 8);
+  const view = new T.Vector3();
+  function reserve(geometry, node) {
+    const key = [geometry.id, node.material.shininess > 10, node.castShadow].join(':');
+    if (!batches.has(key))
+      batches.set(key, {
+        geometry,
+        material: node.material,
+        shadow: node.castShadow,
+        capacity: 0
+      });
+    const batch = batches.get(key);
+    batch.capacity++;
+    return batch;
+  }
   for (const rider of crew) {
     rider.parts = [];
     rider.root.removeFromParent();
     rider.root.traverse((node) => {
       if (!node.isMesh) return;
-      const shiny = node.material.shininess > 10;
-      const key = [node.geometry.id, shiny, node.castShadow].join(':');
-      if (!batches.has(key))
-        batches.set(key, {
-          geometry: node.geometry,
-          material: node.material,
-          shadow: node.castShadow,
-          capacity: 0
-        });
-      const batch = batches.get(key);
-      batch.capacity++;
-      rider.parts.push({ node, batch });
+      const batch = reserve(node.geometry, node);
+      const tiny = node.geometry.type === 'SphereGeometry' && !node.castShadow && !node.material.transparent;
+      rider.parts.push({ node, batch, small: tiny ? reserve(small, node) : null, active: batch });
     });
   }
   for (const batch of batches.values()) {
@@ -273,31 +282,45 @@ function batchRiders(T, scene, crew) {
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batch.mesh = mesh;
+    mesh.visible = false;
     scene.add(mesh);
   }
   // Paint is static for each kit. Upload colours again only when visibility
   // changes the order of instances, never just because a joint moved.
-  let painted = -1;
-  return function update() {
-    let mask = 0;
-    for (let i = 0; i < crew.length; i++) if (crew[i].root.visible) mask |= 1 << i;
-    const changed = mask !== painted;
-    painted = mask;
-    for (const { mesh } of batches.values()) mesh.count = 0;
+  return function update(camera, pixels) {
+    const scale = camera ? pixels * 0.5 * camera.projectionMatrix.elements[5] : 0;
+    for (const batch of batches.values()) {
+      batch.mesh.count = 0;
+      batch.repaint = false;
+      batch.owners ||= [];
+    }
     for (const rider of crew) {
       if (!rider.root.visible) continue;
       rider.root.updateMatrixWorld(true);
-      for (const { node, batch } of rider.parts) {
-        const mesh = batch.mesh;
-        if (changed) mesh.setColorAt(mesh.count, node.material.color);
+      for (const part of rider.parts) {
+        const { node, batch, small } = part;
+        if (small && scale) {
+          view.setFromMatrixPosition(node.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+          const radius = node.matrixWorld.getMaxScaleOnAxis();
+          // A small hysteresis band keeps the same mesh through tiny camera shifts.
+          const threshold = part.active === small ? 5 : 4.5;
+          part.active = radius * scale < threshold * (-view.z - radius) ? small : batch;
+        } else part.active = batch;
+        const bucket = part.active,
+          mesh = bucket.mesh;
+        if (bucket.owners[mesh.count] !== node) {
+          bucket.owners[mesh.count] = node;
+          mesh.setColorAt(mesh.count, node.material.color);
+          bucket.repaint = true;
+        }
         mesh.setMatrixAt(mesh.count++, node.matrixWorld);
       }
     }
-    for (const { mesh } of batches.values()) {
+    for (const { mesh, repaint } of batches.values()) {
       mesh.visible = !!mesh.count;
       if (!mesh.visible) continue;
       mesh.instanceMatrix.needsUpdate = true;
-      if (changed) mesh.instanceColor.needsUpdate = true;
+      if (repaint) mesh.instanceColor.needsUpdate = true;
     }
   };
 }

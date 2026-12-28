@@ -1,7 +1,10 @@
 'use strict';
 
-function mountain(canvas) {
-  const c = canvas.getContext('2d', { alpha: false }), sky = new Image();
+function mountain(canvas, slowDevice=false) {
+  // Only after sustained WebGL stalls, keep all canvases on the CPU so a
+  // software GPU queue cannot block the fallback's sprite copies.
+  const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
+  const c = context(canvas,false), sky = new Image();
   sky.src = 'assets/ridge.png';
   const aurora=new Image();
   aurora.src='assets/aurora.png';
@@ -10,17 +13,25 @@ function mountain(canvas) {
   const { clamp, bend, heading, rise, length } = Ride, pi = Math.PI;
   let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
   let quality = 1;
+  let ratio = 1, panorama, source;
 
   function resize() {
     W = canvas.clientWidth;
     H = canvas.clientHeight;
     if (!W || !H) return;
     const r = Math.min(window.devicePixelRatio || 1, 1.5, (800+800*quality) / Math.max(W, H));
-    canvas.width = Math.round(W * r);
-    canvas.height = Math.round(H * r);
+    ratio = r;
+    const width=Math.round(W*r), height=Math.round(H*r);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
     c.setTransform(r, 0, 0, r, 0, 0);
   }
 
+  // The camera rolls and zooms slightly. Keep a margin for the corners.
+  function outside(x,y,rx,ry) {
+    const margin = Math.max(W,H) * .08;
+    return x+rx < -margin || x-rx > W+margin || y+ry < -margin || y-ry > H+margin;
+  }
   function poly(p, color, line, w) {
     c.fillStyle = color;
     c.beginPath();
@@ -87,7 +98,7 @@ function mountain(canvas) {
     const tr = document.createElement('canvas');
     tr.width = 224;
     tr.height = 420;
-    const b = tr.getContext('2d');
+    const b = context(tr);
 
     function fill(p, color) {
       b.beginPath();
@@ -138,6 +149,7 @@ function mountain(canvas) {
     poly([point(u, a, h), point(v, a, h), point(v, b, h), point(u, b, h)], col);
   }
 
+  const marks=[[],[]];
   function snow(z, d) {
     const a = Math.max(z, camZ + 1), b = z + d;
     if (b <= a) return;
@@ -146,6 +158,10 @@ function mountain(canvas) {
     const band = (l,r,col) => {
       const v=[point(l,a),point(r,a),point(r,b),point(l,b)];
       v[0][1]++;v[1][1]++;v[2][1]--;v[3][1]--;
+      const margin = .08 * Math.max(W,H);
+      if (Math.max(v[0][0],v[1][0],v[2][0],v[3][0]) < -margin ||
+          Math.min(v[0][0],v[1][0],v[2][0],v[3][0]) > W+margin ||
+          Math.min(v[0][1],v[1][1],v[2][1],v[3][1]) > H+margin) return;
       poly(v,col);
     };
     const surface=canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff';
@@ -181,15 +197,31 @@ function mountain(canvas) {
     }
     if (z - ground < (26+41*quality)) {
       // Grooming marks and windblown streaks
+      marks[0].length=marks[1].length=0;
       for (let i = 0; i < (quality ? 8 : 4); i++) {
         const x = (rand(z * 37 + i) - 0.5) * 21, y = a + (b - a) * rand(z * 11 + i);
         if(!quality && i>1) break;
-        poly([point(x, y), point(x + 0.02 + rand(z + i) * 0.13, y + 0.07), point(x + 0.16, y + 0.5 + rand(i - z) * 2)], i % 3 ? '#d7eaff' : '#fff');
+        const a0=point(x,y), b0=point(x + 0.02 + rand(z + i) * 0.13, y + 0.07), d0=point(x + 0.16, y + 0.5 + rand(i - z) * 2);
+        marks[i%3 ? 0 : 1].push(a0,b0,d0);
       }
+      for(let j=0;j<2;j++) {
+        const group=marks[j];
+        if(!group.length)continue;
+        c.beginPath();
+        for(let i=0;i<group.length;i+=3) {
+          c.moveTo(group[i][0],group[i][1]);c.lineTo(group[i+1][0],group[i+1][1]);
+          c.lineTo(group[i+2][0],group[i+2][1]);c.closePath();
+        }
+        c.fillStyle=j?'#fff':'#d7eaff';
+        c.fill();
+      }
+      c.beginPath();
       for (let i = -3; i <= 3; i++) {
         const x = i * 3 + Math.sin(z / 27 + i);
-        stroke(point(x, a), point(i * 3 + Math.sin(b / 27 + i), b), Math.max(0.55, p[2] * 0.013), '#b8d9fc88');
+        const p0=point(x,a),p1=point(i*3+Math.sin(b/27+i),b);
+        c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);
       }
+      c.lineWidth=Math.max(.55,p[2]*.013);c.strokeStyle='#b8d9fc88';c.stroke();
     }
   }
 
@@ -265,7 +297,7 @@ function mountain(canvas) {
     const r=Math.min(100,1024/Math.max(w,h));
     const tile=document.createElement('canvas');
     tile.width=Math.ceil(w*r);tile.height=Math.ceil(h*r);
-    const g=tile.getContext('2d');
+    const g=context(tile);
     g.translate(tile.width*.5,tile.height*.5);
     g.scale(r,-r);
     for(const f of faces){
@@ -418,7 +450,22 @@ function mountain(canvas) {
     const vista=night?aurora:sky;
     if (vista.naturalWidth) {
       const w = Math.max(W * 1.22, H * 1.94), h = w * vista.naturalHeight / vista.naturalWidth;
-      c.drawImage(vista, (W - w) * 0.5 - angle * W * 0.114, horizon - h * (night?.57:.69) + H * 0.067 * fly, w, h);
+      const x=(W-w)*.5-angle*W*.114, y=horizon-h*(night?.57:.69)+H*.067*fly;
+      // Cache the panorama at output resolution for unrotated views. Keep the
+      // original for banked shots to avoid a second resampling pass.
+      if(!s.reduced && (Math.abs(s.lean)>.01 || wobble)) c.drawImage(vista,x,y,w,h);
+      else {
+        const width=Math.round(w*ratio), height=Math.round(h*ratio);
+        if(!panorama || panorama.width!==width || panorama.height!==height || source!==vista){
+          panorama=document.createElement('canvas');panorama.width=width;panorama.height=height;
+          context(panorama,false).drawImage(vista,0,0,width,height);
+          source=vista;
+        }
+        c.save();
+        c.resetTransform();
+        c.drawImage(panorama,Math.round(x*ratio),Math.round(y*ratio));
+        c.restore();
+      }
     }
     if(canyon||city)rect(-W*.1,-H*.1,W*1.2,H*1.2,canyon?'#f9693044':'#871de937');
     const depth = 108+56*quality, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
@@ -449,6 +496,8 @@ function mountain(canvas) {
       if(z<=camZ+1)return;
       objects.push({z,draw:()=>{
         const [u,v,k]=point(x,z,y),{tile,w,h}=sprite(kind);
+        const radius=.5*k*size*(w+h);
+        if(outside(u,v,radius,radius))return;
         c.save();
         c.translate(u,v);
         c.rotate(-turn);
