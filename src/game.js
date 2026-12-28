@@ -5,7 +5,11 @@
     graphics,
     preview = false,
     capture = null,
-    lastFocus;
+    lastFocus,
+    network = null,
+    lastLineup,
+    beforeTick,
+    trailHint;
   const crowd = $('crowd');
   const actions = {
     ArrowLeft: 'Left',
@@ -36,7 +40,13 @@
     return alias && best.keys[alias] === alias ? alias : null;
   }
   function graphicsForRun() {
-    if (render && graphics === best.graphics) return;
+    const lineup = [
+      { id: state.rider, gear: state.gear },
+      ...state.rivals.map((a) => ({ id: a.name, model: a.rider, gear: a.gear }))
+    ];
+    const sceneKey = JSON.stringify([Ride.course, lineup]);
+    if (render && graphics === best.graphics && sceneKey === lastLineup) return;
+    lastLineup = sceneKey;
     if (render) {
       render.dispose?.();
       const old = $('world');
@@ -45,11 +55,12 @@
       old.replaceWith(fresh);
     }
     graphics = best.graphics;
-    render = createCourse($('world'), slowDevice && graphics === 'auto' ? 'classic' : graphics);
+    render = createCourse($('world'), slowDevice && graphics === 'auto' ? 'classic' : graphics, lineup);
     if ($('world').dataset.graphics === '3D')
       $('world').addEventListener(
         'webglcontextlost',
-        () => {
+        (event) => {
+          if (event.target !== $('world')) return;
           if (!state) {
             graphics = null;
             return;
@@ -68,7 +79,7 @@
   const keys = new Set(),
     fingers = new Map(),
     taps = new Set();
-  const labels = ['1st', '2nd', '3rd', '4th'];
+  const labels = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
   const format = (n) => n.toLocaleString('en-US');
   let scene = 'menu',
     state,
@@ -97,21 +108,48 @@
     effects: 75,
     tips: true,
     extraTouch: false,
-    medals: {}
+    medals: {},
+    course: 0,
+    records: {},
+    stamps: {},
+    rumble: false,
+    gear: {},
+    announcer: true,
+    captions: true
   };
   try {
     Object.assign(best, JSON.parse(localStorage.getItem('driftline.records.v1') || '{}'));
   } catch {}
 
   best.keys = { ...defaults, ...best.keys };
-  const ghostKey = 'driftline.ghost.v1';
+  const booth = commentary(best, $('caption'));
+  const outfit = () => Locker.kit(best.rider, best.gear[best.rider], best.medals[best.rider]?.length || 0);
+  const mountainName = () => Ride.courses[Ride.course].name;
+  let ghostKey;
   let replay = null,
     recording = null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(ghostKey));
-    if (Ghost.valid(saved) && saved.time === best.time) replay = saved;
-  } catch {}
+  best.course = Ride.setCourse(best.course);
+  function selectCourse(id) {
+    best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
+    best.course = Ride.setCourse(id);
+    Object.assign(best, { score: 0, time: 0, splits: [] }, best.records[best.course]);
+    ghostKey = 'driftline.ghost.v1' + (best.course ? '.' + best.course : '');
+    replay = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(ghostKey));
+      if (Ghost.valid(saved) && saved.time === best.time) replay = saved;
+    } catch {}
+  }
+  selectCourse(best.course);
   function store() {
+    best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
+    $('courseName').textContent = Ride.courses[best.course].name;
+    $('mountains').setAttribute('aria-label', 'Choose mountain · ' + $('courseName').textContent);
+    document.body.classList.toggle('still', best.reduced);
+    for (const button of document.querySelectorAll('[data-rider]')) {
+      const id = button.dataset.rider;
+      button.querySelector('i').style.background = Locker.kit(id, best.gear[id]).color;
+    }
     const night = best.light === 'night';
     $('lightName').textContent = night ? 'Aurora' : 'Daylight';
     $('lighting').setAttribute('aria-pressed', night);
@@ -128,7 +166,7 @@
     try {
       localStorage.setItem('driftline.records.v1', JSON.stringify(best));
     } catch {}
-    $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '3 rivals';
+    $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '5 rivals';
     $('bestScore').textContent = best.score ? 'Best ' + format(best.score) : 'Solo';
   }
 
@@ -161,6 +199,7 @@
   }
 
   function syncAudio() {
+    if (best.mute || !best.announcer) booth.stop();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute;
     const track = 'assets/' + best.track + '.mp3';
     if (music.getAttribute('src') !== track) music.src = track;
@@ -227,6 +266,8 @@
   }
 
   function view(name) {
+    booth.stop();
+    $('netStatus').textContent = '';
     preview = false;
     capture = null;
     for (const el of [$('menu'), $('tools'), $('hud')]) el.inert = false;
@@ -244,28 +285,48 @@
   function menu() {
     view('menu');
     state = null;
+    network?.close();
+    network = null;
+    Ride.setCourse(best.course);
+    $('pause').title = 'Pause (P)';
+    $('pause').setAttribute('aria-label', 'Pause');
+    $('pause').querySelector('use').setAttribute('href', '#pauseMark');
     store();
-    if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
+    const backTo = lastFocus && $('menu').contains(lastFocus) ? lastFocus : $('race');
+    backTo.focus({ preventScroll: true });
   }
 
-  function start(mode, quick = false) {
+  function start(mode, quick = false, live = null) {
+    lastFocus = $(live ? 'online' : mode);
+    state = live || Ride.start(mode, best.rider);
+    if (!live) state.gear = outfit();
     graphicsForRun();
-    state = Ride.start(mode, best.rider);
-    recording = mode === 'race' ? Ghost.begin(state) : null;
+    $('world').setAttribute('aria-label', mountainName() + ' downhill course');
+    if (live) {
+      $('pause').title = 'Leave race (Esc)';
+      $('pause').setAttribute('aria-label', 'Leave race');
+      $('pause').querySelector('use').setAttribute('href', '#exitMark');
+    }
+    recording = mode === 'race' && !live ? Ghost.begin(state) : null;
     applyOptions();
-    count = quick ? 0 : 2.09;
+    count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : 2.09;
     $('hud').dataset.mode = mode;
+    beforeTick = undefined;
+    const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
+    trailHint = challenge.next?.eligible ? challenge.hint : '';
+    $('field').replaceChildren(...state.rivals.map(() => document.createElement('b')));
     accumulator = 0;
     previous = undefined;
     if (!quick) music.currentTime = 0;
     view(quick ? 'ride' : 'count');
     window.dispatchEvent(new Event('resize'));
+    if (quick) booth.begin();
     fx(quick ? 'start' : 'tick');
     paint();
   }
 
   function dialog(title, label, content, actions) {
-    if ($('overlay').hidden) lastFocus = document.activeElement;
+    if ($('overlay').hidden && $('menu').contains(document.activeElement)) lastFocus = document.activeElement;
     for (const el of [$('menu'), $('tools'), $('hud')]) el.inert = true;
     $('overlay').hidden = false;
     $('heading').textContent = title;
@@ -280,11 +341,12 @@
     $('actions').replaceChildren(...buttons);
     buttons[0].focus({ preventScroll: true });
     $('dialog').scrollTop = 0;
+    $('dialog').classList.toggle('results', scene === 'result');
   }
 
   function applyOptions() {
-    state.night = best.light === 'night';
-    state.ghost = state.mode === 'race' && best.showGhost ? Ghost.playback(replay, state.time) : null;
+    state.night = state.online ? network.snapshot().night : best.light === 'night';
+    state.ghost = recording && best.showGhost ? Ghost.playback(replay, state.time) : null;
     state.assist = best.scheme === 'assist';
     state.reduced = best.reduced;
     state.boostLatch = false;
@@ -397,7 +459,7 @@
     const assisted = best.scheme === 'assist';
     dialog(
       'How to play',
-      assisted ? 'Assisted · Kestrel Ridge' : 'Manual · Kestrel Ridge',
+      (assisted ? 'Assisted' : 'Manual') + ' · ' + mountainName(),
       $('guide').content.cloneNode(true),
       [['Back', menuReturn]]
     );
@@ -417,11 +479,11 @@
   }
 
   function showPause() {
-    if (!state || state.finish) return;
+    if (!state || state.finish || state.online) return;
     view('pause');
     dialog(
       'Paused',
-      state.mode === 'race' ? 'Race · Kestrel Ridge' : 'Trick Run · Kestrel Ridge',
+      (state.mode === 'race' ? 'Race' : 'Trick Run') + ' · ' + mountainName(),
       document.createTextNode(
         Ride.clock(state.time) + '   /   ' + Math.round(state.z) + ' m   /   ' + format(state.score) + ' pts'
       ),
@@ -441,12 +503,16 @@
   }
 
   function restart() {
-    if (state) start(state.mode, true);
+    if (state && !state.online) start(state.mode, true);
   }
 
   function finish() {
     const s = state,
       race = s.mode === 'race';
+    if (s.online) return standings(network.snapshot());
+    const stamps = Run.goals(Ride.course, best.stamps[Ride.course], s);
+    best.stamps[Ride.course] = stamps.saved;
+    const prior = race ? best.time : best.score;
     const record = race ? !best.time || s.time < best.time : s.score > best.score;
     if (record) {
       if (race) {
@@ -461,30 +527,38 @@
       store();
     }
     const goals = best.medals[s.rider] || [];
+    const previousBadges = goals.length;
     const badges = [
       ['Rush', s.rushes],
       ['Skyline', s.shortcuts],
       [Ride.signatures[s.rider], s.specials],
       ['Race win', race && s.place === 1],
-      ['Gold', !race && s.score >= 20000]
+      ['Gold', !race && Run.medal(s.score).gold]
     ];
     for (const [goal, won] of badges) if (won && !goals.includes(goal)) goals.push(goal);
     best.medals[s.rider] = goals;
     store();
     view('result');
+    booth.call(race && s.place === 1 ? 'win' : record ? 'record' : 'finish');
     if (best.effects && !best.mute) crowd.play().catch(() => {});
     const panel = document.createElement('div');
+    const diff = race ? Number((prior - s.time).toFixed(2)) : s.score - prior;
+    const comparison =
+      diff === 0
+        ? 'Matched best'
+        : race
+          ? Math.abs(diff).toFixed(2) + ' s ' + (diff > 0 ? 'faster' : 'slower')
+          : (diff > 0 ? '+' : '−') + format(Math.abs(diff)) + ' pts';
     const rows = [
-      ['Race time', Ride.clock(s.time)],
-      ['Trick score', format(s.score)],
+      [
+        record ? 'New personal best' : race ? 'Race time' : 'Trick score',
+        race ? Ride.clock(s.time) : format(s.score)
+      ],
+      ...(prior ? [['vs previous best', comparison]] : []),
       [race ? 'Draft passes' : 'Top chain', race ? s.passes : '×' + s.maxCombo],
-      [s.rider + ' · Career badges', goals.length + ' / ' + badges.length]
+      [s.rider + ' · Badges', goals.length + ' / ' + badges.length],
+      ['Mountain stamps', stamps.saved.length + ' / 3']
     ];
-    if (!race) {
-      rows[0][0] = 'Run time';
-      rows.splice(2, 0, ['Bonus rings', s.stars]);
-    }
-    rows.push([record ? 'New personal best' : 'Personal best', race ? Ride.clock(best.time) : format(best.score)]);
     for (const [name, val] of rows) {
       const row = document.createElement('div'),
         v = document.createElement('strong');
@@ -493,15 +567,7 @@
       row.append(name, v);
       panel.append(row);
     }
-    const title = race
-      ? labels[s.place - 1] + ' place'
-      : s.score >= 20000
-        ? 'Gold run'
-        : s.score >= 12000
-          ? 'Silver run'
-          : s.score >= 6000
-            ? 'Bronze run'
-            : 'Run complete';
+    const title = race ? labels[s.place - 1] + ' place' : Run.medal(s.score).title;
     const msg = document.createElement('p');
 
     const breakdown = document.createElement('details');
@@ -510,6 +576,10 @@
     const detail = document.createElement('p');
     detail.textContent =
       [
+        race ? format(s.score) + ' pts' : Ride.clock(s.time),
+        ...(race ? [] : [s.stars + ' rings']),
+        s.pads + ' pads',
+        s.transfers + ' transfers',
         s.landed + ' tricks',
         s.grinds + ' grinds',
         s.bails + ' bails',
@@ -528,16 +598,40 @@
       'Race win': 'Draft close behind a rival, then pass.',
       Gold: 'Collect rings in Trick Run and reach 20,000.'
     };
-    msg.textContent = target
-      ? 'Next badge · ' +
-        target[0] +
-        ' — ' +
-        (tips[target[0]] || 'With a full meter, tap Trick or Grab at takeoff.')
-      : 'All five badges earned for ' + s.rider.toUpperCase() + '!';
+    if (stamps.earned.length) {
+      const earned = document.createElement('strong');
+      earned.className = 'unlocked';
+      earned.textContent = 'Stamped · ' + stamps.earned.map((item) => item.label).join(' / ');
+      panel.prepend(earned);
+    }
+    msg.textContent = stamps.next
+      ? 'Next stamp · ' + stamps.hint
+      : target
+        ? 'Next badge · ' +
+          target[0] +
+          ' — ' +
+          (tips[target[0]] || 'With a full meter, tap Trick or Grab at takeoff.')
+        : 'Mountain complete · Try the next course!';
+    for (const [name, , required] of Locker.decks) {
+      if (required > previousBadges && required <= goals.length) {
+        const unlock = document.createElement('strong');
+        unlock.className = 'unlocked';
+        unlock.textContent = 'Board unlocked · ' + name;
+        panel.prepend(unlock);
+      }
+    }
     panel.append(msg);
-    dialog(title, (race ? 'Race' : 'Trick Run') + ' · Kestrel Ridge', panel, [
+    dialog(title, (race ? 'Race' : 'Trick Run') + ' · ' + mountainName(), panel, [
       ['Ride again', restart],
       [race ? 'Trick Run' : 'Race', () => start(race ? 'style' : 'race')],
+      [
+        'Next mountain',
+        () => {
+          selectCourse((Ride.course + 1) % Ride.courses.length);
+          store();
+          start(s.mode);
+        }
+      ],
       ['Menu', menu]
     ]);
   }
@@ -558,24 +652,25 @@
 
   function paint() {
     const s = state;
-    if (scene !== 'count') render(s);
+    $('hud').classList.toggle('counting', scene === 'count');
+    if (scene !== 'count') render(Run.present(beforeTick, s, accumulator / Ride.dt));
+    const dots = $('field').children;
+    for (let i = 0; i < dots.length; i++) {
+      const r = s.rivals[i];
+      dots[i].hidden = !r;
+      if (r) dots[i].style.left = Ride.clamp((100 * r.z) / Ride.length, 0, 100) + '%';
+    }
     const race = s.mode === 'race';
-    $('pos').textContent = race ? labels[s.place - 1] + ' / 4' : format(s.score) + ' PTS';
-    $('keys').hidden = !best.tips || s.time > 5 || s.air > 0;
+    $('pos').textContent = race
+      ? labels[s.place - 1] + ' / ' + (s.field || s.rivals.length + 1)
+      : format(s.score) + ' PTS';
+    $('keys').hidden = padActive || !best.tips || s.time > 5 || s.air > 0;
     $('scoreBox').hidden = !s.link || (race && !s.flash);
-    $('scoreBox').classList.toggle('solo', !race);
+
     $('energy').classList.toggle('boosting', !!s.boost);
     $('hint').hidden = !best.tips && !s.boost && s.charge > 0 && s.charge < 100;
     $('metres').textContent = format(Math.max(0, Math.ceil(Ride.length - s.z))) + ' m left';
-    $('clock').textContent = race
-      ? Ride.clock(s.time)
-      : s.score < 6000
-        ? 'Bronze 6K'
-        : s.score < 12000
-          ? 'Silver 12K'
-          : s.score < 20000
-            ? 'Gold 20K'
-            : 'Gold';
+    $('clock').textContent = race ? Ride.clock(s.time) : Run.medal(s.score).target;
     $('speed').textContent = scene === 'count' ? 0 : Math.round(s.v * 3.6);
     $('banter').textContent = s.talk && !s.air ? s.taunt : '';
     const gap = s.ghost ? Math.round(s.z - s.ghost.z) : 0;
@@ -586,18 +681,18 @@
     const index = s.splits.length - 1;
     const delta = s.splits[index] - best.splits?.[index];
     $('split').textContent =
-      s.mode === 'race' && Number.isFinite(delta) && s.time - s.splits[index] < 2.5
+      recording && Number.isFinite(delta) && s.time - s.splits[index] < 2.5
         ? 'Split ' + (index + 1) + '  /  ' + (delta > 0 ? '+' : '') + delta.toFixed(2) + ' s vs best'
         : '';
     $('split').classList.toggle('ahead', delta < 0);
     $('gap').hidden = !!$('split').textContent;
     $('energy').classList.toggle('ready', s.charge >= 100);
-    $('pts').textContent = format(s.score);
+
     $('mult').textContent = '×' + s.chain + '  ·  ' + s.link.toFixed(1) + ' s';
     $('done').style.width = $('mark').style.left = (100 * s.z) / Ride.length + '%';
     $('charge').style.width = s.charge + '%';
     const touch = matchMedia('(pointer:coarse),(max-aspect-ratio:1/1)').matches;
-    const trick = touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
+    const trick = padActive ? 'X' : touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
     $('rush').textContent = s.rush
       ? 'Rush  ' + s.rush.toFixed(1) + ' s'
       : s.draft
@@ -617,17 +712,34 @@
             ? 'Land tricks to refill'
             : touch
               ? 'Boost'
-              : binding('ShiftLeft') + ' · Boost';
+              : (padActive ? 'RT' : binding('ShiftLeft')) + ' · Boost';
     if (scene === 'count')
-      say(Math.ceil(count / 0.7), s.mode === 'race' ? 'Beat three rivals' : 'Aim for 20,000 pts');
+      say(
+        s.online && count > 3 ? 'Ready' : Math.ceil(count / (s.online ? 1 : 0.7)),
+        s.online
+          ? 'P' + network.snapshot().me + ' · ' + mountainName()
+          : best.tips && trailHint
+            ? 'Stamp · ' + trailHint
+            : s.mode === 'race'
+              ? 'Beat five rivals'
+              : 'Aim for 20,000 pts'
+      );
     else if (s.time < 0.64) say('Go!');
     else if (s.down) say(s.notice, s.note);
     else if (s.windup > 0.16) say('', s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
     else if (s.rail) {
       const high = s.rail.end - s.rail.z >= 50;
       say(
-        s.rail === Ride.skyline ? 'Skyline Express' : high ? 'Sky grind' : 'Boardslide',
-        Math.round(s.railTime * (high ? 680 : 500)) + ' pts  /  Jump to exit'
+        s.transfer && s.railTime < 0.85
+          ? 'Rail transfer'
+          : s.rail === Ride.skyline
+            ? 'Skyline Express'
+            : high
+              ? 'Sky grind'
+              : 'Boardslide',
+        s.transfer && s.railTime < 0.85
+          ? '+10 boost'
+          : Math.round(s.railTime * (high ? 680 : 500)) + ' pts  /  Jump to exit'
       );
     } else if (s.air) {
       const left = Math.max(0, s.airLength - s.air),
@@ -659,7 +771,259 @@
     else say('');
   }
 
+  function mountains() {
+    scene = 'mountains';
+    menuReturn = menu;
+    const choices = document.createElement('div');
+    choices.className = 'trails';
+    Ride.courses.forEach(({ name, line }, i) => {
+      const button = document.createElement('button');
+      button.setAttribute('aria-pressed', best.course === i);
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const sub = document.createElement('span');
+      sub.textContent = line;
+      const stamps = Run.goals(i, best.stamps[i]);
+      const progress = document.createElement('small');
+      progress.textContent = stamps.saved.length + '/3 stamps · ' + stamps.hint;
+      button.append(title, sub, progress);
+      button.onclick = () => {
+        selectCourse(i);
+        menu();
+      };
+      choices.append(button);
+    });
+    dialog('Select mountain', 'Three runs · 1,680 m each', choices, [['Back', menu]]);
+    choices.children[best.course].focus({ preventScroll: true });
+  }
+
+  function locker() {
+    scene = 'locker';
+    let stand;
+    menuReturn = () => {
+      stand.dispose();
+      menu();
+    };
+    dialog('Rider locker', 'Team Driftline', $('garage').content.cloneNode(true), [['Done', menuReturn]]);
+    stand = Locker.preview($('model'), best);
+    function update() {
+      const id = best.rider,
+        gear = outfit(),
+        badges = best.medals[id] || [];
+      $('signature').textContent = Ride.signatures[id];
+      $('coatName').textContent = Locker.coats[gear.coat][0];
+      $('badgeCount').textContent = badges.length + ' / 5 badges';
+      $('goals').textContent =
+        badges.length === 5
+          ? 'Every board unlocked.'
+          : 'Badges left · ' +
+            ['Rush', 'Skyline', Ride.signatures[id], 'Race win', 'Gold']
+              .filter((b) => !badges.includes(b))
+              .join(' · ');
+      for (const button of $('riderPick').children) button.setAttribute('aria-pressed', button.value === id);
+      for (const [i, b] of [...$('coats').children].entries()) {
+        b.setAttribute('aria-pressed', i === gear.coat);
+        b.style.setProperty('--paint', Locker.kit(id, { coat: i }).color);
+      }
+      for (const [i, b] of [...$('boards').children].entries()) {
+        const [name, , need] = Locker.decks[i];
+        b.disabled = badges.length < need;
+        b.setAttribute('aria-pressed', i === gear.board);
+        b.style.setProperty('--paint', Locker.kit(id, { board: i }, 5).deck);
+        b.lastChild.textContent = b.disabled
+          ? need + (need === 1 ? ' badge' : ' badges')
+          : i === gear.board
+            ? 'Equipped'
+            : '';
+        b.setAttribute('aria-label', name + ' ' + b.lastChild.textContent);
+      }
+      stand.start(id, gear);
+      store();
+    }
+    function choice(parent, name, cb) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.setAttribute('aria-label', name);
+      b.onclick = () => {
+        cb();
+        update();
+      };
+      $(parent).append(b);
+      return b;
+    }
+    for (const id of ['nova', 'jett']) choice('riderPick', id, () => (best.rider = id)).value = id;
+    Locker.coats.forEach(([name], i) => (choice('coats', name, () => equip('coat', i)).title = name));
+    Locker.decks.forEach(([name], i) =>
+      choice('boards', name, () => equip('board', i)).append(document.createElement('span'))
+    );
+    function equip(key, value) {
+      best.gear[best.rider] = { ...best.gear[best.rider], [key]: value };
+    }
+    update();
+  }
+
+  function online(message = '') {
+    scene = 'online';
+    $('netStatus').textContent = '';
+    menuReturn = menu;
+    dialog('Online race', 'Private · 2–6 riders', $('joinPanel').content.cloneNode(true), [['Back', menu]]);
+    $('venue').textContent = mountainName();
+    const local = location.protocol === 'file:';
+    $('roomHint').textContent = local
+      ? 'Private rooms need a server. Use npm start and open http://localhost:8000.'
+      : message || 'Race at 100% speed. Online runs do not affect solo records.';
+    $('host').disabled = $('enterRoom').querySelector('button').disabled = local;
+    const enter = (action) => {
+      if (network || local) return;
+      const code = $('code').value.trim().toUpperCase();
+      if (action === 'join' && !/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
+        $('roomHint').textContent = 'Check the 8-character room code.';
+        $('code').focus();
+        return;
+      }
+      setupAudio();
+      $('roomHint').textContent = 'Connecting…';
+      network = privateRace({
+        onLobby: lobby,
+        onStart: (rider, info) => {
+          Ride.setCourse(info.course);
+          start('race', false, rider);
+        },
+        onResults: standings,
+        onConnection: (msg) => {
+          if ($('roomHint') && msg) $('roomHint').textContent = msg;
+          if (!(state?.leaveUntil > performance.now())) $('netStatus').textContent = msg;
+        },
+        onError: (msg) => {
+          const riding = !!state;
+          network?.close();
+          network = null;
+          if (riding) {
+            view('result');
+            dialog('Disconnected', 'Private race', document.createTextNode(msg), [['Menu', menu]]);
+          } else online(msg);
+        }
+      });
+      const { coat, board } = outfit();
+      network.enter(action, {
+        code,
+        rider: best.rider,
+        coat,
+        board,
+        course: best.course,
+        night: best.light === 'night'
+      });
+    };
+    $('host').onclick = () => enter('create');
+    $('enterRoom').onsubmit = (e) => {
+      e.preventDefault();
+      enter('join');
+    };
+  }
+  function lobby(info) {
+    const host = info.host === info.me;
+    if (scene !== 'lobby' || !$('rosterList')) {
+      scene = 'lobby';
+      const panel = document.createElement('div');
+      panel.innerHTML =
+        '<button id="copyCode" class="invite" title="Copy room code"></button><div id="rosterList"></div><p id="roomHint" role="status"></p>';
+      dialog('Race room', Ride.courses[info.course].name + ' · ' + (info.night ? 'Aurora' : 'Daylight'), panel, [
+        [
+          'Start race',
+          () => {
+            if (network) {
+              network.begin();
+              $('actions').firstChild.disabled = true;
+            }
+          }
+        ],
+        ['Leave', menu]
+      ]);
+      $('copyCode').textContent = info.code + ' · Copy';
+      $('copyCode').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(info.code);
+          $('copyCode').textContent = info.code + ' · Copied';
+        } catch {
+          $('copyCode').textContent = info.code;
+          window.prompt('Copy this room code', info.code);
+        }
+      };
+      $('copyCode').focus();
+    }
+    const startButton = $('actions').firstChild;
+    startButton.hidden = !host;
+    startButton.disabled = info.players.length < 2;
+    const hint =
+      info.players.length < 2
+        ? 'Share the code with a friend to start.'
+        : host
+          ? 'Start when everyone is here.'
+          : 'Waiting for the host to start.';
+    if ($('roomHint').textContent !== hint) $('roomHint').textContent = hint;
+    playerRows(info, false);
+  }
+  function playerRows(info, results) {
+    const score = (p) => p.done || (p.out ? Infinity : 4000 - p.z);
+    const sorted = [...info.players].sort((a, b) => score(a) - score(b) || a.id - b.id);
+    const rows = sorted.map((p, i) => {
+      const row = document.createElement('div'),
+        stat = document.createElement('strong');
+      row.className = 'stat';
+      stat.textContent = results
+        ? p.done
+          ? Ride.clock(p.done)
+          : p.out
+            ? 'Left'
+            : Math.floor(p.z) + ' m'
+        : info.host === p.id
+          ? 'Host'
+          : 'Ready';
+      row.append(
+        (results && p.done ? labels[i] + ' · ' : '') +
+          'P' +
+          p.id +
+          ' ' +
+          p.rider +
+          (p.id === info.me ? ' (you)' : ''),
+        stat
+      );
+      return row;
+    });
+    $('rosterList').replaceChildren(...rows);
+    return sorted;
+  }
+  function standings(info) {
+    if (scene !== 'result') {
+      view('result');
+      const panel = document.createElement('div');
+      panel.innerHTML = '<div id="rosterList"></div><p id="roomHint" role="status"></p>';
+      dialog('Across the line', mountainName() + ' · Private race', panel, [['Menu', menu]]);
+      booth.call('finish');
+    }
+    const sorted = playerRows(info, true);
+    const final = sorted.every((p) => p.done || p.out);
+    $('heading').textContent = final
+      ? labels[sorted.findIndex((p) => p.id === info.me)] + ' place'
+      : 'Across the line';
+    const hint = final ? 'Final standings' : 'Waiting for finish times…';
+    if ($('roomHint').textContent !== hint) $('roomHint').textContent = hint;
+  }
+  window.addEventListener('pagehide', () => network?.close());
+
   function pauseToggle() {
+    if (['locker', 'lobby', 'mountains', 'online'].includes(scene)) return menuReturn();
+    if (state?.online && scene !== 'result') {
+      if (performance.now() < (state.leaveUntil || 0)) return menu();
+      state.leaveUntil = performance.now() + 3500;
+      $('netStatus').textContent = 'Race continues · press again to leave';
+      const active = state;
+      setTimeout(() => {
+        if (active === state) $('netStatus').textContent = '';
+      }, 3500);
+      return;
+    }
     if (scene === 'help' || scene === 'settings') menuReturn();
     else if (scene === 'pause') resume();
     else if (scene === 'ride' || scene === 'count') showPause();
@@ -680,6 +1044,9 @@
   $('style').onclick = () => start('style');
   $('help').onclick = help;
   $('settings').onclick = settings;
+  $('mountains').onclick = mountains;
+  $('locker').onclick = locker;
+  $('online').onclick = () => online();
   $('lighting').onclick = () => {
     best.light = best.light === 'night' ? 'day' : 'night';
     store();
@@ -687,11 +1054,19 @@
   for (const button of document.querySelectorAll('[data-rider]'))
     button.onclick = () => {
       best.rider = button.dataset.rider;
+      if (!best.reduced)
+        button.animate?.(
+          [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)' }, { transform: 'translateY(0)' }],
+          { duration: 245 }
+        );
       store();
       setupAudio();
       fx('tick');
     };
   window.addEventListener('blur', () => {
+    keys.clear();
+    fingers.clear();
+    taps.clear();
     if (scene === 'ride' || scene === 'count') showPause();
   });
   document.addEventListener('visibilitychange', () => {
@@ -708,10 +1083,10 @@
     const buttons = Array.from(
       document.querySelectorAll(
         $('overlay').hidden
-          ? '.options button,#lighting'
+          ? '.options button,#mountains,#lighting'
           : '#dialog button,#dialog select,#dialog input,#dialog summary'
       )
-    ).filter((el) => el.getClientRects().length);
+    ).filter((el) => !el.disabled && el.getClientRects().length);
     let i = buttons.indexOf(document.activeElement);
     if (i < 0) i = dir > 0 ? -1 : 0;
     buttons[(i + dir + buttons.length) % buttons.length].focus();
@@ -727,6 +1102,7 @@
     else if (!$('overlay').hidden) $('actions').firstChild.click();
   }
   window.addEventListener('keydown', (e) => {
+    padActive = false;
     const k = e.code;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (capture) {
@@ -759,6 +1135,7 @@
       cycle(e.shiftKey ? -1 : 1);
       return;
     }
+    if (document.activeElement.matches('#code') && k !== 'Escape') return;
     if (scene === 'settings' && k !== 'Escape' && k !== 'KeyP') return;
     if (scene === 'menu' && (k === 'Space' || k === 'Enter') && document.activeElement.matches('[data-rider]')) {
       e.preventDefault();
@@ -770,7 +1147,7 @@
     }
     if (['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Space', 'Enter'].includes(k)) e.preventDefault();
     if (e.repeat) return;
-    if (k === 'Enter' && document.activeElement.matches('#tools button')) confirmAction();
+    if ((k === 'Enter' || k === 'Space') && document.activeElement.matches('#tools button')) confirmAction();
     else if (k === 'KeyM') mute();
     else if (k === 'KeyF') full();
     else if (k === 'Escape' || k === 'KeyP') pauseToggle();
@@ -792,6 +1169,7 @@
   for (const btn of document.querySelectorAll('[data-key]')) {
     btn.onpointerdown = (e) => {
       e.preventDefault();
+      padActive = false;
       btn.setPointerCapture(e.pointerId);
       fingers.set(e.pointerId, btn.dataset.key);
       if (scene === 'ride') taps.add(btn.dataset.key);
@@ -805,7 +1183,10 @@
           btn.classList.remove('active');
         };
   }
-  let navHeld = false;
+  let navHeld = '',
+    pad = null,
+    padActive = false,
+    suppressJump = false;
 
   function controls() {
     const down = (k) => keys.has(k) || taps.has(k) || (fingers.size > 0 && [...fingers.values()].includes(k));
@@ -815,52 +1196,70 @@
     k.grab = down('KeyX');
     k.jump = down('Space');
     k.boost = down('ShiftLeft') || down('ShiftRight');
-    let pad;
+    pad = null;
     try {
-      pad = navigator.getGamepads?.()?.[0];
+      if (document.hasFocus()) pad = RidePad.read(navigator.getGamepads?.());
     } catch {}
-    if (pad) {
-      const b = (i) => !!pad.buttons[i]?.pressed,
-        axis = (i) => (Math.abs(pad.axes[i]) > 0.23 ? pad.axes[i] : 0);
-      k.x = k.x || +b(15) - b(14) || axis(0);
-      k.y = k.y || +b(12) - b(13) || -axis(1);
-      k.jump ||= b(0);
-      k.grab ||= b(2);
-      k.boost ||= b(7);
-      const adjust = b(15) - b(14);
-      const nav = b(9) || b(1) ? 'back' : b(0) ? 'accept' : axis(1) || b(12) || b(13) || adjust ? 'move' : '';
-
-      if (nav && nav !== navHeld) {
-        if (b(9) || b(1)) pauseToggle();
-        else if (scene !== 'count' && scene !== 'ride') {
-          const el = document.activeElement;
-          if (adjust && el.matches('select,input[type=range]')) {
-            if (el.matches('select'))
-              el.selectedIndex = Ride.clamp(el.selectedIndex + adjust, 0, el.options.length - 1);
-            else if (adjust > 0) el.stepUp();
-            else el.stepDown();
-            el.dispatchEvent(new Event('input'));
-          } else if (b(0) && el.matches('select,input[type=range]')) cycle(1);
-          else if (b(0)) confirmAction();
-          else cycle(b(12) || axis(1) < 0 ? -1 : 1);
-        }
-      }
-      navHeld = nav;
+    if (!pad) {
+      navHeld = '';
+      padActive = suppressJump = false;
+      return k;
     }
+    if (pad.x || pad.y || pad.nav || pad.boost || pad.trick) padActive = true;
+    if (!pad.a) suppressJump = false;
+    const riding = scene === 'ride' || scene === 'count';
+    const nav = pad.nav;
+    if (nav && nav !== navHeld) {
+      if (nav === 'back') pauseToggle();
+      else if (nav === 'retry' && (riding || scene === 'result' || scene === 'pause')) restart();
+      else if (!riding && nav !== 'retry') {
+        const el = document.activeElement;
+        const adjust = Math.abs(pad.x) > 0.52 && Math.abs(pad.x) > Math.abs(pad.y) ? Math.sign(pad.x) : 0;
+        if (nav === 'accept') {
+          suppressJump = true;
+          if (el.matches('[data-rider]')) {
+            el.click();
+            $('race').focus();
+          } else if (el.matches('select,input[type=range]')) cycle(1);
+          else confirmAction();
+        } else if (adjust && el.matches('select,input[type=range]')) {
+          if (el.matches('select'))
+            el.selectedIndex = Ride.clamp(el.selectedIndex + adjust, 0, el.options.length - 1);
+          else if (adjust > 0) el.stepUp();
+          else el.stepDown();
+          el.dispatchEvent(new Event('input'));
+        } else cycle(nav === 'previous' ? -1 : 1);
+      }
+    }
+    navHeld = nav;
+    k.x ||= state?.air && Math.abs(pad.x) < 0.35 ? 0 : pad.x;
+    k.y ||= Math.abs(pad.y) > 0.35 ? Math.sign(pad.y) : 0;
+    k.jump ||= pad.a && !suppressJump;
+    k.grab ||= pad.trick;
+    k.boost ||= pad.boost;
     return k;
   }
 
   function frame(ms) {
     const dt = previous === undefined ? 0 : Math.min(0.18, (ms - previous) / 1000);
     previous = ms;
+    const activeState = state,
+      activeScene = scene;
     const k = controls();
+    // A controller menu action may have created a run during this frame.
+    if (state !== activeState || scene !== activeScene) {
+      requestAnimationFrame(frame);
+      return;
+    }
     if (scene === 'count') {
-      const n = Math.ceil(count / 0.7);
-      count = Math.max(0, count - dt);
+      const beat = state.online ? 1 : 0.7;
+      const n = Math.ceil(count / beat);
+      count = Math.max(0, state.online ? -network.elapsed() : count - dt);
       if (count <= 0) {
         scene = 'ride';
         fx('start');
-      } else if (n !== Math.ceil(count / 0.7)) fx('tick');
+        booth.begin();
+      } else if (n !== Math.ceil(count / beat)) fx('tick');
       paint();
     } else if (scene === 'ride') {
       slowFrames = Ride.clamp(slowFrames + (dt > (quality ? 0.045 : 0.1) ? 1 : -1), 0, 12);
@@ -874,10 +1273,15 @@
         graphicsForRun();
         $('status').textContent = 'Switched to classic graphics for smoother playback.';
       }
-      accumulator += dt * Number(best.pace);
+      if (state.online) {
+        network.interpolate(dt);
+        accumulator = Ride.clamp(network.elapsed() - state.time, 0, 1);
+      } else accumulator += dt * Number(best.pace);
       const wasFull = state.charge >= 100;
       if (accumulator >= Ride.dt) taps.clear();
       while (accumulator >= Ride.dt && !state.finish) {
+        // Only the poses either side of the last complete step enter the renderer.
+        if (accumulator < 2 * Ride.dt) beforeTick = Run.capture(state, beforeTick);
         Ride.tick(state, k);
         if (recording) Ghost.record(recording, state);
         accumulator -= Ride.dt;
@@ -887,6 +1291,7 @@
         fx('ready');
         $('status').textContent = 'Signature ready';
       }
+      if (best.rumble && padActive) RidePad.feedback(pad, state.events);
       if (state.events.includes('bank') || state.events.includes('bail'))
         $('status').textContent = state.notice + ' ' + state.note;
       if (musicFilter) {
@@ -899,6 +1304,7 @@
               : 18500;
         musicFilter.frequency.setTargetAtTime(frequency, ctx.currentTime, 0.082);
       }
+      booth.observe(state);
       for (const event of state.events) fx(event);
       state.events.length = 0;
       if (windGain && !best.mute) {
@@ -916,6 +1322,7 @@
 
       // The track recedes on takeoff. A landing or a pass brings the beat forward.
       const volume =
+        (booth.active() ? 0.4 : 1) *
         (best.musicLevel / 100) *
         (state.down
           ? 0.17

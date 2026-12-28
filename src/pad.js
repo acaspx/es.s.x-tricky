@@ -1,0 +1,68 @@
+/*
+ * Adapted from open_controllers, xbox_InputGetState and xbox_InputSetState,
+ * xboxrecomp/src/input/xinput_device.c, Copyright (c) 2026 sp00nz, MIT.
+ * https://github.com/GiZcesi/OpenTricky/tree/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp
+ * See vendor/xboxrecomp-LICENSE.txt for the full notice.
+ * The Standard Gamepad layout replaces SDL and reports normalized axes.
+ */
+'use strict';
+const RidePad = (() => {
+  const unit = (n) => Math.min(1, Math.max(0, n || 0));
+  // Rescale the live travel so a small correction never causes a 20% step.
+  const stick = (n) => (n ? Math.sign(n) * unit((Math.abs(n) - 0.2) / 0.8) : 0);
+  function read(pads) {
+    const device = Array.from(pads || []).find((p) => p && p.connected !== false && p.mapping === 'standard');
+    if (!device) return null;
+    const down = (i) => !!device.buttons[i]?.pressed;
+    const trigger = (i) => unit(device.buttons[i]?.value ?? Number(down(i)));
+    const x = Number(down(15)) - Number(down(14)) || stick(device.axes[0]);
+    const y = Number(down(12)) - Number(down(13)) || stick(-device.axes[1]);
+    const right = trigger(7);
+    const pad = {
+      device,
+      x,
+      y,
+      a: down(0),
+      b: down(1),
+      trick: down(2),
+      retry: down(3),
+      start: down(9),
+      back: down(8),
+      boost: right > 0.32
+    };
+    const axis = Math.abs(x) > Math.abs(y) ? x : -y;
+    pad.nav =
+      pad.start || pad.b || pad.back
+        ? 'back'
+        : pad.a
+          ? 'accept'
+          : pad.retry
+            ? 'retry'
+            : Math.abs(axis) > 0.52
+              ? axis > 0
+                ? 'next'
+                : 'previous'
+              : '';
+    return pad;
+  }
+  const impulses = {
+    bail: [165, 0.75, 0.2],
+    rush: [160, 0.28, 0.68],
+    snap: [85, 0.4, 0.65],
+    rail: [85, 0.13, 0.42],
+    bank: [68, 0.3, 0.2],
+    land: [45, 0.2, 0.08]
+  };
+  function feedback(pad, events) {
+    const motor = pad?.device.vibrationActuator;
+    if (!motor?.playEffect || !events.length) return;
+    const pulse = Object.keys(impulses).find((event) => events.includes(event));
+    if (!pulse) return;
+    const [duration, strongMagnitude, weakMagnitude] = impulses[pulse];
+    try {
+      motor.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude })?.catch(() => {});
+    } catch {} // Device detached or the browser has disabled rumble.
+  }
+  return { read, feedback };
+})();
+if (typeof module !== 'undefined') module.exports = RidePad;

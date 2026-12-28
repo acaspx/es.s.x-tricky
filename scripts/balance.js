@@ -26,10 +26,14 @@ function simulate(mode, assist, input) {
   }
   return s;
 }
-console.table(
-  strategies.map(([strategy, assist, input]) => {
-    const race = simulate('race', assist, input),
-      tricks = simulate('style', assist, input);
-    return { strategy, time: Ride.clock(race.time), place: race.place, solo: tricks.score };
-  })
-);
+for (const [id, course] of Ride.courses.entries()) {
+  Ride.setCourse(id);
+  console.log(course.name);
+  console.table(
+    strategies.map(([strategy, assist, input]) => {
+      const race = simulate('race', assist, input),
+        tricks = simulate('style', assist, input);
+      return { strategy, time: Ride.clock(race.time), place: race.place, solo: tricks.score };
+    })
+  );
+}

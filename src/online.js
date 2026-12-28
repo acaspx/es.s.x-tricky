@@ -1,0 +1,148 @@
+'use strict';
+// One request in flight per tab. Times are on the simulation clock, so a
+// dropped snapshot costs a little smoothness, never a missed input.
+function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
+  let info = null,
+    token = '',
+    timer,
+    closed = false,
+    player,
+    starting = false;
+  let lastReply = performance.now(),
+    epoch = 0;
+  const gearFor = (p) => Locker.kit(p.rider, p, 5);
+  const peers = () => info.players.filter((p) => p.id !== info.me && !p.out);
+  const publicState = () => {
+    if (!player) return;
+    const { time, x, z, v, h, lean, spin, flip, hand, special, boost, air } = player;
+    return { time, x, z, v, h, lean, spin, flip, hand, special, boost, air: !!air };
+  };
+  async function send(action, extra = {}) {
+    const sent = performance.now();
+    const result = await fetch('/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: info?.code, token, action, ...extra }),
+      signal: AbortSignal.timeout(4800)
+    });
+    const data = await result.json().catch(() => null);
+    if (!data && result.status >= 500) throw new Error('Server unavailable.');
+    if (!data) throw new Error('This host needs the Driftline room server. Use npm start for local play.');
+    if (!result.ok) throw Object.assign(new Error(data.error), { status: result.status });
+    if (data.token) token = data.token;
+    info = data;
+    if (closed) {
+      if (data.token) leave();
+      return;
+    }
+    lastReply = performance.now();
+    if (!data.startAt) return onLobby(info);
+    if (!player) {
+      epoch = (sent + lastReply) / 2 + info.startAt - info.now;
+      const me = info.players.find((p) => p.id === info.me);
+      player = Ride.start('race', me.rider);
+      player.gear = gearFor(me);
+      player.online = true;
+      player.field = info.players.length;
+      const lane = (i) => (i - (info.players.length - 1) / 2) * 2.5;
+      player.x = lane(info.players.indexOf(me));
+      player.rivals = peers().map((p) => ({
+        ...p,
+        x: lane(info.players.indexOf(p)),
+        gear: gearFor(p),
+        name: 'P' + p.id,
+        spin: 0,
+        flip: 0,
+        lean: 0,
+        hand: 0
+      }));
+      onStart(player, info);
+    }
+    if (player.finish) onResults(info);
+  }
+  async function update() {
+    if (closed) return;
+    const action = starting ? 'start' : 'sync';
+    starting = false;
+    try {
+      await send(action, { state: publicState() });
+      if (closed) return;
+      onConnection('');
+      if (info.startAt && info.players.every((p) => p.out || p.done)) return;
+    } catch (e) {
+      if (closed) return;
+      if (e.status === 409 && !player) {
+        onConnection(e.message);
+      } else if ((e.status && e.status < 500) || performance.now() - lastReply > 14000) {
+        closed = true;
+        return onError(e.message || 'Connection lost.');
+      } else onConnection('Reconnecting…');
+    }
+    timer = setTimeout(update, player && !player.finish ? 145 : 550);
+  }
+  async function enter(action, options) {
+    try {
+      await send(action, options);
+      if (!closed) timer = setTimeout(update, 400);
+    } catch (e) {
+      if (!closed) onError(e.message);
+    }
+  }
+  function leave() {
+    if (token)
+      fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'leave',
+          code: info.code,
+          token,
+          state: player?.finish ? publicState() : undefined
+        }),
+        keepalive: true
+      }).catch(() => {});
+  }
+  function close() {
+    closed = true;
+    clearTimeout(timer);
+    leave();
+  }
+  function interpolate(dt) {
+    const mix = Math.min(1, dt * 13);
+    const others = peers();
+    player.rivals = player.rivals.filter((a) => others.some((p) => a.id === p.id));
+    for (const a of player.rivals) {
+      const p = others.find((p) => p.id === a.id);
+      if (!p.time) continue;
+      const extrapolate = Ride.clamp(player.time + dt - p.time, 0, 0.4);
+      // Interpolate in a moving frame to avoid a persistent speed-dependent lag.
+      const goal = p.z + p.v * extrapolate;
+      const predicted = a.z + p.v * dt;
+      a.z = p.done
+        ? Ride.length
+        : Math.min(
+            Ride.length - 0.01,
+            Math.max(
+              a.z,
+              Math.abs(goal - predicted) > 4 ? goal : Math.min(goal + 1, predicted + mix * (goal - predicted))
+            )
+          );
+      for (const key of ['x', 'h', 'hand', 'lean', 'special']) a[key] += (p[key] - (a[key] || 0)) * mix;
+      for (const key of ['spin', 'flip'])
+        a[key] += Math.atan2(Math.sin(p[key] - a[key]), Math.cos(p[key] - a[key])) * mix;
+      a.air = p.air;
+      a.boost = p.boost;
+      a.done = p.done;
+    }
+  }
+  return {
+    enter,
+    close,
+    interpolate,
+    elapsed: () => (performance.now() - epoch) / 1000,
+    begin() {
+      starting = true;
+    },
+    snapshot: () => info
+  };
+}

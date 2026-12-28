@@ -107,12 +107,16 @@ test('race and solo use the same slope with different scoring opportunities', ()
   const race = play('race', skilled);
   const solo = play('style', skilled);
   assert.equal(solo.rivals.length, 0);
-  assert.equal(race.rivals.length, 3);
+  assert.equal(race.rivals.length, 5);
   assert.equal(race.stars, 0);
   assert.ok(solo.stars > 0 && solo.score > race.score);
   assert.ok(solo.score >= 20000);
   assert.equal(solo.maxCombo, 4);
-  assert.equal(solo.time, race.time);
+  assert.ok(race.passes > 0 && race.time < solo.time);
+  const withoutDraft = Ride.start();
+  withoutDraft.rivals = [];
+  while (!withoutDraft.finish) Ride.tick(withoutDraft, { ...Ride.empty(), ...skilled(withoutDraft) });
+  assert.equal(solo.time, withoutDraft.time);
 });
 
 test('a mixed line beats passive strategies and the CPU field', () => {
@@ -324,4 +328,150 @@ test('corrupt, incompatible or incomplete replay data is rejected', () => {
     { version: 1, rider: 'nova', frames: Array(18).fill('oops') }
   ])
     assert.ok(!Ghost.valid(data));
+});
+
+test('mountains change geometry and equipment, then restore Kestrel exactly', () => {
+  const baseline = JSON.stringify(Ride.features);
+  const paths = new Set();
+  try {
+    for (const id of [0, 1, 2]) {
+      Ride.setCourse(id);
+      paths.add(Ride.bend(280));
+      assert.ok(Ride.features.includes(Ride.skyline));
+      assert.equal(Ride.rings.length, Ride.features.filter((f) => f.type === 'jump').length);
+      assert.ok(Ride.rings.every((r) => Math.abs(r.x) < Ride.edge && r.z < Ride.length));
+      for (const f of Ride.features) {
+        assert.ok(f.end > f.z && f.end < Ride.length);
+        assert.ok(
+          Ride.features.every((b) => f === b || f.end <= b.z || b.end <= f.z || Math.abs(f.x - b.x) >= f.w + b.w),
+          'overlap ' + f.id
+        );
+      }
+      const race = play('race', skilled);
+      assert.equal(new Set(race.rivals.map((r) => r.name)).size, 5);
+      assert.equal(play('style', skilled).rivals.length, 0);
+    }
+    assert.equal(paths.size, 3);
+  } finally {
+    Ride.setCourse(0);
+  }
+  assert.equal(JSON.stringify(Ride.features), baseline);
+});
+
+test('locker unlocks boards at one, three and five badges and preserves rider colors', () => {
+  const locker = require('../src/locker.js');
+  for (const [i, need] of [0, 1, 3, 5].entries()) {
+    for (const id of ['nova', 'jett']) {
+      assert.equal(locker.kit(id, { board: i }, need).board, i);
+      if (i) assert.equal(locker.kit(id, { board: i }, need - 1).board, 0);
+    }
+  }
+  assert.notEqual(locker.kit('nova').color, locker.kit('jett').color);
+  assert.equal(locker.kit('nova', { coat: 1 }).color, locker.kit('jett', { coat: 1 }).color);
+});
+
+test('SOL targets a boost pad and REX starts a limited counterattack', () => {
+  const s = Ride.start();
+  s.time = 3;
+  const sol = s.rivals.find((r) => r.name === 'SOL'),
+    rex = s.rivals.find((r) => r.name === 'REX');
+  sol.z = 64;
+  sol.x = -7.9;
+  s.z = 70;
+  rex.z = 65;
+  Ride.tick(s, Ride.empty());
+  assert.ok(sol.surge > 0 && sol.boost);
+  assert.ok(rex.challenge > 0 && rex.recover > rex.challenge);
+});
+
+test('assisted trick pressed 120 ms before the lip waits for the ramp, including at low speed', () => {
+  for (const speed of [14, 26, 39]) {
+    const s = Ride.start('style');
+    Object.assign(s, { assist: true, v: speed, z: 60 - speed * 0.12 });
+    advance(s, Ride.dt, { grab: true });
+    assert.equal(s.air, 0);
+    for (let i = 0; i < 120 && !s.air; i++) Ride.tick(s, Ride.empty());
+    assert.ok(s.air && s.launchHeight > 0.7 && s.launchSpeed >= 18);
+    advance(s, 0.25);
+    assert.ok(s.autoGrab && s.spin);
+  }
+  const s = Ride.start();
+  Object.assign(s, { assist: true, z: 57, v: 26, x: 7 });
+  advance(s, Ride.dt, { grab: true });
+  assert.ok(s.air && !s.launchHeight);
+});
+
+test('landing on a rail transfers once, awards charge and respects line, rotation and Skyline gate', () => {
+  function descend(x, z, roll = 0) {
+    const s = Ride.start('style');
+    Object.assign(s, {
+      x,
+      z,
+      h: 0.7,
+      air: 0.99,
+      airLength: 1,
+      launchHeight: 0,
+      launchSpeed: 8,
+      roll,
+      spinDir: 1,
+      v: 24
+    });
+    advance(s, Ride.dt);
+    return s;
+  }
+  const s = descend(-4.7, 165);
+  assert.ok(s.rail && s.transfer);
+  assert.equal(s.transfers, 1);
+  assert.equal(s.charge, 48);
+  advance(s, 1);
+  assert.equal(s.grinds, 1);
+  assert.equal(s.transfers, 1);
+  assert.ok(!s.transfer && s.score > 0);
+  assert.equal(descend(-2, 165).rail, null);
+  assert.equal(descend(-4.7, 165, 0.5).bails, 1);
+  assert.equal(descend(Ride.skyline.x, 882).rail, null);
+});
+
+test('deliberate timing beats repeated flat hops in both time and points on every mountain', () => {
+  try {
+    for (let id = 0; id < Ride.courses.length; id++) {
+      Ride.setCourse(id);
+      const mash = play('style', (s) => {
+        s.assist = true;
+        return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
+      });
+      const timed = play('style', (s) => {
+        s.assist = true;
+        return { grab: !!s.air && s.air < 0.03 };
+      });
+      assert.ok(timed.score > mash.score && timed.time < mash.time, Ride.courses[id].name);
+      assert.equal(timed.bails, 0);
+    }
+  } finally {
+    Ride.setCourse(0);
+  }
+});
+
+test('assisted riders can win all courses with a pad line, takeoff taps and boost', () => {
+  try {
+    for (let id = 0; id < Ride.courses.length; id++) {
+      Ride.setCourse(id);
+      const race = play('race', (s) => {
+        s.assist = true;
+        const line = Ride.features
+          .filter((f) => f.z >= s.z && (f.type === 'pad' || (f === Ride.skyline && s.z > 775)))
+          .sort((a, b) => a.z - b.z)[0];
+        const x = !line || line.z - s.z > 80 ? 0 : line.x;
+        return {
+          x: s.air ? 0 : Ride.clamp((x - s.x - s.vx * 0.08) / 2, -1, 1),
+          boost: !s.boostLatch && s.charge > 1,
+          grab: !!s.air && s.air < 0.03
+        };
+      });
+      assert.equal(race.place, 1, Ride.courses[id].name);
+      assert.ok(race.pads >= 8 && race.time < 52);
+    }
+  } finally {
+    Ride.setCourse(0);
+  }
 });

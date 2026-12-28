@@ -5,6 +5,7 @@ function mountain(canvas) {
   sky.src = 'assets/ridge.png';
   const aurora=new Image();
   aurora.src='assets/aurora.png';
+  const canyon=Ride.course===1,city=Ride.course===2,trail=Ride.courses[Ride.course];
   let night=false;
   const { clamp, bend, heading, rise, length } = Ride, pi = Math.PI;
   let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
@@ -115,6 +116,21 @@ function mountain(canvas) {
   function pine(x, z, height, seed) {
     const [px, py, k] = point(x, z), h = height * k, w = h * 0.52;
     if (px + w * 0.55 < 0 || px - w * 0.55 > W || py - h > H || h > H * 4) return;
+    if(city||canyon){
+      const width=Math.min(k*(Math.abs(x)-10.8)*1.4,8*k), top=py-h*1.75;
+      if(city){
+        rect(px-width/2,top,width,py-top,'#182754');
+        rect(px-width/2,top,width,.31*k,seed%2?'#ff46ab':'#00ffff');
+        for(let j=1;j<=7;j++) rect(px-width*.39,top+h*.19*j,width*.78,k*.6,(j+seed)%3?'#80cafa':'#ffd279');
+      }else{
+        for(const [i,col] of ['#fcfbff','#ffad74','#f87642','#b44343','#ff925b','#9c3f44','#723750'].entries()){
+          const radius=width*(.28+i*.038), y=top+(i===0?0:(i-1)*h*.29+.04*h);
+          rect(px-radius,y,radius*2,h*(i===0?.05:.31),col);
+          rect(px+.26*radius,y,radius*.74,h*(i===0?.05:.31),'#31103955');
+        }
+      }
+      return;
+    }
     c.drawImage(trees[seed], px - w / 2, py - h, w, h);
   }
 
@@ -129,7 +145,7 @@ function mountain(canvas) {
     const shade = rand(z);
     const band = (l, r, col) => poly([[p[0] + l * p[2], p[1] + 1], [p[0] + r * p[2], p[1] + 1], [q[0] + r * q[2], q[1] - 1], [q[0] + l * q[2], q[1] - 1]], col);
     band(-200, 200, night?'#6181bb':'#d1eaff');
-    band(-11.2, 11.2, night?'#93b4f9':'#f2faff');
+    band(-11.2, 11.2, canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff');
     for (const sign of[-1, 1]) {
       const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
       band(s * 9.8, s * 10.7, night?'#5c8bc2':'#e0f2ff');
@@ -279,7 +295,7 @@ function mountain(canvas) {
         const a = sx(j, 0.6), b = sx(k, 0.6);
         stroke(sx(j, 0), sx(k, 0), a[2] * 0.38, '#a4c5eb');
         stroke(sx(j, 0), a, a[2] * 0.12, ink);
-        stroke(a, b, a[2] * f === Ride.skyline ? 0.82 : 0.235, ink);
+        stroke(a, b, a[2] * (f === Ride.skyline ? 0.82 : 0.235), ink);
         stroke(sx(j, 0.68), sx(k, 0.68), a[2] * 0.135, f === Ride.skyline ? '#ffba00' : '#ff4a6e');
         stroke(sx(j, 0.748), sx(k, 0.748), a[2] * 0.035, '#ffcddd');
       }
@@ -318,13 +334,13 @@ function mountain(canvas) {
     }
   }
   const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
-  for (let z of[87, 453, 815, 1297, 1598]) obstacles.push({ z, draw: () => gondola(z) });
-  for (let[z, t, col] of[[120, 'KESTREL RIDGE', lime], [555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, 'HIGH PASS', lime], [length, 'FINISH', lime]]) {
+  if(!city)for (let z of[87, 453, 815, 1297, 1598]) obstacles.push({ z, draw: () => gondola(z) });
+  for (let[z, t, col] of[[120, trail.name.toUpperCase(), lime], [555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
   }
   const tracks = [], particles = [];
   let lastZ = -2, lastT = 0;
-  const kits = ['#08d7f6', '#ef2585', '#9b60ff'];
+  const kits = ['#08d7f6', '#ef2585', '#c69eff','#ffdc42','#ff6969'];
 
   function draw(s) {
     sections.clear();
@@ -340,13 +356,14 @@ function mountain(canvas) {
     const fly = clamp(s.h / 5, 0, 1);
     F = Math.min(H * 0.948, W * 1.03) * (1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
-    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181);
+    const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
+    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) + wide * 5.4;
     horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly);
     ground = s.z;
     camZ = ground - distance;
     angle = heading(ground + 4) * 0.83;
-    camX = bend(ground) + s.x * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54);
-    eye = rise(ground) + 2.42 + 0.895 * s.h;
+    camX = bend(ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54);
+    eye = rise(ground) + 2.42 + wide * 1.95 + 0.895 * s.h;
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
     if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
@@ -361,6 +378,7 @@ function mountain(canvas) {
       const w = Math.max(W * 1.22, H * 1.78), h = w * vista.naturalHeight / vista.naturalWidth;
       c.drawImage(vista, (W - w) * 0.5 - angle * W * 0.114, horizon - h * (night?.57:.69) + H * 0.067 * fly, w, h);
     }
+    if(canyon||city)rect(-W*.1,-H*.1,W*1.2,H*1.2,canyon?'#f9693077':'#871de957');
     const depth = quality ? 164 : 112, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
     for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
     if (s.z > length - 199) for (let i = 0; i < 20; i++) {
@@ -435,7 +453,7 @@ function mountain(canvas) {
           const [x, y, k] = point(a.x, a.z, a.h), xx = point(a.x, a.z);
           if (x < -k || x > W + k) return;
           ellipse(x, xx[1], k * 0.84, k * 0.15, '#3763a644');
-          drawRider(c, a, x, y, k, kits[i]);
+          drawRider(c, a, x, y, k, kits[i],!!a.rider);
           if (a.z - ground < 68 && a.z > ground + 0.5) {
             const t = clamp(k * 0.56, 12, 19);
             rect(x - 1.28 * t, y - 1.76 * k - t * 1.62, t * 2.56, t * 1.32, ink);
@@ -451,14 +469,14 @@ function mountain(canvas) {
       if (z > camZ + 0.7 && !(z >= 576 && z < 752)) {
         for (let side of[-1, 1]) {
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
-          if (v > 0.32 && !(z > 980 && z < 1140)) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
+          if ((canyon||city)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
           if (quality && v2 > 0.62) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
           if (z % 36 === 0) flag(side * 10.9, z);
           if (z % 12 === 0 && z % 120 < 70 && (quality || z - ground < 60)) {
             fence(z, side);
             fence(z + 6, side);
           }
-          if ((z > 990 && z < 1140 || z > 1480) && z % 24 === 0) lodge(z, side);
+          if (!city&&!canyon&&(z > 990 && z < 1140 || z > 1480) && z % 24 === 0) lodge(z, side);
         }
       }
       while (n < objects.length && objects[n].z >= z) objects[n++].draw();

@@ -1,5 +1,7 @@
 # Driftline 0.2 · Give players a reason to take the other line
 
+These results describe version 0.2. See the [0.3 study and current course comparisons](Gameplay-and-UI.md) for the latest build.
+
 ## Design decision
 
 Keep the two riders and a single bright action on the opening screen. On the mountain, show the number that decides this event. Let players discover more depth by riding the same stretch differently. On the next run, tell them whether the change worked.

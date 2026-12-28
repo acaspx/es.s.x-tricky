@@ -13,8 +13,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
   const nova = hero && rider.rider === 'nova';
   if (nova) color = '#fa087e';
+  if (rider.gear) color = rider.gear.color;
   const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = nova ? '#00faff' : '#e2fe12';
-  const shadow = nova ? '#890048' : hero ? '#ad2817' : '#162855', bright = nova ? '#ff77ae' : hero ? '#ff942c' : '#f4ffff';
+  const shadow = rider.gear?.trim || (nova ? '#890048' : hero ? '#ad2817' : '#162855'), bright = rider.gear?.coat ? '#eeffff' : nova ? '#ff77ae' : hero ? '#ff942c' : '#f4ffff';
   const origin = 0.78 - crouch * 0.6;
   const transform = ([a, b, d]) => {
     const u = cy * a - sy * d, v = sy * a + cy * d;
@@ -110,7 +111,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       const j = (i + 1) % deck.length;
       poly([deck[i], deck[j], wall[j], wall[i]], ink);
     }
-    poly(deck, neon, ink, 0.014);
+    poly(deck, rider.gear?.deck || neon, ink, 0.014);
     poly([
       [-0.91, 0.095, -0.08],
       [-0.24, 0.07, 0.09],
@@ -122,6 +123,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       [-0.01, 0.07, -0.11],
       [-0.1, 0.07, -0.04]
     ].map(board), ink);
+    if(rider.gear?.board) for(const u of [-.15,0,.15]) seg(board([u-.065,.058,-.14]),board([u+.065,.058,.14]),'white',.05);
     seg(deck[2], deck[3], '#f5ff87', 0.015);
   });
   const top = 0.88 - crouch, shoulder = top + 0.38;

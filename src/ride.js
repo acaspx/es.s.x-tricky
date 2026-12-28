@@ -8,9 +8,27 @@ const Ride = (() => {
     spinTime = 0.64,
     flipTime = 0.84;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  const bend = (z) => 25 * Math.sin(z / 94) + 16 * Math.sin(z / 51 + 0.4) + 7 * Math.cos(z / 36 + 2);
+  // One active mountain per game window. Course geometry is shared by the
+  // fixed-step simulation and both renderers, including the trick rings.
+  const courses = [
+    { name: 'Kestrel Ridge', line: 'Pine forests · balanced lines', sector: 'High pass' },
+    { name: 'Ember Canyon', line: 'Red cliffs · sweeping turns', sector: 'Red gorge' },
+    { name: 'Prism Heights', line: 'City rooftops · rail park', sector: 'Sky plaza' }
+  ];
+  let course = 0;
+  const bend = (z) =>
+    course === 1
+      ? 47 * Math.sin(z / 108 + 0.8) - 14 * Math.cos(z / 46)
+      : course === 2
+        ? 13 * Math.cos(z / 35) + 19 * Math.sin(z / 58) + 4 * Math.sin(z / 22)
+        : 25 * Math.sin(z / 94) + 16 * Math.sin(z / 51 + 0.4) + 7 * Math.cos(z / 36 + 2);
   const heading = (z) => (bend(z + 3) - bend(z - 3)) / 6;
-  const rise = (z) => 1.8 * Math.sin(z / 53) + 0.88 * Math.sin(z / 27);
+  const rise = (z) =>
+    course === 1
+      ? 3.3 * Math.sin(z / 63) + 1.4 * Math.cos(z / 32)
+      : course === 2
+        ? 0.85 * Math.cos(z / 23) + 1.5 * Math.sin(z / 40)
+        : 1.8 * Math.sin(z / 53) + 0.88 * Math.sin(z / 27);
   const features = [];
 
   function add(type, z, x, w, d = 0) {
@@ -62,15 +80,64 @@ const Ride = (() => {
     const t = clamp((z - f.z) / (f.end - f.z), 0, 1);
     return 0.65 + (f === skyline ? 8 : f.end - f.z >= 50 ? 3.6 : 0) * Math.sin(Math.PI * t) ** 2;
   }
-  const ramps = features.filter((f) => f.type === 'jump');
+  const original = features.map((f) => ({ ...f }));
+  // Only Trick Run draws and scores rings, but their layout always follows the ramps.
+  const ramps = [],
+    rings = [];
+  function setCourse(id) {
+    course = Number.isInteger(id) && courses[id] ? id : 0;
+    features.splice(original.length);
+    for (const base of original) {
+      const f = Object.assign(features[base.id], base);
+      // Keep the tutorial lip and Skyline Express in the same places.
+      if (!course || f.z < 100 || (f.z >= 785 && f.z < 970)) continue;
+      if (course === 1) {
+        if (f.z < 410 || f.z >= 600) f.x = -f.x;
+        const offset = f.z < 1000 && f.z > 970 ? 10 : Math.round(21 * Math.sin(f.z / 81));
+        f.z += offset;
+        f.end += offset;
+        if (f.type === 'jump') f.w += f.z > 1500 ? 0.15 : 0.32;
+      } else {
+        if (f.z >= 400 && f.z <= 1370) f.x = -f.x;
+        if (f.type === 'rail') f.end += 12;
+        if ([163, 688, 1247].includes(f.z)) {
+          f.type = 'rail';
+          f.w = 1.95;
+          f.end = f.z + 56;
+        }
+        if (f.type === 'rail' && [318, 1067].includes(f.z)) {
+          f.type = 'pad';
+          f.w = 2.3;
+          f.end = f.z + 8;
+        }
+      }
+    }
+    if (course === 1) {
+      add('jump', 365, 6.4, 3);
+      add('pad', 1290, 6, 2.45);
+    }
+    if (course === 2) {
+      add('rail', 80, -7.9, 1.65, 54);
+      add('rail', 1462, -6.3, 2, 51);
+    }
+    ramps.length = rings.length = 0;
+    for (const f of features)
+      if (f.type === 'jump') {
+        const i = ramps.length;
+        ramps.push(f);
+        rings.push({ id: i, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: 7.3 });
+      }
+    return course;
+  }
+  setCourse(0);
 
-  // Rings are visible only in Trick Run. The value is at risk until the next landing.
-  const rings = ramps.map((f, i) => ({ id: i, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: 7.3 }));
   const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false });
   const aiData = [
     ['AZUL', -5.5, 32, 0],
     ['KAI', 4.6, 29.5, 1.7],
-    ['BEA', -2.2, 26.1, 3.8]
+    ['BEA', -2.2, 26.1, 3.8],
+    ['SOL', 2.15, 30.6, 4.9],
+    ['REX', 7.6, 28.4, 2.5]
   ];
 
   function racer([name, lane, pace, seed]) {
@@ -166,6 +233,9 @@ const Ride = (() => {
       splits: [],
       bails: 0,
       grinds: 0,
+      pads: 0,
+      transfers: 0,
+      transfer: false,
       notice: '',
       note: '',
       flash: 0,
@@ -207,10 +277,12 @@ const Ride = (() => {
   function bank(s, title, base, key) {
     if (!base) return;
     if (s.stale && key !== 'sky' && key !== 'rail') {
+      s.chain = s.link = 0;
+      s.trickSet.clear();
       const small = Math.max(10, Math.round(base * 0.012) * 10);
       s.points = small;
       s.score += small;
-      announce(s, title, '+' + small + '  /  Try a ramp or rail for full points');
+      announce(s, title, '+' + small + '  /  Chain ended · try a ramp or rail');
       sound(s, 'land');
       return;
     }
@@ -266,6 +338,7 @@ const Ride = (() => {
     const sky = s.rail === skyline && s.z >= skyline.end - 1;
     if (sky) s.shortcuts++;
     s.rail = null;
+    s.transfer = false;
     s.grinds++;
     bank(
       s,
@@ -282,8 +355,8 @@ const Ride = (() => {
 
   function launch(s, force, source = 'flat', perfect = false) {
     s.stale = source === 'flat' && s.flatCooldown > 0;
-    // A deliberate gap or a terrain takeoff restores full payout.
-    s.flatCooldown = source === 'flat' ? 4.8 : 0;
+    // Terrain always pays in full. It cannot reset the flat jump cooldown.
+    if (source === 'flat') s.flatCooldown = 4.8;
     s.perfect = perfect;
     s.grabType = 'INDY';
     s.windup = 0;
@@ -318,8 +391,12 @@ const Ride = (() => {
       .join(' + ');
   }
 
+  function wouldBail(s) {
+    return (s.roll > 0 && s.roll < 0.83) || (s.pitch > 0 && s.pitch < 0.87);
+  }
+
   function land(s) {
-    const bail = (s.roll > 0 && s.roll < 0.83) || (s.pitch > 0 && s.pitch < 0.87);
+    const bail = wouldBail(s);
     s.vy = s.h = s.air = 0;
     s.squat = 1;
     s.reload = 0.16;
@@ -374,7 +451,7 @@ const Ride = (() => {
     }
 
     // A trick tap at the lip carries into the air. Choose a rotation that can finish.
-    const trickTap = s.assist && s.queueTrick > 0;
+    const trickTap = s.assist && !s.autoGrab && s.queueTrick > 0;
     if (trickTap) {
       s.queueTrick = 0;
       s.autoGrab = true;
@@ -422,7 +499,43 @@ const Ride = (() => {
       s.held += t;
     }
     s.hand += ((grab && !s.signature ? 1 : 0) - s.hand) * Math.min(1, 18 * t);
+    // Cross an unused rail from above. Skyline is entered only through
+    // its speed gate. Touching a rail never cancels an unfinished rotation.
+    if (s.vy < 0 && !(s.assist && wouldBail(s))) {
+      const rail = features.find(
+        (f) =>
+          f.type === 'rail' &&
+          f !== skyline &&
+          !s.used.has(f.id) &&
+          s.z >= f.z &&
+          s.z <= f.end - 8 &&
+          Math.abs(s.x - f.x) <= (s.assist ? 1.22 : 0.86) &&
+          lastHeight >= railHeight(f, s.z - s.v * t) &&
+          s.h <= railHeight(f, s.z)
+      );
+      if (rail) {
+        land(s);
+        if (!s.down) {
+          catchRail(s, rail, true);
+          s.transfers++;
+          s.charge = clamp(s.charge + 10, 0, 100);
+        }
+        return;
+      }
+    }
     if (left <= 0) land(s);
+  }
+
+  function catchRail(s, f, transfer = false) {
+    s.used.add(f.id);
+    s.rail = f;
+    s.transfer = transfer;
+    s.railTime = 0;
+    s.h = railHeight(f, s.z);
+    s.x = railX(f, s.z);
+    s.vx = 0;
+    sound(s, 'rail');
+    s.flash = 0;
   }
 
   function runAI(s, t) {
@@ -445,9 +558,13 @@ const Ride = (() => {
             s.taunt =
               a.name +
               '  /  ' +
-              { AZUL: 'Hey, get your own line!', KAI: 'Think you can pass me?', BEA: 'I see you back there!' }[
-                a.name
-              ];
+              {
+                AZUL: 'Hey, get your own line!',
+                KAI: 'Think you can pass me?',
+                BEA: 'I see you back there!',
+                SOL: 'Hands off my boost!',
+                REX: 'Get ready for the turn!'
+              }[a.name];
             sound(s, 'pad');
           }
         }
@@ -461,9 +578,13 @@ const Ride = (() => {
         s.taunt =
           a.name +
           '  /  ' +
-          { AZUL: 'Alright. Rematch at the next turn.', KAI: 'Clean pass. Respect.', BEA: 'You took my wind!' }[
-            a.name
-          ];
+          {
+            AZUL: 'Alright. Rematch at the next turn.',
+            KAI: 'Clean pass. Respect.',
+            BEA: 'You took my wind!',
+            SOL: 'That was close!',
+            REX: 'I’m coming back!'
+          }[a.name];
       }
       if (s.time > 2 && Math.abs(gap) < 0.48 && Math.abs(a.x - s.x) < 3 && !s.cooldown) {
         s.talk = 1.7;
@@ -472,18 +593,39 @@ const Ride = (() => {
         const banter = {
           AZUL: ['Catch my line!', 'Nice pass. My turn.'],
           BEA: ['Mind the spray!', 'Wait for the next jump!'],
-          KAI: ['Still warming up?', 'I saw that!']
+          KAI: ['Still warming up?', 'I saw that!'],
+          SOL: ['Room for one more?', 'Right down the middle!'],
+          REX: ['Watch the inside!', 'Better save some boost.']
         };
         s.taunt = a.name + '  /  ' + banter[a.name][passing ? 1 : 0];
         if (passing) a.challenge = 2.6;
       }
+      // SOL chases blue pads. REX tucks into your wake before swinging
+      // out to pass. Every counterattack has a cooldown and a fixed cost in time.
+      a.recover = Math.max(0, (a.recover || 0) - t);
+      if (!a.recover && gap > 0 && gap < 10 && s.time > 2 && !a.challenge) {
+        a.challenge = a.name === 'REX' ? 2.65 : 1.65;
+        a.recover = 9 + a.seed;
+        a.side = s.x > 0 ? -1 : 1;
+      }
       a.challenge = Math.max(0, a.challenge - t);
-      const target = clamp(a.lane * 0.65 + 4.25 * Math.sin(phase * 1.8) + 1.4 * Math.cos(phase * 2.9), -8, 8);
+      let target = clamp(a.lane * 0.65 + 4.25 * Math.sin(phase * 1.8) + 1.4 * Math.cos(phase * 2.9), -8, 8);
+      if (a.name === 'SOL') {
+        const pad = features.find((f) => f.type === 'pad' && f.end > a.z && f.z < a.z + 44);
+        if (pad) {
+          target = pad.x;
+          if (a.z >= pad.z && Math.abs(a.x - pad.x) < pad.w) a.surge = 1.5;
+        }
+      }
+      a.surge = Math.max(0, (a.surge || 0) - t);
+      if (a.challenge && Math.abs(gap) < 11) target = clamp(s.x + (a.side || 1) * 2.4, -9, 9);
+      else if (a.name === 'REX' && gap > 10 && gap < 22) target = s.x;
+      a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
       a.x += clamp(target - a.x, -4, 4) * 2.6 * t;
       a.v +=
         (a.pace +
-          (a.challenge ? 3.2 : 0) +
+          (a.surge ? 6 : a.challenge ? 4.1 : 0) +
           clamp(gap * 0.046, -2, 3) +
           Math.sin(phase) * 2.5 +
           Math.sin(phase * 2.6) * 1.8 -
@@ -532,7 +674,7 @@ const Ride = (() => {
     if (s.assist) {
       if (k.boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
       const trick = k.grab && !s.prevGrab;
-      if (trick) s.queueTrick = 0.65;
+      if (trick && !s.down && !(s.air && s.autoGrab)) s.queueTrick = 0.65;
       if ((!s.air || s.airLength - s.air < 0.14) && ((k.jump && !s.prevJump) || (trick && !s.air))) {
         s.buffer = 0.42;
         s.load = 1;
@@ -605,29 +747,37 @@ const Ride = (() => {
           }
         } else if (f.type === 'pad') {
           s.used.add(f.id);
+          s.pads++;
           s.burst = 1.48;
           s.charge = Math.min(100, s.charge + 15);
           sound(s, 'pad');
           announce(s, 'SLIPSTREAM', '+15 boost', 0.83);
         } else if (s.z < f.z + 9) {
-          s.used.add(f.id);
           if (f === skyline && s.v * 3.6 < 98) {
+            s.used.add(f.id);
             announce(s, 'Skyline missed', 'Boost onto the gold rail at 98 km/h');
             break;
           }
-          s.rail = f;
-          s.railTime = 0;
-          s.h = railHeight(f, s.z);
-          s.x = f.x;
-          sound(s, 'rail');
-          s.flash = 0;
+          catchRail(s, f);
         }
         break;
+      }
+      if (s.assist && s.buffer && !s.air && !s.rail) {
+        // Preserve a tap made just before the ramp. At braking speeds the
+        // approach alone can consume most of the normal jump buffer.
+        const approach =
+          onRamp || ramps.some((f) => f.z > s.z && f.z - s.z <= s.v * 0.14 && Math.abs(s.x - f.x) <= f.w);
+        if (approach) {
+          s.buffer = Math.max(s.buffer, 0.15);
+          if (s.queueTrick) s.queueTrick = Math.max(s.queueTrick, 0.18);
+          onRamp = true;
+        }
       }
       if (s.buffer && !s.reload && !s.air && !s.rail && !onRamp) launch(s, 8.5 + 3.4 * s.load);
     }
     s.prevGrab = k.grab;
-    runAI(s, t);
+    if (s.online) s.place = 1 + s.rivals.filter((a) => a.done || a.z > s.z).length;
+    else runAI(s, t);
     if (s.z >= (s.splits.length + 1) * 420 && s.splits.length < 3) s.splits.push(s.time);
     if (s.z >= length) {
       s.z = length;
@@ -642,6 +792,11 @@ const Ride = (() => {
     return two(Math.floor(h / 6000)) + ':' + two(Math.floor(h / 100) % 60) + '.' + two(h % 100);
   }
   return {
+    courses,
+    setCourse,
+    get course() {
+      return course;
+    },
     skyline,
     railX,
     signatures,

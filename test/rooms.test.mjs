@@ -1,0 +1,171 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createGameServer } from '../server.mjs';
+import { rooms, schema } from '../rooms.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import Ride from '../src/ride.js';
+
+const post = (data) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(data)
+});
+const as = (p, action = 'sync', state) => ({ action, code: p.code, token: p.token, state });
+async function useServer(t) {
+  const server = createGameServer().listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const request = async (data, status = 200) => {
+    const result = await fetch(base + '/api/rooms', post(data));
+    const json = await result.json();
+    assert.equal(result.status, status, json.error);
+    return json;
+  };
+  return { base, request };
+}
+
+test('standalone game serves local assets and a real two-seat lobby', async (t) => {
+  const { base, request } = await useServer(t);
+  assert.match(await (await fetch(base)).text(), /Online race/);
+  assert.equal((await fetch(base + '/assets/booth/start.mp3')).headers.get('content-type'), 'audio/mpeg');
+  assert.equal((await fetch(base + '/rooms.mjs')).status, 404);
+  const a = await request({ action: 'create', course: 2, night: true, coat: 3, board: 1 });
+  assert.match(a.code, /^[A-HJ-NP-Z2-9]{8}$/);
+  await request(as(a, 'start'), 409);
+  const b = await request({ action: 'join', code: a.code.toLowerCase(), rider: 'jett' });
+  assert.equal(b.players[0].board, 1);
+  assert.equal(b.players[0].coat, 3);
+  assert.equal(b.course, 2);
+  assert.notEqual(a.token, b.token);
+  assert.ok(!JSON.stringify(b).includes(a.token));
+  await request(as(b, 'start'), 403);
+  const launch = await request(as(a, 'start'));
+  assert.ok(launch.startAt >= launch.now + 4000);
+  assert.equal((await request(as(b))).startAt, launch.startAt);
+  await request({ action: 'join', code: a.code }, 409);
+  const sync = await request(as(a, 'sync', { time: 1, z: 30 }));
+  assert.equal(sync.players[0].z, 0);
+  assert.equal(sync.token, undefined);
+  await request(as(a, 'leave'));
+  assert.equal((await request(as(b))).players[0].out, true);
+});
+
+test('concurrent joins cannot overwrite a seat, host transfers, rooms stay isolated', async (t) => {
+  const { request } = await useServer(t);
+  const a = await request({ action: 'create' });
+  const clients = await Promise.all(Array.from({ length: 5 }, () => request({ action: 'join', code: a.code })));
+  assert.equal(new Set([a, ...clients].map((p) => p.me)).size, 6);
+  await request({ action: 'join', code: a.code }, 409);
+  const fresh = await request({ action: 'create' });
+  await request({ ...as(fresh), code: a.code }, 403);
+  await request(as(a, 'leave'));
+  const lobby = await request(as(clients[0]));
+  assert.equal(lobby.host, lobby.players[0].id);
+  assert.equal(lobby.players.length, 5);
+  assert.equal((await request(as(fresh))).players.length, 1);
+});
+
+function controlled() {
+  let now = 3000;
+  const db = new DatabaseSync(':memory:');
+  db.exec(schema);
+  const adapter = {
+    prepare(q) {
+      return {
+        bind: (...args) => ({
+          first: () => db.prepare(q).get(...args),
+          run: () => ({ meta: db.prepare(q).run(...args) })
+        })
+      };
+    }
+  };
+  return {
+    setTime: (t) => (now = t),
+    call: async (input, status = 200) => {
+      const res = await rooms(new Request('http://game/api/rooms', post(input)), adapter, () => now);
+      assert.equal(res.status, status);
+      return res.json();
+    }
+  };
+}
+
+test('races reject impossible jumps in distance and agree on immutable finishes', async () => {
+  const { setTime, call } = controlled();
+  const a = await call({ action: 'create' }),
+    b = await call({ action: 'join', code: a.code });
+  const { startAt } = await call(as(a, 'start'));
+  setTime(startAt + 1000);
+  assert.equal((await call(as(b, 'sync', { time: 1, z: 1680 }))).players[1].z, 0);
+  const riders = [a, b].map(() => ({ ...Ride.start(), online: true, rivals: [] }));
+  for (let frame = 0; frame < 85 * 120 && !riders.every((s) => s.finish); frame++) {
+    setTime(startAt + (1000 * (frame + 1)) / 120);
+    for (const [i, s] of riders.entries()) {
+      Ride.tick(s, { ...Ride.empty(), boost: i === 1, grab: i === 1 });
+      if (frame % 36 === 0 || s.finish) {
+        const { x, z, h, time, v } = s;
+        const info = await call(as([a, b][i], 'sync', { x, z, h, time, v }));
+        assert.equal(info.players[i].z, z);
+      }
+    }
+  }
+  const expected = riders.map((s) => s.time);
+  assert.ok(expected[0] > expected[1]);
+  for (const client of [a, b]) {
+    const { players } = await call(as(client, 'sync', { time: 1, z: 1 }));
+    assert.deepEqual(
+      players.map((p) => p.done),
+      expected
+    );
+    assert.ok(players.every((p) => p.z === 1680));
+  }
+});
+
+test('stale seats transfer the lobby and old invites expire', async () => {
+  const { setTime, call } = controlled();
+  const a = await call({ action: 'create' });
+  setTime(22000);
+  const b = await call({ action: 'join', code: a.code });
+  setTime(30000);
+  assert.equal((await call(as(b))).host, b.me);
+  setTime(1e6);
+  await call(as(b), 404);
+  await call({ action: 'join', code: a.code }, 404);
+});
+
+test('six seats at staggered update rates converge on the same complete result', async () => {
+  const { call, setTime } = controlled();
+  const host = await call({ action: 'create', course: 1 });
+  const players = [host];
+  for (let i = 0; i < 5; i++) players.push(await call({ action: 'join', code: host.code }));
+  const { startAt } = await call(as(host, 'start'));
+  Ride.setCourse(1);
+  try {
+    const riders = players.map(() => ({ ...Ride.start(), online: true, rivals: [] }));
+    for (let frame = 0; frame < 120 * 95 && !riders.every((s) => s.finish); frame++) {
+      setTime(startAt + (1000 * (frame + 1)) / 120);
+      const updates = [];
+      for (const [i, s] of riders.entries()) {
+        if (s.finish) continue;
+        Ride.tick(s, { ...Ride.empty(), boost: i % 2 === 1, grab: i >= 2, x: s.air && i >= 4 ? 1 : 0 });
+        if (s.finish || frame % (24 + i * 6) === 0) {
+          const { x, z, h, time, v } = s;
+          updates.push(call(as(players[i], 'sync', { x, z, h, time, v })));
+        }
+      }
+      await Promise.all(updates);
+    }
+    assert.ok(riders.every((s) => s.finish));
+    const expected = riders.map((s) => s.time);
+    for (const client of players) {
+      const info = await call(as(client));
+      assert.deepEqual(
+        info.players.map((p) => p.done),
+        expected
+      );
+    }
+  } finally {
+    Ride.setCourse(0);
+  }
+});

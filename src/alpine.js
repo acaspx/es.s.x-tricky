@@ -1,6 +1,9 @@
 // Fixed scenery is grouped into 64 m strips. Only nearby groups reach the GPU.
 'use strict';
-function alpine(canvas, gl) {
+function alpine(canvas, gl, lineup) {
+  const canyon = Ride.course === 1,
+    city = Ride.course === 2,
+    trail = Ride.courses[Ride.course];
   const T = THREE,
     V = T.Vector3,
     pi = Math.PI,
@@ -218,6 +221,34 @@ function alpine(canvas, gl) {
       prop(z, cone, path(x, z, y + 0.064 * h), r * 0.89, ht * 0.94, r * 0.89, i === 3 ? 0xe8f8ff : 0xc2e5ff, q);
     }
   }
+  // Rock stacks and towers are batched into the same strips as the snow.
+  const cliff = new T.CylinderGeometry(0.78, 1, 1, 7).toNonIndexed();
+  function landmark(x, z, h) {
+    if (canyon) {
+      const radius = Math.min(Math.abs(x) - 13, 5 + random() * 3);
+      const rot = quaternion.setFromEuler(angles.set(0, random(), 0));
+      const bands = [0x7d3a50, 0xc96146, 0xff9762, 0xab4140, 0xf67741, 0xffb17a, white];
+      let y = -2;
+      for (const [i, tint] of bands.entries()) {
+        const size = h * [0.32, 0.18, 0.08, 0.19, 0.2, 0.08, 0.047][i];
+        const r = radius * (1 - i * 0.076);
+        prop(z, cliff, path(x, z, y + size / 2), r, size, r * 1.15, tint, rot);
+        y += size * 0.977;
+      }
+    } else {
+      const light = z % 3 ? cyan : 0xff54a1;
+      box(x, z, h / 2 - 1, 8, h + 2, 8, 0x172659);
+      box(x, z, h + 0.08, 8.4, 0.25, 8.4, white);
+      box(x, z, h - 1.1, 8.14, 0.33, 8.14, light, 0, solid);
+      box(x - 3 * Math.sign(x), z - 4.06, h / 2, 0.24, h, 0.1, light, 0, solid);
+      for (let y = 3; y < h - 2; y += 2.8) {
+        const col = random() > 0.4 ? 0xffcf78 : 0x4c89d1;
+        box(x + 0.44, z - 4.03, y, 5.52, 0.82, 0.04, col, 0, solid);
+        box(x - 4.03 * Math.sign(x), z, y, 0.04, 0.82, 6.58, col, 0, solid);
+      }
+      if (h > 24) box(x, z, h + 1.5, 0.15, 3, 0.15, 0xff4171, 0, solid);
+    }
+  }
   function chalet(x, z) {
     box(x, z, 3.2, 8, 8, 8, 0x3d5072);
     box(x, z, 4.3, 8.5, 0.47, 8.6, 0x0f1a3a);
@@ -263,12 +294,23 @@ function alpine(canvas, gl) {
         continue;
       }
       const village = (z > 994 && z < 1140) || z > 1530;
-      if (village && z % 24 === 0) chalet(d * 18.5, z);
-      else if (random() > 0.19) pine(d * (14.2 + random() * 8), z + random() * 5, 4 + random() * 7);
-      if ((z < 850 || z > 977 || d === 1) && random() > 0.38)
-        pine(d * (25 + random() * 10), z + random() * 8, 7 + random() * 8);
+      if (canyon || city) {
+        if (z % 16 === 0) landmark(d * (19.8 + random() * 5), z, 6 + random() * 17);
+        if (z % 24 === 0) landmark(d * (30 + random() * 10), z + 7, 16 + random() * 26);
+        if (city && z % 96 === 0) {
+          box(d * 11.3, z, 6, 0.6, 12, 0.6, navy);
+          box(d * 11.3, z - 0.33, 6, 0.26, 12, 0.11, pink, 0, solid);
+          box(d * 5.65, z, 12, 11.9, 0.8, 1.4, navy);
+          box(d * 5.65, z - 0.73, 12, 11.9, 0.22, 0.09, cyan, 0, solid);
+        }
+      } else {
+        if (village && z % 24 === 0) chalet(d * 18.5, z);
+        else if (random() > 0.19) pine(d * (14.2 + random() * 8), z + random() * 5, 4 + random() * 7);
+        if ((z < 850 || z > 977 || d === 1) && random() > 0.38)
+          pine(d * (25 + random() * 10), z + random() * 8, 7 + random() * 8);
+      }
       if (z % 128 < 80) {
-        const tint = z % 32 < 16 ? 0x054ed7 : navy;
+        const tint = z % 32 < 16 ? (canyon ? 0xff571f : city ? 0xa613cd : 0x054ed7) : navy;
         quad(z, path(x, z), path(x, z + 8), path(x, z + 8, 1.18), path(x, z, 1.18), tint);
         beam(z, path(x, z, 1.2), path(x, z + 8, 1.2), 0.13, 0.09, white, solid);
         for (let i = 0; i < 3; i++) {
@@ -286,23 +328,24 @@ function alpine(canvas, gl) {
       }
     }
   }
-  for (const z of [60, 442, 831, 1270, 1598]) {
-    for (const d of [-1, 1]) box(d * 15, z, 8, 0.42, 16, 0.42, navy);
-    box(0, z, 16, 82, 0.105, 0.14, navy);
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 14 + 4;
-      box(x, z, 15.3, 0.14, 1.4, 0.25, navy);
-      box(x, z, 13.4, 3.36, 2.6, 2.4, 0xff4713);
-      box(x, z, 13.69, 3.46, 1.33, 2.51, navy);
-      box(x, z, 13.7, 0.112, 1.39, 2.56, 0xff4713);
-      box(x, z, 14.73, 3.5, 0.21, 2.7, white);
+  if (!city)
+    for (const z of [60, 442, 831, 1270, 1598]) {
+      for (const d of [-1, 1]) box(d * 15, z, 8, 0.42, 16, 0.42, navy);
+      box(0, z, 16, 82, 0.105, 0.14, navy);
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 14 + 4;
+        box(x, z, 15.3, 0.14, 1.4, 0.25, navy);
+        box(x, z, 13.4, 3.36, 2.6, 2.4, 0xff4713);
+        box(x, z, 13.69, 3.46, 1.33, 2.51, navy);
+        box(x, z, 13.7, 0.112, 1.39, 2.56, 0xff4713);
+        box(x, z, 14.73, 3.5, 0.21, 2.7, white);
+      }
     }
-  }
   for (const [z, title] of [
-    [40, 'KESTREL RIDGE'],
+    [40, trail.name.toUpperCase()],
     [555, 'THE CUT'],
     [857, '←  SKYLINE   98 KM/H'],
-    [1120, 'HIGH PASS'],
+    [1120, trail.sector.toUpperCase()],
     [1680, 'FINISH']
   ]) {
     const accent = z === 857 ? gold : z === 555 ? cyan : lime;
@@ -461,8 +504,8 @@ function alpine(canvas, gl) {
     c.fillStyle = grad;
     c.fillRect(0, 0, 128, 128);
   });
-  const crew = ['nova', 'jett', 'AZUL', 'KAI', 'BEA'].map((id) => {
-    const rider = makeRider(id);
+  const crew = lineup.map(({ id, model, gear }) => {
+    const rider = makeRider(model || id, gear);
     const shadow = new T.Mesh(
       new T.PlaneGeometry(2.78, 1.67),
       new T.MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false, side: T.DoubleSide })
@@ -488,7 +531,19 @@ function alpine(canvas, gl) {
     if (w !== width || h !== height || currentLight !== s.night) {
       currentLight = s.night;
       nightLights.visible = !!s.night;
-      snowMaterial.color.set(s.night ? 0x94b6ff : 0xffffff);
+      snowMaterial.color.set(
+        canyon
+          ? s.night
+            ? 0xccb2fd
+            : 0xffefda
+          : city
+            ? s.night
+              ? 0xc9a0ff
+              : 0xe6f2ff
+            : s.night
+              ? 0x94b6ff
+              : 0xffffff
+      );
       lit.color.set(s.night ? 0x7599db : 0xffffff);
       canvas.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
       width = w;
@@ -498,6 +553,15 @@ function alpine(canvas, gl) {
       );
       driver.setSize(w, h, false);
       camera.aspect = w / h;
+      canvas.style.backgroundBlendMode = city || canyon ? 'screen' : 'normal';
+      if (canyon || city)
+        canvas.style.backgroundColor = canyon
+          ? s.night
+            ? '#70122b'
+            : '#ff7113'
+          : s.night
+            ? '#430569'
+            : '#492776';
       canvas.style.backgroundImage = s.night ? "url('assets/aurora.png')" : "url('assets/ridge.png')";
       canvas.style.backgroundSize = Math.max(1.1 * w, 1.94 * h) + 'px auto';
       canvas.style.backgroundRepeat = 'no-repeat';
@@ -516,7 +580,23 @@ function alpine(canvas, gl) {
       spot.position.copy(path(s.x + 1.4, z + 1.2, s.h + 1.35));
       spot.intensity = s.boost || s.rush ? 12 : 3;
     }
-    scene.fog.color.copy(color(s.night ? 0x344f9e : 0xcdefff)).lerp(color(0x604ec5), tunnel * 0.64);
+    scene.fog.color
+      .copy(
+        color(
+          canyon
+            ? s.night
+              ? 0x915996
+              : 0xffc89b
+            : city
+              ? s.night
+                ? 0x6841ae
+                : 0x99ddff
+              : s.night
+                ? 0x344f9e
+                : 0xcdefff
+        )
+      )
+      .lerp(color(0x604ec5), tunnel * 0.64);
     scene.fog.far = quality ? 168 : 115;
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
     sun.color.copy(color(s.night ? 0xe2dfff : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
@@ -528,8 +608,10 @@ function alpine(canvas, gl) {
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
     camera.fov = (w < h ? 65 : 57) + 6 * power;
     camera.updateProjectionMatrix();
-    const dist = w < h ? 5.68 : 5.3;
-    const eye = path(s.x, z, 2.83 + s.h);
+    // Frame the field at the gate, then ease into the chase view.
+    const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
+    const dist = (w < h ? 5.68 : 5.3) + wide * 5.4;
+    const eye = path(s.x * (1 - wide), z, 2.83 + s.h + wide * 1.95);
     camera.position.set(eye.x - Math.sin(angle) * dist, eye.y, eye.z + Math.cos(angle) * dist);
     camera.rotation.set(
       -0.198 - (moving ? 0.086 * airborne + 0.026 * s.squat : 0),
@@ -622,16 +704,17 @@ function alpine(canvas, gl) {
       node.material?.dispose();
     });
     driver.dispose();
+    if (!gl.isContextLost()) driver.forceContextLoss();
   };
   return draw;
 }
 // Keep the Canvas renderer usable with GPU acceleration disabled or after context loss.
-function createCourse(canvas, preference) {
+function createCourse(canvas, preference, lineup) {
   if (preference !== 'classic' && window.THREE) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: true });
     if (gl) {
       try {
-        const render = alpine(canvas, gl);
+        const render = alpine(canvas, gl, lineup);
         canvas.dataset.graphics = '3D';
         return render;
       } catch (error) {

@@ -23,6 +23,7 @@
         <path d="m16 9 6 6m0-6-6 6" />
       </symbol>
       <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></symbol>
+      <symbol id="exitMark" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5" /></symbol>
       <symbol id="pauseMark" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16" /></symbol>
       <symbol id="flag" viewBox="0 0 32 32">
         <path d="M5 29V4m2 1q5-2 10 0t10 0v14q-5 2-10 0T7 19z" />
@@ -58,7 +59,8 @@
     </nav>
     <main id="menu">
       <header>
-        <svg><use href="#peaks" /></svg><b>Kestrel Ridge</b
+        <button id="mountains" title="Choose a mountain">
+          <svg><use href="#peaks" /></svg><b id="courseName">Kestrel Ridge</b><i></i></button
         ><button id="lighting" title="Switch between Aurora and daylight" aria-pressed="true">
           <svg viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z" /></svg
           ><span id="lightName">Aurora</span>
@@ -102,11 +104,27 @@
             <button data-rider="jett" aria-pressed="false"><i></i>Jett</button>
           </div>
           <button class="big primary" id="race">
-            <svg><use href="#flag" /></svg><strong>Race</strong><span id="bestTime">3 rivals</span>
+            <svg><use href="#flag" /></svg><strong>Race</strong><span id="bestTime">5 rivals</span>
           </button>
           <button class="big" id="style">
             <svg><use href="#bolt" /></svg><strong>Trick Run</strong><span id="bestScore">Solo</span>
           </button>
+          <div class="links extra">
+            <button id="locker">
+              <svg viewBox="0 0 30 30">
+                <path
+                  d="M10 4 3 8 1.5 15 7 17 9 13 8 26H22L21 13 23 17 28.5 15 27 8 20 4C18 10 12 10 10 4Z M15 9V25"
+                /></svg
+              >Locker
+            </button>
+            <button id="online">
+              <svg viewBox="0 0 30 30">
+                <circle cx="15" cy="15" r="12" />
+                <ellipse cx="15" cy="15" rx="5" ry="12" />
+                <path d="M4 11H26M4 19H26" /></svg
+              >Online race
+            </button>
+          </div>
           <div class="links">
             <button id="help">
               <svg><use href="#pad" /></svg>How to play</button
@@ -123,15 +141,16 @@
         <div class="plate" id="clock"></div>
       </div>
       <div id="line">
-        <div><i id="done"></i><b id="mark"></b></div>
+        <div><i id="done"></i><span id="field" aria-hidden="true"></span><b id="mark"></b></div>
         <span id="metres"></span>
       </div>
       <div role="status" class="sr-only" id="status"></div>
       <div id="split"></div>
       <div id="gap"></div>
+      <div id="netStatus"></div>
       <div id="banter"></div>
       <div id="rush"></div>
-      <div id="scoreBox"><strong id="pts">0</strong><small id="mult"></small></div>
+      <div id="scoreBox"><small id="mult"></small></div>
       <div id="energy">
         <div><strong id="speed">0</strong> KM/H</div>
         <div id="bar">
@@ -155,6 +174,7 @@
         </div>
       </div>
     </section>
+    <div id="caption" aria-live="polite"></div>
     <section class="overlay" id="overlay" hidden>
       <article id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading">
         <div id="label">KESTREL RIDGE</div>
@@ -163,10 +183,48 @@
         <div id="actions"></div>
       </article>
     </section>
+    <template id="garage">
+      <div class="garage">
+        <div class="stand">
+          <canvas id="model" width="480" height="480" aria-label="Rider preview"></canvas>
+          <strong id="signature"></strong>
+        </div>
+        <div class="equipment">
+          <div id="riderPick" class="choices"></div>
+          <div class="kitTitle">Jacket <span id="coatName"></span></div>
+          <div id="coats" class="choices"></div>
+          <div class="kitTitle">Board <span id="badgeCount"></span></div>
+          <div id="boards"></div>
+        </div>
+      </div>
+      <p id="goals"></p>
+    </template>
+    <template id="joinPanel">
+      <p>
+        Host a race on <b id="venue"></b> or join a friend’s room. Everyone needs access to the same game server.
+      </p>
+      <button class="invite" id="host">Create private room</button>
+      <form id="enterRoom">
+        <label for="code">Room code</label>
+        <div>
+          <input
+            id="code"
+            placeholder="8 characters"
+            maxlength="8"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            required
+          /><button>Join</button>
+        </div>
+      </form>
+      <p id="roomHint" role="status"></p>
+    </template>
     <template id="guide">
       <p>
-        Beat three rivals in <b>Race</b> or aim for <b>20,000 points</b> in Trick Run. Your board accelerates
-        automatically. Finish a personal best in Race to chase its ghost on the next run.
+        Beat five rivals in <b>Race</b> or aim for <b>20,000 points</b> for gold in Trick Run. Platinum starts at
+        45,000. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
+        run.
       </p>
       <div class="guide">
         <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
@@ -189,17 +247,18 @@
         <summary>Advanced tips</summary>
         <p>
           Try a forward flip with a grab for a <b>Nose</b>, or spin left and grab for a <b>Tail</b>. Repeated jumps
-          on flat snow pay less until you wait 4.8 seconds, ride a ramp or exit a rail. In Manual, release a
-          charged jump on the last 2.7 metres of a ramp for a <b>35% bonus</b>.
+          on flat snow within 4.8 seconds break your chain and pay less. Ramps and rails still pay in full. In
+          Manual, release a charged jump on the last 2.7 metres of a ramp for a <b>35% bonus</b>.
         </p>
         <p>
-          Draft close behind rivals for a speed burst. After the tunnel, boost onto the left gold rail at
+          Land on a pink rail to transfer into a grind and earn 10 boost. Draft close behind rivals for a speed
+          burst. After the tunnel, boost onto the left gold rail at
           <b>98 km/h</b> to ride Skyline Express.
         </p>
       </details>
       <p class="padGuide">
-        Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, Start pause. In Assisted mode turn on
-        Extra touch buttons in Settings for separate Jump and Flip controls.
+        Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, Start pause, Y restart offline. In
+        Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
       </p>
     </template>
     <template id="preferences">
@@ -224,7 +283,10 @@
             <option value="day">Daylight</option>
           </select></label
         >
+        <label>Controller vibration<input id="rumble" type="checkbox" /></label>
         <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
+        <label>Sports announcer<input type="checkbox" id="announcer" /></label>
+        <label>Announcer captions<input type="checkbox" id="captions" /></label>
         <label>On-screen tips<input type="checkbox" id="tips" /></label>
         <label>Reduce motion<input type="checkbox" id="reduced" /></label>
         <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
@@ -267,6 +329,11 @@
     <script src="src/vendor/three.min.js"></script>
     <script src="src/crew.js"></script>
     <script src="src/alpine.js"></script>
+    <script src="src/locker.js"></script>
+    <script src="src/online.js"></script>
+    <script src="src/booth.js"></script>
+    <script src="src/run.js"></script>
+    <script src="src/pad.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

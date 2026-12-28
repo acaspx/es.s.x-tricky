@@ -66,10 +66,15 @@ function riderFactory(T, scene) {
     jett: [0xff5005, 0xe1ff0b, ink, 0xab2306],
     AZUL: [0x0083ed, 0x72fff8, 0x102978, 0x0031ac],
     KAI: [0x53e531, 0xd6ff00, 0xff5d1a, 0x0e7934],
+    SOL: [0xffb000, 0xff483a, ink, 0x955319],
+    REX: [0xff3346, 0x38fbff, 0xffce3d, 0xab1640],
     BEA: [0x9438fa, 0xff90fd, white, 0x48158f]
   };
-  return function makeRider(id) {
-    const [coat, accent, hat, trim] = kits[id];
+  return function makeRider(id, gear) {
+    const [base, accent, hat, shade] = kits[id];
+    const coat = gear?.color || base,
+      trim = gear?.trim || shade,
+      top = gear?.deck || accent;
     const nova = id === 'nova',
       hero = nova || id === 'jett';
     const root = group(scene),
@@ -80,7 +85,12 @@ function riderFactory(T, scene) {
       head = group(torso);
     const oval = (parent, ...data) => form(parent, ball, ...data);
     const box = (parent, ...data) => form(parent, cube, ...data);
-    mesh(deck, boardGeo, accent, true);
+    mesh(deck, boardGeo, top, true);
+    if (gear?.board)
+      for (let j = -1; j <= 1; j++) {
+        box(deck, gear.board === 3 ? ink : white, j * 0.125, 0.043, 0, 0.062, 0.011, 0.315).rotation.y =
+          gear.board === 2 ? -0.42 : 0.52;
+      }
     for (const d of [-1, 1]) {
       box(deck, ink, d * 0.63, 0.055, 0, 0.135, 0.015, 0.34).rotation.y = 0.43;
       box(deck, coat, d * 0.764, 0.06, 0, 0.06, 0.015, 0.31).rotation.y = 0.43;
@@ -88,7 +98,8 @@ function riderFactory(T, scene) {
       box(deck, accent, d * 0.345, 0.15, 0.125, 0.204, 0.166, 0.055);
     }
     box(deck, ink, 0, -0.003, 0, 1.45, 0.01, 0.266);
-    for (let i = -2; i < 3; i++) box(deck, coat, i * 0.235, -0.011, 0, 0.135, 0.01, 0.255).rotation.y = -0.5;
+    for (let i = -2; i < 3; i++)
+      box(deck, gear?.board ? top : coat, i * 0.235, -0.011, 0, 0.135, 0.01, 0.255).rotation.y = -0.5;
     // Quilted shell, hem, shoulder stripes, avalanche pack and reflective insignia.
     oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
     form(torso, tube, coat, 0, 0.142, 0, 0.302, 0.478, 0.216);
