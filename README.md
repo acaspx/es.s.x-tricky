@@ -1,6 +1,6 @@
 # Driftline
 
-Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose the mountain name for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for a six-round championship.
+Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for a six-round championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 

@@ -158,12 +158,13 @@
     } catch {}
   }
   selectCourse(best.course);
+  const updatePlates = Plates.bind(Ride, Locker);
   function store() {
     best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
     $('courseName').textContent = Ride.courses[best.course].name;
     $('mountains').setAttribute('aria-label', 'Choose mountain · ' + $('courseName').textContent);
     document.body.classList.toggle('still', best.reduced);
-    for (const button of document.querySelectorAll('[data-rider]')) {
+    for (const button of document.querySelectorAll('button[data-rider]')) {
       const id = button.dataset.rider;
       button.querySelector('i').style.background = Locker.kit(id, best.gear[id]).color;
     }
@@ -178,7 +179,7 @@
           ? 'M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z'
           : 'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
       );
-    for (const button of document.querySelectorAll('[data-rider]'))
+    for (const button of document.querySelectorAll('button[data-rider]'))
       button.setAttribute('aria-pressed', button.dataset.rider === best.rider);
     try {
       localStorage.setItem('driftline.records.v1', JSON.stringify(best));
@@ -186,8 +187,9 @@
     const rounds = best.seasons[best.rider].length;
     $('season').textContent =
       rounds === Cup.events.length ? 'Finals' : rounds ? 'Round ' + (rounds + 1) + '/6' : 'Career';
-    for (const el of document.querySelectorAll('[data-rider]'))
+    for (const el of document.querySelectorAll('button[data-rider]'))
       el.classList.toggle('champion', !!best.titles[el.dataset.rider]);
+    updatePlates(best, outfit());
     $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '5 rivals';
     $('bestScore').textContent = best.score ? 'Best ' + format(best.score) : 'Solo';
   }
@@ -297,7 +299,10 @@
     capture = null;
     for (const el of [$('menu'), $('tools'), $('hud')]) el.inert = false;
     scene = name;
-    document.body.dataset.view = name === 'menu' ? 'menu' : 'run';
+    const home = name === 'menu';
+    document.body.dataset.view = home ? 'menu' : 'run';
+    const dock = home ? $('menuTools') : document.body;
+    if ($('tools').parentElement !== dock) dock.append($('tools'));
     $('overlay').hidden = true;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     taps.clear();
@@ -649,19 +654,16 @@
     card.append(
       node('small', completed ? '✓ Today · ' + Ride.clock(today.time) : 'Daily · ' + mountainName()),
       node('strong', line.title),
-      node('span', line.goal + ' ›')
+      node('span', line.goal)
     );
     card.onclick = () => playSection(daily.id, daily.day);
     const sprint = node('button', null, 'raceCard');
-    sprint.append(
-      node('strong', 'Ghost race'),
-      node('span', '244 m sprint · Race a ghost and share your time  ›')
-    );
+    sprint.append(node('strong', 'Ghost race'), node('span', '244 m sprint · Race a ghost and share your time'));
     sprint.onclick = () => playSection('sprint');
     panel.append(card, sprint);
-    const choose = node('button', 'All sections  ›', 'hubLink');
+    const choose = node('button', 'All sections', 'hubLink');
     choose.onclick = sections;
-    const input = node('button', 'Enter a link  ›', 'hubLink');
+    const input = node('button', 'Enter a link', 'hubLink');
     input.onclick = () => invite();
     panel.append(choose, input);
     dialog('Challenges', 'New daily at 00:00 UTC', panel, [['Back', menu]]);
@@ -1557,7 +1559,7 @@
           node('b', (d < 0 ? '← ' : '') + r.name + (d > 0 ? ' →' : '')),
           node('span', r.high ? 'High · Ramp trick' : 'Low · Two gates'),
           node('small', won ? '★ Mastered' : found ? 'Explored' : 'New'),
-          node('strong', record ? 'Best ' + Ride.clock(record) : 'Practice ›')
+          node('strong', record ? 'Best ' + Ride.clock(record) : 'Practice')
         );
         box.onclick = () => start('style', false, null, line.id);
         section.append(box);
@@ -1885,7 +1887,7 @@
     best.light = best.light === 'night' ? 'day' : 'night';
     store();
   };
-  for (const button of document.querySelectorAll('[data-rider]'))
+  for (const button of document.querySelectorAll('button[data-rider]'))
     button.onclick = () => {
       best.rider = button.dataset.rider;
       if (!best.reduced)
@@ -1916,9 +1918,7 @@
   function cycle(dir) {
     const buttons = Array.from(
       document.querySelectorAll(
-        $('overlay').hidden
-          ? '.options button,#mountains,#lighting'
-          : '#dialog button,#dialog select,#dialog input,#dialog summary'
+        $('overlay').hidden ? '#menu button' : '#dialog button,#dialog select,#dialog input,#dialog summary'
       )
     ).filter((el) => !el.disabled && el.getClientRects().length);
     let i = buttons.indexOf(document.activeElement);
@@ -1971,7 +1971,11 @@
     }
     if (document.activeElement.matches('#code,.ghostLink') && k !== 'Escape') return;
     if (scene === 'settings' && k !== 'Escape' && k !== 'KeyP') return;
-    if (scene === 'menu' && (k === 'Space' || k === 'Enter') && document.activeElement.matches('[data-rider]')) {
+    if (
+      scene === 'menu' &&
+      (k === 'Space' || k === 'Enter') &&
+      document.activeElement.matches('button[data-rider]')
+    ) {
       e.preventDefault();
       if (!e.repeat) {
         document.activeElement.click();
@@ -2051,7 +2055,7 @@
         const adjust = Math.abs(pad.x) > 0.52 && Math.abs(pad.x) > Math.abs(pad.y) ? Math.sign(pad.x) : 0;
         if (nav === 'accept') {
           suppressJump = true;
-          if (el.matches('[data-rider]')) {
+          if (el.matches('button[data-rider]')) {
             el.click();
             $('race').focus();
           } else if (el.matches('select,input[type=range]')) cycle(1);

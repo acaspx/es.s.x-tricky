@@ -10,6 +10,7 @@
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
+    <link rel="stylesheet" href="src/plates.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -48,104 +49,204 @@
     </svg>
     <div id="panorama" aria-hidden="true" hidden><div></div></div>
     <canvas id="world" aria-label="Kestrel Ridge downhill course"></canvas>
-    <div id="art"></div>
-    <nav id="tools" aria-label="Game controls">
-      <button id="sound" title="Mute sound (M)" aria-label="Mute sound">
-        <svg><use href="#volume" /></svg>
-      </button>
-      <button id="full" title="Full screen (F)" aria-label="Toggle full screen">
-        <svg><use href="#expand" /></svg>
-      </button>
-      <button id="pause" title="Pause (P)" aria-label="Pause">
-        <svg><use href="#pauseMark" /></svg>
-      </button>
-    </nav>
-    <main id="menu">
-      <header>
+    <main id="menu" data-selected="nova">
+      <div class="folio imprint">
+        <svg class="emblem" aria-hidden="true"><use href="#peaks" /></svg>
+        <h1>Driftline</h1>
+        <span class="discipline">Arcade snowboarding</span>
+        <div class="edition"><span>V. 0.6.1</span><b></b></div>
+      </div>
+
+      <section class="folio mountainPlate" aria-label="Mountain and lighting">
         <button id="mountains" title="Choose a mountain">
-          <svg><use href="#peaks" /></svg><b id="courseName">Kestrel Ridge</b><i></i></button
-        ><button id="lighting" title="Switch between Aurora and daylight" aria-pressed="true">
-          <svg viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z" /></svg
-          ><span id="lightName">Aurora</span>
-        </button>
-      </header>
-      <section class="mainMenu">
-        <div class="titleBox">
-          <div class="tag"><i></i>Arcade snowboarding</div>
-          <h1 aria-label="Driftline">
-            <svg viewBox="-34 -5 487 119" role="img" aria-hidden="true">
+          <span class="legend"><b>Mountain</b><span id="courseNo">01 / 03</span></span>
+          <strong id="courseName">Kestrel Ridge</strong>
+          <span class="exposure" aria-hidden="true"><i></i><b></b></span>
+          <span class="distance"><span id="courseLength">1.68</span> km</span>
+          <span class="chart">
+            <span>Course map <b id="routeCount"></b></span>
+            <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
               <defs>
-                <linearGradient id="chrome" x2="0" y2="1">
-                  <stop stop-color="#ffffff" />
-                  <stop offset=".49" stop-color="#f6ffff" />
-                  <stop offset=".51" stop-color="#b7e1ff" />
-                  <stop offset="1" stop-color="#ffffff" />
-                </linearGradient>
-                <g id="letters" fill-rule="evenodd">
-                  <path d="M0 0h45l15 15v70l-15 15H0zm24 21v58h12V21z" />
-                  <path
-                    transform="translate(64)"
-                    d="M0 0h48l13 13v39L50 63l14 37H38L26 66h-2v34H0zm24 21v24h13V21z"
-                  />
-                  <path
-                    d="M131 0h25v100h-25zm30 0h55v22h-30v20h24v21h-24v37h-25zm58 0h55v23h-15v77h-25V23h-15zm59 0h25v78h22v22h-47zm51 0h24v100h-24z"
-                  />
-                  <path transform="translate(358)" d="M0 0h24l16 46V0h21v100H38L21 54v46H0z" />
-                  <path d="M424 0h53v21h-29v18h24v21h-24v19h29v21h-53z" />
-                </g>
+                <pattern id="graphGrid" width="23" height="13" patternUnits="userSpaceOnUse" x="5" y="5">
+                  <path d="M23 0H0V13" opacity=".35" />
+                </pattern>
               </defs>
-              <g transform="translate(-4 0) skewX(-12) scale(.945 1)">
-                <use href="#letters" fill="#071837" stroke="#071837" stroke-width="8" transform="translate(6 8)" />
-                <use href="#letters" fill="url(#chrome)" stroke="#071837" stroke-width="6" paint-order="stroke" />
-              </g>
+              <rect x="5" y="5" width="230" height="78" fill="url(#graphGrid)" stroke-opacity=".4" />
+              <path id="trackLine" />
+              <path id="trackForks" />
+              <path id="trackShelf" />
+              <circle id="startPin" cx="5" r="4" />
+              <circle id="endPin" cx="235" r="4" />
             </svg>
-          </h1>
+          </span>
+          <span class="change"
+            ><svg><use href="#peaks" /></svg>Change mountain</span
+          >
+        </button>
+        <button id="lighting" title="Switch between Aurora and daylight" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.2 9.2 0 0 0 11 11Z" /></svg
+          ><span id="lightName">Daylight</span>
+        </button>
+      </section>
+
+      <section class="folio riderPlate" aria-label="Rider selection">
+        <div class="portraits" aria-hidden="true"></div>
+        <div class="legend"><b>Rider</b><span id="riderNo">01 / 02</span></div>
+        <div class="kitInfo" aria-live="polite">
+          <div class="rotationKey">
+            <div><small>Board spin</small><b id="boardSpin">360°</b></div>
+            <svg viewBox="0 0 192 64" aria-hidden="true">
+              <defs>
+                <pattern id="graduations" width="8" height="8" patternUnits="userSpaceOnUse">
+                  <path d="M4 1V6" />
+                </pattern>
+              </defs>
+              <path d="M1 32H191M31 1V63M62 11H190M62 53H190" stroke-dasharray="2 3" />
+              <circle cx="31" cy="32" r="26" />
+              <circle cx="31" cy="32" r="20" stroke-dasharray="1 4.24" stroke-width="3.6" />
+              <circle cx="31" cy="32" r="3" fill="currentColor" />
+              <path d="M12 50 27 28 50 14 35 36Z M50 14 27 28 35 36Z" />
+              <rect x="64" y="0" width="128" height="7" stroke="none" fill="url(#graduations)" />
+              <rect x="64" y="56" width="128" height="7" stroke="none" fill="url(#graduations)" />
+              <path
+                class="arcRoll"
+                d="M64 32C85 32 76 10 96 10S108 32 128 32 140 54 160 54 171 32 191 32"
+                stroke-width="2"
+              />
+              <path class="arcSpin" d="M64 32Q80 -12 96 32T128 32T160 32T191 32" stroke-width="2" />
+              <path d="M64 10V54M96 10V54M128 10V54M160 10V54M191 10V54" opacity=".55" />
+            </svg>
+          </div>
+          <span>Signature trick</span><strong id="moveName">Comet Kick</strong>
         </div>
-        <div class="options">
-          <div class="roster" role="group" aria-label="Choose rider">
-            <button data-rider="nova" aria-pressed="true"><i></i>Nova</button>
-            <button data-rider="jett" aria-pressed="false"><i></i>Jett</button>
-          </div>
-          <button class="big primary" id="race">
-            <svg><use href="#flag" /></svg><strong>Race</strong><span id="bestTime">5 rivals</span>
-          </button>
-          <button class="big" id="style">
-            <svg><use href="#bolt" /></svg><strong>Trick Run</strong><span id="bestScore">Solo</span>
-          </button>
-          <button class="big" id="cup">
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M8 4h16v7q0 10-8 11-8-1-8-11Z M8 7H3q0 9 7 9m14-9h5q0 9-7 9M16 22v6m-6 0h12" />
+        <div class="roster" role="group" aria-label="Choose rider">
+          <button data-rider="nova" aria-pressed="true"><i></i>Nova</button>
+          <button data-rider="jett" aria-pressed="false"><i></i>Jett</button>
+        </div>
+      </section>
+
+      <section class="folio eventsPlate" aria-label="Select event">
+        <div class="legend"><b>Play</b><span class="ticks"></span></div>
+        <div class="events">
+          <button class="eventCard" id="race">
+            <strong>Race</strong><span id="bestTime">5 rivals</span>
+            <svg class="print" viewBox="0 0 90 100" aria-hidden="true">
+              <path d="M8 81H86M28 8V92M70 8V92" stroke-dasharray="2 3" />
+              <path d="M24 84h8M28 81V15M24 15h8" stroke-width="2.7" />
+              <path d="M28 16C45 4 59 28 80 14V55C59 69 45 45 28 57Z" stroke-width="2" />
+              <path
+                fill="currentColor"
+                stroke="none"
+                d="M28 16Q34 12 41 13V23Q34 22 28 26ZM54 17Q61 19 67 19V29Q61 29 54 27ZM41 23Q47 24 54 27V37Q47 34 41 33ZM67 29Q74 29 80 24V34Q74 39 67 39ZM28 36Q34 32 41 33V44Q34 43 28 47ZM54 37Q61 39 67 39V50Q61 50 54 48ZM41 44Q47 45 54 48V58Q47 55 41 54ZM67 50Q74 50 80 45V55Q74 60 67 60Z"
+              />
+              <path d="M3 74H19L28 81H39M7 81H19L26 87H40M3 88H16L23 94H35" />
             </svg>
-            <strong>Peak Cup</strong><span id="season">Career</span>
           </button>
-          <div class="links extra">
-            <button id="locker">
-              <svg viewBox="0 0 30 30">
-                <path
-                  d="M10 4 3 8 1.5 15 7 17 9 13 8 26H22L21 13 23 17 28.5 15 27 8 20 4C18 10 12 10 10 4Z M15 9V25"
-                /></svg
-              >Locker
+          <button class="eventCard" id="style">
+            <strong>Trick Run</strong><span id="bestScore">Solo</span>
+            <svg class="print" viewBox="0 0 90 100" aria-hidden="true">
+              <circle cx="45" cy="50" r="35" stroke-dasharray="1 4" stroke-width="4" />
+              <path d="M45 6V94M1 50H89M9 88Q42 -50 82 88" stroke-dasharray="3 3" />
+              <ellipse cx="45" cy="50" rx="42" ry="14" transform="rotate(-32 45 50)" />
+              <ellipse cx="45" cy="50" rx="42" ry="14" transform="rotate(32 45 50)" />
+              <path d="M24 59 61 29 52 48 69 41 31 73 39 53Z" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="eventCard" id="cup">
+            <strong>Peak Cup</strong><span id="season">Career</span>
+            <svg class="print" viewBox="0 0 90 100" aria-hidden="true">
+              <path d="M3 65 44 86 87 65M3 73 44 94 87 73M45 3V95M3 32H87" stroke-dasharray="2 3" />
+              <path
+                d="M6 53 45 32 84 53 45 74Z M6 53V65L45 86 84 65V53M45 74V86M19 60V72M32 67V79M58 67V79M71 60V72"
+              />
+              <path d="M6 53 30 21 38 32 53 9 84 53 45 74Z" fill="var(--blue)" stroke-width="2" />
+              <path
+                d="M6 53 30 21 19 46 27 39 38 32 53 9 41 43 52 32 45 74 68 50 53 9 84 53 45 74Z"
+                fill="currentColor"
+              />
+              <path d="M18 59 53 9M26 63 53 9M35 68 53 9" />
+            </svg>
+          </button>
+        </div>
+        <div class="extras">
+          <button id="challenges">
+            <svg viewBox="0 0 30 30" aria-hidden="true">
+              <path d="M15 2 28 15 15 28 2 15Z M15 9 21 15 15 21 9 15Z" /></svg
+            >Challenges
+          </button>
+          <button id="online">
+            <svg viewBox="0 0 30 30" aria-hidden="true">
+              <circle cx="15" cy="15" r="12" />
+              <ellipse cx="15" cy="15" rx="5" ry="12" />
+              <path d="M4 11H26M4 19H26" /></svg
+            >Online race
+          </button>
+        </div>
+      </section>
+
+      <section class="folio utilityPlate" aria-label="Gear and controls">
+        <button id="locker">
+          <span class="legend"><b>Locker</b></span>
+          <svg class="schematic" viewBox="0 0 116 330" aria-hidden="true">
+            <defs>
+              <pattern id="caliper" width="10" height="40" patternUnits="userSpaceOnUse">
+                <path d="M0 1H10 M0 11H5 M0 21H5 M0 31H5" />
+              </pattern>
+              <pattern id="rib" width="5" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+                <path d="M1 0V5" />
+              </pattern>
+              <g id="binding">
+                <rect x="-18" y="-15" width="36" height="30" rx="5" fill="var(--lime)" />
+                <circle r="12" fill="url(#rib)" />
+                <circle r="6" fill="var(--lime)" />
+                <path d="M-2 0H2 M0 -2V2 M-18 -10H-9 M18 -10H9 M-18 10H-9 M18 10H9" />
+                <rect x="-24" y="-13" width="8" height="26" rx="3" fill="var(--lime)" />
+                <rect x="16" y="-13" width="8" height="26" rx="3" fill="var(--lime)" />
+              </g>
+              <path
+                id="deckEdge"
+                d="M56 13C37 13 31 29 32 53 Q39 165 32 277 C30 310 43 317 56 317 S82 310 80 277 Q73 165 80 53 C81 29 75 13 56 13Z"
+              />
+            </defs>
+            <path
+              d="M99 12V318M94 13H104M94 317H104M4 13H91 M4 317H91M24 165H109 M56 4V326"
+              stroke-dasharray="2 3"
+            />
+            <rect x="0" y="26" width="10" height="280" stroke="none" fill="url(#caliper)" />
+            <use href="#deckEdge" stroke-width="2" />
+            <use href="#deckEdge" transform="translate(5.6 6.6) scale(.9 .96)" />
+            <path d="M40 37Q56 27 72 37M40 294Q56 304 72 294M45 58H67M45 272H67" />
+            <path d="M34 113H12V153 M77 217H104V170 M25 87H88M25 243H88" />
+            <use href="#binding" transform="translate(56 104) rotate(-14)" />
+            <use href="#binding" transform="translate(56 226) rotate(14)" />
+            <path
+              fill="currentColor"
+              d="M41 177 53 155 56 160 47 177Zm9 0L62 154 74 177H68L62 166 59 171 62 177Z"
+            />
+            <path d="M106 26Q98 39 104 56 Q112 172 104 278Q99 291 106 304" stroke-width="2" />
+            <circle cx="12" cy="153" r="2" fill="currentColor" />
+            <circle cx="104" cy="170" r="2" fill="currentColor" />
+          </svg>
+          <span class="deckInfo"><i></i><span id="deckName">Factory</span></span>
+        </button>
+        <button id="help">
+          <svg><use href="#pad" /></svg>How to play
+        </button>
+        <button id="settings">
+          <svg><use href="#sliders" /></svg>Settings
+        </button>
+        <div id="menuTools">
+          <nav id="tools" aria-label="Game controls">
+            <button id="sound" title="Mute sound (M)" aria-label="Mute sound">
+              <svg><use href="#volume" /></svg>
             </button>
-            <button id="challenges">
-              <svg viewBox="0 0 30 30" aria-hidden="true">
-                <path d="M15 2 28 15 15 28 2 15Z M15 9 21 15 15 21 9 15Z" /></svg
-              >Challenges
+            <button id="full" title="Full screen (F)" aria-label="Toggle full screen">
+              <svg><use href="#expand" /></svg>
             </button>
-            <button id="online">
-              <svg viewBox="0 0 30 30">
-                <circle cx="15" cy="15" r="12" />
-                <ellipse cx="15" cy="15" rx="5" ry="12" />
-                <path d="M4 11H26M4 19H26" /></svg
-              >Online race
+            <button id="pause" title="Pause (P)" aria-label="Pause">
+              <svg><use href="#pauseMark" /></svg>
             </button>
-          </div>
-          <div class="links">
-            <button id="help">
-              <svg><use href="#pad" /></svg>How to play</button
-            ><button id="settings">
-              <svg><use href="#sliders" /></svg>Settings
-            </button>
-          </div>
+          </nav>
         </div>
       </section>
     </main>
@@ -378,6 +479,7 @@
     <script src="src/run.js"></script>
     <script src="src/pad.js"></script>
     <script src="src/cup.js"></script>
+    <script src="src/plates.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>
