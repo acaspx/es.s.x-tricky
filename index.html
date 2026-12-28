@@ -7,6 +7,8 @@
     <title>Driftline • Arcade Snowboarding</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/title.png" />
+    <link rel="prefetch" as="image" href="assets/ridge.png" />
+    <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
   </head>
   <body data-view="menu">
@@ -224,7 +226,8 @@
       <p>
         Beat five rivals in <b>Race</b> or aim for <b>20,000 points</b> for gold in Trick Run. Platinum starts at
         45,000. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
-        run.
+        run. For <b>Summit Tour</b>, choose the mountain name and ride all three in sequence. Each goal adds 5,000
+        points to your tour score.
       </p>
       <div class="guide">
         <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
@@ -237,6 +240,11 @@
       <p>
         Follow the <b>striped ramps</b> for air, <b>pink rails</b> for grinds and <b>blue arrows</b> for speed. In
         Trick Run, jump through a gold ring and land to double your points.
+      </p>
+      <p>
+        On a big jump, tap <b data-bind="KeyX"></b> again when <b>Switch grab</b> appears. On a rail, hold left or
+        right for a press. Pop out and land a trick to link it. Pick <b>Practice lines</b>
+        from the mountain menu or pause screen to try a short section.
       </p>
       <p>
         Link three different moves within a chain for <b>Rush</b> and four seconds of free boost. Each landing buys
@@ -324,7 +332,9 @@
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
     <script src="src/ride.js"></script>
     <script src="src/ghost.js"></script>
+    <script src="src/rhythm.js"></script>
     <script src="src/rider.js"></script>
+    <script src="src/festival.js"></script>
     <script src="src/world.js"></script>
     <script src="src/vendor/three.min.js"></script>
     <script src="src/crew.js"></script>

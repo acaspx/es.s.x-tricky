@@ -1,7 +1,7 @@
 'use strict';
 
 function mountain(canvas) {
-  const c = canvas.getContext('2d', { alpha: false, willReadFrequently: true }), sky = new Image();
+  const c = canvas.getContext('2d', { alpha: false }), sky = new Image();
   sky.src = 'assets/ridge.png';
   const aurora=new Image();
   aurora.src='assets/aurora.png';
@@ -15,7 +15,7 @@ function mountain(canvas) {
     W = canvas.clientWidth;
     H = canvas.clientHeight;
     if (!W || !H) return;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / Math.max(W, H));
+    const r = Math.min(window.devicePixelRatio || 1, 1.5, (quality?1600:880) / Math.max(W, H));
     canvas.width = Math.round(W * r);
     canvas.height = Math.round(H * r);
     c.setTransform(r, 0, 0, r, 0, 0);
@@ -239,38 +239,40 @@ function mountain(canvas) {
     c.restore();
   }
 
-  function gondola(z) {
-    const [x, y, k] = point(0, z);
-    if (k > H * 0.26) return;
-    c.save();
-    c.translate(x, y);
-    c.scale(k, k);
-    for (const s of[-1, 1]) {
-      rect(s * 14.4 - 0.25, -13, 0.5, 13, ink);
-      rect(s * 14.4 - 0.8, -13, 1.6, 0.4, ink);
+  // Rasterise each moving part once, including both faces of the balloon.
+  const sprites=new Map();
+  function sprite(kind){
+    if(sprites.has(kind)) return sprites.get(kind);
+    const faces=Festival.models[kind];
+    const pts=faces.flatMap(f=>f.points);
+    const w=Math.max(...pts.map(p=>Math.abs(p[0])))*2+.05,h=Math.max(...pts.map(p=>Math.abs(p[1])))*2+.05;
+    const r=Math.min(100,1024/Math.max(w,h));
+    const tile=document.createElement('canvas');
+    tile.width=Math.ceil(w*r);tile.height=Math.ceil(h*r);
+    const g=tile.getContext('2d');
+    g.translate(tile.width*.5,tile.height*.5);
+    g.scale(r,-r);
+    for(const f of faces){
+      if(kind==='balloon' && f.points[0][1]>3 && f.points.some(p=>p[2]<-0.01))continue;
+      g.fillStyle='#'+f.color.toString(16).padStart(6,'0');
+      g.beginPath();
+      for(const [x,y] of f.points) g.lineTo(x,y);
+      g.closePath();
+      g.fill();
     }
-    rect(-120, -13, 240, 0.10, ink);
-    for (let i = 0; i < 7; i++) {
-      const a = -60 + ((i * 18 + now * 3.6 + z) % 126);
-      rect(a, -12.99, 0.095, 1.22, ink);
-      const b = -11.9;
-      poly([[a - 1.16, b], [a + 1.16, b], [a + 1.5, b + 1.72], [a + 1.16, b + 2.7], [a - 1.16, b + 2.7], [a - 1.5, b + 1.72]], red, ink, 0.073);
-      rect(a - 1.14, b + 0.27, 2.26, 1.18, ink);
-      rect(a - 0.058, b + 0.29, 0.116, 1.15, red);
-      rect(a - 1.12, b + 2.52, 2.26, 0.18, ink);
-    }
-    c.restore();
+    const result={tile,w,h};
+    sprites.set(kind,result);
+    return result;
   }
 
-  // A covered section gives players a landmark to recognise on the next run.
   function tunnel(z) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
-    const accent = z % 24 === 0 ? '#f447ad' : '#24e5ff';
+    const accent = city?(z % 24 === 0 ? '#f447ad' : '#24e5ff'):canyon?'#ffb75b':'#7deaff';
     const top = 16;
     for (const s of[-1, 1]) {
       const edge = 11.7 * s;
-      poly([point(edge, a), point(edge, b), point(edge, b, top), point(edge, a, top)], z % 16 === 0 ? '#21245a' : '#253176');
+      if(city||z%24===0)poly([point(edge, a), point(edge, b), point(edge, b, top), point(edge, a, top)], z % 16 === 0 ? '#21245a' : '#253176');
       for (const h of[1.5, 9.5]) {
         poly([point(edge, a, h), point(edge, b, h), point(edge, b, h + 0.15), point(edge, a, h + 0.15)], accent);
       }
@@ -334,8 +336,7 @@ function mountain(canvas) {
     }
   }
   const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
-  if(!city)for (let z of[87, 453, 815, 1297, 1598]) obstacles.push({ z, draw: () => gondola(z) });
-  for (let[z, t, col] of[[120, trail.name.toUpperCase(), lime], [555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
+  for (let[z, t, col] of[[555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
   }
   const tracks = [], particles = [];
@@ -363,7 +364,7 @@ function mountain(canvas) {
     camZ = ground - distance;
     angle = heading(ground + 4) * 0.83;
     camX = bend(ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54);
-    eye = rise(ground) + 2.42 + wide * 1.95 + 0.895 * s.h;
+    eye = rise(ground) + 2.42 + wide * 1.95 + (s.reduced?s.h:s.cameraH);
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
     if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
@@ -375,10 +376,10 @@ function mountain(canvas) {
     rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, '#cae9ff');
     const vista=night?aurora:sky;
     if (vista.naturalWidth) {
-      const w = Math.max(W * 1.22, H * 1.78), h = w * vista.naturalHeight / vista.naturalWidth;
+      const w = Math.max(W * 1.22, H * 1.94), h = w * vista.naturalHeight / vista.naturalWidth;
       c.drawImage(vista, (W - w) * 0.5 - angle * W * 0.114, horizon - h * (night?.57:.69) + H * 0.067 * fly, w, h);
     }
-    if(canyon||city)rect(-W*.1,-H*.1,W*1.2,H*1.2,canyon?'#f9693077':'#871de957');
+    if(canyon||city)rect(-W*.1,-H*.1,W*1.2,H*1.2,canyon?'#f9693044':'#871de937');
     const depth = quality ? 164 : 112, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
     for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
     if (s.z > length - 199) for (let i = 0; i < 20; i++) {
@@ -403,6 +404,19 @@ function mountain(canvas) {
       stroke(point(...a), point(...b), point(...b)[2] * 0.045, '#91bde2');
     }
     const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
+    Festival.visit(Ride.course,s,depth,(kind,x,z,y,turn=0,size=1)=>{
+      if(z<=camZ+1)return;
+      objects.push({z,draw:()=>{
+        const [u,v,k]=point(x,z,y),{tile,w,h}=sprite(kind);
+        c.save();
+        c.translate(u,v);
+        c.rotate(-turn);
+        c.scale(k*size,k*size);
+        c.globalAlpha=clamp((limit-z)*.033,0,1);
+        c.drawImage(tile,-w/2,-h/2,w,h);
+        c.restore();
+      }});
+    });
     if (s.mode === 'style') for (const ring of Ride.rings) {
       if (ring.z - ground < 1 || ring.z > limit) continue;
       objects.push({
@@ -469,10 +483,10 @@ function mountain(canvas) {
       if (z > camZ + 0.7 && !(z >= 576 && z < 752)) {
         for (let side of[-1, 1]) {
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
-          if ((canyon||city)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
-          if (quality && v2 > 0.62) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
-          if (z % 36 === 0) flag(side * 10.9, z);
-          if (z % 12 === 0 && z % 120 < 70 && (quality || z - ground < 60)) {
+          if (!Festival.clear(Ride.course,z) && ((canyon||city)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140)))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
+          if (quality && v2 > 0.62 && !Festival.clear(Ride.course,z)) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
+          if (z>48 && z % 96 === 0) flag(side * 10.9, z);
+          if (z % 12 === 0 && z % 120 < 48 && (quality || z - ground < 60)) {
             fence(z, side);
             fence(z + 6, side);
           }
@@ -502,14 +516,22 @@ function mountain(canvas) {
         stroke([W * (0.5 + Math.cos(u) * r * 0.64), base + Math.sin(u) * r * 0.56 * H], [W * (0.5 + Math.cos(u) * (r + 0.23) * 0.64), base + Math.sin(u) * (r + 0.23) * 0.56 * H], 1.5 + i % 3, '#ffffff97');
       }
     }
+    if(!s.reduced) {
+      const count=Festival.weather(Ride.course,s.z)*(quality?96:42);
+      for(let j=0;j<count;j++){
+        const a=(rand(j)*W+W+now*(14+j%27))%W, b=(rand(-j)*H+now*(53+j%48))%H;
+        rect(a,b,1.5+j%2,2+j%3,'#ffffffbc');
+      }
+    }
     if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
-      for (let j = 0; j < 3 + Math.abs(s.lean) * 4; j++) {
+      const splash=s.squat*s.powder;
+      for (let j = 0; j < 3 + Math.abs(s.lean) * 4 + splash*12; j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([
           x + dir * k * 0.5,
           y + (Math.random() - 0.5) * k * 0.14,
-          (dir * 2.9 - s.lean * 3.5) * k,
-          -Math.random() * k * 3,
+          (dir * (2.9+5*splash) - s.lean * 3.5) * k,
+          -Math.random() * k * (3+3*splash),
           0.14 + Math.random() * 0.2,
           (s.rail ? lime : boost && j % 2 ? lime : white),
           k * (0.009 + Math.random() * 0.035)
@@ -534,6 +556,7 @@ function mountain(canvas) {
   }
   draw.setQuality = value => {
     quality = value;
+    resize();
   };
   draw.resize=resize;
   resize();

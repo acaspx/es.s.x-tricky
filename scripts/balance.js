@@ -6,6 +6,7 @@ const strategies = [
   ['Hold grab', false, () => ({ grab: true })],
   ['Tap every third of a second', true, (_, tick) => ({ grab: tick % 40 === 0 })],
   ['Tap on automatic takeoff', true, (s) => ({ grab: s.air > 0 && s.air < 0.03 })],
+  ['Takeoff and timed grab switch', true, (s) => ({ grab: !!s.air && (s.air < 0.03 || Ride.switchOpen(s)) })],
   [
     'Recenter, spin, flip, grab, boost',
     false,

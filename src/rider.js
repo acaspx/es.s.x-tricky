@@ -4,19 +4,18 @@
 function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const { spin = 0, flip = 0, lean = 0, hand = 0, down = 0, air = 0, squat = 0, rail = null, boost = false, special = 0, windup = 0 } = rider;
   const pi = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs;
-  const orbit = sin(special * pi);
-  const flying = air > 0 ? 1 : 0, crash = down > 0 ? sin(pi * down / 0.82) : 0;
-  const crouch = 0.16 * windup + 0.14 * squat + 0.19 * hand + 0.07 * flying + 0.1 * (boost ? 1 : 0) + 0.18 * crash;
-  const yaw = spin + 0.68 + lean * 0.4 + (rail ? -0.74 : 0);
-  const pitch = flip * (1) + crash * 2 * pi;
-  const tilt = -lean * 0.26 + (rail ? 0.1 : 0) + sin(Math.min(1, air * 5) * pi) * 0.16 - 0.43 * hand + 0.22 * orbit + crash * 0.72;
-  const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
   const nova = hero && rider.rider === 'nova';
+  const motion=Rhythm.pose(rider, rider.time||0,nova);
+  const orbit=motion.kick, crouch=.88-motion.top;
+  const yaw = spin+motion.boardYaw;
+  const pitch=flip+motion.crash*pi;
+  const tilt=motion.bank;
+  const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
   if (nova) color = '#fa087e';
   if (rider.gear) color = rider.gear.color;
   const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = nova ? '#00faff' : '#e2fe12';
   const shadow = rider.gear?.trim || (nova ? '#890048' : hero ? '#ad2817' : '#162855'), bright = rider.gear?.coat ? '#eeffff' : nova ? '#ff77ae' : hero ? '#ff942c' : '#f4ffff';
-  const origin = 0.78 - crouch * 0.6;
+  const origin = motion.air ? .78 - crouch * .6 : .14;
   const transform = ([a, b, d]) => {
     const u = cy * a - sy * d, v = sy * a + cy * d;
     b -= origin;
@@ -128,7 +127,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   });
   const top = 0.88 - crouch, shoulder = top + 0.38;
   for (const sign of[-1, 1]) {
-    const foot = [sign * (0.37 + orbit * 0.16), 0.17 + orbit * 0.22, -0.01], knee = [sign * 0.41, 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    const foot = [sign * (0.37 + orbit * 0.16), 0.17 + orbit * 0.22, -0.01], knee = [motion.hips*.5+sign * 0.41, 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     part(foot, knee, 0.135, 0.136, dark, light, ink, 0.01);
     part(knee, hip, 0.165, 0.175, mid, light, dark, 0.02);
     part([foot[0], foot[1] - 0.008, -0.13], [foot[0], foot[1] - 0.008, 0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
@@ -137,16 +136,13 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       seg(push(boot, -0.055, -0.045), push(boot, 0.045, -0.027), '#f0f3f6', 0.028);
       seg(push(boot, -0.072, 0.036), push(boot, 0.07, 0.043), mid, 0.04);
     });
-    const arm = [sign * 0.238, shoulder, -sign * 0.078 + 0.07];
-    let elbow = [sign * (0.55 + flying * 0.06), shoulder - 0.16 + sign * 0.115 + lean * 0.22 * sign, 0.03 + sign * 0.06];
-    let glove = [sign * (0.86 + flying * 0.1), shoulder - 0.31 + sign * 0.18 + lean * 0.38 * sign + 0.12 * flying, -0.03 + sign * 0.1];
-    if (sign === (rider.grabType==='NOSE'?1:-1)) {
-      elbow = mix(elbow, [sign*.51, 0.59, 0.1], hand);
-      glove = mix(glove, [sign*(rider.grabType==='INDY'?.56:.78), 0.126, 0.1], hand);
-    } else {
-      elbow[1] += hand * 0.16;
-      glove[1] += hand * 0.32;
-    }
+    const arm = [motion.hips+sign*.238-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch];
+    const glove=Rhythm.arm(motion,sign);
+    glove[2]=-glove[2];
+    const elbow=mix(arm,glove,.52);
+    elbow[0]+=sign*(.1+.09*hand);
+    elbow[1]-=.1+.07*motion.speed;
+    elbow[2]-=.14;
     part(arm, elbow, 0.125, 0.108, color, bright, shadow, 0, true);
     part(elbow, glove, 0.113, 0.085, color, bright, shadow, -0.012);
     const g = transform(glove);
@@ -156,9 +152,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       dot(push(g, -sign * 0.068, 0.012), 0.042, 0.045, dark);
     });
   }
-  const waist = [-0.03, top - 0.1, -0.055], neck = [0.06, shoulder + 0.03, 0.082 + crouch * 0.22];
+  const waist = [motion.hips-.03, top - 0.1, -0.055], neck = [motion.hips-.3*motion.roll+.06, shoulder + 0.03, 0.082 + crouch * 0.22];
   part(waist, neck, 0.278, 0.255, color, bright, shadow, 0.026);
-  const emblem = transform([-0.085, top + 0.174, -0.18]);
+  const emblem = transform([motion.hips-.2*motion.roll-.085, top + 0.174, -0.18]);
   if (cy > 0.12 && cp > -0.65) {
     layer(emblem[2] - 0.021, () => {
       c.save();
@@ -170,13 +166,13 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       c.restore();
     });
   }
-  const hood = transform([0.05, shoulder + 0.005, 0.009]);
+  const hood = transform([motion.hips-.3*motion.roll+.05, shoulder + 0.005, 0.009]);
   layer(hood[2] - 0.076, () => {
     dot(hood, 0.245, 0.134, shadow, ink, -tilt);
     seg(push(hood, -0.145, -0.015), push(hood, 0.115, 0.008), color, 0.13);
     seg(push(hood, -0.134, -0.055), push(hood, 0.035, -0.051), bright, 0.021);
   });
-  const hd = transform([0.093, shoulder + 0.225, 0.12 + crouch * 0.23]);
+  const hd = transform([motion.hips-.39*motion.roll+.093, shoulder + 0.225, 0.12 + crouch * 0.23]);
   layer(hd[2] - 0.116, () => {
     c.save();
     c.translate(hd[0], hd[1]);
@@ -192,7 +188,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     poly([[-0.169, -0.074], [-0.125, -0.146], [-0.03, -0.19], [0.038, -0.182], [-0.061, -0.15], [-0.116, -0.066]], light);
     seg([-0.18, 0.014], [0.18, 0.014], '#030d25', 0.065);
     seg([-0.18, 0.005], [0.17, 0.005], '#446298', 0.021);
-    const turn = sin(yaw - 0.79), face = cos(yaw - 0.79);
+    const turn=sin(yaw+motion.head),face=cos(yaw+motion.head);
     if (face < 0.52) {
       const pos = turn * 0.158;
       dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, nova ? neon : '#ff7e09', ink);

@@ -60,6 +60,8 @@ const Locker = (() => {
         const hop = Math.sin(Math.PI * entry);
         const pose = {
           rider: id,
+          time: t,
+          salute: preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
           gear,
           spin: turn,
           lean: 0.17 * Math.sin(t * 2.1),

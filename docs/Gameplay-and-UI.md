@@ -1,6 +1,6 @@
 # Why would someone ride the same mountain twice?
 
-Driftline 0.3 · Gameplay and interface study
+Driftline 0.4 · Gameplay and interface study
 
 A rider who misses a rail should be able to say **“Next time, I’ll take the left ramp and save my boost.”** That is a useful design test. It requires visible alternatives, enough control to choose one, a legible consequence and a quick way back. Three more menus or a bigger score counter cannot do that work.
 
@@ -53,7 +53,7 @@ Examined [revision 221803f](https://github.com/GiZcesi/OpenTricky/tree/221803f06
 | Screen | Question to answer first | What remains visible |
 | --- | --- | --- |
 | Home | How do I start? | Two riders, one high-contrast race action, Trick Run and a smaller row for the locker and online rooms. The current mountain opens the picker. |
-| Mountain picker | What is different here? | Each silhouette, setting, course emphasis, stamp count and one remaining goal. No locked mountains. |
+| Mountain picker | What is different here? | Course art, terrain, stamp count, a remaining goal and a choice between short practice and a full tour. No locked mountains. |
 | Countdown | Where am I going? | Start sign, number, one short objective. Private racers see their seat and mountain. |
 | Race | Who is ahead? | Position, time and a strip showing the field. The local marker is a tall white bar and competitors are cyan circles. Personal splits temporarily take priority over ghost distance. |
 | Trick Run | What is this worth? | Score and next medal replace position and race time. The active link has a timer. The landing window has a bar and seconds. |
@@ -74,15 +74,19 @@ Examined [revision 221803f](https://github.com/GiZcesi/OpenTricky/tree/221803f06
 
 ## What the build actually demonstrates
 
-Run `npm run check` and `npm run balance`. Each row below uses the same 120 Hz simulation. Each time is a separate Race run and each score a Trick Run. The first two strategies use Assisted. The third steers back toward center, holds grab and boost, spins and adds a flip when airtime allows.
+Run `npm run check` and `npm run balance`. Each cell reports a Race time and a separate solo Trick Run score. Inputs run at the same 120 simulation steps per second. The first three columns after the course use Assisted. The manual script steers back toward center, holds grab and boost, spins and adds a flip when airtime allows.
 
-| Course | Tap every ⅓ s | Tap on automatic takeoff | Manual combination |
-| --- | ---: | ---: | ---: |
-| Kestrel Ridge | 58.87 s / 15,210 | 52.61 s / 68,960 | 47.68 s / 84,930 |
-| Ember Canyon | 58.09 s / 19,760 | 51.60 s / 46,640 | 48.51 s / 48,990 |
-| Prism Heights | 59.04 s / 18,010 | 54.09 s / 24,590 | 51.61 s / 58,420 |
+| Course | Tap every ⅓ s | Tap on takeoff | Add a timed grab switch | Manual combination |
+| --- | ---: | ---: | ---: | ---: |
+| Kestrel Ridge | 60.01 s / 10,120 | 51.80 s / 62,170 | 51.22 s / 78,480 | 48.18 s / 83,560 |
+| Ember Canyon | 63.32 s / 6,440 | 52.90 s / 44,040 | 51.71 s / 53,740 | 49.41 s / 47,160 |
+| Prism Heights | 62.04 s / 8,850 | 56.61 s / 17,050 | 55.88 s / 22,360 | 50.65 s / 51,070 |
 
-An early tuning pass let rapid tapping win on Kestrel. Crossing terrain reset the flat-jump penalty, and extra taps could automate additional moves during the same flight. A ramp or rail now pays in full while the separate flat-jump cooldown runs. A repeated flat trick ends the chain. The assisted auto move starts once per flight. The corrected tests reward timing on all three courses. The ⅓-second script reaches silver on all three. The assisted route test also confirms that steering for speed pads and spending boost can win every race. Other regular rhythms can coincide with real ramps and earn gold. We kept the 20,000-point gold target for gear and added a voluntary 45,000-point platinum medal. The manual script reaches it on each mountain, as do timed assisted taps on two mountains. Check these thresholds with people before raising the unlock requirements. Scripted performance cannot tell us how enjoyable the game feels.
+Timing the extra grip improves all three simulated scores. Ember’s timed two-tap route beats this particular manual scoring route. Prism rewards aiming for the rail park. The test for pad selection, boost and assisted takeoff taps can win on every mountain. Other regular rhythms can coincide with real ramps, so the comparison here only covers the listed strategies.
+
+The old corner force could move a rider out of reach of a rail during the 40 m practice approach. With the current tuning, every press drill can be started hands-off until contact. A rail catch eases in over 160 ms. A held direction locks the press after 280 ms. The second-grip input can arrive up to 100 ms early. Missed landings discard pending aerial bonuses.
+
+The six-rider rendering test groups 405 opaque parts into ten instanced meshes and checks their transforms and colors. Extra passes, terrain, labels, the personal ghost and the environment still have their own rendering costs. The browser playtest exercised automatic fallback to Classic. Frame rates on shipping hardware and repeat play by real players remain open questions.
 
 ### Next playtest
 

@@ -1660,37 +1660,24 @@ button:disabled {
 .trails button {
   display: grid;
   text-align: left;
-  grid-template-columns: 55px 1fr;
+  grid-template-columns: 86px 1fr;
   gap: 2px 12px;
   align-items: center;
   padding: 16px 12px;
 }
 .trails button:before {
   content: '';
-  background: linear-gradient(135deg, #fff 34%, #0566eb 34% 61%, #3ddfff 61%);
-  height: 48px;
-  grid-row: span 2;
-  clip-path: polygon(0% 100%, 35% 19%, 47% 45%, 65% 0, 100% 100%);
+  background: url(../assets/mountains.webp) 0% center / 300% 100%;
+  aspect-ratio: 1;
+  width: 100%;
+  grid-row: span 3;
+  border-radius: 5px;
 }
 .trails button:nth-child(2):before {
-  background: linear-gradient(150deg, #fff 38%, #ff9650 38% 60%, #db3525 60%);
+  background-position: 50% center;
 }
 .trails button:nth-child(3):before {
-  background: repeating-linear-gradient(0deg, #8037ff 0 6px, #ff75df 6px 10px);
-  clip-path: polygon(
-    0 100%,
-    0 45%,
-    27% 45%,
-    27% 23%,
-    45% 23%,
-    45% 38%,
-    61% 38%,
-    61% 0,
-    88% 0,
-    88% 59%,
-    100% 59%,
-    100% 100%
-  );
+  background-position: 100% center;
 }
 .trails strong {
   font-size: 1.4em;
@@ -1925,9 +1912,7 @@ body:has(#overlay:not([hidden])) #caption {
 #hud.counting #note {
   letter-spacing: 0.025em;
 }
-.trails button:before {
-  grid-row: span 3;
-}
+
 .trails small {
   font-size: 16px;
   letter-spacing: 0.015em;
@@ -1936,7 +1921,7 @@ body:has(#overlay:not([hidden])) #caption {
 }
 @media (max-width: 520px) {
   .trails button {
-    grid-template-columns: 36px 1fr;
+    grid-template-columns: 60px 1fr;
     padding: 12px 8px;
   }
   #call {
@@ -1976,5 +1961,90 @@ body:has(#overlay:not([hidden])) #caption {
   }
   .results .stat {
     font-size: 18px;
+  }
+}
+
+#call.long {
+  font-size: clamp(17px, min(3.8vw, 5vh), 44px);
+  text-wrap: balance;
+}
+#message.switch #note {
+  background: #45f6ef;
+  color: var(--ink);
+  box-shadow: 0 3px var(--ink);
+}
+.lines {
+  display: grid;
+  gap: 10px;
+}
+.lines button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: 5px 10px;
+  background: #204173;
+  padding: 18px;
+}
+.lines button:focus-visible,
+.lines button:hover {
+  background: #125cc8;
+}
+.lines strong {
+  font-size: clamp(21px, 5vw, 29px);
+  font-style: italic;
+}
+.lines span {
+  font:
+    16px/1.25 Arial,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  grid-row: 2;
+  grid-column: 1/-1;
+}
+.lines small {
+  font-size: 17px;
+  color: var(--lime);
+}
+@media (max-width: 520px) {
+  .lines small {
+    grid-row: 3;
+  }
+  .lines button {
+    padding: 12px;
+  }
+}
+
+.trails button.tour {
+  grid-template-columns: 1fr;
+  padding: 13px 16px;
+  background: #12385c;
+  border-left: 5px solid #45f6ef;
+}
+.trails button.tour:before {
+  display: none;
+}
+.trails button.tour:hover {
+  background: #125cc8;
+  color: white;
+}
+@media (max-height: 830px) {
+  .trails {
+    gap: 7px;
+  }
+  .trails button {
+    padding: 9px 12px;
+    grid-template-columns: 65px 1fr;
+  }
+  #dialog:has(.trails) {
+    padding: 20px;
+  }
+  #dialog:has(.trails) h2 {
+    font-size: clamp(30px, 6vh, 48px);
+    margin-bottom: 16px;
+  }
+  #dialog:has(.trails) #actions {
+    margin-top: 15px;
   }
 }

@@ -29,6 +29,7 @@ async function useServer(t) {
 test('standalone game serves local assets and a real two-seat lobby', async (t) => {
   const { base, request } = await useServer(t);
   assert.match(await (await fetch(base)).text(), /Online race/);
+  assert.equal((await fetch(base + '/assets/mountains.webp')).headers.get('content-type'), 'image/webp');
   assert.equal((await fetch(base + '/assets/booth/start.mp3')).headers.get('content-type'), 'audio/mpeg');
   assert.equal((await fetch(base + '/rooms.mjs')).status, 404);
   const a = await request({ action: 'create', course: 2, night: true, coat: 3, board: 1 });
@@ -168,4 +169,23 @@ test('six seats at staggered update rates converge on the same complete result',
   } finally {
     Ride.setCourse(0);
   }
+});
+
+test('room snapshots retain new poses and bound missing or invalid fields', async () => {
+  const { setTime, call } = controlled();
+  const a = await call({ action: 'create' });
+  const b = await call({ action: 'join', code: a.code });
+  const { startAt } = await call(as(a, 'start'));
+  setTime(startAt + 1000);
+  await call(as(b, 'sync', { time: 1, z: 31, grabType: 'MELON', balance: -2, rail: true, tuck: 0.72, salute: 5 }));
+  const player = (await call(as(a))).players[1];
+  assert.equal(player.balance, -1);
+  assert.equal(player.grabType, 'MELON');
+  assert.equal(player.rail, true);
+  assert.equal(player.tuck, 0.72);
+  assert.equal(player.salute, 1);
+  setTime(startAt + 2000);
+  const next = (await call(as(b, 'sync', { time: 2, z: 42, grabType: 'unknown' }))).players[1];
+  assert.equal(next.grabType, 'INDY');
+  assert.equal(next.tuck, 0);
 });

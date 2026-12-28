@@ -1,12 +1,12 @@
 {
   "name": "driftline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Driftline arcade snowboarding with private racing rooms",
   "scripts": {
     "test": "node --test",
     "balance": "node scripts/balance.js",
-    "check": "node --check rooms.mjs && node --check server.mjs && node --check src/online.js && node --check src/locker.js && node --check src/booth.js && node --check src/ghost.js && node --check src/ride.js && node --check src/rider.js && node --check src/world.js && node --check src/alpine.js && node --check src/crew.js && node --check src/pad.js && node --check src/run.js && node --check src/game.js && node --test",
+    "check": "node --check rooms.mjs && node --check server.mjs && node --check src/online.js && node --check src/locker.js && node --check src/booth.js && node --check src/ghost.js && node --check src/rhythm.js && node --check src/festival.js && node --check src/ride.js && node --check src/rider.js && node --check src/world.js && node --check src/alpine.js && node --check src/crew.js && node --check src/pad.js && node --check src/run.js && node --check src/game.js && node --test",
     "start": "node server.mjs"
   },
   "engines": {

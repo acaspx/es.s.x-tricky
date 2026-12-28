@@ -1,7 +1,23 @@
 'use strict';
 // This layer reads the simulation. It never writes to physics or ghost samples.
 const Run = (() => {
-  const linear = ['x', 'z', 'h', 'lean', 'hand', 'squat', 'special', 'windup', 'time'];
+  const linear = [
+    'x',
+    'z',
+    'h',
+    'lean',
+    'hand',
+    'squat',
+    'special',
+    'windup',
+    'time',
+    'cameraH',
+    'salute',
+    'balance',
+    'tuck',
+    'edgeChange',
+    'grindPose'
+  ];
   const turns = ['spin', 'flip'];
   function savePose(s, out = {}) {
     for (const key of linear) out[key] = s[key];
@@ -56,7 +72,7 @@ const Run = (() => {
       const eligible = !mode || mode === s?.mode;
       const progress = s && eligible ? Math.min(target, measure(s)) : 0;
       const done = completed.includes(id);
-      const earned = !!(s?.finish && !s.online && !done && progress >= target);
+      const earned = !!(s?.finish && !s.online && !s.practice && !s.tour && !done && progress >= target);
       return { id, label, target, mode, progress, done, earned, eligible };
     });
     const saved = stamps.filter((g) => g.done || g.earned).map((g) => g.id);
@@ -85,6 +101,11 @@ const Run = (() => {
       gold: score >= medals[2][1]
     };
   }
-  return { capture, present, goals, medal };
+  function load(previous, dt, quality) {
+    const limit = quality ? 0.029 : 0.063;
+    const delta = dt > limit ? Math.min(3, dt / limit) : -1.5;
+    return Math.min(15, Math.max(0, previous + delta));
+  }
+  return { capture, present, goals, medal, load };
 })();
 if (typeof module !== 'undefined') module.exports = Run;

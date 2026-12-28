@@ -185,6 +185,30 @@ const Ride = (() => {
       link: 0,
       lastTrick: '',
       maxCombo: 0,
+      sequence: [],
+      linePoints: 0,
+      bestLine: [],
+      bestLinePoints: 0,
+      switches: 0,
+      presses: 0,
+      railLinks: 0,
+      press: 0,
+      balance: 0,
+      pressHeld: 0,
+      entryX: 0,
+      entryHeight: 0,
+      cameraH: 0,
+      switchBuffer: 0,
+      launchFrom: '',
+      railLink: false,
+      swapFrom: '',
+      swapAge: 0,
+      salute: 0,
+      tuck: 0,
+      grindPose: 0,
+      edgeChange: 0,
+      applause: 0,
+      powder: 0,
       charge: 38,
       windup: 0,
       load: 0,
@@ -266,6 +290,8 @@ const Ride = (() => {
     s.v = Math.max(10, s.v * 0.46);
     s.bails++;
     s.chain = s.link = s.rush = 0;
+    s.salute = 0;
+    s.sequence.length = s.linePoints = 0;
     s.trickSet.clear();
     s.burst = 0;
     s.charge = Math.max(0, s.charge - 17);
@@ -276,8 +302,9 @@ const Ride = (() => {
 
   function bank(s, title, base, key) {
     if (!base) return;
-    if (s.stale && key !== 'sky' && key !== 'rail') {
+    if (s.stale && !key.startsWith('rail') && !key.startsWith('sky')) {
       s.chain = s.link = 0;
+      s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
       const small = Math.max(10, Math.round(base * 0.012) * 10);
       s.points = small;
@@ -286,6 +313,7 @@ const Ride = (() => {
       sound(s, 'land');
       return;
     }
+    const move = title;
     if (s.perfect) {
       title = 'PERFECT · ' + title;
       base *= 1.35;
@@ -302,6 +330,16 @@ const Ride = (() => {
     }
     s.score += pts;
     s.points = pts;
+    s.sequence.push(move);
+    s.linePoints += pts;
+    if (s.linePoints > s.bestLinePoints) {
+      s.bestLinePoints = s.linePoints;
+      s.bestLine = [...s.sequence];
+    }
+    if (!repeat && (s.chain >= 3 || s.ring || s.swapFrom || s.press || s.signature)) {
+      s.salute = 0.74;
+      s.applause = 1.24;
+    }
     s.charge = clamp(s.charge + Math.min(52, base / 36 + 11) * (repeat ? 0.7 : 1), 0, 100);
     if (!repeat) s.burst = Math.max(s.burst, 0.5);
     // A landing on the fall line gives a short, audible edge to a clean run.
@@ -342,10 +380,19 @@ const Ride = (() => {
     s.grinds++;
     bank(
       s,
-      sky ? 'SKYLINE EXPRESS' : high ? 'SKY GRIND' : 'BOARDSLIDE',
-      Math.floor(s.railTime * (high ? 680 : 500)),
-      high ? 'sky' : 'rail'
+      s.press
+        ? (s.press > 0 ? 'NOSE' : 'TAIL') + ' PRESS'
+        : sky
+          ? 'SKYLINE EXPRESS'
+          : high
+            ? 'SKY GRIND'
+            : 'BOARDSLIDE',
+      Math.floor(s.railTime * (high ? 680 : 500)) + (s.press ? 360 : 0),
+      (high ? 'sky' : 'rail') + (s.press || '')
     );
+    if (s.press) s.presses++;
+    s.railLink = !!s.press && !!s.buffer;
+    s.press = s.pressHeld = 0;
     if (sky) {
       s.burst = 2.4;
       sound(s, 'signature');
@@ -359,6 +406,10 @@ const Ride = (() => {
     if (source === 'flat') s.flatCooldown = 4.8;
     s.perfect = perfect;
     s.grabType = 'INDY';
+    s.launchFrom = source;
+    if (source !== 'rail') s.railLink = false;
+    s.swapFrom = '';
+    s.switchBuffer = s.swapAge = s.salute = 0;
     s.windup = 0;
     s.load = 0;
     s.lockJump = s.prevJump;
@@ -380,12 +431,35 @@ const Ride = (() => {
     sound(s, 'pop');
   }
 
+  // A deliberate second grip adds one move to a terrain jump. A full-meter
+  // board release must finish first. Leave time to put the board back down.
+  function switchOpen(s, early = 0) {
+    if (!s.air || s.launchFrom === 'flat' || s.stale || s.swapFrom || s.airLength < 1.2) return false;
+    const phase = s.air / s.airLength;
+    return (
+      (s.signature ? s.special + early / 1.01 >= 1 : s.held > 0.12) &&
+      (s.air + early) / s.airLength >= 0.32 &&
+      phase <= (s.signature ? 0.84 : 0.72) &&
+      s.airLength - s.air >= 0.32
+    );
+  }
+  function switchGrab(s, k) {
+    const from = s.signature ? 'SPECIAL' : s.grabType;
+    const requested = k.x < 0 ? 'TAIL' : k.x > 0 ? 'NOSE' : k.y > 0 ? 'INDY' : k.y < 0 ? 'MELON' : '';
+    s.grabType = requested && requested !== from ? requested : from === 'MELON' ? 'NOSE' : 'MELON';
+    s.swapFrom = from;
+    s.swapAge = 0;
+    s.queueTrick = 0;
+    s.autoGrab = false;
+    s.switchBuffer = 0;
+    sound(s, 'swap');
+  }
   function names(s) {
-    if (s.signature) return signatures[s.rider];
+    if (s.signature) return signatures[s.rider] + (s.swapFrom ? ' → ' + s.grabType : '');
     return [
       s.flips ? (s.flipDir > 0 ? 'FRONT' : 'BACK') + 'FLIP' + (s.flips > 1 ? ' ×' + s.flips : '') : '',
       s.spins ? (s.spinDir === 1 ? 'FS ' : 'BS ') + 360 * s.spins + '°' : '',
-      s.held > 0.12 ? s.grabType : ''
+      s.swapFrom ? s.swapFrom + ' → ' + s.grabType : s.held > 0.12 ? s.grabType : ''
     ]
       .filter(Boolean)
       .join(' + ');
@@ -397,6 +471,7 @@ const Ride = (() => {
 
   function land(s) {
     const bail = wouldBail(s);
+    s.powder = clamp(-s.vy / 18, 0, 1);
     s.vy = s.h = s.air = 0;
     s.squat = 1;
     s.reload = 0.16;
@@ -412,8 +487,25 @@ const Ride = (() => {
           (s.held > 0.12 ? 140 + Math.floor(s.held * 210) : 0) +
           (s.flips && s.spins ? 430 : 0);
         const key = [s.spins * s.spinDir, s.flips * s.flipDir, s.held > 0.12 ? s.grabType : 0].join(',');
+        const link = s.railLink && s.link > 0;
+        const bonus = (s.swapFrom ? 600 : 0) + (link ? 480 : 0);
+        if (s.swapFrom) s.switches++;
+        if (link) s.railLinks++;
         s.landed++;
-        bank(s, title, s.signature ? pts + 2200 : pts, s.signature ? 'special' : key);
+        // Only the final landing pays these bonuses. Repeating an identical
+        // sequence still counts as a repeat even if it followed another rail.
+        const identity = (s.signature ? 'special' : key) + (s.swapFrom ? '|' + s.swapFrom + '>' + s.grabType : '');
+        const priorRushes = s.rushes;
+        bank(s, title, pts + (s.signature ? 2200 : 0) + bonus, identity);
+        if (bonus && s.rushes === priorRushes)
+          s.note =
+            '+' +
+            s.points.toLocaleString('en-US') +
+            '  /  ' +
+            (link ? 'Rail to air' : 'Grab switch') +
+            '  /  ×' +
+            s.chain;
+        if (bonus) s.burst = Math.max(s.burst, 0.94);
         if (s.signature) {
           s.specials++;
           s.burst = 2.6;
@@ -423,6 +515,9 @@ const Ride = (() => {
       } else sound(s, 'land');
     }
     s.stale = s.perfect = false;
+    s.railLink = false;
+    s.swapFrom = '';
+    s.swapAge = 0;
     s.signature = false;
     s.special = 0;
     s.ring = false;
@@ -450,18 +545,39 @@ const Ride = (() => {
       }
     }
 
+    if (s.swapFrom) s.swapAge += t;
+    else {
+      // Sample the direction on the tap, even if it is released before the
+      // hands can let go. Buffered input never authorizes a late landing.
+      if (k.grab && !s.prevGrab && switchOpen(s, 0.1)) {
+        s.switchBuffer = 0.11;
+        s.switchX = k.x;
+        s.switchY = k.y;
+      }
+      if (s.switchBuffer > 0 && switchOpen(s)) switchGrab(s, { x: s.switchX, y: s.switchY });
+    }
     // A trick tap at the lip carries into the air. Choose a rotation that can finish.
-    const trickTap = s.assist && !s.autoGrab && s.queueTrick > 0;
+    const trickTap = s.assist && !s.swapFrom && !s.autoGrab && s.queueTrick > 0;
     if (trickTap) {
       s.queueTrick = 0;
       s.autoGrab = true;
     }
     const grab = k.grab || (s.assist && s.autoGrab && left > 0.1);
+    // A direction used to choose the second grip needn't also commit an
+    // accidental rotation. Continuing to hold it still works.
+    const selecting = s.switchBuffer > 0 || (s.swapFrom && s.swapAge < 0.16);
     const spin = k.x || (trickTap && !k.y && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
     const flip = k.y || (trickTap && !k.x && s.landed % 2 === 1 ? (s.landed % 4 === 1 ? -1 : 1) : 0);
 
     // A full meter is an explicit choice between speed and one board-off move.
-    if (!s.stale && !s.signature && s.charge >= 100 && ((k.grab && !s.prevGrab) || trickTap) && left > 1.04) {
+    if (
+      !s.stale &&
+      !s.swapFrom &&
+      !s.signature &&
+      s.charge >= 100 &&
+      ((k.grab && !s.prevGrab) || trickTap) &&
+      left > 1.04
+    ) {
       s.charge = 0;
       s.signature = true;
       s.special = 0.001;
@@ -470,11 +586,23 @@ const Ride = (() => {
     if (s.signature) s.special = Math.min(1, s.special + t / 1.01);
 
     // Each input commits a single rotation. Holding repeats, with a late auto-repeat guard.
-    if (!s.signature && !s.roll && spin && (s.assist ? left >= spinTime : !s.spins || left > spinTime * 0.87)) {
+    if (
+      !selecting &&
+      !s.signature &&
+      !s.roll &&
+      spin &&
+      (s.assist ? left >= spinTime : !s.spins || left > spinTime * 0.87)
+    ) {
       s.spinDir = Math.sign(spin);
       s.roll = 0.0001;
     }
-    if (!s.signature && !s.pitch && flip && (s.assist ? left >= flipTime : !s.flips || left > flipTime * 0.9)) {
+    if (
+      !selecting &&
+      !s.signature &&
+      !s.pitch &&
+      flip &&
+      (s.assist ? left >= flipTime : !s.flips || left > flipTime * 0.9)
+    ) {
       s.flipDir = Math.sign(flip);
       s.pitch = 0.0001;
     }
@@ -495,10 +623,15 @@ const Ride = (() => {
     s.spin = s.roll * Math.PI * 2 * s.spinDir;
     s.flip = s.pitch * Math.PI * 2 * s.flipDir;
     if (grab && !s.signature) {
-      if (!s.held) s.grabType = flip ? 'NOSE' : spin < 0 ? 'TAIL' : 'INDY';
+      if (!s.held && !s.swapFrom) s.grabType = flip ? 'NOSE' : spin < 0 ? 'TAIL' : 'INDY';
       s.held += t;
     }
-    s.hand += ((grab && !s.signature ? 1 : 0) - s.hand) * Math.min(1, 18 * t);
+    const reach = s.swapFrom
+      ? clamp((s.swapAge - 0.06) * 10, 0, 1) * clamp(left * 9, 0, 1)
+      : grab && !s.signature
+        ? 1
+        : 0;
+    s.hand += (reach - s.hand) * Math.min(1, 24 * t);
     // Cross an unused rail from above. Skyline is entered only through
     // its speed gate. Touching a rail never cancels an unfinished rotation.
     if (s.vy < 0 && !(s.assist && wouldBail(s))) {
@@ -529,10 +662,12 @@ const Ride = (() => {
   function catchRail(s, f, transfer = false) {
     s.used.add(f.id);
     s.rail = f;
+    s.press = s.pressHeld = s.balance = 0;
     s.transfer = transfer;
     s.railTime = 0;
-    s.h = railHeight(f, s.z);
-    s.x = railX(f, s.z);
+    s.entryX = s.x - railX(f, s.z);
+    s.entryHeight = s.h;
+    if (transfer) s.h = railHeight(f, s.z);
     s.vx = 0;
     sound(s, 'rail');
     s.flash = 0;
@@ -633,15 +768,31 @@ const Ride = (() => {
         1.15 *
         t;
       a.z += a.v * t;
-      a.h = 0;
-      a.spin = 0;
-      for (const f of ramps)
-        if (a.z > f.z && a.z < f.end + 42 && Math.abs(a.x - f.x) < f.w + 1) {
-          const p = clamp((a.z - f.end) / 42, 0, 1);
-          a.h = a.z < f.end ? (1.55 * (a.z - f.z)) / 12 : 1.55 * (1 - p) + 14 * p * (1 - p);
-          a.spin = p * Math.PI * 2;
-          break;
-        }
+      // Give each rival a recognizable airborne style. Commit once
+      // through the lip so a later steering correction can't snap them down.
+      a.h = a.air = a.hand = a.flip = a.spin = 0;
+      if (a.takeoff && a.z >= a.takeoff.end + 42) {
+        a.takeoff = null;
+        a.squat = 1;
+      }
+      a.squat = Math.max(0, (a.squat || 0) - 3.8 * t);
+      if (!a.takeoff)
+        for (const f of ramps)
+          if (a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
+            a.takeoff = f;
+            break;
+          }
+      if (a.takeoff) {
+        const f = a.takeoff;
+        const p = clamp((a.z - f.end) / 42, 0, 1);
+        a.h = a.z < f.end ? (1.55 * (a.z - f.z)) / 12 : 1.55 * (1 - p) + 14 * p * (1 - p);
+        a.air = p * 1.45;
+        a.airLength = 1.45;
+        a.grabType = a.name === 'KAI' ? 'TAIL' : a.name === 'BEA' ? 'MELON' : 'NOSE';
+        if (a.name === 'REX' || a.name === 'BEA') a.flip = (a.name === 'REX' ? -1 : 1) * Math.PI * 2 * p;
+        else a.spin = (a.name === 'AZUL' ? -1 : 1) * Math.PI * 2 * p;
+        a.hand = Math.sin(Math.PI * p) ** 2;
+      }
       if (a.z >= length) a.done = s.time;
     }
     s.inWake = inWake;
@@ -652,10 +803,13 @@ const Ride = (() => {
     if (s.finish) return;
     s.time += t;
     for (const key of [
+      'switchBuffer',
       'flatCooldown',
       'draft',
       'rush',
       'queueTrick',
+      'salute',
+      'applause',
       'talk',
       'cooldown',
       'down',
@@ -669,12 +823,13 @@ const Ride = (() => {
       s[key] = Math.max(0, s[key] - t * (key === 'squat' ? 3.8 : 1));
     if (!s.link) {
       s.chain = 0;
+      s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
     }
     if (s.assist) {
       if (k.boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
       const trick = k.grab && !s.prevGrab;
-      if (trick && !s.down && !(s.air && s.autoGrab)) s.queueTrick = 0.65;
+      if (trick && !s.down && !(s.air && (s.autoGrab || s.swapFrom))) s.queueTrick = 0.65;
       if ((!s.air || s.airLength - s.air < 0.14) && ((k.jump && !s.prevJump) || (trick && !s.air))) {
         s.buffer = 0.42;
         s.load = 1;
@@ -694,8 +849,12 @@ const Ride = (() => {
     s.prevJump = k.jump;
     const input = s.down ? 0 : k.x;
     const steer = s.air || s.rail ? 0 : input;
+    s.edgeChange += (steer - s.lean - s.edgeChange) * Math.min(1, 12 * t);
     s.lean += (steer - s.lean) * Math.min(1, 10 * t);
     s.boost = !s.down && (s.rush > 0 || ((s.assist ? s.boostLatch : k.boost) && s.charge > 0));
+    s.tuck += (Number(s.boost && !s.air && !s.rail) - s.tuck) * Math.min(1, 8 * t);
+    s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
+    if (!s.rail) s.balance *= Math.max(0, 1 - 14 * t);
     if (s.boost && !s.rush) s.charge = Math.max(0, s.charge - 24 * t);
     if (!s.charge || s.down) s.boostLatch = false;
     let target = s.down ? 10 : s.boost ? 39.5 : s.burst ? 37 : 26 - 1.4 * Math.abs(steer);
@@ -704,10 +863,24 @@ const Ride = (() => {
     s.v += (target - s.v) * t * (target > s.v ? 1.7 : 1.08);
     s.z += s.v * t;
     if (s.rail) {
-      s.x = railX(s.rail, s.z);
       s.vx = 0;
       s.railTime += t;
-      s.h = railHeight(s.rail, s.z);
+      // Ease onto the rail instead of teleporting laterally up to 2.35 m.
+      const u = clamp(s.railTime / 0.16, 0, 1);
+      const lock = u * u * (3 - 2 * u);
+      s.x = railX(s.rail, s.z) + s.entryX * (1 - lock);
+      const tilt = Math.abs(k.x) > 0.42 ? Math.sign(k.x) : 0;
+      if (!s.press) {
+        if (!tilt || tilt * s.pressHeld < 0) s.pressHeld = 0;
+        s.pressHeld += tilt * t;
+        if (Math.abs(s.pressHeld) >= 0.28) {
+          s.press = tilt;
+          sound(s, 'press');
+        }
+      }
+      s.balance += ((s.press || 0.62 * tilt) - s.balance) * Math.min(1, t * 10);
+      const height = railHeight(s.rail, s.z);
+      s.h = s.transfer ? height : s.entryHeight + (height - s.entryHeight) * lock + 0.18 * Math.sin(Math.PI * u);
       if (s.z >= s.rail.end || s.buffer) {
         offRail(s);
         launch(s, s.buffer ? 10 + s.load * 2 : 5.7, 'rail');
@@ -716,7 +889,7 @@ const Ride = (() => {
       s.vx += (steer * 15.2 - s.vx) * Math.min(1, (s.air ? 5.2 : 10.4) * t);
 
       // A small outward pull in corners keeps straight-line runs steerable.
-      const force = (heading(s.z + 6) - heading(s.z - 6)) * 17;
+      const force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
       s.x += (s.vx - force) * t;
       if (Math.abs(s.x) > edge) {
         s.x = Math.sign(s.x) * edge;
@@ -775,17 +948,114 @@ const Ride = (() => {
       }
       if (s.buffer && !s.reload && !s.air && !s.rail && !onRamp) launch(s, 8.5 + 3.4 * s.load);
     }
+    // Fixed-clock damping keeps the camera consistent at different refresh
+    // rates. Bound the lag so the landing and takeoff remain in frame.
+    s.cameraH = clamp(s.cameraH + (s.h * 0.955 - s.cameraH) * (1 - Math.exp(-t * 17)), s.h - 0.67, s.h + 0.56);
     s.prevGrab = k.grab;
     if (s.online) s.place = 1 + s.rivals.filter((a) => a.done || a.z > s.z).length;
     else runAI(s, t);
     if (s.z >= (s.splits.length + 1) * 420 && s.splits.length < 3) s.splits.push(s.time);
-    if (s.z >= length) {
-      s.z = length;
+    if (s.z >= (s.practice?.end ?? length)) {
+      s.z = s.practice?.end ?? length;
       s.finish = true;
-      sound(s, 'finish');
+      if (s.tour) {
+        const cleared = s[s.tour.stat] > 0;
+        s.tour.legs.push({
+          name: courses[s.tour.stage].name,
+          points: s.score + (cleared ? 5000 : 0),
+          cleared,
+          time: s.time
+        });
+      }
+      sound(s, s.tour && s.tour.stage < courses.length - 1 ? 'passGate' : 'finish');
     }
   }
 
+  // Each line uses the real course, collisions, boosts and input scheme.
+  // The rolling starts leave enough room for the player to adjust their line.
+  function lines() {
+    const rail = features.find((f) => f.type === 'rail' && f.z >= 140 && f.z < 185);
+    return [
+      {
+        id: 'switch',
+        title: 'Double grab',
+        goal: 'Switch grabs and land',
+        start: 18,
+        end: 146,
+        x: 0,
+        v: 24,
+        stat: 'switches'
+      },
+      {
+        id: 'press',
+        title: 'Press to air',
+        goal: 'Hold a press, pop and land a trick',
+        start: rail.z - 40,
+        end: rail.end + 76,
+        x: rail.x,
+        v: 26,
+        stat: 'railLinks'
+      },
+      {
+        id: 'sky',
+        title: 'Skyline Express',
+        goal: 'Boost onto the gold rail and ride it out',
+        start: 831,
+        end: 1050,
+        x: -2.2,
+        v: 26,
+        stat: 'shortcuts'
+      }
+    ];
+  }
+  function practice(id, rider) {
+    const line = lines().find((l) => l.id === id);
+    if (!line) throw new RangeError('Unknown line');
+    const s = start('style', rider);
+    s.practice = line;
+    s.z = line.start;
+    s.x = line.x;
+    s.v = line.v;
+    // Skip objects already behind or beneath the rolling start.
+    for (const f of features) if (f.z < line.start) s.used.add(f.id);
+    return s;
+  }
+  // A single score attack across the mountain range. Build fresh collision
+  // state at each pass while carrying forward the rider's momentum and meter.
+  const objectives = [
+    ['switches', 'Land a grab switch'],
+    ['railLinks', 'Link a press to an air trick'],
+    ['shortcuts', 'Finish Skyline Express']
+  ];
+  function summit(rider, previous = null) {
+    if (previous && (!previous.finish || !previous.tour || previous.tour.stage >= courses.length - 1))
+      throw new RangeError('No next stage');
+    const stage = previous ? previous.tour.stage + 1 : 0;
+    setCourse(stage);
+    const next = start('style', rider);
+    const [stat, goal] = objectives[stage];
+    next.tour = { stat, goal, stage, legs: previous ? previous.tour.legs.slice() : [] };
+    if (previous) {
+      next.v = previous.v;
+      next.charge = previous.charge;
+      next.burst = previous.burst;
+      next.rush = previous.rush;
+      next.boostLatch = previous.boostLatch;
+      next.assist = previous.assist;
+      next.night = previous.night;
+      next.reduced = previous.reduced;
+      next.gear = previous.gear;
+      next.prevBoost = previous.prevBoost;
+      next.prevGrab = previous.prevGrab;
+      next.prevJump = next.lockJump = previous.prevJump;
+    }
+    return next;
+  }
+  function total(s) {
+    return (
+      s.tour.legs.reduce((n, leg) => n + leg.points, 0) + (s.finish ? 0 : s.score + (s[s.tour.stat] ? 5000 : 0))
+    );
+  }
   function clock(sec) {
     const h = Math.floor(sec * 100 + 0.00001),
       two = (n) => String(n).padStart(2, '0');
@@ -800,6 +1070,11 @@ const Ride = (() => {
     skyline,
     railX,
     signatures,
+    lines,
+    summit,
+    total,
+    practice,
+    switchOpen,
     railHeight,
     rings,
     length,

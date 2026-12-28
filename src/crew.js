@@ -163,25 +163,38 @@ function riderFactory(T, scene) {
           const hair = oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.039, 0.043, 0.05);
           plaits.push({ d, i, hair });
         }
-      limbs.push((top, lean, air, grab, kick, grabType) => {
-        a.set(d * 0.135, top - 0.043, 0.046);
-        b.set(d * 0.391, 0.46 - (0.88 - top) * 0.44, -0.183 - (0.88 - top) * 0.72);
-        c.set(d * (0.351 + 0.185 * kick), 0.174 + 0.274 * kick, 0);
+      // Two segments of equal length, bending toward the supplied hint.
+      // The endpoint stays fixed while the elbow or knee sweeps around it.
+      const joint = (length, hx, hy, hz) => {
+        m.subVectors(c, a);
+        const span = m.length();
+        m.normalize();
+        n.set(hx, hy, hz);
+        n.addScaledVector(m, -m.dot(n)).normalize();
+        b.lerpVectors(a, c, 0.5).addScaledVector(
+          n,
+          Math.sqrt(Math.max(0.001, length * length - (span * span) / 4))
+        );
+      };
+      limbs.push((p) => {
+        a.set(d * 0.135, -0.043, 0.015)
+          .applyQuaternion(torso.quaternion)
+          .add(torso.position);
+        c.set(d * (0.345 + 0.15 * p.kick), 0.174 + (0.255 + d * 0.09) * p.kick, 0);
+        joint(0.429, d * 0.48 + 0.37 * p.lean, -0.1, -1);
         thigh(a, b);
         shin(b, c);
         knee.position.copy(b);
         boot.position.copy(c);
-        boot.rotation.y = -d * 0.16;
-        a.set(d * 0.245, top + 0.351 - d * lean * 0.075, -0.048 + d * 0.068);
-        b.set(d * (0.554 + 0.043 * air), top + 0.195 + d * (0.139 - 0.172 * lean), 0.047);
-        c.set(d * (0.814 + 0.128 * air), top + 0.078 + d * (0.21 - 0.273 * lean) + 0.135 * air, 0.04 + d * 0.139);
-        if (d === (grabType === 'NOSE' ? 1 : -1)) {
-          b.lerp(m.set(0.528 * d, top * 0.94, -0.145), grab);
-          c.lerp(m.set((grabType === 'INDY' ? 0.56 : 0.783) * d, 0.137, -0.15), grab);
-        } else {
-          b.y += 0.19 * grab;
-          c.y += 0.41 * grab;
-        }
+        boot.rotation.set(0.34 * p.kick, -d * 0.16 - 0.28 * p.kick, d * 0.31 * p.kick);
+        a.set(d * 0.242, 0.351, -0.015)
+          .applyQuaternion(torso.quaternion)
+          .add(torso.position);
+        c.fromArray(Rhythm.arm(p, d));
+        // Restrict reach to keep shoulders attached while tucking and twisting.
+        m.subVectors(c, a).clampLength(0.1, 0.85);
+        c.copy(a).add(m);
+        joint(0.405, d * 0.48, -0.9, 0.64 + 0.6 * p.reach);
         sleeve(a, b);
         forearm(b, c);
         stripe(m.lerpVectors(a, b, 0.4), n.lerpVectors(a, b, 0.53));
@@ -190,50 +203,94 @@ function riderFactory(T, scene) {
         elbow.position.copy(b);
         mitt.position.copy(c);
         thumb.position.copy(c);
-        thumb.x -= 0.08 * d;
-        thumb.z -= 0.041;
+        thumb.position.x -= 0.08 * d;
+        thumb.position.z -= 0.041;
       });
     }
     root.traverse((child) => {
       if (child.isMesh && !hero) child.castShadow = false;
     });
     function pose(s, t) {
-      const air = s.air || s.h > 1.62 ? 1 : 0,
-        kick = Math.sin((s.special || 0) * Math.PI);
-      const fall = s.down ? Math.sin((Math.PI * s.down) / 0.82) : 0;
-      const crouch =
-        0.18 * (s.windup || 0) +
-        0.155 * (s.squat || 0) +
-        0.23 * s.hand +
-        0.08 * air +
-        0.1 * (s.boost ? 1 : 0) +
-        0.18 * fall;
-      const top = 0.88 - crouch + 0.016 * Math.sin(t * 6);
-      pivot.position.y = 0.79;
-      body.position.y = -0.79;
-      pivot.rotation.set(
-        s.flip + fall * 3.2,
-        s.spin,
-        -0.24 * s.lean + (s.grabType === 'NOSE' ? -0.49 : 0.49) * s.hand + 0.26 * kick + fall * 0.8,
-        'XYZ'
-      );
-      body.rotation.y = s.rail ? 0.05 : 0.76 - 0.31 * s.lean;
+      const p = Rhythm.pose(s, t, nova);
+      const { kick, top } = p;
+      const special = s.special || 0;
+      // Rotate about the board contact on a rail and during carves. In air,
+      // use the centre of mass, so an inversion does not orbit the feet.
+      const pivotHeight = p.air ? 0.74 : 0.13;
+      pivot.position.y = pivotHeight + Math.abs(p.tilt) * 0.092;
+      body.position.y = -pivotHeight;
+      pivot.rotation.set((s.flip || 0) + p.crash * 3.2, s.spin || 0, p.bank, 'XYZ');
+      body.rotation.y = p.boardYaw;
       deck.position.set(nova ? kick * 0.31 : 0, -kick * 0.36, 0);
       deck.rotation.set(
-        nova ? Math.PI * 2 * (s.special || 0) : 0,
-        (nova ? -2 : 4) * Math.PI * (s.special || 0),
+        nova ? Math.PI * 2 * special : 0,
+        (nova ? -2 : 4) * Math.PI * special,
         nova ? -0.5 * kick : 0
       );
-      torso.position.set(0.029 + 0.083 * s.lean, top, 0.052);
-      torso.rotation.set(-0.13 - 0.75 * crouch, -0.22, -s.lean * 0.21 + 0.19 * s.hand);
-      for (const limb of limbs) limb(top, s.lean, air, s.hand, kick, s.grabType);
+      torso.position.set(p.hips, top, p.shift);
+      torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
+      head.rotation.set(-p.pitch * 0.62 + 0.36 * p.reach, p.head, -p.roll * 0.5);
+      for (const limb of limbs) limb(p);
       for (const { d, i, hair } of plaits)
         hair.position.set(
-          d * (0.105 + 0.02 * i) + i * (0.013 * Math.sin(7 * t - i * 0.43) - 0.045 * s.lean),
-          0.61 - 0.029 * i + 0.03 * Math.sin(t * 8 - i),
+          d * (0.105 + 0.02 * i) + i * (0.012 * Math.sin(7 * t - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn),
+          0.61 - (0.028 - 0.018 * p.speed) * i + 0.02 * Math.sin(t * 8 - i) - 0.065 * p.bend,
           0.116 + 0.049 * i
         );
     }
     return { root, pose };
+  };
+}
+
+// The rig keeps editable joints. Only per-part matrices and colours travel
+// to the renderer, so adding a racer doesn't add another draw per limb.
+function batchRiders(T, scene, crew) {
+  const batches = new Map();
+  for (const rider of crew) {
+    rider.parts = [];
+    rider.root.removeFromParent();
+    rider.root.traverse((node) => {
+      if (!node.isMesh) return;
+      const shiny = node.material.shininess > 10;
+      const key = [node.geometry.id, shiny, node.castShadow].join(':');
+      if (!batches.has(key))
+        batches.set(key, {
+          geometry: node.geometry,
+          material: node.material,
+          shadow: node.castShadow,
+          capacity: 0
+        });
+      const batch = batches.get(key);
+      batch.capacity++;
+      rider.parts.push({ node, batch });
+    });
+  }
+  for (const batch of batches.values()) {
+    const material = batch.material.clone();
+    material.color.set(0xffffff);
+    const mesh = new T.InstancedMesh(batch.geometry, material, batch.capacity);
+    mesh.castShadow = batch.shadow;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batch.mesh = mesh;
+    scene.add(mesh);
+  }
+  return function update() {
+    for (const { mesh } of batches.values()) mesh.count = 0;
+    for (const rider of crew) {
+      if (!rider.root.visible) continue;
+      rider.root.updateMatrixWorld(true);
+      for (const { node, batch } of rider.parts) {
+        const mesh = batch.mesh;
+        mesh.setColorAt(mesh.count, node.material.color);
+        mesh.setMatrixAt(mesh.count++, node.matrixWorld);
+      }
+    }
+    for (const { mesh } of batches.values()) {
+      mesh.visible = !!mesh.count;
+      if (!mesh.visible) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
   };
 }

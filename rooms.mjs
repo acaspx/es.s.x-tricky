@@ -41,7 +41,10 @@ function move(player, s, elapsed) {
   player.v = number(s.v, 0, 49);
   player.h = number(s.h, 0, 24);
   for (const k of ['spin', 'flip']) player[k] = number(s[k], -6.29, 6.29);
-  for (const k of ['hand', 'special', 'lean']) player[k] = number(s[k], -1, 1);
+  for (const k of ['lean', 'balance']) player[k] = number(s[k], -1, 1);
+  for (const k of ['hand', 'special', 'grindPose', 'tuck', 'squat', 'salute']) player[k] = number(s[k], 0, 1);
+  player.grabType = ['TAIL', 'NOSE', 'MELON'].includes(s.grabType) ? s.grabType : 'INDY';
+  player.rail = !!s.rail;
   player.boost = !!s.boost;
   player.air = !!s.air;
   if (player.z === 1680) player.done = s.time;

@@ -1,6 +1,6 @@
 # Driftline
 
-Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal.
+Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose the mountain name for **Practice lines** and **Summit Tour**.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
@@ -26,6 +26,22 @@ In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a
 
 From **Settings** on the menu or pause screen, change the seven riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and music or effect levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
+## From a first trick to a full tour
+
+![Kestrel Ridge, Ember Canyon and Prism Heights concept art](assets/mountains.webp)
+
+Choose the mountain name, then **Practice lines**. Each mountain has three short runs with separate local bests. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+
+| Line | Try it in Assisted | Scoring |
+| --- | --- | --- |
+| Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
+| Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
+| Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
+
+In Manual, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
+
+**Summit Tour** links Kestrel Ridge, Ember Canyon and Prism Heights for a 5.04 km score attack. Your speed, boost meter and score carry across the two course changes. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember and finish Skyline on Prism for 5,000 bonus points each. Restarting resets the whole tour. The tour has its own local record. Practice and tours leave career stamps, race ghosts and solo records untouched.
+
 ## Private races
 
 1. Open the same server on each device. Choose a rider and gear. The host sets the mountain and lighting.
@@ -46,7 +62,7 @@ The announcer has 15 event calls. Settings provides separate options for the ann
 
 ## Aurora and your personal ghost
 
-Kestrel Ridge opens under the northern lights. Switch to **Daylight** using the course button on the home screen or Lighting in Settings. Both views use the same course and timing.
+New profiles start in daylight. Switch to **Aurora** using the course button on the home screen or Lighting in Settings. Both views use the same course and timing.
 
 Set a new personal best in Race to record your line. The next race shows a translucent rider labelled **BEST** and the distance to that run. The ghost fades when you overlap, cannot draft or score and never changes the six-rider standings. Switch off **Personal race ghost** in Settings to hide it. Existing records without replays keep their time until you improve it. The recording stays in the browser and requires storage to persist between sessions.
 
@@ -63,6 +79,8 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 Read the [development interviews, gameplay research, UI decisions and current balance results](docs/Gameplay-and-UI.md).
 
+The [release checklist](docs/Release-2027.md) separates repeatable checks from playtesting on hardware.
+
 Run `npm run check` with Node 22.13 or newer. No npm install or compilation is needed. The checks validate syntax and exercise the simulation, gear, course layouts, HTTP server and room protocol. Run `npm run balance` to compare all three courses. See the [earlier review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
 
 | Path | Responsibility |
@@ -71,6 +89,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
 | `src/locker.js` and `src/booth.js` | Rider previews, gear unlocks and reactive voice calls |
 | `src/pad.js` and `src/run.js` | Controller mapping, vibration, interpolated poses, medals and mountain goals |
+| `src/festival.js` and `src/rhythm.js` | Shared scenery, moving landmarks and articulated rider poses |
 | `src/ghost.js` | Personal best capture and interpolated playback at 12 samples per second |
 | `src/alpine.js` and `src/crew.js` | WebGL 2 terrain, procedural props, light and animated riders |
 | `src/world.js` and `src/rider.js` | Classic Canvas 2D graphics when WebGL 2 is unavailable or performance is low |
@@ -81,5 +100,5 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 ## Assets and licenses
 
-The title and two mountain illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
+The title art, two background panoramas, mountain selection illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
 The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). Driftline uses its own game logic, courses, characters and audio. No EA executable or game data is included.

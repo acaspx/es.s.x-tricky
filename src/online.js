@@ -14,8 +14,48 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
   const peers = () => info.players.filter((p) => p.id !== info.me && !p.out);
   const publicState = () => {
     if (!player) return;
-    const { time, x, z, v, h, lean, spin, flip, hand, special, boost, air } = player;
-    return { time, x, z, v, h, lean, spin, flip, hand, special, boost, air: !!air };
+    const {
+      time,
+      x,
+      z,
+      v,
+      h,
+      lean,
+      spin,
+      flip,
+      hand,
+      special,
+      boost,
+      air,
+      grabType,
+      balance,
+      grindPose,
+      tuck,
+      squat,
+      salute,
+      rail
+    } = player;
+    return {
+      time,
+      x,
+      z,
+      v,
+      h,
+      lean,
+      spin,
+      flip,
+      hand,
+      special,
+      boost,
+      air: !!air,
+      grabType,
+      balance,
+      grindPose,
+      tuck,
+      squat,
+      salute,
+      rail: !!rail
+    };
   };
   async function send(action, extra = {}) {
     const sent = performance.now();
@@ -127,7 +167,12 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
               Math.abs(goal - predicted) > 4 ? goal : Math.min(goal + 1, predicted + mix * (goal - predicted))
             )
           );
-      for (const key of ['x', 'h', 'hand', 'lean', 'special']) a[key] += (p[key] - (a[key] || 0)) * mix;
+      for (const key of ['x', 'h', 'hand', 'lean', 'special', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
+        const last = a[key] ?? 0;
+        a[key] = last + ((p[key] ?? 0) - last) * mix;
+      }
+      a.grabType = p.grabType;
+      a.rail = p.rail;
       for (const key of ['spin', 'flip'])
         a[key] += Math.atan2(Math.sin(p[key] - a[key]), Math.cos(p[key] - a[key])) * mix;
       a.air = p.air;
