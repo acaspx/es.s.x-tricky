@@ -1,0 +1,505 @@
+'use strict';
+
+function mountain(canvas) {
+  const c = canvas.getContext('2d', { alpha: false, willReadFrequently: true }), sky = new Image();
+  sky.src = 'assets/ridge.png';
+  const { clamp, bend, heading, rise, length } = Ride, pi = Math.PI;
+  let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
+  let quality = 1;
+
+  function resize() {
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    if (!W || !H) return;
+    const r = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / Math.max(W, H));
+    canvas.width = Math.round(W * r);
+    canvas.height = Math.round(H * r);
+    c.setTransform(r, 0, 0, r, 0, 0);
+  }
+
+  function poly(p, color, line, w) {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < p.length; i++) i ? c.lineTo(p[i][0], p[i][1]) : c.moveTo(p[i][0], p[i][1]);
+    c.closePath();
+    c.fill();
+    if (line) {
+      c.strokeStyle = line;
+      c.lineWidth = w || 1;
+      c.stroke();
+    }
+  }
+
+  function stroke(a, b, width, color) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+  }
+
+  function ellipse(x, y, rx, ry, color) {
+    c.beginPath();
+    c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, pi * 2);
+    c.fillStyle = color;
+    c.fill();
+  }
+
+  function rect(x, y, w, h, color) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+
+  function txt(a, x, y, size, col = 'white', align = 'center') {
+    c.font = 'bold ' + size + 'px Barlow, sans-serif';
+    c.fillStyle = col;
+    c.textAlign = align;
+    c.textBaseline = 'middle';
+    c.fillText(a, x, y);
+  }
+
+  function rand(n) {
+    let a = Math.sin(n * 132.31 + 12.983) * 12201.193;
+    return a - Math.floor(a);
+  }
+
+  // Most points on a cross section share the same centre and horizon.
+  const sections = new Map();
+
+  function point(x, z, y = 0) {
+    let sample = sections.get(z);
+    if (!sample) {
+      const k = F / Math.max(1, z - camZ);
+      sample = [W * 0.5 + (bend(z) - camX - (z - ground) * angle) * k, horizon + (eye - rise(z)) * k, k];
+      sections.set(z, sample);
+    }
+    return [sample[0] + x * sample[2], sample[1] - y * sample[2], sample[2]];
+  }
+  const white = '#fbfeff', ink = '#081939', blue = '#1046ac', lime = '#e1ff18', red = '#ff4c1d';
+
+  // Snow-covered evergreens are cached from simple ink and snow shapes.
+  const trees = Array.from({ length: 5 }, (_, i) => {
+    const tr = document.createElement('canvas');
+    tr.width = 224;
+    tr.height = 420;
+    const b = tr.getContext('2d');
+
+    function fill(p, color) {
+      b.beginPath();
+      for (const a of p) b.lineTo(...a);
+      b.closePath();
+      b.fillStyle = color;
+      b.fill();
+    }
+    b.fillStyle = ink;
+    b.fillRect(107, 170, 12, 242);
+    for (let j = 6; j >= 0; j--) {
+      const w = 22 + j * 12 + rand(i * 8 + j) * 9, y = 6 + j * 42, bot = y + 92 + j * 5;
+      const edge = [];
+      for (let p = 0; p < 9; p++) {
+        const xx = p / 4 - 1;
+        edge.push([112 + xx * w, bot - 20 * xx * xx - rand(j * 93 + i * 8 + p) * 23]);
+      }
+      fill([[111, y], ...edge], ['#0d2950', '#122f5b', '#061e3e', '#123769', '#0c2345'][i]);
+      fill([[111, y], ...edge.slice(0, 5).map(([a, h]) => [a + (112 - a) * 0.08, h - 7])], '#184481');
+      fill([[112, y - 5], ...edge.map(([a, h]) => [112 + (a - 112) * 0.84, h - 25])], '#7faedf');
+      fill([[111, y - 5], ...edge.slice(0, 6).map(([a, h]) => [112 + (a - 112) * 0.77, h - 30])], '#ecfaff');
+    }
+    return tr;
+  });
+
+  function pine(x, z, height, seed) {
+    const [px, py, k] = point(x, z), h = height * k, w = h * 0.52;
+    if (px + w * 0.55 < 0 || px - w * 0.55 > W || py - h > H || h > H * 4) return;
+    c.drawImage(trees[seed], px - w / 2, py - h, w, h);
+  }
+
+  function strip(a, b, u, v, col, h = 0) {
+    poly([point(u, a, h), point(v, a, h), point(v, b, h), point(u, b, h)], col);
+  }
+
+  function snow(z, d) {
+    const a = Math.max(z, camZ + 1), b = z + d;
+    if (b <= a) return;
+    const p = point(0, a), q = point(0, b);
+    const shade = rand(z);
+    const band = (l, r, col) => poly([[p[0] + l * p[2], p[1] + 1], [p[0] + r * p[2], p[1] + 1], [q[0] + r * q[2], q[1] - 1], [q[0] + l * q[2], q[1] - 1]], col);
+    band(-200, 200, '#d1eaff');
+    band(-11.2, 11.2, '#f2faff');
+    for (const sign of[-1, 1]) {
+      const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
+      band(s * 9.8, s * 10.7, '#e0f2ff');
+      band(s * 10.65, s * 10.74, '#8dbef5');
+      poly([point(a1, a), point(a1, b), point((12 + w) * s, b, w * 0.75), point((12 + w) * s, a, w * 0.9)], s === 1 ? '#effaff' : '#a8d2ff');
+      if (z % 12 === 0) {
+        const [x, y, k] = point(s * 10.94, a);
+        if (x > -k && x < W + k) {
+          rect(x - k * 0.06, y - k * 1.26, k * 0.12, k * 1.26, ink);
+          rect(x - k * 0.063, y - k * 1.29, k * 0.126, k * 0.51, red);
+          rect(x - k * 0.064, y - k * 1.17, k * 0.13, k * 0.11, white);
+        }
+      }
+      if (z % 12 === 0 || z % 28 === 0) {
+        poly([point(11 * s, a), point((7 - shade * 7) * s, a + 1.5), point(11 * s, b + 0.5)], '#c4dcfb88');
+      }
+    }
+    if (z - ground < (quality ? 67 : 30)) {
+      // Grooming marks and windblown streaks
+      for (let i = 0; i < (quality ? 8 : 4); i++) {
+        const x = (rand(z * 37 + i) - 0.5) * 21, y = a + (b - a) * rand(z * 11 + i);
+        const k = point(x, y)[2];
+        poly([point(x, y), point(x + 0.02 + rand(z + i) * 0.13, y + 0.07), point(x + 0.16, y + 0.5 + rand(i - z) * 2)], i % 3 ? '#d7eaff' : '#fff');
+      }
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 3 + Math.sin(z / 27 + i);
+        stroke(point(x, a), point(i * 3 + Math.sin(b / 27 + i), b), Math.max(0.55, p[2] * 0.013), '#b8d9fc88');
+      }
+    }
+  }
+
+  function fence(z, s) {
+    const x = 11.1 * s, h = 0.94;
+    const p = point(x, z), q = point(x, z + 6), r = point(x, z + 6, h), t = point(x, z, h);
+    if ((p[0] < -100 && q[0] < -100) || (p[0] > W + 100 && q[0] > W + 100)) return;
+    poly([p, q, r, t], z % 24 === 0 ? blue : '#0e2858');
+    stroke(r, t, t[2] * 0.05, lime);
+    for (let j = 0; j < 3; j++) {
+      const v = z + 0.45 + 1.65 * j;
+      poly([[v, 0.2], [v + 0.65, 0.2], [v + 1.19, 0.47], [v + 0.65, 0.75], [v, 0.75], [v + 0.49, 0.47]].map(([d, y]) => point(x, d, y)), white);
+    }
+  }
+
+  function flag(x, z) {
+    const [a, b, k] = point(x, z), s = Math.sign(x);
+    if (a < -3 * k || a > W + 3 * k) return;
+    rect(a - 0.054 * k, b - 5.75 * k, 0.108 * k, 5.75 * k, ink);
+    c.save();
+    c.translate(a, b - 5.7 * k);
+    c.scale(k, k);
+    const col = z % 72 === 0 ? lime : red;
+    poly([[0, 0], [1.05 * s, 0.25], [1.05 * s, 3.98], [0, 4.33]], col);
+    c.rotate(s === 1 ? pi / 2 : -pi / 2);
+    txt('DRIFTLINE', 2.03 * s, -0.55, 0.68, col === lime ? ink : white);
+    c.restore();
+  }
+
+  function arch(z, title, color) {
+    const [x, y, k] = point(0, z);
+    if (k > H * 0.32) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    for (const s of[-1, 1]) {
+      rect(10.2 * s - 0.5, -9, 1, 9, ink);
+      rect(10.2 * s - 0.78, -3, 1.56, 3, color);
+      for (let i = 0; i < 4; i++) rect(10.2 * s - 0.55, -4.05 - i * 0.8, 1.1, 0.3, color);
+    }
+    rect(-10.96, -9.82, 21.92, 2.48, ink);
+    rect(-11, -9.82, 22, 0.2, color);
+    for (const s of[-1, 1]) for (let j = 0; j < 3; j++) {
+      let k = s * (6.4 + j * 1.36);
+      poly([[k, -8.4], [k + s, -9.33], [k + 1.68 * s, -9.33], [k + 0.72 * s, -8.4], [k + 1.68 * s, -7.65], [k + s, -7.65]], color);
+    }
+    c.transform(1, 0, -0.15, 1, 0, 0);
+    txt(title, -1.28, -8.5, 1.86, white);
+    c.restore();
+  }
+
+  function lodge(z, s) {
+    const [x, y, k] = point(s * 18, z);
+    if (x < -k * 7 || x > W + k * 7) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    rect(-4.8, -5.7, 9.6, 5.7, '#385897');
+    poly([[-5, -5.6], [0, -8.8], [5, -5.6]], ink);
+    poly([[-5.6, -5.3], [0, -9.48], [5.7, -5.3], [5, -5.3], [0, -8.18], [-5, -5.3]], white);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) rect(i * 1.82 - 4.3, -5 + j * 2.74, 1.32, 1.65, j ? ink : '#ffd76b');
+    rect(-5, -3, 10, 0.4, ink);
+    c.restore();
+  }
+
+  function gondola(z) {
+    const [x, y, k] = point(0, z);
+    if (k > H * 0.26) return;
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    for (const s of[-1, 1]) {
+      rect(s * 14.4 - 0.25, -13, 0.5, 13, ink);
+      rect(s * 14.4 - 0.8, -13, 1.6, 0.4, ink);
+    }
+    rect(-120, -13, 240, 0.10, ink);
+    for (let i = 0; i < 7; i++) {
+      const a = -60 + ((i * 18 + now * 3.6 + z) % 126);
+      rect(a, -12.99, 0.095, 1.22, ink);
+      const b = -11.9;
+      poly([[a - 1.16, b], [a + 1.16, b], [a + 1.5, b + 1.72], [a + 1.16, b + 2.7], [a - 1.16, b + 2.7], [a - 1.5, b + 1.72]], red, ink, 0.073);
+      rect(a - 1.14, b + 0.27, 2.26, 1.18, ink);
+      rect(a - 0.058, b + 0.29, 0.116, 1.15, red);
+      rect(a - 1.12, b + 2.52, 2.26, 0.18, ink);
+    }
+    c.restore();
+  }
+
+  // A covered section gives players a landmark to recognise on the next run.
+  function tunnel(z) {
+    if (z + 8 <= camZ + 1) return;
+    const a = Math.max(z, camZ + 1), b = z + 8;
+    const accent = z % 24 === 0 ? '#f447ad' : '#24e5ff';
+    const top = 16;
+    for (const s of[-1, 1]) {
+      const edge = 11.7 * s;
+      poly([point(edge, a), point(edge, b), point(edge, b, top), point(edge, a, top)], z % 16 === 0 ? '#21245a' : '#253176');
+      for (const h of[1.5, 9.5]) {
+        poly([point(edge, a, h), point(edge, b, h), point(edge, b, h + 0.15), point(edge, a, h + 0.15)], accent);
+      }
+      poly([point(edge, b, 5), point(edge, b, top), point(6 * s, b, top)], '#12214e');
+      stroke(point(edge, b), point(edge, b, 5), point(edge, b)[2] * 0.32, accent);
+      stroke(point(edge, b, 5), point(6 * s, b, top), point(edge, b)[2] * 0.32, accent);
+    }
+    poly([point(-11.7, a, top), point(11.7, a, top), point(11.7, b, top), point(-11.7, b, top)], '#101d47');
+    stroke(point(6, b, top), point(-6, b, top), point(0, b)[2] * 0.31, accent);
+    poly([point(-11.7, a), point(11.7, a), point(11.7, b), point(-11.7, b)], '#5575ce60');
+  }
+
+  function gear(f) {
+    const { z, x, w, end, type } = f;
+    if (end < camZ + 1) return;
+    let near = Math.max(z, camZ + 1);
+    if (type === 'rail') {
+      const sx = (d, h, n = 0) => point(x + n, d, h > 0 ? h + Ride.railHeight(f, d) - 0.65 : 0);
+      for (let i = Math.ceil((end - z) / 2.5) - 1; i >= 0; i--) {
+        const j = Math.max(near, z + i * 2.5), k = Math.min(end, z + i * 2.5 + 2.5);
+        if (k <= j) continue;
+        const a = sx(j, 0.6), b = sx(k, 0.6);
+        stroke(sx(j, 0), sx(k, 0), a[2] * 0.38, '#a4c5eb');
+        stroke(sx(j, 0), a, a[2] * 0.12, ink);
+        stroke(a, b, a[2] * 0.235, ink);
+        stroke(sx(j, 0.68), sx(k, 0.68), a[2] * 0.135, '#ff4a6e');
+        stroke(sx(j, 0.748), sx(k, 0.748), a[2] * 0.035, '#ffcddd');
+      }
+      return;
+    }
+    const pad = type === 'pad';
+
+    function pr(u, d, up = 0) {
+      return point(x + u * w, d, (pad ? 0.016 : (d - z) / 12 * 1.6) + up);
+    }
+    const col = pad ? '#006af6' : lime;
+    if (!pad) {
+      for (const s of[-1, 1]) poly([pr(s, near), pr(s, end), point(x + s * w, end)], '#1a4980');
+    }
+    poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
+    for (const s of[-1, 1]) {
+      poly([pr(s, near), pr(0.88 * s, near), pr(0.88 * s, end), pr(s, end)], pad ? '#64ecff' : ink);
+      for (let j = z; j < end; j += 2) {
+        if (j < near) continue;
+        poly([pr(s, j), pr(0.88 * s, j + 0.65), pr(0.88 * s, j + 1.6), pr(s, j + 0.95)], col);
+      }
+    }
+    for (let n = 0; n < 3; n++) {
+      const q = z + (end - z) * (0.07 + n * 0.268), d = (end - z) * 0.1;
+      if (q < near) continue;
+      const p = [pr(-0.59, q), pr(0, q + d * 1.3), pr(0.59, q), pr(0.59, q + d), pr(0, q + 2.3 * d), pr(-0.59, q + d)];
+      poly(p, pad ? white : ink);
+    }
+    if (!pad) {
+      poly([pr(-1, end - 0.6), pr(1, end - 0.6), pr(1, end), pr(-1, end)], lime);
+      for (const s of[-1, 1]) {
+        const [a, b, k] = pr(s, end);
+        rect(a - 0.067 * k, b - 1.3 * k, 0.134 * k, 1.35 * k, ink);
+        rect(a - 0.1 * k, b - 1.51 * k, 0.2 * k, 0.64 * k, lime);
+      }
+    }
+  }
+  const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
+  for (let z of[87, 453, 815, 1297, 1598]) obstacles.push({ z, draw: () => gondola(z) });
+  for (let[z, t, col] of[[120, 'KESTREL RIDGE', lime], [555, 'THE CUT', red], [1120, 'HIGH PASS', lime], [length, 'FINISH', lime]]) {
+    obstacles.push({ z, draw: () => arch(z, t, col) });
+  }
+  const tracks = [], particles = [];
+  let lastZ = -2, lastT = 0;
+  const kits = ['#08d7f6', '#ef2585', '#9b60ff'];
+
+  function draw(s) {
+    sections.clear();
+    const boost = s.boost || s.burst > 0.6;
+    if (s.z < lastZ || s.time < lastT) {
+      tracks.length = particles.length = 0;
+      lastZ = -2;
+    }
+    now = s.time;
+    let elapsed = Math.max(0, now - lastT);
+    lastT = now;
+    const fly = clamp(s.h / 5, 0, 1);
+    F = Math.min(H * 0.948, W * 1.03) * (1 - 0.097 * clamp((s.v - 26) / 16, 0, 1));
+    const portrait = W < H;
+    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181);
+    horizon = H * (0.38 - 0.065 * fly);
+    ground = s.z;
+    camZ = ground - distance;
+    angle = heading(ground + 4) * 0.83;
+    camX = bend(ground) + s.x * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54);
+    eye = rise(ground) + 2.42 + 0.895 * s.h;
+    c.save();
+    const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
+    if (Math.abs(s.lean) > 0.01 || wobble) {
+      c.translate(W * 0.5, H * 0.5);
+      c.rotate(s.lean * 0.039 + wobble);
+      c.scale(1.04, 1.04);
+      c.translate(-W * 0.5, -H * 0.5);
+    }
+    rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, '#cae9ff');
+    if (sky.naturalWidth) {
+      const w = Math.max(W * 1.22, H * 1.78), h = w * sky.naturalHeight / sky.naturalWidth;
+      c.drawImage(sky, (W - w) * 0.5 - angle * W * 0.114, horizon - h * 0.69 + H * 0.067 * fly, w, h);
+    }
+    const depth = quality ? 164 : 112, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
+    for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
+    if (s.z > length - 199) for (let i = 0; i < 20; i++) {
+      const x = i * 1.04 - 10.4;
+      strip(length, length + 1, x, x + 1.04, i % 2 ? 'white' : ink);
+      strip(length + 1, length + 2, x, x + 1.04, i % 2 ? ink : 'white');
+    }
+    const haze = c.createLinearGradient(0, horizon - 30, 0, horizon + H * 0.1);
+    haze.addColorStop(0, '#d4edff00');
+    haze.addColorStop(0.36, '#ebf8ffbf');
+    haze.addColorStop(1, '#e3f4ff00');
+    rect(-20, horizon - 30, W + 40, H * 0.1 + 30, haze);
+    if (!s.air && !s.rail && s.z - lastZ > 0.58) {
+      tracks.push([s.x, s.z]);
+      lastZ = s.z;
+    }
+    while (tracks.length && tracks[0][1] < camZ + 0.1) tracks.shift();
+    for (let i = 1; i < tracks.length; i++) {
+      const a = tracks[i - 1], b = tracks[i];
+      if (b[1] - a[1] > 3.5) continue;
+      stroke(point(...a), point(...b), point(...b)[2] * 0.122, '#bddaf4');
+      stroke(point(...a), point(...b), point(...b)[2] * 0.045, '#91bde2');
+    }
+    const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
+    if (s.mode === 'style') for (const ring of Ride.rings) {
+      if (ring.z - ground < 1 || ring.z > limit) continue;
+      objects.push({
+        z: ring.z,
+        draw: () => {
+          const [x, y, k] = point(ring.x, ring.z, ring.y);
+          c.save();
+          c.translate(x, y);
+          c.scale(k, k);
+          c.beginPath();
+          c.arc(0, 0, 2.35, 0, 2 * pi);
+          c.lineWidth = 0.32;
+          c.strokeStyle = ink;
+          c.stroke();
+          c.lineWidth = 0.19;
+          c.strokeStyle = '#ffca13';
+          c.stroke();
+          c.rotate(now * 1.6);
+          for (let i = 0; i < 8; i++) {
+            c.rotate(pi / 4);
+            poly([[-0.16, 2.3], [0, 2.7], [0.16, 2.3], [0, 2.12]], white);
+          }
+          c.rotate(-now * 1.6);
+          ellipse(0, 0, 0.99, 0.99, ink);
+          txt('2×', 0, -0.06, 1.51, '#ffdf27');
+          c.restore();
+        }
+      });
+    }
+    for (const [i, a] of s.rivals.entries()) {
+      if (a.z < ground - distance * 0.51 || a.z > limit) continue;
+      objects.push({
+        z: a.z,
+        draw: () => {
+          const [x, y, k] = point(a.x, a.z, a.h), xx = point(a.x, a.z);
+          if (x < -k || x > W + k) return;
+          ellipse(x, xx[1], k * 0.84, k * 0.15, '#3763a644');
+          drawRider(c, a, x, y, k, kits[i]);
+          if (a.z - ground < 68 && a.z > ground + 0.5) {
+            const t = clamp(k * 0.56, 12, 19);
+            rect(x - 1.28 * t, y - 1.76 * k - t * 1.62, t * 2.56, t * 1.32, ink);
+            txt(a.name, x, y - 1.76 * k - t, t, kits[i]);
+          }
+        }
+      });
+    }
+    objects.sort((a, b) => b.z - a.z);
+    let n = 0;
+    for (let z = near + depth + 8; z >= near; z -= 4) {
+      if (z >= 576 && z < 752 && z % 8 === 0) tunnel(z);
+      if (z > camZ + 0.7 && !(z >= 576 && z < 752)) {
+        for (let side of[-1, 1]) {
+          const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
+          if (v > 0.32 && !(z > 980 && z < 1140)) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
+          if (quality && v2 > 0.62) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
+          if (z % 36 === 0) flag(side * 10.9, z);
+          if (z % 12 === 0 && z % 120 < 70 && (quality || z - ground < 60)) {
+            fence(z, side);
+            fence(z + 6, side);
+          }
+          if ((z > 990 && z < 1140 || z > 1480) && z % 24 === 0) lodge(z, side);
+        }
+      }
+      while (n < objects.length && objects[n].z >= z) objects[n++].draw();
+    }
+    while (n < objects.length) objects[n++].draw();
+    const [x, y, k] = point(s.x, s.z, s.h), foot = point(s.x, s.z);
+    const shadowY = foot[1] - k * (s.air ? 0 : s.h);
+    ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
+    ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
+    if (s.signature || s.burst > 1.6) {
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.399 + now * 1.8, d = (rand(i + 3) + now * 1.5) % 1, r = (0.6 + d) * k;
+        const xx = x + Math.cos(a) * r, yy = y - 0.7 * k + Math.sin(a) * r;
+        c.globalAlpha = 1 - d;
+        stroke([xx, yy], [xx + Math.cos(a) * k * 0.23, yy + Math.sin(a) * k * 0.23], k * 0.026, i % 2 ? lime : '#ff4081');
+      }
+      c.globalAlpha = 1;
+    }
+    if (boost) {
+      const base = H * 0.38;
+      for (let i = 0; i < 33; i++) {
+        const u = rand(i) * 2 * pi, p = (rand(i + 28) + now * 0.92) % 1, r = 0.54 + p * 0.65;
+        stroke([W * (0.5 + Math.cos(u) * r * 0.64), base + Math.sin(u) * r * 0.56 * H], [W * (0.5 + Math.cos(u) * (r + 0.23) * 0.64), base + Math.sin(u) * (r + 0.23) * 0.56 * H], 1.5 + i % 3, '#ffffff97');
+      }
+    }
+    if (elapsed > 0 && !s.air && s.v >= 9) {
+      for (let j = 0; j < 3 + Math.abs(s.lean) * 4; j++) {
+        const dir = Math.random() * 2 - 1;
+        particles.push([
+          x + dir * k * 0.5,
+          y + (Math.random() - 0.5) * k * 0.14,
+          (dir * 2.9 - s.lean * 3.5) * k,
+          -Math.random() * k * 3,
+          0.14 + Math.random() * 0.2,
+          (s.rail ? lime : boost && j % 2 ? lime : white),
+          k * (0.009 + Math.random() * 0.035)
+        ]);
+      }
+    }
+    drawRider(c, s, x, y, k, '#ff521b', true);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p[0] += p[2] * elapsed;
+      p[1] += p[3] * elapsed;
+      p[3] += 18 * k * elapsed;
+      p[4] -= elapsed;
+      if (p[4] < 0) particles.splice(i, 1);
+      else {
+        c.globalAlpha = clamp(p[4] * 3, 0, 0.94);
+        rect(p[0], p[1], p[6] * 1.6, p[6], p[5]);
+      }
+    }
+    c.globalAlpha = 1;
+    c.restore();
+  }
+  draw.setQuality = value => {
+    quality = value;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  return draw;
+}
