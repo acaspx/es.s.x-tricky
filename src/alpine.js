@@ -1,0 +1,572 @@
+// Fixed scenery is grouped into 64 m strips. Only nearby groups reach the GPU.
+'use strict';
+function alpine(canvas, gl) {
+  const T = THREE,
+    V = T.Vector3,
+    pi = Math.PI,
+    { clamp } = Ride;
+  const driver = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: false });
+  driver.shadowMap.enabled = true;
+  driver.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(58, 1, 0.13, 220);
+  scene.fog = new T.Fog(0xc1e5ff, 52, 163);
+  const sun = new T.DirectionalLight(0xfff4dc, 2.15);
+  const sky = new T.HemisphereLight(0xf4fbff, 0xb2d6ff, 1.95);
+  sun.shadow.mapSize.set(512, 512);
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 42 });
+  sun.shadow.normalBias = 0.014;
+  sun.castShadow = true;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sky, sun, sun.target);
+  const mid = (z) => 0.71 * Ride.bend(z);
+  const ground = (z) => Ride.rise(z) - 0.072 * z;
+  const path = (x, z, y = 0) => new V(mid(z) + x, ground(z) + y, -z);
+  const navy = 0x091934,
+    cyan = 0x39f4ff,
+    lime = 0xdfff0b,
+    pink = 0xff176a,
+    white = 0xffffff,
+    gold = 0xffb000;
+  let seed = 128;
+  function random() {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  }
+  function texture(w, h, draw) {
+    const surface = document.createElement('canvas');
+    surface.width = w;
+    surface.height = h;
+    draw(surface.getContext('2d'), w, h);
+    const map = new T.CanvasTexture(surface);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
+  const powder = texture(512, 512, (c, w, h) => {
+    c.fillStyle = '#fcfeff';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 36500; i++) {
+      c.fillStyle = i % 3 ? '#6ba4df16' : '#c1d3ef3b';
+      c.fillRect(random() * w, random() * h, random() * 2 + 0.25, random() * 2);
+    }
+    for (let i = 0; i < 300; i++) {
+      c.fillStyle = i % 7 ? '#72a8e518' : '#ffffffbf';
+      c.fillRect(random() * w, random() * h, random() * 1.5, random() * 120);
+    }
+    for (let i = 0; i < 8; i++) {
+      c.strokeStyle = '#9cc1e758';
+      c.lineWidth = i % 2 ? 1 : 2;
+      c.beginPath();
+      c.moveTo(61 * i, 0);
+      c.bezierCurveTo(61 * i - 52, 230, 61 * i + 52, 280, 61 * i, 512);
+      c.stroke();
+    }
+  });
+  powder.wrapS = powder.wrapT = T.RepeatWrapping;
+  powder.anisotropy = Math.min(4, driver.capabilities.getMaxAnisotropy());
+  const snowMaterial = new T.MeshBasicMaterial({ map: powder, vertexColors: true, side: T.DoubleSide });
+  const shadows = new T.ShadowMaterial({
+    color: 0x1e4688,
+    opacity: 0.48,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  });
+  const solid = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+  const lit = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
+  const chunks = new Map();
+  const colorCache = new Map();
+  function color(c) {
+    if (c instanceof T.Color) return c;
+    if (!colorCache.has(c)) colorCache.set(c, new T.Color(c));
+    return colorCache.get(c);
+  }
+  function strip(z) {
+    const key = Math.floor(z / 64);
+    if (!chunks.has(key)) {
+      const g = new T.Group();
+      scene.add(g);
+      chunks.set(key, { g, start: key * 64, batches: new Map() });
+    }
+    return chunks.get(key);
+  }
+  function batch(z, mat) {
+    const { batches } = strip(z);
+    if (!batches.has(mat)) batches.set(mat, { positions: [], colors: [], uvs: [] });
+    return batches.get(mat);
+  }
+  function vert(data, p, c) {
+    data.positions.push(p.x, p.y, p.z);
+    const co = color(c);
+    data.colors.push(co.r, co.g, co.b);
+    if (p.uv) data.uvs.push(...p.uv);
+  }
+  function quad(z, a, b, c, d, tint, material = solid) {
+    const list = batch(z, material);
+    for (const p of [a, b, c, a, c, d]) vert(list, p, p.tint || tint);
+  }
+  // Reuse a unit mesh when baking props into strip geometry.
+  const cube = new T.BoxGeometry().toNonIndexed(),
+    cone = new T.ConeGeometry(1, 1, 12).toNonIndexed();
+  // Uneven branch tips break up the silhouette even at low resolution.
+  const branches = cone.attributes.position;
+  for (let i = 0; i < branches.count; i++) {
+    if (branches.getY(i) > 0) continue;
+    const x = branches.getX(i),
+      z = branches.getZ(i);
+    const branch = Math.cos(6 * Math.atan2(x, z));
+    branches.setXYZ(i, x * (1 + 0.16 * branch), -0.5 - 0.086 * branch, z * (1 + 0.16 * branch));
+  }
+  const point = new V(),
+    transform = new T.Matrix4(),
+    quaternion = new T.Quaternion(),
+    scale = new V(),
+    angles = new T.Euler();
+  function prop(z, geometry, center, w, h, d, tint, rotation, mat = lit) {
+    const data = batch(z, mat),
+      a = geometry.attributes.position;
+    transform.compose(center, rotation, scale.set(w, h, d));
+    for (let i = 0; i < a.count; i++) vert(data, point.fromBufferAttribute(a, i).applyMatrix4(transform), tint);
+  }
+  function box(x, z, y, w, h, d, c, rz = 0, mat = lit) {
+    prop(z, cube, path(x, z, y), w, h, d, c, quaternion.setFromEuler(angles.set(0, 0, rz)), mat);
+  }
+  const forward = new V(0, 0, 1);
+  function beam(z, a, b, w, h, c, mat = lit) {
+    const delta = b.clone().sub(a);
+    const length = delta.length();
+    // Orient beams with forward along negative Z to avoid near-opposite roll.
+    if (delta.z < 0) delta.negate();
+    prop(
+      z,
+      cube,
+      a.clone().lerp(b, 0.5),
+      w,
+      h,
+      length + 0.025,
+      c,
+      quaternion.setFromUnitVectors(forward, delta.normalize()),
+      mat
+    );
+  }
+  function sign(label, x, z, y, w, h, tint = '#e4ff12', bg = '#071935', angle = 0) {
+    const map = texture(768, 160, (c, width, height) => {
+      c.fillStyle = bg;
+      c.fillRect(0, 0, width, height);
+      c.fillStyle = tint;
+      c.fillRect(0, 0, width, 8);
+      c.fillRect(0, 152, width, 8);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'italic 1000 110px sans-serif';
+      c.fillText(label, width / 2, 87, width - 44);
+    });
+    const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
+    panel.position.copy(path(x, z, y));
+    panel.rotation.y = angle;
+    strip(z).g.add(panel);
+    return panel;
+  }
+  // Precompute sky occlusion, tree shadows, bank highlights and tunnel light pools.
+  function snow(x, z) {
+    const off = Math.max(0, Math.abs(x) - 10.8);
+    const bank =
+      Math.min(off, 14) * (0.24 + 0.15 * Math.sin(z * 0.092 + x * 0.23) + 0.075 * Math.cos(z * 0.25)) +
+      (off > 15 ? Math.sin(x + z * 0.084) * 3.3 : 0);
+    const p = path(x, z, bank);
+    p.uv = [x / 8, z / 9];
+    const edge = clamp((Math.abs(x) - 6) / 8, 0, 1);
+    const shade = clamp(0.26 + Math.cos((z + x * 0.48) * 0.35) * 0.4 + Math.sin(z * 0.6 + x * 0.14) * 0.36, 0, 1);
+    const t = clamp(
+      0.045 + random() * 0.15 + edge * (0.23 + shade * 0.6) + shade * Math.max(0, -x / 14) * 0.35,
+      0,
+      1
+    );
+    p.tint = color(0xffffff).clone().lerp(color(0x649cef), t);
+    const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
+    if (tunnel) {
+      const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
+      const glow = 0.5 + 0.5 * Math.cos((pi * (z - 576)) / 8);
+      p.tint.lerp(
+        color(0x5463b2)
+          .clone()
+          .lerp(color(x < 0 ? 0x19eeff : 0xf05bff), edgeLight * 0.77 * glow),
+        tunnel
+      );
+    }
+    return p;
+  }
+  const lateral = [
+    -58, -36, -25, -18, -14, -12, -11, -10, -9, -7, -5, -3, 0, 3, 5, 7, 9, 10, 11, 12, 14, 18, 25, 36, 58
+  ];
+  let row = lateral.map((x) => snow(x, -16));
+  for (let z = -16; z < 1872; z += 2) {
+    const next = lateral.map((x) => snow(x, z + 2));
+    for (let i = 1; i < row.length; i++) quad(z, row[i - 1], row[i], next[i], next[i - 1], white, snowMaterial);
+    row = next;
+  }
+  function pine(x, z, h) {
+    const b = Math.max(0, Math.abs(x) - 11) * 0.15;
+    box(x, z, b, 0.41, 5, 0.43, 0x1b2d4b);
+    for (let i = 0; i < 4; i++) {
+      const r = h * (0.186 - i * 0.024),
+        y = b + h * (0.23 + i * 0.184),
+        ht = h * (0.51 - i * 0.039);
+      const q = quaternion.setFromEuler(angles.set(0, i * 0.42, 0));
+      prop(z, cone, path(x, z, y), r, ht, r, i % 2 ? 0x123f68 : 0x164878, q);
+      prop(z, cone, path(x, z, y + 0.064 * h), r * 0.89, ht * 0.94, r * 0.89, i === 3 ? 0xe8f8ff : 0xc2e5ff, q);
+    }
+  }
+  function chalet(x, z) {
+    box(x, z, 3.2, 8, 8, 8, 0x3d5072);
+    box(x, z, 4.3, 8.5, 0.47, 8.6, 0x0f1a3a);
+    for (const d of [-1, 1]) {
+      box(x + d * 2.25, z, 8.2, 5.6, 1, 9.4, white, -d * 0.5);
+      for (let i = 0; i < 3; i++) {
+        box(x + d * 4.025, z - 2.6 + 2.6 * i, 5.74, 0.12, 1.54, 1.45, 0xffb54d, 0, solid);
+        box(x - 2.6 + 2.6 * i, z - 4.024, 4.32 + d * 1.43, 1.45, 1.54, 0.12, d === 1 ? 0xffc343 : navy, 0, solid);
+      }
+    }
+  }
+  for (let z = -8; z <= 1832; z += 8) {
+    const tunnel = z >= 576 && z < 752;
+    for (const d of [-1, 1]) {
+      const x = d * 11.4;
+      if (tunnel) {
+        const light = d < 0 ? cyan : 0xff4cf9;
+        quad(z, path(x, z, -0.5), path(x, z + 8, -0.5), path(x, z + 8, 12.2), path(x, z, 12.2), 0x111436);
+        for (const height of [2.8, 8.8]) {
+          quad(
+            z,
+            path(x - d * 0.02, z, height),
+            path(x - d * 0.02, z + 8, height),
+            path(x - d * 0.02, z + 8, height + 1.5),
+            path(x - d * 0.02, z, height + 1.5),
+            0x1a2452
+          );
+        }
+        for (const h of [1, 4, 11])
+          quad(
+            z,
+            path(x - d * 0.14, z, h),
+            path(x - d * 0.14, z + 8, h),
+            path(x - d * 0.14, z + 8, h + 0.164),
+            path(x - d * 0.14, z, h + 0.164),
+            light
+          );
+        box(x - d * 0.24, z, 6, 0.25, 12, 0.24, light, 0, solid);
+        if (d === 1) {
+          quad(z, path(-12, z, 12), path(12, z, 12), path(12, z + 8, 12), path(-12, z + 8, 12), 0x10152e);
+          box(0, z, 11.9, 22, 0.18, 0.32, z % 16 ? cyan : 0xff4cf9, 0, solid);
+        }
+        continue;
+      }
+      const village = (z > 994 && z < 1140) || z > 1530;
+      if (village && z % 24 === 0) chalet(d * 18.5, z);
+      else if (random() > 0.19) pine(d * (14.2 + random() * 8), z + random() * 5, 4 + random() * 7);
+      if ((z < 850 || z > 977 || d === 1) && random() > 0.38)
+        pine(d * (25 + random() * 10), z + random() * 8, 7 + random() * 8);
+      if (z % 128 < 80) {
+        const tint = z % 32 < 16 ? 0x054ed7 : navy;
+        quad(z, path(x, z), path(x, z + 8), path(x, z + 8, 1.18), path(x, z, 1.18), tint);
+        beam(z, path(x, z, 1.2), path(x, z + 8, 1.2), 0.13, 0.09, white, solid);
+        for (let i = 0; i < 3; i++) {
+          const a = z + 1.55 + i * 1.15;
+          const pos = (delta, y) => path(x - d * 0.16, a + delta, y);
+          quad(z, pos(0, 0.15), pos(0.6, 0.15), pos(1, 0.97), pos(0.4, 0.97), z % 32 ? white : lime);
+        }
+      }
+      if (z % 32 === 0) {
+        box(x, z, 2.91, 0.12, 5.82, 0.12, navy);
+        const tint = (z % 64 === 0) === (d === 1) ? lime : pink;
+        quad(z, path(x, z, 2), path(x + d * 1.17, z, 2.79), path(x + d * 1.17, z, 5.72), path(x, z, 5.72), tint);
+        for (let i = 0; i < 3; i++)
+          box(x + d * 0.61, z - 0.03, 4.22 + i * 0.36, 1.04, 0.165, 0.042, navy, 0.34 * d, solid);
+      }
+    }
+  }
+  for (const z of [60, 442, 831, 1270, 1598]) {
+    for (const d of [-1, 1]) box(d * 15, z, 8, 0.42, 16, 0.42, navy);
+    box(0, z, 16, 82, 0.105, 0.14, navy);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 14 + 4;
+      box(x, z, 15.3, 0.14, 1.4, 0.25, navy);
+      box(x, z, 13.4, 3.36, 2.6, 2.4, 0xff4713);
+      box(x, z, 13.69, 3.46, 1.33, 2.51, navy);
+      box(x, z, 13.7, 0.112, 1.39, 2.56, 0xff4713);
+      box(x, z, 14.73, 3.5, 0.21, 2.7, white);
+    }
+  }
+  for (const [z, title] of [
+    [40, 'KESTREL RIDGE'],
+    [555, 'THE CUT'],
+    [857, '←  SKYLINE   98 KM/H'],
+    [1120, 'HIGH PASS'],
+    [1680, 'FINISH']
+  ]) {
+    const accent = z === 857 ? gold : z === 555 ? cyan : lime;
+    for (const d of [-1, 1]) {
+      box(d * 10.94, z, 5, 0.75, 10, 1.09, navy);
+      box(d * 10.94, z, 1.84, 1, 3.68, 1.4, accent);
+      for (let i = 0; i < 4; i++) box(d * 10.94, z - 0.51, 4.64 + i * 0.89, 0.8, 0.3, 0.18, accent, 0, solid);
+    }
+    box(0, z, 9.9, 22.64, 2.74, 1.07, navy);
+    sign(title, 0, z - 0.55, 9.91, 15.8, 2.69, z === 857 ? '#ffce00' : z === 555 ? '#44ffff' : '#e3ff18');
+    for (const d of [-1, 1])
+      for (let i = 0; i < 3; i++) box(d * (8.39 + 0.84 * i), z - 0.6, 9.9, 0.44, 1.88, 0.1, accent, -0.33, solid);
+  }
+  for (const f of Ride.features) {
+    const { x, z, end, w } = f;
+    if (f.type === 'rail') {
+      const express = f === Ride.skyline;
+      const top = (d) => path(Ride.railX(f, d), d, Ride.railHeight(f, d) - 0.12);
+      for (let i = z; i < end; i += 2) {
+        const a = top(i),
+          b = top(Math.min(i + 2, end));
+        beam(i, a, b, express ? 1.39 : 0.54, 0.25, navy);
+        beam(
+          i,
+          a.add(new V(0, 0.09, 0)),
+          b.add(new V(0, 0.09, 0)),
+          express ? 1.28 : 0.48,
+          0.13,
+          express ? gold : pink,
+          solid
+        );
+        if ((i - z) % 4 === 0)
+          box(Ride.railX(f, i), i, Ride.railHeight(f, i) / 2, 0.22, Ride.railHeight(f, i), 0.22, navy);
+      }
+      if (express) {
+        sign('EXPRESS', x, z + 6, 4.3, 5.3, 1.13, '#ffcc00');
+        for (const d of [-1, 1]) box(x + 2.68 * d, z + 6, 2.4, 0.128, 4.8, 0.16, gold);
+      }
+      continue;
+    }
+    const pad = f.type === 'pad';
+    const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : (d * 1.6) / 12));
+    for (let i = 0; i < end - z; i += 2) {
+      quad(z, p(-1, i), p(1, i), p(1, i + 2), p(-1, i + 2), pad ? 0x0062ff : 0xaacbfc);
+      for (const d of [-1, 1]) {
+        quad(
+          z,
+          p(d, i, 0.01),
+          p(0.85 * d, i, 0.01),
+          p(0.85 * d, i + 2, 0.01),
+          p(d, i + 2, 0.01),
+          pad ? cyan : navy
+        );
+        quad(
+          z,
+          p(d, i, 0.022),
+          p(0.85 * d, i + 0.65, 0.022),
+          p(0.85 * d, i + 1.64, 0.022),
+          p(d, i + 0.99, 0.022),
+          pad ? white : lime
+        );
+        if (!pad)
+          quad(z, p(d, i), p(d, i + 2), path(x + w * d, z + i + 2, -0.04), path(x + w * d, z + i, -0.04), navy);
+      }
+    }
+    for (const d of [-1, 1]) {
+      if (!pad) {
+        box(x + w * d, end, 1.4, 0.13, 2.8, 0.13, navy);
+        box(x + w * d, end, 2.85, 0.2, 0.71, 0.2, lime, 0, solid);
+      }
+      for (let i = 0; i < 3; i++) {
+        const q = ((i + 0.2) * (end - z)) / 3.5;
+        quad(
+          z,
+          p(d * 0.61, q, 0.033),
+          p(0, q + 1.21, 0.033),
+          p(0, q + 2.06, 0.033),
+          p(d * 0.61, q + 0.85, 0.033),
+          pad ? white : navy
+        );
+      }
+    }
+    if (!pad) quad(z, p(-1, 11.32, 0.04), p(1, 11.32, 0.04), p(1, 12, 0.04), p(-1, 12, 0.04), lime);
+  }
+  const hoops = Ride.rings.map((r) => {
+    const hoop = new T.Mesh(new T.TorusGeometry(2.36, 0.17, 8, 36), new T.MeshBasicMaterial({ color: gold }));
+    hoop.position.copy(path(r.x, r.z, r.y));
+    strip(r.z).g.add(hoop);
+    const badge = sign('2×', r.x, r.z, r.y, 1.84, 1.16, '#ffdf00');
+    return { hoop, badge, r };
+  });
+  for (const { g, batches } of chunks.values()) {
+    for (const [mat, data] of batches) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(data.positions, 3));
+      geo.setAttribute('color', new T.Float32BufferAttribute(data.colors, 3));
+      if (data.uvs.length) geo.setAttribute('uv', new T.Float32BufferAttribute(data.uvs, 2));
+      if (mat === lit) geo.computeVertexNormals();
+      g.add(new T.Mesh(geo, mat));
+      if (mat === snowMaterial) {
+        const shade = new T.Mesh(geo, shadows);
+        shade.receiveShadow = true;
+        g.add(shade);
+      }
+    }
+    batches.clear();
+  }
+  const makeRider = riderFactory(T, scene);
+  const contact = texture(128, 128, (c) => {
+    const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, '#172b5fbc');
+    grad.addColorStop(1, '#436cb700');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const crew = ['nova', 'jett', 'AZUL', 'KAI', 'BEA'].map((id) => {
+    const rider = makeRider(id);
+    const shadow = new T.Mesh(
+      new T.PlaneGeometry(2.78, 1.67),
+      new T.MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false, side: T.DoubleSide })
+    );
+    scene.add(shadow);
+    shadow.rotation.x = -pi / 2 - 0.072;
+    const tag = ['nova', 'jett'].includes(id) ? null : sign(id, 0, 0, 0, 1, 1, '#ffffff');
+    if (tag) scene.add(tag);
+    return { id, ...rider, shadow, tag };
+  });
+  const spray = new T.InstancedMesh(cube, new T.MeshBasicMaterial(), 124);
+  spray.frustumCulled = false;
+  scene.add(spray);
+  const spark = new T.Object3D();
+  let quality = 1,
+    width = 0,
+    height = 0;
+  function draw(s) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (w !== width || h !== height) {
+      width = w;
+      height = h;
+      driver.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, Math.sqrt((quality ? 1750000 : 490000) / (w * h)))
+      );
+      driver.setSize(w, h, false);
+      camera.aspect = w / h;
+      canvas.style.backgroundImage = "url('assets/ridge.png')";
+      canvas.style.backgroundSize = Math.max(1.1 * w, 1.94 * h) + 'px auto';
+      canvas.style.backgroundRepeat = 'no-repeat';
+    }
+    const z = s.z,
+      angle = Math.atan(0.71 * Ride.heading(z + 4)),
+      moving = !s.reduced;
+    const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
+    scene.fog.color.copy(color(0xcdefff)).lerp(color(0x604ec5), tunnel * 0.64);
+    scene.fog.far = quality ? 168 : 115;
+    sky.color.copy(color(0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
+    sun.color.copy(color(0xfff4dc)).lerp(color(0xff8ad7), tunnel);
+    sun.target.position.copy(path(s.x, z, s.h * 0.52));
+    sun.position.copy(sun.target.position).add(new V(-9, 16, 6));
+    for (const { g, start } of chunks.values()) g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
+    for (const { hoop, badge, r } of hoops) hoop.visible = badge.visible = s.mode === 'style' && r.z > z - 1;
+    const airborne = clamp(s.h / 6, 0, 1);
+    const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
+    camera.fov = (w < h ? 65 : 57) + 6 * power;
+    camera.updateProjectionMatrix();
+    const dist = w < h ? 5.68 : 5.3;
+    const eye = path(s.x, z, 2.83 + s.h);
+    camera.position.set(eye.x - Math.sin(angle) * dist, eye.y, eye.z + Math.cos(angle) * dist);
+    camera.rotation.set(
+      -0.198 - (moving ? 0.086 * airborne + 0.026 * s.squat : 0),
+      -angle,
+      moving ? -0.034 * s.lean : 0,
+      'YXZ'
+    );
+    const skyHeight = Math.max(1.1 * w, 1.94 * h) / 2.33;
+    const y = h * (0.34 - (moving ? 0.05 * airborne : 0)) - skyHeight * 0.69;
+    canvas.style.backgroundPosition = 50 + angle * 53 + '% ' + Math.floor(y) + 'px';
+    const slope = (ground(z + 1) - ground(z - 1)) / 2;
+    for (const { id, root, pose, shadow, tag } of crew) {
+      const hero = id === s.rider;
+      const a = hero ? s : s.rivals.find((a) => a.name === id);
+      root.visible = shadow.visible = !!a && a.z > z - 2.2 && a.z < z + 100;
+      if (tag) tag.visible = root.visible && a.z > z + 0.5 && a.z < z + 49;
+      if (!root.visible) continue;
+      root.position.copy(path(a.x, a.z, a.h + 0.06));
+      const yaw = Math.atan(0.71 * Ride.heading(a.z));
+      const onRamp = a.h > 0 && !a.rail && !a.air && a.h < 1.62;
+      root.rotation.set(a.air ? 0 : slope + (onRamp ? 0.126 : 0), -yaw, 0, 'YXZ');
+      pose(a, s.time);
+      const heightAtFeet = !a.air && !a.rail && a.h < 1.62 ? a.h : 0;
+      shadow.position.copy(path(a.x, a.z, heightAtFeet + 0.084));
+      shadow.material.opacity = a.h > 2 ? 0.42 : 1;
+      shadow.rotation.set(-pi / 2 + slope + (onRamp ? 0.126 : 0), 0, 0.73 - yaw, 'XYZ');
+      if (tag && tag.visible) {
+        const k = clamp((a.z - z + 5) * 0.084, 0.66, 2.6);
+        tag.position.copy(root.position);
+        tag.position.y += 1.94 + 0.24 * k;
+        tag.quaternion.copy(camera.quaternion);
+        tag.scale.set(k * 1.43, k * 0.54, 1);
+      }
+    }
+    spray.count = 0;
+    if (moving && s.time > 0) {
+      const boost = s.boost || s.burst > 0.65;
+      for (let i = 0; i < (quality ? 124 : 54); i++) {
+        const d = i % 2 ? 1 : -1,
+          age = (i * 0.75487 + s.time * 2.27) % 1;
+        const arc = s.signature || (s.rush && s.air);
+        if (s.air && !arc) break;
+        if (arc) {
+          const t = i * 2.399 + s.time * 4;
+          spark.position.copy(path(s.x + Math.sin(t) * (1 + age), z + Math.cos(t) * (1 + age), s.h + age * 1.92));
+        } else {
+          const x = s.x + 0.42 * d + (d * (0.13 + (i % 9) * 0.094) - 2.14 * s.lean) * age;
+          spark.position.copy(path(x, z - 3.64 * age, s.h + 0.06 + age * (1 - age) * (i % 13) * 0.24));
+        }
+        const size = (0.01 + (i % 7) * 0.004) * (1 - age * 0.71);
+        spark.scale.set(size, size, size * (s.rail || boost ? 6.5 : 2.4));
+        spark.rotation.set(age * 0.42, -angle, age * 6);
+        spark.updateMatrix();
+        spray.setMatrixAt(i, spark.matrix);
+        spray.setColorAt(i, color(arc || s.rail ? (i % 2 ? lime : pink) : boost ? (i % 2 ? cyan : lime) : white));
+        spray.count++;
+      }
+      spray.instanceMatrix.needsUpdate = true;
+      if (spray.instanceColor) spray.instanceColor.needsUpdate = true;
+    }
+
+    driver.render(scene, camera);
+  }
+  draw.setQuality = (value) => {
+    quality = value;
+    width = 0;
+    driver.shadowMap.enabled = !!value;
+    shadows.visible = !!value;
+  };
+  draw.dispose = () => {
+    scene.traverse((node) => {
+      node.geometry?.dispose();
+      node.material?.map?.dispose();
+      node.material?.dispose();
+    });
+    driver.dispose();
+  };
+  return draw;
+}
+// Keep the Canvas renderer usable with GPU acceleration disabled or after context loss.
+function createCourse(canvas, preference) {
+  if (preference !== 'classic' && window.THREE) {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: true });
+    if (gl) {
+      try {
+        const render = alpine(canvas, gl);
+        canvas.dataset.graphics = '3D';
+        return render;
+      } catch (error) {
+        console.warn('Switching to classic graphics', error);
+        const next = canvas.cloneNode(false);
+        canvas.replaceWith(next);
+        canvas = next;
+      }
+    }
+  }
+  canvas.dataset.graphics = 'classic';
+  return mountain(canvas);
+}

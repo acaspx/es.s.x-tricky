@@ -1,0 +1,228 @@
+// Articulated riders. Each avatar shares geometry across poses and runs.
+'use strict';
+function riderFactory(T, scene) {
+  const V = T.Vector3,
+    up = new V(0, 1, 0),
+    white = 0xf6fbff,
+    ink = 0x0c1230,
+    slate = 0x262e52;
+  const ball = new T.SphereGeometry(1, 16, 12);
+  const tube = new T.CylinderGeometry(0.88, 1, 1, 12);
+  const cube = new T.BoxGeometry();
+  const paints = new Map();
+  function group(parent) {
+    const g = new T.Group();
+    parent.add(g);
+    return g;
+  }
+  function mesh(parent, geometry, tint, shiny = false) {
+    const key = tint + (shiny ? 's' : 'm');
+    if (!paints.has(key))
+      paints.set(
+        key,
+        new T.MeshPhongMaterial({
+          color: tint,
+          shininess: shiny ? 42 : 4,
+          specular: shiny ? 0xb8eafa : 0x080a16,
+          side: geometry === boardGeo ? T.DoubleSide : T.FrontSide
+        })
+      );
+    const m = new T.Mesh(geometry, paints.get(key));
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function form(parent, shape, paint, x, y, z, w, h, d, shiny) {
+    const m = mesh(parent, shape, paint, shiny);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    return m;
+  }
+  // Rounded, upturned nose and tail, narrow waist and a deep contrasting sidewall.
+  const boardGeo = new T.BufferGeometry(),
+    verts = [],
+    faces = [];
+  for (let i = 0; i <= 40; i++) {
+    const x = (i - 20) / 20,
+      tip = Math.max(0, (Math.abs(x) - 0.8) * 5);
+    const w = (0.163 + 0.036 * x * x) * Math.sqrt(Math.max(0.04, 1 - tip * tip));
+    for (const y of [0, 0.048]) for (const side of [-1, 1]) verts.push(x, y + 0.117 * tip * tip, w * side);
+    if (i) {
+      const k = 4 * i;
+      for (const [a, b] of [
+        [1, 0],
+        [0, 2],
+        [2, 3],
+        [3, 1]
+      ])
+        faces.push(k - 4 + a, k - 4 + b, k + a, k + a, k - 4 + b, k + b);
+    }
+  }
+  boardGeo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  boardGeo.setIndex(faces);
+  boardGeo.computeVertexNormals();
+  const kits = {
+    nova: [0xfe007f, 0x05efff, white, 0x930259],
+    jett: [0xff5005, 0xe1ff0b, ink, 0xab2306],
+    AZUL: [0x0083ed, 0x72fff8, 0x102978, 0x0031ac],
+    KAI: [0x53e531, 0xd6ff00, 0xff5d1a, 0x0e7934],
+    BEA: [0x9438fa, 0xff90fd, white, 0x48158f]
+  };
+  return function makeRider(id) {
+    const [coat, accent, hat, trim] = kits[id];
+    const nova = id === 'nova',
+      hero = nova || id === 'jett';
+    const root = group(scene),
+      pivot = group(root),
+      body = group(pivot),
+      deck = group(body);
+    const torso = group(body),
+      head = group(torso);
+    const oval = (parent, ...data) => form(parent, ball, ...data);
+    const box = (parent, ...data) => form(parent, cube, ...data);
+    mesh(deck, boardGeo, accent, true);
+    for (const d of [-1, 1]) {
+      box(deck, ink, d * 0.63, 0.055, 0, 0.135, 0.015, 0.34).rotation.y = 0.43;
+      box(deck, coat, d * 0.764, 0.06, 0, 0.06, 0.015, 0.31).rotation.y = 0.43;
+      box(deck, ink, d * 0.345, 0.083, 0, 0.22, 0.067, 0.31);
+      box(deck, accent, d * 0.345, 0.15, 0.125, 0.204, 0.166, 0.055);
+    }
+    box(deck, ink, 0, -0.003, 0, 1.45, 0.01, 0.266);
+    for (let i = -2; i < 3; i++) box(deck, coat, i * 0.235, -0.011, 0, 0.135, 0.01, 0.255).rotation.y = -0.5;
+    // Quilted shell, hem, shoulder stripes, avalanche pack and reflective insignia.
+    oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
+    form(torso, tube, coat, 0, 0.142, 0, 0.302, 0.478, 0.216);
+    oval(torso, trim, 0, -0.073, 0, 0.315, 0.09, 0.224);
+    oval(torso, coat, 0, -0.044, 0, 0.32, 0.099, 0.231);
+    oval(torso, trim, 0, 0.4, 0.062, 0.3, 0.15, 0.228);
+    oval(torso, coat, 0, 0.442, 0.062, 0.281, 0.126, 0.216);
+    oval(torso, ink, 0, 0.178, 0.206, 0.183, 0.225, 0.086);
+    box(torso, slate, 0, 0.153, 0.273, 0.222, 0.198, 0.033);
+    for (const d of [-1, 1]) {
+      box(torso, white, d * 0.042, 0.184, 0.293, 0.047, 0.143, 0.009).rotation.z = d * 0.58;
+      box(torso, ink, d * 0.179, 0.238, 0.17, 0.044, 0.4, 0.057).rotation.z = -d * 0.104;
+    }
+    box(torso, accent, 0, 0.084, 0.296, 0.181, 0.019, 0.009);
+    head.position.set(0.058, 0.62, -0.056);
+    head.rotation.y = -0.76;
+    oval(head, 0x9e5536, 0, 0, 0, 0.16, 0.2, 0.166);
+    oval(head, ink, 0, -0.06, 0, 0.167, 0.136, 0.18);
+    oval(head, hat, 0, 0.102, 0.013, 0.189, 0.173, 0.197);
+    form(head, tube, hat, 0, 0.094, 0, 0.205, 0.094, 0.199);
+    form(head, tube, ink, 0, 0.043, 0, 0.21, 0.065, 0.203);
+    box(head, accent, 0.006, 0.046, 0.194, 0.091, 0.045, 0.022);
+    oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
+    oval(head, nova ? 0x00d6fa : 0xff8a00, 0, 0.027, -0.157, 0.183, 0.081, 0.082, true);
+    if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
+    const limbs = [],
+      plaits = [];
+    for (const d of [-1, 1]) {
+      const boot = group(body);
+      oval(boot, ink, 0, 0, -0.036, 0.109, 0.106, 0.191);
+      box(boot, slate, 0, -0.049, -0.029, 0.186, 0.055, 0.302);
+      box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
+      const bone = (color, radius) => {
+        const part = mesh(body, tube, color);
+        const direction = new V();
+        return (a, b) => {
+          part.position.lerpVectors(a, b, 0.5);
+          direction.subVectors(b, a);
+          part.scale.set(radius, direction.length() + 0.055, radius);
+          part.quaternion.setFromUnitVectors(up, direction.normalize());
+        };
+      };
+      const thigh = bone(slate, 0.164),
+        shin = bone(ink, 0.143);
+      const sleeve = bone(coat, 0.131),
+        forearm = bone(coat, 0.113);
+      const stripe = bone(white, 0.132),
+        cuff = bone(trim, 0.116);
+      const mitt = oval(body, ink, 0, 0, 0, 0.106, 0.12, 0.1);
+      const thumb = oval(body, slate, 0, 0, 0, 0.05, 0.073, 0.05);
+      const knee = oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
+      const elbow = oval(body, coat, 0, 0, 0, 0.115, 0.122, 0.124);
+      const shoulder = oval(body, coat, 0, 0, 0, 0.139, 0.142, 0.139);
+      const a = new V(),
+        b = new V(),
+        c = new V(),
+        m = new V(),
+        n = new V();
+      if (nova)
+        for (let i = 0; i < 10; i++) {
+          const hair = oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.039, 0.043, 0.05);
+          plaits.push({ d, i, hair });
+        }
+      limbs.push((top, lean, air, grab, kick, grabType) => {
+        a.set(d * 0.135, top - 0.043, 0.046);
+        b.set(d * 0.391, 0.46 - (0.88 - top) * 0.44, -0.183 - (0.88 - top) * 0.72);
+        c.set(d * (0.351 + 0.185 * kick), 0.174 + 0.274 * kick, 0);
+        thigh(a, b);
+        shin(b, c);
+        knee.position.copy(b);
+        boot.position.copy(c);
+        boot.rotation.y = -d * 0.16;
+        a.set(d * 0.245, top + 0.351 - d * lean * 0.075, -0.048 + d * 0.068);
+        b.set(d * (0.554 + 0.043 * air), top + 0.195 + d * (0.139 - 0.172 * lean), 0.047);
+        c.set(d * (0.814 + 0.128 * air), top + 0.078 + d * (0.21 - 0.273 * lean) + 0.135 * air, 0.04 + d * 0.139);
+        if (d === (grabType === 'NOSE' ? 1 : -1)) {
+          b.lerp(m.set(0.528 * d, top * 0.94, -0.145), grab);
+          c.lerp(m.set((grabType === 'INDY' ? 0.56 : 0.783) * d, 0.137, -0.15), grab);
+        } else {
+          b.y += 0.19 * grab;
+          c.y += 0.41 * grab;
+        }
+        sleeve(a, b);
+        forearm(b, c);
+        stripe(m.lerpVectors(a, b, 0.4), n.lerpVectors(a, b, 0.53));
+        cuff(m.lerpVectors(b, c, 0.69), n.lerpVectors(b, c, 0.81));
+        shoulder.position.copy(a);
+        elbow.position.copy(b);
+        mitt.position.copy(c);
+        thumb.position.copy(c);
+        thumb.x -= 0.08 * d;
+        thumb.z -= 0.041;
+      });
+    }
+    root.traverse((child) => {
+      if (child.isMesh && !hero) child.castShadow = false;
+    });
+    function pose(s, t) {
+      const air = s.air || s.h > 1.62 ? 1 : 0,
+        kick = Math.sin((s.special || 0) * Math.PI);
+      const fall = s.down ? Math.sin((Math.PI * s.down) / 0.82) : 0;
+      const crouch =
+        0.18 * (s.windup || 0) +
+        0.155 * (s.squat || 0) +
+        0.23 * s.hand +
+        0.08 * air +
+        0.1 * (s.boost ? 1 : 0) +
+        0.18 * fall;
+      const top = 0.88 - crouch + 0.016 * Math.sin(t * 6);
+      pivot.position.y = 0.79;
+      body.position.y = -0.79;
+      pivot.rotation.set(
+        s.flip + fall * 3.2,
+        s.spin,
+        -0.24 * s.lean + (s.grabType === 'NOSE' ? -0.49 : 0.49) * s.hand + 0.26 * kick + fall * 0.8,
+        'XYZ'
+      );
+      body.rotation.y = s.rail ? 0.05 : 0.76 - 0.31 * s.lean;
+      deck.position.set(nova ? kick * 0.31 : 0, -kick * 0.36, 0);
+      deck.rotation.set(
+        nova ? Math.PI * 2 * (s.special || 0) : 0,
+        (nova ? -2 : 4) * Math.PI * (s.special || 0),
+        nova ? -0.5 * kick : 0
+      );
+      torso.position.set(0.029 + 0.083 * s.lean, top, 0.052);
+      torso.rotation.set(-0.13 - 0.75 * crouch, -0.22, -s.lean * 0.21 + 0.19 * s.hand);
+      for (const limb of limbs) limb(top, s.lean, air, s.hand, kick, s.grabType);
+      for (const { d, i, hair } of plaits)
+        hair.position.set(
+          d * (0.105 + 0.02 * i) + i * (0.013 * Math.sin(7 * t - i * 0.43) - 0.045 * s.lean),
+          0.61 - 0.029 * i + 0.03 * Math.sin(t * 8 - i),
+          0.116 + 0.049 * i
+        );
+    }
+    return { root, pose };
+  };
+}

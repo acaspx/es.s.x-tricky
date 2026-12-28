@@ -269,15 +269,15 @@ function mountain(canvas) {
     if (end < camZ + 1) return;
     let near = Math.max(z, camZ + 1);
     if (type === 'rail') {
-      const sx = (d, h, n = 0) => point(x + n, d, h > 0 ? h + Ride.railHeight(f, d) - 0.65 : 0);
+      const sx = (d, h, n = 0) => point(Ride.railX(f,d) + n, d, h > 0 ? h + Ride.railHeight(f, d) - 0.65 : 0);
       for (let i = Math.ceil((end - z) / 2.5) - 1; i >= 0; i--) {
         const j = Math.max(near, z + i * 2.5), k = Math.min(end, z + i * 2.5 + 2.5);
         if (k <= j) continue;
         const a = sx(j, 0.6), b = sx(k, 0.6);
         stroke(sx(j, 0), sx(k, 0), a[2] * 0.38, '#a4c5eb');
         stroke(sx(j, 0), a, a[2] * 0.12, ink);
-        stroke(a, b, a[2] * 0.235, ink);
-        stroke(sx(j, 0.68), sx(k, 0.68), a[2] * 0.135, '#ff4a6e');
+        stroke(a, b, a[2] * f === Ride.skyline ? 0.82 : 0.235, ink);
+        stroke(sx(j, 0.68), sx(k, 0.68), a[2] * 0.135, f === Ride.skyline ? '#ffba00' : '#ff4a6e');
         stroke(sx(j, 0.748), sx(k, 0.748), a[2] * 0.035, '#ffcddd');
       }
       return;
@@ -316,7 +316,7 @@ function mountain(canvas) {
   }
   const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
   for (let z of[87, 453, 815, 1297, 1598]) obstacles.push({ z, draw: () => gondola(z) });
-  for (let[z, t, col] of[[120, 'KESTREL RIDGE', lime], [555, 'THE CUT', red], [1120, 'HIGH PASS', lime], [length, 'FINISH', lime]]) {
+  for (let[z, t, col] of[[120, 'KESTREL RIDGE', lime], [555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, 'HIGH PASS', lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
   }
   const tracks = [], particles = [];
@@ -325,7 +325,7 @@ function mountain(canvas) {
 
   function draw(s) {
     sections.clear();
-    const boost = s.boost || s.burst > 0.6;
+    const boost = !s.reduced && (s.boost || s.burst > 0.6);
     if (s.z < lastZ || s.time < lastT) {
       tracks.length = particles.length = 0;
       lastZ = -2;
@@ -334,10 +334,10 @@ function mountain(canvas) {
     let elapsed = Math.max(0, now - lastT);
     lastT = now;
     const fly = clamp(s.h / 5, 0, 1);
-    F = Math.min(H * 0.948, W * 1.03) * (1 - 0.097 * clamp((s.v - 26) / 16, 0, 1));
+    F = Math.min(H * 0.948, W * 1.03) * (1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
     const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181);
-    horizon = H * (0.38 - 0.065 * fly);
+    horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly);
     ground = s.z;
     camZ = ground - distance;
     angle = heading(ground + 4) * 0.83;
@@ -345,7 +345,7 @@ function mountain(canvas) {
     eye = rise(ground) + 2.42 + 0.895 * s.h;
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
-    if (Math.abs(s.lean) > 0.01 || wobble) {
+    if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
       c.translate(W * 0.5, H * 0.5);
       c.rotate(s.lean * 0.039 + wobble);
       c.scale(1.04, 1.04);
@@ -397,12 +397,12 @@ function mountain(canvas) {
           c.lineWidth = 0.19;
           c.strokeStyle = '#ffca13';
           c.stroke();
-          c.rotate(now * 1.6);
+          if (!s.reduced) c.rotate(now * 1.6);
           for (let i = 0; i < 8; i++) {
             c.rotate(pi / 4);
             poly([[-0.16, 2.3], [0, 2.7], [0.16, 2.3], [0, 2.12]], white);
           }
-          c.rotate(-now * 1.6);
+          if (!s.reduced) c.rotate(-now * 1.6);
           ellipse(0, 0, 0.99, 0.99, ink);
           txt('2×', 0, -0.06, 1.51, '#ffdf27');
           c.restore();
@@ -450,7 +450,7 @@ function mountain(canvas) {
     const shadowY = foot[1] - k * (s.air ? 0 : s.h);
     ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
     ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
-    if (s.signature || s.burst > 1.6) {
+    if (!s.reduced && (s.signature || s.burst > 1.6)) {
       for (let i = 0; i < 28; i++) {
         const a = i * 2.399 + now * 1.8, d = (rand(i + 3) + now * 1.5) % 1, r = (0.6 + d) * k;
         const xx = x + Math.cos(a) * r, yy = y - 0.7 * k + Math.sin(a) * r;
@@ -466,7 +466,7 @@ function mountain(canvas) {
         stroke([W * (0.5 + Math.cos(u) * r * 0.64), base + Math.sin(u) * r * 0.56 * H], [W * (0.5 + Math.cos(u) * (r + 0.23) * 0.64), base + Math.sin(u) * (r + 0.23) * 0.56 * H], 1.5 + i % 3, '#ffffff97');
       }
     }
-    if (elapsed > 0 && !s.air && s.v >= 9) {
+    if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
       for (let j = 0; j < 3 + Math.abs(s.lean) * 4; j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([
@@ -499,7 +499,8 @@ function mountain(canvas) {
   draw.setQuality = value => {
     quality = value;
   };
+  draw.resize=resize;
   resize();
-  window.addEventListener('resize', resize);
+
   return draw;
 }

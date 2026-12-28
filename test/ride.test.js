@@ -74,7 +74,7 @@ test('boost consumes stored energy and then stops', () => {
 
 test('a rail catches the board, lifts the rider, and pays out on exit', () => {
   const s = Ride.start('style');
-  const rail = Ride.features.find(f => f.type === 'rail' && f.end - f.z > 50);
+  const rail = Ride.features.find((f) => f.type === 'rail' && f.end - f.z > 50);
   s.z = rail.z - 0.25;
   s.x = rail.x;
   s.v = 30;
@@ -131,4 +131,155 @@ test('finish freezes results and a repeated run gives identical results', () => 
   advance(s, 0.8, { jump: true });
   assert.deepEqual(s, t);
   assert.equal(Ride.clock(63.485), '01:03.48');
+});
+
+test('one assisted tap launches and banks a move without a held input', () => {
+  const s = Ride.start('style', 'nova');
+  s.assist = true;
+  advance(s, Ride.dt, { grab: true });
+  assert.ok(s.air);
+  advance(s, 1.6);
+  assert.equal(s.landed, 1);
+  assert.ok(s.score >= 800 && s.bails === 0);
+  assert.match(s.notice, /360/);
+});
+
+test('assisted boost toggles once per press and a late flip is ignored', () => {
+  const s = Ride.start('style');
+  s.assist = true;
+  advance(s, 0.1, { boost: true });
+  advance(s, 0.3);
+  assert.ok(s.boost);
+  advance(s, 0.1, { boost: true, jump: true });
+  assert.ok(!s.boost && s.air);
+  advance(s, 1);
+  advance(s, 0.6, { y: 1 });
+  assert.equal(s.bails, 0);
+  assert.equal(s.flips, 0);
+});
+
+test('both signatures require charge and finish with the same reward', () => {
+  const totals = [];
+  for (const rider of ['jett', 'nova']) {
+    const s = Ride.start('style', rider);
+    s.charge = 100;
+    s.assist = true;
+    advance(s, 0.08, { grab: true });
+    assert.equal(Ride.names(s), Ride.signatures[rider]);
+    advance(s, 1.5);
+    assert.equal(s.specials, 1);
+    assert.equal(s.charge, 42);
+    totals.push(s.score);
+  }
+  assert.equal(totals[0], totals[1]);
+});
+
+test('a precise manual release extends the apex and lands at the predicted time', () => {
+  const s = Ride.start('style');
+  Object.assign(s, { z: 70, v: 26, windup: 1, prevJump: true });
+  advance(s, Ride.dt);
+  assert.ok(s.perfect);
+  const duration = s.airLength;
+  advance(s, duration * 0.36, { grab: true });
+  const rise = s.launchHeight + s.launchSpeed * s.air - 8 * s.air ** 2;
+  assert.ok(s.h > rise);
+  advance(s, duration * 0.63, { grab: true });
+  assert.ok(s.air > 0);
+  advance(s, 0.04);
+  assert.equal(s.air, 0);
+  assert.match(s.notice, /PERFECT/);
+  assert.ok(s.score > 800);
+});
+
+test('a missed Skyline gate keeps riders on snow, the express route rejoins faster', () => {
+  function line(speed) {
+    const s = Ride.start('style');
+    Object.assign(s, { z: 881.9, x: -5.2, v: speed });
+    advance(s, 0.06);
+    if (speed === 26) assert.equal(s.rail, null);
+    else assert.equal(s.rail, Ride.skyline);
+    let high = 0,
+      outside = 0;
+    while (s.z < 992 && s.time < 6) {
+      Ride.tick(s, Ride.empty());
+      high = Math.max(high, s.h);
+      outside = Math.min(outside, s.x);
+    }
+    assert.ok(s.z >= 992);
+    return { s, high, outside };
+  }
+  const low = line(26),
+    high = line(28);
+  assert.equal(low.s.shortcuts, 0);
+  assert.equal(high.s.shortcuts, 1);
+  assert.ok(high.high > 8 && high.outside < -9.6);
+  assert.ok(high.s.time + 0.7 < low.s.time);
+});
+
+test('drafting needs sustained proximity and each rival awards it once', () => {
+  const s = Ride.start();
+  const a = s.rivals[0];
+  s.rivals = [a];
+  s.time = 1.2;
+  for (let i = 0; i < 90; i++) {
+    s.x = a.x;
+    s.z = a.z - 3;
+    Ride.tick(s, Ride.empty());
+    if (i === 35) assert.equal(s.draft, 0);
+  }
+  assert.ok(s.draft > 0);
+  assert.equal(s.charge, 50);
+  s.z = a.z + 1;
+  Ride.tick(s, Ride.empty());
+  assert.equal(s.passes, 1);
+  assert.ok(a.challenge > 2.9);
+});
+
+test('three different moves earn Rush, repeating a move cannot refill it', () => {
+  const s = Ride.start('style');
+  s.trickSet.add('rail');
+  s.trickSet.add('sky');
+  s.chain = 2;
+  s.link = 4;
+  s.assist = true;
+  advance(s, 0.05, { grab: true });
+  advance(s, 1.52);
+  assert.equal(s.rushes, 1);
+  const charge = s.charge;
+  advance(s, 0.35);
+  assert.ok(s.boost && s.rush > 3);
+  assert.equal(s.charge, charge);
+  const repeat = play('style', () => ({ grab: true }));
+  assert.equal(repeat.rushes, 0);
+});
+
+test('earlier finishers stay ahead even if the last simulation step overshoots them', () => {
+  const s = Ride.start();
+  s.z = Ride.length - 0.01;
+  s.time = 77;
+  s.v = 39;
+  s.rivals[0].z = Ride.length + 0.01;
+  s.rivals[0].done = 67;
+  Ride.tick(s, Ride.empty());
+  assert.ok(s.finish);
+  assert.equal(s.place, 2);
+});
+
+test('assisted route timing beats button mashing, manual combinations have room to score higher', () => {
+  const mash = play('style', (s) => {
+    s.assist = true;
+    return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
+  });
+  const timed = play('style', (s) => {
+    s.assist = true;
+    return { grab: !!s.air && s.air < 0.03 };
+  });
+  const mixed = play('style', (s) => ({ ...skilled(s), y: s.air && s.airLength - s.air > 1 ? 1 : 0 }));
+  assert.ok(timed.score > mash.score && timed.time < mash.time);
+  assert.ok(mixed.score > timed.score && mixed.time < timed.time);
+  assert.deepEqual(
+    mixed.splits,
+    [...mixed.splits].sort((a, b) => a - b)
+  );
+  assert.equal(mixed.splits.length, 3);
 });

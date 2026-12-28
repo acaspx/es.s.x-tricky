@@ -1,3 +1,5 @@
+> This is the original 0.1 design and production plan. The [0.2 design study](Design-Study.md) covers the current controls, graphics, course changes and updated balance results.
+
 # What makes SSX Tricky worth replaying?
 
 **Player research and a production plan for Driftline**

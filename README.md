@@ -1,52 +1,53 @@
 # Driftline
 
-An original arcade snowboarding prototype for the browser. Ride 1,680 metres down Kestrel Ridge, through the covered section and past the mountain village. Race three computer rivals or chase a score in Trick Run.
+Choose Nova or Jett and ride 1,680 metres down Kestrel Ridge. In **Race**, beat three rivals. In **Trick Run**, jump through rings, link moves and chase a medal.
 
-![Driftline's orange-jacketed rider above Kestrel Ridge](assets/title.png)
+![Nova and Jett at Kestrel Ridge](assets/title.png)
 
-## Play
+## First run
 
-Open **index.html** in a recent desktop browser. All artwork, audio, fonts and scripts are local. No install, account or game disc is required for the local copy.
+Open **index.html** in a recent desktop browser. All game assets and scripts are local. No game disc, package install or account is needed for the local copy.
 
-For local development, run `python3 -m http.server 8000 --bind 127.0.0.1` in the project root and visit [localhost](http://127.0.0.1:8000/). This gives browser storage a consistent origin. Race time, Trick Run score and sound preference are stored locally when available.
+For a consistent storage origin and the full adaptive soundtrack, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [localhost](http://127.0.0.1:8000/). The game stores personal bests, race splits, rider badges and preferences locally when browser storage is available.
 
-| Action | Keyboard | Standard gamepad |
+Start with **Assisted** controls. The board accelerates on its own. Aim for the middle ramp and tap **X** at takeoff. Steer onto a blue pad or tap **Shift** to spend boost. Press **R** to try again immediately.
+
+| Action | Default keyboard | Standard gamepad |
 | --- | --- | --- |
-| Steer on snow or spin in the air | A / D or left / right | Stick or D-pad horizontally |
-| Flip in the air | W / S or up / down | Stick or D-pad vertically |
-| Brake on snow | S or down | Down |
-| Crouch and jump | Hold Space, then release | Hold A, then release |
-| Grab | Hold X in the air | X |
-| Spend boost | Hold Shift | Right trigger |
+| Steer on snow or spin in air | Left / right or A / D | Stick or D-pad horizontally |
+| Flip in air or brake on snow | Up / down or W / S | Stick or D-pad vertically |
+| Jump | Space | A |
+| Trick or grab | X | X |
+| Boost | Shift | Right trigger |
 | Pause or resume | P or Esc | Start |
 | Restart, mute, full screen | R, M, F | Use the on-screen menus |
 
-Touch displays have on-screen steering, flip, grab, boost and jump controls. Use landscape for a wider view. Hold Jump to preload a takeoff and release it at the lip. Ramps also launch you automatically.
+In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. The two schemes share records. Standard gamepad mappings depend on the browser and controller.
 
-## Try these lines
+From **Settings** on the menu or pause screen, change the seven riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and music or effect levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
-- In **Race**, take the first blue strip at either edge and spend boost on the next straight. On a second run, try the centre jump, spin early and hold a grab for extra boost. Compare your times.
-- In **Trick Run**, line up with a gold ring before the lip. Land the trick to double that jump's points. Link different moves within 5.4 seconds for up to 4×. Repeats earn less. Bronze, silver and gold start at 6,000, 12,000 and 20,000 points.
-- Aim at the start of a pink rail to lock on. Stay for the payout or jump early to start a new trick. The taller rails lift you above the snow.
-- At full boost, keep off the boost control, take a big jump and tap grab afresh with more than 1.04 seconds of air remaining. **Orbit Break** spins the board beneath your boots. Landing it earns points, a speed burst and a partial refill.
-- Start rotations early. Each input commits a rotation and holding can repeat it. An incomplete landing costs speed, boost and your chain.
+## Lines worth trying
 
-## Work on the game
+- **Skyline Express** starts 882 m down the course. After the tunnel, move left and boost onto the wide gold rail at 98 km/h or faster. Stay on for the full 84 m. The blue pad on the right is another way through.
+- **Drafting** rewards staying close behind a rival for about half a second. Each rival gives one draft boost per run. Overtake while the burst is available to provoke a counterattack.
+- **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeated flat jumps within 4.8 seconds pay less until a terrain takeoff or a break.
+- **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Medals start at 6,000, 12,000 and 20,000.
+- **Signature** moves spend a full meter. On a fresh jump with over 1.04 s left, tap Trick or Grab. Nova performs Comet Kick and Jett performs Orbit Break. Both award a partial refill and a burst on landing. Each rider can earn five badges across completed runs.
 
-Run `npm run check` with Node 18 or newer. The check includes syntax validation and nine deterministic simulation tests. No npm install or compilation is needed.
+## Development
+
+Run `npm run check` with Node 18 or newer. No npm install or compilation is needed. The checks validate syntax and run 18 deterministic simulation tests. Run `npm run balance` for the scripted runs behind the [review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
 
 | Path | Responsibility |
 | --- | --- |
-| `src/ride.js` | Course layout, movement, rival behaviour, scoring and finish order at 120 simulation steps per second |
-| `src/world.js` | Perspective projection, course drawing, terrain, particle effects and camera |
-| `src/rider.js` | Articulated rider and board poses |
-| `src/game.js` | Inputs, state transitions, audio, records and HUD |
-| `src/game.css` | Responsive interface and touch layout |
-| `test/ride.test.js` | Landing, scoring, special move, rail, timing and full-run checks |
-| [Design and research](docs/Driftline-Design.md) | Player evidence, design tradeoffs, tests and production estimates |
+| `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
+| `src/alpine.js` and `src/crew.js` | WebGL 2 terrain, procedural props, light and animated riders |
+| `src/world.js` and `src/rider.js` | Classic Canvas 2D graphics when WebGL 2 is unavailable or performance is low |
+| `src/game.js` and `src/game.css` | Input, menus, audio, preferences, records and run feedback |
+| `test/ride.test.js` and `scripts/balance.js` | Gameplay checks and repeatable comparisons |
 
-This is a single-course Canvas 2D game with perspective-projected geometry. Forward movement follows the course with lateral control. The rivals follow scripted pace and steering rules. There is no online service, split-screen, collision combat or campaign.
+**Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** skips the performance switch. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement. This build has one course, local scores and computer rivals. There is no online service, split-screen, voice acting or full campaign.
 
-## Assets
+## Assets and licenses
 
-The two illustrations and instrumental loop were generated for this project. Sound effects, course details and rider graphics are created in code. The [Barlow Condensed font license](assets/OFL.txt) accompanies the font. The game uses no code, characters, music or files from SSX Tricky or OpenTricky.
+The title and mountain illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use. It contains no code, characters, music or game files from SSX Tricky or OpenTricky.

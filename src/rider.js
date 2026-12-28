@@ -11,8 +11,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const pitch = flip * (1) + crash * 2 * pi;
   const tilt = -lean * 0.26 + (rail ? 0.1 : 0) + sin(Math.min(1, air * 5) * pi) * 0.16 - 0.43 * hand + 0.22 * orbit + crash * 0.72;
   const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
-  const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = '#e2fe12';
-  const shadow = hero ? '#ad2817' : '#162855', bright = hero ? '#ff942c' : '#f4ffff';
+  const nova = hero && rider.rider === 'nova';
+  if (nova) color = '#fa087e';
+  const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = nova ? '#00faff' : '#e2fe12';
+  const shadow = nova ? '#890048' : hero ? '#ad2817' : '#162855', bright = nova ? '#ff77ae' : hero ? '#ff942c' : '#f4ffff';
   const origin = 0.78 - crouch * 0.6;
   const transform = ([a, b, d]) => {
     const u = cy * a - sy * d, v = sy * a + cy * d;
@@ -96,6 +98,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     [-1, 0.13, 0.05]
   ];
   const board = ([u, v, w]) => {
+    if(nova) return transform([u + orbit*.3,v-orbit*.36-w*sin(special*pi*2),w*cos(special*pi*2)]);
     const a = special * pi * 4;
     return transform([u * cos(a) - w * sin(a), v - orbit * 0.35, u * sin(a) + w * cos(a)]);
   };
@@ -135,9 +138,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const arm = [sign * 0.238, shoulder, -sign * 0.078 + 0.07];
     let elbow = [sign * (0.55 + flying * 0.06), shoulder - 0.16 + sign * 0.115 + lean * 0.22 * sign, 0.03 + sign * 0.06];
     let glove = [sign * (0.86 + flying * 0.1), shoulder - 0.31 + sign * 0.18 + lean * 0.38 * sign + 0.12 * flying, -0.03 + sign * 0.1];
-    if (sign < 0) {
-      elbow = mix(elbow, [-0.51, 0.59, 0.1], hand);
-      glove = mix(glove, [-0.64, 0.126, 0.1], hand);
+    if (sign === (rider.grabType==='NOSE'?1:-1)) {
+      elbow = mix(elbow, [sign*.51, 0.59, 0.1], hand);
+      glove = mix(glove, [sign*(rider.grabType==='INDY'?.56:.78), 0.126, 0.1], hand);
     } else {
       elbow[1] += hand * 0.16;
       glove[1] += hand * 0.32;
@@ -177,14 +180,20 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     c.translate(hd[0], hd[1]);
     c.rotate(-tilt + pitch);
     dot([0, 0], 0.195, 0.211, ink, ink);
-    dot([-0.013, -0.028], 0.176, 0.169, dark);
+    dot([-0.013, -0.028], 0.176, 0.169, nova ? '#f1fdff' : dark);
+    if (nova) {
+      dot([-0.056,-0.211],0.069,0.068,'#fff',ink);
+      for (const d of [-1,1]) {
+        for (let i=0;i<9;i++) dot([d*(0.13+i*0.025)-i*0.023,0.09+0.032*i+0.04*sin(i*0.7+air*7)],0.038,0.036,i===7?neon:ink);
+      }
+    }
     poly([[-0.169, -0.074], [-0.125, -0.146], [-0.03, -0.19], [0.038, -0.182], [-0.061, -0.15], [-0.116, -0.066]], light);
     seg([-0.18, 0.014], [0.18, 0.014], '#030d25', 0.065);
     seg([-0.18, 0.005], [0.17, 0.005], '#446298', 0.021);
     const turn = sin(yaw - 0.79), face = cos(yaw - 0.79);
     if (face < 0.52) {
       const pos = turn * 0.158;
-      dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, '#ff7e09', ink);
+      dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, nova ? neon : '#ff7e09', ink);
       seg([pos - 0.027, 0.004], [pos + 0.031, -0.004], '#ffdd4d', 0.041);
       dot([pos + 0.02, -0.01], 0.012, 0.012, 'white');
     } else {

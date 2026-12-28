@@ -1,99 +1,259 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#095bea">
-<title>Driftline • Arcade Snowboarding</title>
-<link rel="icon" href="assets/mark.svg">
-<link rel="preload" as="image" href="assets/title.png">
-<link rel="stylesheet" href="src/game.css">
-</head>
-<body data-view="menu">
-<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
- <symbol id="peaks" viewBox="0 0 56 32"><path fill="currentColor" d="M0 30 21 2l5.4 7-5 7-1-1.4L9 30zm14 0L35 1l21 29H45L35 15l-3 4 8 11z"/></symbol>
- <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path d="M15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14"/></symbol>
- <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
- <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
- <symbol id="pauseMark" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></symbol>
- <symbol id="flag" viewBox="0 0 32 32"><path d="M5 29V4m2 1q5-2 10 0t10 0v14q-5 2-10 0T7 19z"/><path stroke="none" fill="currentColor" d="M7 5h7v7H7zm7 7h6v8l-6-2zm6-6h7v7h-7z"/></symbol>
- <symbol id="bolt" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M15 1h13l-10 12h10L6 32l6-15H4z"/></symbol>
- <symbol id="pad" viewBox="0 0 32 32"><path d="M10 7h12q5 0 6 7l2 9c1 5-3 6-6 3l-4-4h-8l-4 4c-3 3-7 2-6-3l2-9q1-7 6-7zM7 15h8m-4-4v8m10-3h2m0-4h2"/></symbol>
-</svg>
-<canvas id="world" aria-label="Kestrel Ridge downhill course"></canvas>
-<div id="art"></div>
-<nav id="tools" aria-label="Game controls">
- <button id="sound" title="Mute sound (M)" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
- <button id="full" title="Full screen (F)" aria-label="Toggle full screen"><svg><use href="#expand"/></svg></button>
- <button id="pause" title="Pause (P)" aria-label="Pause"><svg><use href="#pauseMark"/></svg></button>
-</nav>
-<main id="menu">
- <header><svg><use href="#peaks"/></svg><b>Kestrel Ridge</b><span>1,680 m</span></header>
- <section class="mainMenu">
-  <div class="titleBox">
-   <div class="tag"><i></i>Arcade snowboarding</div>
-   <h1 aria-label="Driftline"><svg viewBox="-34 -5 487 119" role="img" aria-hidden="true">
-   <defs>
-   <g id="letters" fill-rule="evenodd">
-    <path d="M0 0h45l15 15v70l-15 15H0zm24 21v58h12V21z"/>
-    <path transform="translate(64)" d="M0 0h48l13 13v39L50 63l14 37H38L26 66h-2v34H0zm24 21v24h13V21z"/>
-    <path d="M131 0h25v100h-25zm30 0h55v22h-30v20h24v21h-24v37h-25zm58 0h55v23h-15v77h-25V23h-15zm59 0h25v78h22v22h-47zm51 0h24v100h-24z"/>
-    <path transform="translate(358)" d="M0 0h24l16 46V0h21v100H38L21 54v46H0z"/>
-    <path d="M424 0h53v21h-29v18h24v21h-24v19h29v21h-53z"/>
-   </g>
-   </defs>
-   <g transform="translate(-4 0) skewX(-12) scale(.945 1)">
-    <use href="#letters" fill="#071837" stroke="#071837" stroke-width="8" transform="translate(6 8)"/>
-    <use href="#letters" fill="white" stroke="#071837" stroke-width="6" paint-order="stroke"/>
-   </g></svg></h1>
-  </div>
-  <div class="options">
-   <button class="big primary" id="race"><svg><use href="#flag"/></svg><strong>Race</strong><span>3 rivals</span></button>
-   <button class="big" id="style"><svg><use href="#bolt"/></svg><strong>Trick Run</strong><span>Solo</span></button>
-   <button id="help"><svg><use href="#pad"/></svg>How to play</button>
-  </div>
- </section>
- <footer id="best"><span>Best time</span><b id="bestTime">–:––.––</b><i></i><span>High score</span><b id="bestScore">0</b></footer>
-</main>
-<section id="hud" aria-label="Run status">
- <div class="leftBox">
-  <div id="pos"></div>
-  <div class="plate" id="clock"></div>
- </div>
- <div id="line"><div><i id="done"></i><b id="mark"></b></div><span id="metres"></span></div>
- <div id="banter"></div>
- <div id="scoreBox"><strong id="pts">0</strong><small id="mult"></small></div>
- <div id="energy"><div><strong id="speed">0</strong> KM/H</div>
- <div id="bar"><svg><use href="#bolt"/></svg><div><i id="charge"></i></div></div><b id="hint">Shift · Boost</b></div>
- <div id="message"><strong id="call"></strong><span id="note"></span><i id="airbar"></i></div>
- <div id="keys"><b>← →</b> Steer / Spin <b>Space</b> Hold / Release <b>↑ ↓</b> Flip <b>X</b> Grab</div>
- <div id="touch">
-  <div><button data-key="ArrowLeft" aria-label="Left">◀</button><button data-key="ArrowRight" aria-label="Right">▶</button></div>
-  <div><button data-key="KeyX">Grab</button><button data-key="ArrowUp">Flip</button><button data-key="ShiftLeft">Boost</button><button data-key="Space">Jump</button></div>
- </div>
-</section>
-<section class="overlay" id="overlay" hidden>
- <article id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading">
-  <div id="label">KESTREL RIDGE</div><h2 id="heading"></h2>
-  <div id="details"></div><div id="actions"></div>
- </article>
-</section>
-<template id="guide">
- <p>Beat three rivals in <b>Race</b> or aim for <b>20,000 points</b> in Trick Run. Your board accelerates automatically.</p>
- <div class="guide">
-  <div><b>← →</b> or <b>A D</b><span>Steer on snow, spin in the air</span></div>
-  <div><b>Space</b><span>Hold to charge, release to jump</span></div>
-  <div><b>↑ ↓</b> or <b>W S</b><span>Flip in the air. Down brakes on snow.</span></div>
-  <div><b>X</b><span>Grab in midair. Tap with full boost for Orbit Break.</span></div>
-  <div><b>Shift</b><span>Use boost</span></div>
-  <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
- </div>
- <p>Ride <b>yellow ramps</b> for air, <b>pink rails</b> to grind and <b>blue pads</b> for speed. Start spins and flips early. Vary tricks within 5.4 s to build a 4× chain. In Trick Run, jump through gold rings and land to double your points.</p>
- <p class="padGuide">Gamepad · Left stick or D-pad, A jump, X grab, RT boost, Start pause.</p>
-</template>
-<audio id="music" preload="auto" loop src="assets/run.mp3"></audio>
-<script src="src/ride.js"></script>
-<script src="src/rider.js"></script>
-<script src="src/world.js"></script>
-<script src="src/game.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#095bea" />
+    <title>Driftline • Arcade Snowboarding</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="preload" as="image" href="assets/title.png" />
+    <link rel="stylesheet" href="src/game.css" />
+  </head>
+  <body data-view="menu">
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="peaks" viewBox="0 0 56 32">
+        <path fill="currentColor" d="M0 30 21 2l5.4 7-5 7-1-1.4L9 30zm14 0L35 1l21 29H45L35 15l-3 4 8 11z" />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none" />
+        <path d="M15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14" />
+      </symbol>
+      <symbol id="muted" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none" />
+        <path d="m16 9 6 6m0-6-6 6" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></symbol>
+      <symbol id="pauseMark" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16" /></symbol>
+      <symbol id="flag" viewBox="0 0 32 32">
+        <path d="M5 29V4m2 1q5-2 10 0t10 0v14q-5 2-10 0T7 19z" />
+        <path stroke="none" fill="currentColor" d="M7 5h7v7H7zm7 7h6v8l-6-2zm6-6h7v7h-7z" />
+      </symbol>
+      <symbol id="bolt" viewBox="0 0 32 32">
+        <path fill="currentColor" stroke="none" d="M15 1h13l-10 12h10L6 32l6-15H4z" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M3 6h5m5 0h8M3 12h10m5 0h3M3 18h3m5 0h10" />
+        <circle cx="10" cy="6" r="2" />
+        <circle cx="16" cy="12" r="2" />
+        <circle cx="8" cy="18" r="2" />
+      </symbol>
+      <symbol id="pad" viewBox="0 0 32 32">
+        <path
+          d="M10 7h12q5 0 6 7l2 9c1 5-3 6-6 3l-4-4h-8l-4 4c-3 3-7 2-6-3l2-9q1-7 6-7zM7 15h8m-4-4v8m10-3h2m0-4h2"
+        />
+      </symbol>
+    </svg>
+    <canvas id="world" aria-label="Kestrel Ridge downhill course"></canvas>
+    <div id="art"></div>
+    <nav id="tools" aria-label="Game controls">
+      <button id="sound" title="Mute sound (M)" aria-label="Mute sound">
+        <svg><use href="#volume" /></svg>
+      </button>
+      <button id="full" title="Full screen (F)" aria-label="Toggle full screen">
+        <svg><use href="#expand" /></svg>
+      </button>
+      <button id="pause" title="Pause (P)" aria-label="Pause">
+        <svg><use href="#pauseMark" /></svg>
+      </button>
+    </nav>
+    <main id="menu">
+      <header>
+        <svg><use href="#peaks" /></svg><b>Kestrel Ridge</b><span>1,680 m</span>
+      </header>
+      <section class="mainMenu">
+        <div class="titleBox">
+          <div class="tag"><i></i>Arcade snowboarding</div>
+          <h1 aria-label="Driftline">
+            <svg viewBox="-34 -5 487 119" role="img" aria-hidden="true">
+              <defs>
+                <linearGradient id="chrome" x2="0" y2="1">
+                  <stop stop-color="#ffffff" />
+                  <stop offset=".49" stop-color="#f6ffff" />
+                  <stop offset=".51" stop-color="#b7e1ff" />
+                  <stop offset="1" stop-color="#ffffff" />
+                </linearGradient>
+                <g id="letters" fill-rule="evenodd">
+                  <path d="M0 0h45l15 15v70l-15 15H0zm24 21v58h12V21z" />
+                  <path
+                    transform="translate(64)"
+                    d="M0 0h48l13 13v39L50 63l14 37H38L26 66h-2v34H0zm24 21v24h13V21z"
+                  />
+                  <path
+                    d="M131 0h25v100h-25zm30 0h55v22h-30v20h24v21h-24v37h-25zm58 0h55v23h-15v77h-25V23h-15zm59 0h25v78h22v22h-47zm51 0h24v100h-24z"
+                  />
+                  <path transform="translate(358)" d="M0 0h24l16 46V0h21v100H38L21 54v46H0z" />
+                  <path d="M424 0h53v21h-29v18h24v21h-24v19h29v21h-53z" />
+                </g>
+              </defs>
+              <g transform="translate(-4 0) skewX(-12) scale(.945 1)">
+                <use href="#letters" fill="#071837" stroke="#071837" stroke-width="8" transform="translate(6 8)" />
+                <use href="#letters" fill="url(#chrome)" stroke="#071837" stroke-width="6" paint-order="stroke" />
+              </g>
+            </svg>
+          </h1>
+        </div>
+        <div class="options">
+          <div class="roster" role="group" aria-label="Choose rider">
+            <button data-rider="nova" aria-pressed="true"><i></i>Nova</button>
+            <button data-rider="jett" aria-pressed="false"><i></i>Jett</button>
+          </div>
+          <button class="big primary" id="race">
+            <svg><use href="#flag" /></svg><strong>Race</strong><span id="bestTime">3 rivals</span>
+          </button>
+          <button class="big" id="style">
+            <svg><use href="#bolt" /></svg><strong>Trick Run</strong><span id="bestScore">Solo</span>
+          </button>
+          <div class="links">
+            <button id="help">
+              <svg><use href="#pad" /></svg>How to play</button
+            ><button id="settings">
+              <svg><use href="#sliders" /></svg>Settings
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <section id="hud" aria-label="Run status">
+      <div class="leftBox">
+        <div id="pos"></div>
+        <div class="plate" id="clock"></div>
+      </div>
+      <div id="line">
+        <div><i id="done"></i><b id="mark"></b></div>
+        <span id="metres"></span>
+      </div>
+      <div role="status" class="sr-only" id="status"></div>
+      <div id="split"></div>
+      <div id="banter"></div>
+      <div id="rush"></div>
+      <div id="scoreBox"><strong id="pts">0</strong><small id="mult"></small></div>
+      <div id="energy">
+        <div><strong id="speed">0</strong> KM/H</div>
+        <div id="bar">
+          <svg><use href="#bolt" /></svg>
+          <div><i id="charge"></i></div>
+        </div>
+        <b id="hint">Shift · Boost</b>
+      </div>
+      <div id="message"><strong id="call"></strong><span id="note"></span><i id="airbar"></i></div>
+      <div id="keys"></div>
+      <div id="touch">
+        <div>
+          <button data-key="ArrowLeft" aria-label="Left">◀</button
+          ><button data-key="ArrowRight" aria-label="Right">▶</button
+          ><button class="brake" data-key="ArrowDown">Brake</button>
+        </div>
+        <div>
+          <button id="trickButton" data-key="KeyX">Trick</button
+          ><button class="complex" data-key="ArrowUp">Flip</button><button data-key="ShiftLeft">Boost</button
+          ><button class="complex" data-key="Space">Jump</button>
+        </div>
+      </div>
+    </section>
+    <section class="overlay" id="overlay" hidden>
+      <article id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <div id="label">KESTREL RIDGE</div>
+        <h2 id="heading"></h2>
+        <div id="details"></div>
+        <div id="actions"></div>
+      </article>
+    </section>
+    <template id="guide">
+      <p>
+        Beat three rivals in <b>Race</b> or aim for <b>20,000 points</b> in Trick Run. Your board accelerates
+        automatically.
+      </p>
+      <div class="guide">
+        <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
+        <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
+        <div><b data-bind="flip"></b><span>Flip in the air. Down brakes on snow.</span></div>
+        <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
+        <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
+        <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
+      </div>
+      <p>
+        Follow the <b>striped ramps</b> for air, <b>pink rails</b> for grinds and <b>blue arrows</b> for speed. In
+        Trick Run, jump through a gold ring and land to double your points.
+      </p>
+      <p>
+        Link three different moves within a chain for <b>Rush</b> and four seconds of free boost. Each landing buys
+        5.4 seconds to extend the chain. With a full meter, tap Trick or Grab early in a big jump for
+        <b id="move"></b>.
+      </p>
+      <details>
+        <summary>Advanced tips</summary>
+        <p>
+          Try a forward flip with a grab for a <b>Nose</b>, or spin left and grab for a <b>Tail</b>. Repeated jumps
+          on flat snow pay less until you wait 4.8 seconds, ride a ramp or exit a rail. In Manual, release a
+          charged jump on the last 2.7 metres of a ramp for a <b>35% bonus</b>.
+        </p>
+        <p>
+          Draft close behind rivals for a speed burst. After the tunnel, boost onto the left gold rail at
+          <b>98 km/h</b> to ride Skyline Express.
+        </p>
+      </details>
+      <p class="padGuide">
+        Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, Start pause. In Assisted mode turn on
+        Extra touch buttons in Settings for separate Jump and Flip controls.
+      </p>
+    </template>
+    <template id="preferences">
+      <div class="prefs">
+        <label
+          >Controls<select id="scheme">
+            <option value="assist">Assisted</option>
+            <option value="manual">Manual</option>
+          </select></label
+        >
+        <p id="schemeInfo"></p>
+        <label
+          >Game speed<select id="pace">
+            <option value="1">100%</option>
+            <option value=".8">80%</option>
+            <option value=".6">60%</option>
+          </select></label
+        >
+        <label>On-screen tips<input type="checkbox" id="tips" /></label>
+        <label>Reduce motion<input type="checkbox" id="reduced" /></label>
+        <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
+        <label
+          >Graphics<select id="graphics">
+            <option value="auto">Auto</option>
+            <option value="3d">Prefer 3D</option>
+            <option value="classic">Classic · 2D</option>
+          </select></label
+        >
+        <label
+          >Soundtrack<select id="track">
+            <option value="kickflip">Kickflip</option>
+            <option value="run">First Light</option>
+          </select></label
+        >
+        <label
+          >Music <output id="musicOut"></output><input id="musicLevel" type="range" min="0" max="100" step="5"
+        /></label>
+        <label
+          >Effects <output id="fxOut"></output><input id="effects" type="range" min="0" max="100" step="5"
+        /></label>
+        <div class="previews">
+          <button id="listen">Preview music</button><button id="testFX">Test effects</button>
+        </div>
+        <details id="mapping">
+          <summary>Keyboard bindings</summary>
+          <p id="keyStatus" aria-live="polite">Choose an action, then press a key. Esc cancels.</p>
+          <div id="bindings"></div>
+          <button id="resetKeys">Default keys</button>
+        </details>
+      </div>
+    </template>
+    <audio id="music" preload="auto" loop src="assets/kickflip.mp3"></audio>
+    <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
+    <script src="src/ride.js"></script>
+    <script src="src/rider.js"></script>
+    <script src="src/world.js"></script>
+    <script src="src/vendor/three.min.js"></script>
+    <script src="src/crew.js"></script>
+    <script src="src/alpine.js"></script>
+    <script src="src/game.js"></script>
+  </body>
+</html>
