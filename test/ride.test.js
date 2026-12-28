@@ -283,3 +283,45 @@ test('assisted route timing beats button mashing, manual combinations have room 
   );
   assert.equal(mixed.splits.length, 3);
 });
+
+const Ghost = require('../src/ghost.js');
+
+test('best-run ghost follows the same line and does not alter race state', () => {
+  const s = Ride.start('race', 'nova');
+  const recorded = Ghost.begin(s);
+  const samples = [];
+  while (!s.finish) {
+    Ride.tick(s, { ...Ride.empty(), ...skilled(s) });
+    Ghost.record(recorded, s);
+    if (samples.length < 50 && s.time > samples.length + 0.236) samples.push([s.time, s.z, s.h, s.x]);
+  }
+  const saved = JSON.parse(JSON.stringify(recorded));
+  assert.ok(Ghost.valid(saved));
+  assert.ok(JSON.stringify(saved).length < 50000);
+  for (const [time, z, h, x] of samples) {
+    const point = Ghost.playback(saved, time);
+    assert.equal(point.rider, 'nova');
+    assert.ok(Math.abs(point.z - z) < 0.15);
+    assert.ok(Math.abs(point.h - h) < 0.6);
+    assert.ok(Math.abs(point.x - x) < 0.25);
+  }
+  const replay = Ride.start('race', 'nova');
+  while (!replay.finish) {
+    replay.ghost = Ghost.playback(saved, replay.time);
+    Ride.tick(replay, { ...Ride.empty(), ...skilled(replay) });
+  }
+  delete replay.ghost;
+  assert.deepEqual(s, replay);
+  assert.equal(Ghost.playback(saved, s.time + 1), null);
+});
+
+test('corrupt, incompatible or incomplete replay data is rejected', () => {
+  for (const data of [
+    null,
+    {},
+    { version: 1, rider: 'nova', frames: [1, 2] },
+    { version: 10, rider: 'jett', frames: Array(18).fill(0) },
+    { version: 1, rider: 'nova', frames: Array(18).fill('oops') }
+  ])
+    assert.ok(!Ghost.valid(data));
+});

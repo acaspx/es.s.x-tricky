@@ -90,6 +90,8 @@
     pace: '1',
     reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
     graphics: 'auto',
+    light: 'night',
+    showGhost: true,
     track: 'kickflip',
     musicLevel: 75,
     effects: 75,
@@ -102,7 +104,25 @@
   } catch {}
 
   best.keys = { ...defaults, ...best.keys };
+  const ghostKey = 'driftline.ghost.v1';
+  let replay = null,
+    recording = null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(ghostKey));
+    if (Ghost.valid(saved) && saved.time === best.time) replay = saved;
+  } catch {}
   function store() {
+    const night = best.light === 'night';
+    $('lightName').textContent = night ? 'Aurora' : 'Daylight';
+    $('lighting').setAttribute('aria-pressed', night);
+    $('lighting')
+      .querySelector('path')
+      .setAttribute(
+        'd',
+        night
+          ? 'M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z'
+          : 'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
+      );
     for (const button of document.querySelectorAll('[data-rider]'))
       button.setAttribute('aria-pressed', button.dataset.rider === best.rider);
     try {
@@ -231,6 +251,7 @@
   function start(mode, quick = false) {
     graphicsForRun();
     state = Ride.start(mode, best.rider);
+    recording = mode === 'race' ? Ghost.begin(state) : null;
     applyOptions();
     count = quick ? 0 : 2.09;
     $('hud').dataset.mode = mode;
@@ -262,6 +283,8 @@
   }
 
   function applyOptions() {
+    state.night = best.light === 'night';
+    state.ghost = state.mode === 'race' && best.showGhost ? Ghost.playback(replay, state.time) : null;
     state.assist = best.scheme === 'assist';
     state.reduced = best.reduced;
     state.boostLatch = false;
@@ -429,6 +452,11 @@
       if (race) {
         best.time = s.time;
         best.splits = s.splits;
+        replay = recording;
+        replay.time = s.time;
+        try {
+          localStorage.setItem(ghostKey, JSON.stringify(replay));
+        } catch {}
       } else best.score = s.score;
       store();
     }
@@ -550,6 +578,11 @@
             : 'Gold';
     $('speed').textContent = scene === 'count' ? 0 : Math.round(s.v * 3.6);
     $('banter').textContent = s.talk && !s.air ? s.taunt : '';
+    const gap = s.ghost ? Math.round(s.z - s.ghost.z) : 0;
+    $('gap').textContent =
+      s.ghost && s.time > 1 && Math.abs(gap) >= 1 && !s.talk && !s.air
+        ? 'Best · ' + Math.abs(gap) + ' m ' + (gap > 0 ? 'behind' : 'ahead')
+        : '';
     const index = s.splits.length - 1;
     const delta = s.splits[index] - best.splits?.[index];
     $('split').textContent =
@@ -557,6 +590,7 @@
         ? 'Split ' + (index + 1) + '  /  ' + (delta > 0 ? '+' : '') + delta.toFixed(2) + ' s vs best'
         : '';
     $('split').classList.toggle('ahead', delta < 0);
+    $('gap').hidden = !!$('split').textContent;
     $('energy').classList.toggle('ready', s.charge >= 100);
     $('pts').textContent = format(s.score);
     $('mult').textContent = '×' + s.chain + '  ·  ' + s.link.toFixed(1) + ' s';
@@ -646,6 +680,10 @@
   $('style').onclick = () => start('style');
   $('help').onclick = help;
   $('settings').onclick = settings;
+  $('lighting').onclick = () => {
+    best.light = best.light === 'night' ? 'day' : 'night';
+    store();
+  };
   for (const button of document.querySelectorAll('[data-rider]'))
     button.onclick = () => {
       best.rider = button.dataset.rider;
@@ -669,7 +707,9 @@
   function cycle(dir) {
     const buttons = Array.from(
       document.querySelectorAll(
-        $('overlay').hidden ? '.options button' : '#dialog button,#dialog select,#dialog input,#dialog summary'
+        $('overlay').hidden
+          ? '.options button,#lighting'
+          : '#dialog button,#dialog select,#dialog input,#dialog summary'
       )
     ).filter((el) => el.getClientRects().length);
     let i = buttons.indexOf(document.activeElement);
@@ -839,8 +879,10 @@
       if (accumulator >= Ride.dt) taps.clear();
       while (accumulator >= Ride.dt && !state.finish) {
         Ride.tick(state, k);
+        if (recording) Ghost.record(recording, state);
         accumulator -= Ride.dt;
       }
+      if (recording && best.showGhost) state.ghost = Ghost.playback(replay, state.time);
       if (!wasFull && state.charge >= 100) {
         fx('ready');
         $('status').textContent = 'Signature ready';

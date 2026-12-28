@@ -26,6 +26,12 @@ In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a
 
 From **Settings** on the menu or pause screen, change the seven riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and music or effect levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
+## Aurora and your personal ghost
+
+Kestrel Ridge opens under the northern lights. Switch to **Daylight** using the course button on the home screen or Lighting in Settings. Both views use the same course and timing.
+
+Set a new personal best in Race to record your line. The next race shows a translucent rider labelled **BEST** and the distance to that run. The ghost fades when you overlap, cannot draft or score and never changes the four-rider standings. Switch off **Personal race ghost** in Settings to hide it. Existing records without replays keep their time until you improve it. The recording stays in the browser and requires storage to persist between sessions.
+
 ## Lines worth trying
 
 - **Skyline Express** starts 882 m down the course. After the tunnel, move left and boost onto the wide gold rail at 98 km/h or faster. Stay on for the full 84 m. The blue pad on the right is another way through.
@@ -36,11 +42,12 @@ From **Settings** on the menu or pause screen, change the seven riding keys, gam
 
 ## Development
 
-Run `npm run check` with Node 18 or newer. No npm install or compilation is needed. The checks validate syntax and run 18 deterministic simulation tests. Run `npm run balance` for the scripted runs behind the [review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
+Run `npm run check` with Node 18 or newer. No npm install or compilation is needed. The checks validate syntax and run 20 deterministic simulation tests. Run `npm run balance` for the scripted runs behind the [review and UX study](docs/Design-Study.md). See also the [original research and production plan](docs/Driftline-Design.md).
 
 | Path | Responsibility |
 | --- | --- |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
+| `src/ghost.js` | Personal best capture and interpolated playback at 12 samples per second |
 | `src/alpine.js` and `src/crew.js` | WebGL 2 terrain, procedural props, light and animated riders |
 | `src/world.js` and `src/rider.js` | Classic Canvas 2D graphics when WebGL 2 is unavailable or performance is low |
 | `src/game.js` and `src/game.css` | Input, menus, audio, preferences, records and run feedback |
@@ -50,4 +57,4 @@ Run `npm run check` with Node 18 or newer. No npm install or compilation is need
 
 ## Assets and licenses
 
-The title and mountain illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use. It contains no code, characters, music or game files from SSX Tricky or OpenTricky.
+The title and two mountain illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use. It contains no code, characters, music or game files from SSX Tricky or OpenTricky.

@@ -3,6 +3,9 @@
 function mountain(canvas) {
   const c = canvas.getContext('2d', { alpha: false, willReadFrequently: true }), sky = new Image();
   sky.src = 'assets/ridge.png';
+  const aurora=new Image();
+  aurora.src='assets/aurora.png';
+  let night=false;
   const { clamp, bend, heading, rise, length } = Ride, pi = Math.PI;
   let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
   let quality = 1;
@@ -125,11 +128,11 @@ function mountain(canvas) {
     const p = point(0, a), q = point(0, b);
     const shade = rand(z);
     const band = (l, r, col) => poly([[p[0] + l * p[2], p[1] + 1], [p[0] + r * p[2], p[1] + 1], [q[0] + r * q[2], q[1] - 1], [q[0] + l * q[2], q[1] - 1]], col);
-    band(-200, 200, '#d1eaff');
-    band(-11.2, 11.2, '#f2faff');
+    band(-200, 200, night?'#6181bb':'#d1eaff');
+    band(-11.2, 11.2, night?'#93b4f9':'#f2faff');
     for (const sign of[-1, 1]) {
       const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
-      band(s * 9.8, s * 10.7, '#e0f2ff');
+      band(s * 9.8, s * 10.7, night?'#5c8bc2':'#e0f2ff');
       band(s * 10.65, s * 10.74, '#8dbef5');
       poly([point(a1, a), point(a1, b), point((12 + w) * s, b, w * 0.75), point((12 + w) * s, a, w * 0.9)], s === 1 ? '#effaff' : '#a8d2ff');
       if (z % 12 === 0) {
@@ -325,6 +328,7 @@ function mountain(canvas) {
 
   function draw(s) {
     sections.clear();
+    night=s.night;
     const boost = !s.reduced && (s.boost || s.burst > 0.6);
     if (s.z < lastZ || s.time < lastT) {
       tracks.length = particles.length = 0;
@@ -352,9 +356,10 @@ function mountain(canvas) {
       c.translate(-W * 0.5, -H * 0.5);
     }
     rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, '#cae9ff');
-    if (sky.naturalWidth) {
-      const w = Math.max(W * 1.22, H * 1.78), h = w * sky.naturalHeight / sky.naturalWidth;
-      c.drawImage(sky, (W - w) * 0.5 - angle * W * 0.114, horizon - h * 0.69 + H * 0.067 * fly, w, h);
+    const vista=night?aurora:sky;
+    if (vista.naturalWidth) {
+      const w = Math.max(W * 1.22, H * 1.78), h = w * vista.naturalHeight / vista.naturalWidth;
+      c.drawImage(vista, (W - w) * 0.5 - angle * W * 0.114, horizon - h * (night?.57:.69) + H * 0.067 * fly, w, h);
     }
     const depth = quality ? 164 : 112, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
     for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
@@ -408,6 +413,19 @@ function mountain(canvas) {
           c.restore();
         }
       });
+    }
+    const ghost=s.ghost;
+    if(ghost && ghost.z>ground-1 && ghost.z<ground+74 && Math.hypot(ghost.x-s.x,ghost.z-ground)>.94){
+      objects.push({z:ghost.z,draw:()=>{
+        const [x,y,k]=point(ghost.x,ghost.z,ghost.h);
+        c.save();c.globalAlpha=.45;
+        drawRider(c,ghost,x,y,k,'#00ecff');
+        c.globalAlpha=1;
+        const size=clamp(k*.55,13,19);
+        rect(x-1.6*size,y-1.76*k-size*1.62,3.2*size,1.32*size,'#32eeff');
+        txt('BEST',x,y-1.76*k-size,size,ink);
+        c.restore();
+      }});
     }
     for (const [i, a] of s.rivals.entries()) {
       if (a.z < ground - distance * 0.51 || a.z > limit) continue;

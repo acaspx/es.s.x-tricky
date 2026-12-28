@@ -411,6 +411,49 @@ function alpine(canvas, gl) {
     batches.clear();
   }
   const makeRider = riderFactory(T, scene);
+  // One extra pose is drawn translucently, outside the physics and AI lists.
+  const ghostMaterial = new T.MeshBasicMaterial({
+    color: 0x26fbff,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false
+  });
+  const ghosts = ['nova', 'jett'].map((id) => {
+    const model = makeRider(id);
+    model.root.traverse((part) => {
+      if (part.isMesh) {
+        part.material = ghostMaterial;
+        part.castShadow = false;
+      }
+    });
+    return { id, ...model };
+  });
+  const bestTag = sign('BEST', 0, 0, 0, 1, 1, '#021534', '#35f9ff');
+  scene.add(bestTag);
+  const nightLights = new T.Group();
+  scene.add(nightLights);
+  const halo = texture(64, 64, (c) => {
+    const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, '#ffffff');
+    gradient.addColorStop(0.18, '#83f8ff9a');
+    gradient.addColorStop(1, '#56bbff00');
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, 64, 64);
+  });
+  const lights = [];
+  for (let i = 0; i < 16; i++) {
+    const lamp = new T.Sprite(
+      new T.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+    );
+    lamp.scale.set(5, 5, 1);
+    nightLights.add(lamp);
+    lights.push(lamp);
+  }
+  const spot = new T.PointLight(0x42f6ff, 5, 8);
+  nightLights.add(spot);
+  const rimLight = new T.DirectionalLight(0x709aff, 1.45);
+  rimLight.position.set(1, 1, -3);
+  nightLights.add(rimLight);
   const contact = texture(128, 128, (c) => {
     const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     grad.addColorStop(0, '#172b5fbc');
@@ -434,6 +477,7 @@ function alpine(canvas, gl) {
   spray.frustumCulled = false;
   scene.add(spray);
   const spark = new T.Object3D();
+  let currentLight = null;
   let quality = 1,
     width = 0,
     height = 0;
@@ -441,7 +485,12 @@ function alpine(canvas, gl) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    if (w !== width || h !== height) {
+    if (w !== width || h !== height || currentLight !== s.night) {
+      currentLight = s.night;
+      nightLights.visible = !!s.night;
+      snowMaterial.color.set(s.night ? 0x94b6ff : 0xffffff);
+      lit.color.set(s.night ? 0x7599db : 0xffffff);
+      canvas.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
       width = w;
       height = h;
       driver.setPixelRatio(
@@ -449,7 +498,7 @@ function alpine(canvas, gl) {
       );
       driver.setSize(w, h, false);
       camera.aspect = w / h;
-      canvas.style.backgroundImage = "url('assets/ridge.png')";
+      canvas.style.backgroundImage = s.night ? "url('assets/aurora.png')" : "url('assets/ridge.png')";
       canvas.style.backgroundSize = Math.max(1.1 * w, 1.94 * h) + 'px auto';
       canvas.style.backgroundRepeat = 'no-repeat';
     }
@@ -457,10 +506,20 @@ function alpine(canvas, gl) {
       angle = Math.atan(0.71 * Ride.heading(z + 4)),
       moving = !s.reduced;
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
-    scene.fog.color.copy(color(0xcdefff)).lerp(color(0x604ec5), tunnel * 0.64);
+    if (s.night) {
+      for (let i = 0; i < lights.length; i++) {
+        const d = i % 2 ? 1 : -1,
+          location = (Math.floor((z - 6) / 24) + (i >> 1)) * 24;
+        lights[i].visible = location >= 0 && (location < 576 || location > 752);
+        lights[i].position.copy(path(d * 10.94, location, 1.37));
+      }
+      spot.position.copy(path(s.x + 1.4, z + 1.2, s.h + 1.35));
+      spot.intensity = s.boost || s.rush ? 12 : 3;
+    }
+    scene.fog.color.copy(color(s.night ? 0x344f9e : 0xcdefff)).lerp(color(0x604ec5), tunnel * 0.64);
     scene.fog.far = quality ? 168 : 115;
-    sky.color.copy(color(0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
-    sun.color.copy(color(0xfff4dc)).lerp(color(0xff8ad7), tunnel);
+    sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
+    sun.color.copy(color(s.night ? 0xe2dfff : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
     sun.target.position.copy(path(s.x, z, s.h * 0.52));
     sun.position.copy(sun.target.position).add(new V(-9, 16, 6));
     for (const { g, start } of chunks.values()) g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
@@ -479,7 +538,7 @@ function alpine(canvas, gl) {
       'YXZ'
     );
     const skyHeight = Math.max(1.1 * w, 1.94 * h) / 2.33;
-    const y = h * (0.34 - (moving ? 0.05 * airborne : 0)) - skyHeight * 0.69;
+    const y = h * (0.34 - (moving ? 0.05 * airborne : 0)) - skyHeight * (s.night ? 0.56 : 0.69);
     canvas.style.backgroundPosition = 50 + angle * 53 + '% ' + Math.floor(y) + 'px';
     const slope = (ground(z + 1) - ground(z - 1)) / 2;
     for (const { id, root, pose, shadow, tag } of crew) {
@@ -504,6 +563,22 @@ function alpine(canvas, gl) {
         tag.quaternion.copy(camera.quaternion);
         tag.scale.set(k * 1.43, k * 0.54, 1);
       }
+    }
+    bestTag.visible = false;
+    for (const model of ghosts) {
+      const a = s.ghost;
+      model.root.visible =
+        !!a && a.rider === model.id && a.z > z - 1 && a.z < z + 74 && Math.hypot(a.x - s.x, a.z - z) > 0.94;
+      if (!model.root.visible) continue;
+      model.root.position.copy(path(a.x, a.z, a.h + 0.07));
+      model.root.rotation.set(a.air ? 0 : slope, -Math.atan(0.71 * Ride.heading(a.z)), 0, 'YXZ');
+      model.pose(a, s.time);
+      bestTag.visible = a.z > z + 0.6;
+      bestTag.position.copy(model.root.position);
+      bestTag.position.y += 2.3;
+      bestTag.quaternion.copy(camera.quaternion);
+      const k = clamp((a.z - z + 5) * 0.084, 0.66, 3);
+      bestTag.scale.set(k * 1.43, k * 0.54, 1);
     }
     spray.count = 0;
     if (moving && s.time > 0) {

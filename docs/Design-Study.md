@@ -78,3 +78,9 @@ The timed assist script beats repeated tapping by 6.79 seconds. The manual combi
 ## Next experiment
 
 Invite six newcomers and six experienced arcade riders to play three uncoached runs each. Include people who use alternative inputs or reduced motion. Watch where they look at the first ramp and whether they can both name and reach Skyline. Record first-trick success, unprompted route changes, wrong-button presses, repeat attempts and discomfort. Check the same runs on a physical phone and gamepad. If most players can earn gold immediately, try a higher optional platinum target while keeping the beginner threshold. If players miss the fork, move the visual cue earlier before adding another prompt. No human study has been performed yet.
+
+## 0.2.1 follow-up · racing against your own line
+
+[OpenTricky](https://opentricky.com/) presents night racing and the option to challenge leaderboard ghosts. Here, **Aurora** gives Kestrel Ridge a night sky, cooler snow, glowing edge lights and a brighter moving light under boost. **Daylight** keeps the same route and start conditions. A personal ghost makes split differences visible between checkpoints without an online leaderboard. It samples the player's position and pose at 12 Hz on the simulation clock and interpolates at render time. It disappears during close overlap to keep the rider readable. The ghost is excluded from collision, drafting, AI and finish order. Both graphics paths use the same replay. The settings toggle controls visibility.
+
+These features use original art and Driftline's own simulation. This browser game runs independently. The separate OpenTricky launcher currently requires an image of the US original Xbox game disc.

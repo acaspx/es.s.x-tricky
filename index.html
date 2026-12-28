@@ -58,7 +58,11 @@
     </nav>
     <main id="menu">
       <header>
-        <svg><use href="#peaks" /></svg><b>Kestrel Ridge</b><span>1,680 m</span>
+        <svg><use href="#peaks" /></svg><b>Kestrel Ridge</b
+        ><button id="lighting" title="Switch between Aurora and daylight" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11Z" /></svg
+          ><span id="lightName">Aurora</span>
+        </button>
       </header>
       <section class="mainMenu">
         <div class="titleBox">
@@ -124,6 +128,7 @@
       </div>
       <div role="status" class="sr-only" id="status"></div>
       <div id="split"></div>
+      <div id="gap"></div>
       <div id="banter"></div>
       <div id="rush"></div>
       <div id="scoreBox"><strong id="pts">0</strong><small id="mult"></small></div>
@@ -161,7 +166,7 @@
     <template id="guide">
       <p>
         Beat three rivals in <b>Race</b> or aim for <b>20,000 points</b> in Trick Run. Your board accelerates
-        automatically.
+        automatically. Finish a personal best in Race to chase its ghost on the next run.
       </p>
       <div class="guide">
         <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
@@ -213,6 +218,13 @@
             <option value=".6">60%</option>
           </select></label
         >
+        <label
+          >Lighting<select id="light">
+            <option value="night">Aurora</option>
+            <option value="day">Daylight</option>
+          </select></label
+        >
+        <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
         <label>On-screen tips<input type="checkbox" id="tips" /></label>
         <label>Reduce motion<input type="checkbox" id="reduced" /></label>
         <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
@@ -249,6 +261,7 @@
     <audio id="music" preload="auto" loop src="assets/kickflip.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
     <script src="src/ride.js"></script>
+    <script src="src/ghost.js"></script>
     <script src="src/rider.js"></script>
     <script src="src/world.js"></script>
     <script src="src/vendor/three.min.js"></script>
