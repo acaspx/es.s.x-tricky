@@ -43,26 +43,50 @@ function riderFactory(T, scene) {
   // Rounded, upturned nose and tail, narrow waist and a deep contrasting sidewall.
   const boardGeo = new T.BufferGeometry(),
     verts = [],
-    faces = [];
+    faces = [],
+    uv = [];
+  // Duplicate the edges so the two prints never stretch across the sidewall.
+  // Atlas rows 0..191 and 192..383 are the deck and base. The last row is ink.
   for (let i = 0; i <= 40; i++) {
     const x = (i - 20) / 20,
-      tip = Math.max(0, (Math.abs(x) - 0.8) * 5);
-    const w = (0.163 + 0.036 * x * x) * Math.sqrt(Math.max(0.04, 1 - tip * tip));
-    for (const y of [0, 0.048]) for (const side of [-1, 1]) verts.push(x, y + 0.117 * tip * tip, w * side);
+      tip = Math.max(0, (Math.abs(x) - 0.8) * 5),
+      y = 0.117 * tip * tip,
+      w = (0.163 + 0.036 * x * x) * Math.sqrt(Math.max(0.04, 1 - tip * tip));
+    for (const [z, h] of [
+      [-w, 0],
+      [w, 0],
+      [-w, 0.048],
+      [w, 0.048]
+    ])
+      verts.push(x, y + h, z);
+    const u = i / 40;
+    uv.push(u, 1 - 381 / 416, u, 1 - 195 / 416, u, 1 - 3 / 416, u, 1 - 189 / 416);
+    for (const z of [-w, w]) {
+      verts.push(x, y, z, x, y + 0.048, z);
+      uv.push(0.5, 0.032, 0.5, 0.032);
+    }
     if (i) {
-      const k = 4 * i;
+      const k = i * 8;
       for (const [a, b] of [
         [1, 0],
-        [0, 2],
         [2, 3],
-        [3, 1]
+        [4, 5],
+        [7, 6]
       ])
-        faces.push(k - 4 + a, k - 4 + b, k + a, k + a, k - 4 + b, k + b);
+        faces.push(k - 8 + a, k - 8 + b, k + a, k + a, k - 8 + b, k + b);
     }
   }
   boardGeo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  boardGeo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   boardGeo.setIndex(faces);
   boardGeo.computeVertexNormals();
+  const patch = new T.PlaneGeometry(0.326, 0.326);
+  function printed(image) {
+    const map = new T.CanvasTexture(image);
+    map.colorSpace = T.SRGBColorSpace;
+    return new T.MeshBasicMaterial({ map });
+  }
+  let teamDeck;
   const kits = {
     nova: [0xfe007f, 0x05efff, white, 0x930259],
     jett: [0xff5005, 0xe1ff0b, ink, 0xab2306],
@@ -72,7 +96,7 @@ function riderFactory(T, scene) {
     REX: [0xff3346, 0x38fbff, 0xffce3d, 0xab1640],
     BEA: [0x9438fa, 0xff90fd, white, 0x48158f]
   };
-  return function makeRider(id, gear) {
+  return function makeRider(id, gear, ghost = false) {
     const [base, accent, hat, shade] = kits[id];
     const coat = gear?.color || base,
       trim = gear?.trim || shade,
@@ -87,21 +111,43 @@ function riderFactory(T, scene) {
       head = group(torso);
     const oval = (parent, ...data) => form(parent, ball, ...data);
     const box = (parent, ...data) => form(parent, cube, ...data);
-    mesh(deck, boardGeo, top, true);
-    if (gear?.board)
-      for (let j = -1; j <= 1; j++) {
-        box(deck, gear.board === 3 ? ink : white, j * 0.125, 0.043, 0, 0.062, 0.011, 0.315).rotation.y =
-          gear.board === 2 ? -0.42 : 0.52;
-      }
+    const prints = [];
+    if (hero && !ghost) {
+      const art = FieldPrint.sample(document, id, gear);
+      const board = printed(
+        FieldPrint.canvas(document, 1024, 416, (c) => {
+          c.drawImage(art.top, 0, 0);
+          c.drawImage(art.base, 0, 192);
+          c.fillStyle = '#091838';
+          c.fillRect(0, 384, 1024, 32);
+        })
+      );
+      board.side = T.DoubleSide;
+      const bib = printed(art.bib);
+      prints.push(board, bib);
+      const snowboard = new T.Mesh(boardGeo, board);
+      snowboard.castShadow = true;
+      deck.add(snowboard);
+      const back = new T.Mesh(patch, bib),
+        front = new T.Mesh(patch, bib);
+      back.position.set(0, 0.166, 0.302);
+      front.position.set(0, 0.171, -0.222);
+      front.rotation.y = Math.PI;
+      front.scale.setScalar(0.84);
+      torso.add(back, front);
+    } else if (ghost) {
+      mesh(deck, boardGeo, top, true);
+    } else {
+      teamDeck ??= printed(FieldPrint.canvas(document, 1024, 416, FieldPrint.team));
+      const board = teamDeck.clone();
+      board.color.set(top);
+      board.side = T.DoubleSide;
+      deck.add(new T.Mesh(boardGeo, board));
+    }
     for (const d of [-1, 1]) {
-      box(deck, ink, d * 0.63, 0.055, 0, 0.135, 0.015, 0.34).rotation.y = 0.43;
-      box(deck, coat, d * 0.764, 0.06, 0, 0.06, 0.015, 0.31).rotation.y = 0.43;
       box(deck, ink, d * 0.345, 0.083, 0, 0.22, 0.067, 0.31);
       box(deck, accent, d * 0.345, 0.15, 0.125, 0.204, 0.166, 0.055);
     }
-    box(deck, ink, 0, -0.003, 0, 1.45, 0.01, 0.266);
-    for (let i = -2; i < 3; i++)
-      box(deck, gear?.board ? top : coat, i * 0.235, -0.011, 0, 0.135, 0.01, 0.255).rotation.y = -0.5;
     // Quilted shell, hem, shoulder stripes, avalanche pack and reflective insignia.
     oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
     form(torso, tube, coat, 0, 0.142, 0, 0.302, 0.478, 0.216);
@@ -112,9 +158,15 @@ function riderFactory(T, scene) {
     oval(torso, ink, 0, 0.178, 0.206, 0.183, 0.225, 0.086);
     box(torso, slate, 0, 0.153, 0.273, 0.222, 0.198, 0.033);
     for (const d of [-1, 1]) {
-      box(torso, white, d * 0.042, 0.184, 0.293, 0.047, 0.143, 0.009).rotation.z = d * 0.58;
+      if (hero) {
+        box(torso, ink, d * 0.157, 0.222, -0.17, 0.045, 0.38, 0.055).rotation.z = -d * 0.12;
+        box(torso, accent, d * 0.181, 0.203, 0.212, 0.022, 0.257, 0.012).rotation.z = -d * 0.104;
+      } else {
+        box(torso, white, d * 0.066, 0.181, 0.294, 0.036, 0.085, 0.009);
+      }
       box(torso, ink, d * 0.179, 0.238, 0.17, 0.044, 0.4, 0.057).rotation.z = -d * 0.104;
     }
+    if (!hero) box(torso, white, 0, 0.18, 0.294, 0.042, 0.171, 0.009);
     box(torso, accent, 0, 0.084, 0.296, 0.181, 0.019, 0.009);
     head.position.set(0.058, 0.62, -0.056);
     head.rotation.y = -0.76;
@@ -125,7 +177,16 @@ function riderFactory(T, scene) {
     form(head, tube, ink, 0, 0.043, 0, 0.21, 0.065, 0.203);
     box(head, accent, 0.006, 0.046, 0.194, 0.091, 0.045, 0.022);
     oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
-    oval(head, nova ? 0x00d6fa : 0xff8a00, 0, 0.027, -0.157, 0.183, 0.081, 0.082, true);
+    oval(head, nova ? 0x00d6fa : 0xff8a00, 0, 0.027, -0.157, 0.183, 0.081, 0.082, hero);
+    // Goggle reflection, ear pieces and the same high-vis tape as the bindings.
+    box(head, white, -0.057, 0.054, -0.232, 0.086, 0.017, 0.009).rotation.z = 0.17;
+    if (hero) {
+      for (const d of [-1, 1]) {
+        box(head, accent, d * 0.204, 0.04, 0, 0.015, 0.045, 0.064);
+        box(head, ink, d * 0.211, 0.04, 0, 0.006, 0.045, 0.014);
+      }
+      form(torso, tube, accent, 0, -0.08, 0, 0.34, 0.038, 0.247);
+    }
     if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
     const limbs = [],
       plaits = [];
@@ -148,7 +209,8 @@ function riderFactory(T, scene) {
         shin = bone(ink, 0.143);
       const sleeve = bone(coat, 0.131),
         forearm = bone(coat, 0.113);
-      const stripe = bone(white, 0.132),
+      const shinTape = hero && bone(accent, 0.145);
+      const stripe = bone(hero && d === 1 ? accent : white, 0.134),
         cuff = bone(trim, 0.116);
       const mitt = oval(body, ink, 0, 0, 0, 0.106, 0.12, 0.1);
       const thumb = oval(body, slate, 0, 0, 0, 0.05, 0.073, 0.05);
@@ -186,6 +248,7 @@ function riderFactory(T, scene) {
         joint(0.429, d * 0.48 + 0.37 * p.lean, -0.1, -1);
         thigh(a, b);
         shin(b, c);
+        if (shinTape) shinTape(m.lerpVectors(b, c, 0.56), n.lerpVectors(b, c, 0.62));
         knee.position.copy(b);
         boot.position.copy(c);
         boot.rotation.set(0.34 * p.kick, -d * 0.16 - 0.28 * p.kick, d * 0.31 * p.kick);
@@ -209,7 +272,14 @@ function riderFactory(T, scene) {
         thumb.position.z -= 0.041;
       });
     }
+    // The bones still move every pose. Rigid attachments only inherit their
+    // parent's world transform, including during independent board tricks.
+    const hairParts = new Set(plaits.map(({ hair }) => hair));
     root.traverse((child) => {
+      if (child.isMesh && child.parent !== body && !hairParts.has(child)) {
+        child.updateMatrix();
+        child.matrixAutoUpdate = false;
+      }
       if (child.isMesh && !hero) child.castShadow = false;
     });
     function pose(s, t) {
@@ -240,7 +310,13 @@ function riderFactory(T, scene) {
           0.116 + 0.049 * i
         );
     }
-    return { root, pose };
+    function releasePrints() {
+      for (const material of prints) {
+        material.map.dispose();
+        material.dispose();
+      }
+    }
+    return { root, pose, releasePrints };
   };
 }
 
@@ -255,7 +331,7 @@ function batchRiders(T, scene, crew) {
   small.setIndex(MeshLayout.small.indices);
   const view = new T.Vector3();
   function reserve(geometry, node) {
-    const key = [geometry.id, node.material.shininess > 10, node.castShadow].join(':');
+    const key = [geometry.id, node.material.shininess > 10, node.castShadow, node.material.map?.id].join(':');
     if (!batches.has(key))
       batches.set(key, {
         geometry,

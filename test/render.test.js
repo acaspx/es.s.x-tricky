@@ -22,6 +22,7 @@ function canvas() {
   return { style: {}, clientWidth: 1280, clientHeight: 720, getContext: () => context };
 }
 const env = {
+  FieldPrint: require('../src/print'),
   MeshLayout: vm.runInNewContext(source('mesh-layout') + '\nMeshLayout'),
   Ride,
   Festival,
@@ -178,4 +179,122 @@ test('tiny rival details switch batches without swapping colours or simplifying 
         cursor.set(mesh, i + 1);
       }
   }
+});
+
+test('printed boards keep both faces, team colours and distinct kit maps in a mixed room', () => {
+  const Locker = require('../src/locker');
+  const scene = new THREE.Scene();
+  const make = riderFactory(THREE, scene);
+  const roster = ['nova', 'jett', 'nova', 'jett', 'SOL', 'KAI'];
+  const group = roster.map((id, board) => make(id, board < 4 ? Locker.kit(id, { board }, 5) : undefined));
+  const update = batchRiders(THREE, scene, group);
+  group.forEach((m, i) => m.pose({ ...Ride.start('style', roster[i]), air: 0.4, spin: 1.8, special: 0.64 }, 0.4));
+  update();
+  const boards = group.map((r) => r.parts.find((p) => p.node.material.map?.image.height === 416));
+  const { uv, normal } = boards[0].batch.geometry.attributes;
+  for (let i = 0; i < uv.count; i += 8) {
+    assert.ok(uv.getY(i) < 0.54 && uv.getY(i) > 0.07);
+    assert.ok(uv.getY(i + 2) > 0.54);
+    assert.ok(uv.getY(i + 4) < 0.07);
+    assert.ok(normal.getY(i) < 0 && normal.getY(i + 2) > 0);
+  }
+  assert.equal(new Set(boards.map((p) => p.batch)).size, 5);
+  assert.equal(boards[4].batch, boards[5].batch);
+  for (const { node, batch } of boards) assert.equal(batch.mesh.material.map, node.material.map);
+  for (const r of group.slice(0, 4)) {
+    const patches = r.parts.filter((p) => p.node.geometry.type === 'PlaneGeometry');
+    assert.equal(patches.length, 2);
+    assert.equal(patches[0].batch, patches[1].batch);
+    const resources = new Set(r.parts.map((p) => p.node.material.map).filter(Boolean));
+    assert.equal(resources.size, 2);
+    for (const map of resources) map.addEventListener('dispose', () => resources.delete(map));
+    r.releasePrints();
+    assert.equal(resources.size, 0);
+  }
+});
+
+test('six riders share contact and name buffers, tracks stop at takeoff and reset on retry', () => {
+  let scene;
+  class Driver {
+    shadowMap = {};
+    capabilities = { getMaxAnisotropy: () => 4 };
+    setDrawingBufferSize() {}
+    getPixelRatio() {
+      return 1;
+    }
+    render(s) {
+      scene = s;
+    }
+    dispose() {}
+  }
+  const alpine = vm.runInNewContext(source('alpine') + '\nalpine', {
+    ...env,
+    riderFactory,
+    batchRiders,
+    THREE: { ...THREE, WebGLRenderer: Driver }
+  });
+  Ride.setCourse(0);
+  const s = Ride.start('race', 'jett');
+  const draw = alpine(canvas(), { isContextLost: () => true }, [
+    { id: s.rider },
+    ...s.rivals.map((a) => ({ id: a.name }))
+  ]);
+  const at = (z, time) => {
+    s.z = z;
+    s.time = time;
+    s.rivals.forEach((r, i) => {
+      r.z = z + i * 2 + 4;
+      r.h = i === 1 ? 3 : 0;
+    });
+    draw(s);
+    for (const name of ['Mountain scenery', 'Course markings', 'Contact shadows', 'Rider names']) {
+      const obj = scene.getObjectByName(name);
+      const { start, count } = obj.geometry.drawRange;
+      assert.ok(obj.visible && count > 0 && start >= 0 && start + count <= obj.geometry.index.count, name);
+    }
+  };
+  at(13, 1);
+  const contacts = scene.getObjectByName('Contact shadows'),
+    names = scene.getObjectByName('Rider names');
+  assert.equal(contacts.geometry.drawRange.count, 36);
+  assert.equal(names.geometry.drawRange.count, 30);
+  assert.equal(contacts.geometry.attributes.color.getW(0), 1);
+  assert.ok(Math.abs(contacts.geometry.attributes.color.getW(8) - 0.42) < 1e-5);
+  const tracks = scene.getObjectByName('Board tracks');
+  assert.equal(tracks.visible, false);
+  at(14, 1.05);
+  assert.ok(tracks.visible);
+  assert.ok(tracks.geometry.attributes.position.array.every(Number.isFinite));
+  assert.equal(scene.getObjectByName('Rider names'), names);
+  const cloth = scene.getObjectByName('Course markers').geometry.attributes.position;
+  const version = cloth.version;
+  at(15, 1.1);
+  assert.ok(cloth.version > version);
+  s.reduced = true;
+  at(15, 1.2);
+  const still = cloth.version;
+  at(15, 2);
+  assert.equal(still, cloth.version);
+  assert.equal(tracks.visible, false);
+  s.reduced = false;
+  s.rivals.length = 0;
+  s.air = 0.45;
+  s.h = 4;
+  draw(s);
+  s.z += 2;
+  s.time += 0.1;
+  draw(s);
+  assert.equal(names.visible, false);
+  assert.equal(tracks.visible, false);
+  assert.equal(contacts.geometry.drawRange.count, 6);
+  s.h = s.air = 0;
+  draw(s);
+  s.z += 1;
+  s.time += 0.04;
+  draw(s);
+  assert.equal(tracks.geometry.drawRange.count, 6);
+  s.time = s.z = 0;
+  draw(s);
+  assert.equal(tracks.visible, false);
+  draw.dispose();
 });

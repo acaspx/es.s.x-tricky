@@ -213,15 +213,7 @@ function alpine(canvas, gl, lineup) {
     const map =
       signage.get(key) ??
       texture(label === '2×' ? 260 : 768, 160, (c, width, height) => {
-        c.fillStyle = bg;
-        c.fillRect(0, 0, width, height);
-        c.fillStyle = tint;
-        c.fillRect(0, 0, width, 8);
-        c.fillRect(0, 152, width, 8);
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.font = 'italic 1000 110px sans-serif';
-        c.fillText(label, width / 2, 87, width - 44);
+        FieldPrint.sign(c, width, height, label, tint, bg);
       });
     signage.set(key, map);
     const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
@@ -360,6 +352,46 @@ function alpine(canvas, gl, lineup) {
       }
     }
   }
+  // One flexible panel mesh shared by every course marker. Only the cloth
+  // vertices move. Poles and the suspension arms stay in the baked strips.
+  const markerPositions = [];
+  const fabric = new T.PlaneGeometry(1.92, 7.04, 6, 8);
+  const cloth = fabric.attributes.position;
+  cloth.setUsage(T.DynamicDrawUsage);
+  const banners = new T.InstancedMesh(
+    fabric,
+    new T.MeshBasicMaterial({
+      map: texture(192, 704, (c) => FieldPrint.pylon(c, Ride.course)),
+      alphaTest: 0.46,
+      side: T.DoubleSide
+    }),
+    8
+  );
+  banners.name = 'Course markers';
+  banners.frustumCulled = false;
+  banners.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(banners);
+  function wind(z, t) {
+    banners.count = 0;
+    for (const anchor of markerPositions) {
+      if (anchor.z > 5 - z || anchor.z < -z - scene.fog.far || !inView(anchor, 4)) continue;
+      banners.setMatrixAt(banners.count++, transform.makeTranslation(anchor.x, anchor.y, anchor.z));
+    }
+    banners.visible = !!banners.count;
+    if (!banners.visible) return;
+    banners.instanceMatrix.needsUpdate = true;
+    if (t === wind.lastTime) return;
+    wind.lastTime = t;
+    for (let j = 0; j < cloth.count; j++) {
+      const drop = 3.52 - cloth.getY(j),
+        u = cloth.getX(j);
+      cloth.setZ(
+        j,
+        0.054 * drop * Math.sin(3.36 * t - drop * 1.26 + 0.85 * u) * (0.75 + 0.23 * Math.cos(t * 1.52))
+      );
+    }
+    cloth.needsUpdate = true;
+  }
   for (let z = -8; z <= 1832; z += 8) {
     const tunnel = z >= 576 && z < 752;
     for (const d of [-1, 1]) {
@@ -395,6 +427,19 @@ function alpine(canvas, gl, lineup) {
             light
           );
         box(x - d * 0.24, z, 6, 0.25, 12, 0.24, light, 0, solid);
+        for (let i = 0; i < 4; i++) {
+          const a = z + i * 2,
+            edge = x - d * 0.16,
+            h = i ? 6.78 : 8.12;
+          quad(
+            z,
+            path(edge, a, 4.6),
+            path(edge, a + 0.27, 4.6),
+            path(edge, a + 0.27, h),
+            path(edge, a, h),
+            i ? light : white
+          );
+        }
         if (d === 1) {
           quad(z, path(-12, z, 12), path(12, z, 12), path(12, z + 8, 12), path(-12, z + 8, 12), 0x10152e);
           box(0, z, 11.9, 22, 0.18, 0.32, z % 16 ? light : white, 0, solid);
@@ -423,18 +468,17 @@ function alpine(canvas, gl, lineup) {
         const tint = z % 32 < 16 ? (canyon ? 0xff571f : city ? 0x8346ac : 0x236395) : navy;
         quad(z, path(x, z), path(x, z + 8), path(x, z + 8, 1.18), path(x, z, 1.18), tint);
         beam(z, path(x, z, 1.2), path(x, z + 8, 1.2), 0.13, 0.09, white, solid);
-        for (let i = 0; i < 3; i++) {
-          const a = z + 1.55 + i * 1.15;
+        for (let i = 0; i < 6; i++) {
+          const a = z + 0.35 + i * 1.31;
           const pos = (delta, y) => path(x - d * 0.16, a + delta, y);
-          quad(z, pos(0, 0.15), pos(0.6, 0.15), pos(1, 0.97), pos(0.4, 0.97), z % 32 ? white : lime);
+          const bottom = i % 3 ? 0.71 : 0.12;
+          quad(z, pos(0, bottom), pos(0.25, bottom), pos(0.25, 1.12), pos(0, 1.12), i % 3 ? white : lime);
         }
       }
-      if (z > 48 && z % 96 === 0) {
-        box(x, z, 2.91, 0.12, 5.82, 0.12, navy);
-        const tint = (z % 64 === 0) === (d === 1) ? (city ? cyan : 0xffad26) : city ? pink : 0xff6032;
-        quad(z, path(x, z, 2), path(x + d * 1.17, z, 2.79), path(x + d * 1.17, z, 5.72), path(x, z, 5.72), tint);
-        for (let i = 0; i < 3; i++)
-          box(x + d * 0.61, z - 0.03, 4.22 + i * 0.36, 1.04, 0.165, 0.042, navy, 0.34 * d, solid);
+      if (Festival.marker(z)) {
+        box(x, z, 4.12, 0.12, 8.24, 0.12, navy);
+        box(x + d * 0.96, z, 8.2, 2.04, 0.14, 0.14, navy);
+        markerPositions.push(path(x, z, 4.6).add(new V(d * 0.96, 0, 0.04)));
       }
     }
   }
@@ -534,7 +578,8 @@ function alpine(canvas, gl, lineup) {
     box(0, z, 9.9, 2 * span + 0.76, 2.74, 1.07, navy);
     sign(title, 0, z - 0.55, 9.91, 15.8, 2.69, z === 857 ? '#ffce00' : z === 555 ? '#44ffff' : '#e3ff18');
     for (const d of [-1, 1])
-      for (let i = 0; i < 3; i++) box(d * (8.39 + 0.84 * i), z - 0.6, 9.9, 0.44, 1.88, 0.1, accent, -0.33, solid);
+      for (let i = 0; i < 3; i++)
+        box(d * (8.39 + 0.84 * i), z - 0.6, 9.9 + 0.23 * i, 0.34, 2.28 - 0.46 * i, 0.1, accent, 0, solid);
   }
   for (const f of Ride.features) {
     const { x, z, end, w } = f;
@@ -588,9 +633,9 @@ function alpine(canvas, gl, lineup) {
         quad(
           z,
           p(d, i, 0.022),
-          p(0.85 * d, i + 0.65, 0.022),
-          p(0.85 * d, i + 1.64, 0.022),
-          p(d, i + 0.99, 0.022),
+          p((i % 4 ? 0.916 : 0.81) * d, i, 0.022),
+          p((i % 4 ? 0.916 : 0.81) * d, i + 0.61, 0.022),
+          p(d, i + 0.61, 0.022),
           pad ? white : f.secret ? violet : lime
         );
         if (!pad)
@@ -623,7 +668,56 @@ function alpine(canvas, gl, lineup) {
     const badge = sign('2×', r.x, r.z, r.y, 2.0, 1.16, '#ffdf00');
     return { hoop, badge, r };
   });
-  for (const part of chunks.values()) {
+  const orderedChunks = [...chunks.values()].sort((a, b) => a.start - b.start);
+  // Lit scenery and flat markings share a continuous index buffer per material.
+  // Keep the 64 m boundaries so camera culling only changes two draw ranges.
+  // Snow keeps its own buffers for the smaller, moving shadow receiver.
+  const sceneryRuns = [];
+  for (const mat of [solid, lit]) {
+    const positions = [],
+      colors = [],
+      indices = [],
+      ranges = [];
+    for (const { start, batches } of orderedChunks) {
+      const data = batches.get(mat);
+      if (!data) continue;
+      const first = indices.length,
+        offset = positions.length / 3;
+      for (const index of data.indices) indices.push(offset + index);
+      for (const value of data.positions) positions.push(value);
+      for (const value of data.colors) colors.push(value);
+      const bounds = new T.Box3().setFromArray(data.positions).getBoundingSphere(new T.Sphere());
+      ranges.push({ start, first, end: indices.length, bounds });
+      batches.delete(mat);
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    const mesh = new T.Mesh(geometry, mat);
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.name = mat === solid ? 'Course markings' : 'Mountain scenery';
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    sceneryRuns.push({ mesh, ranges });
+  }
+  function showScenery(z) {
+    for (const { mesh, ranges } of sceneryRuns) {
+      let first = -1,
+        last = 0;
+      for (const { start, bounds, first: from, end } of ranges) {
+        if (start + 64 <= z - 12) continue;
+        if (start >= z + scene.fog.far + 14) break;
+        if (!frustum.intersectsSphere(bounds)) continue;
+        if (first === -1) first = from;
+        last = end;
+      }
+      mesh.visible = first !== -1;
+      if (mesh.visible) mesh.geometry.setDrawRange(first, last - first);
+    }
+  }
+  for (const part of orderedChunks) {
     const { g, batches } = part;
     for (const [mat, data] of batches) {
       const geo = new T.BufferGeometry();
@@ -667,7 +761,7 @@ function alpine(canvas, gl, lineup) {
     depthWrite: false
   });
   const ghosts = ['nova', 'jett'].map((id) => {
-    const model = makeRider(id);
+    const model = makeRider(id, undefined, true);
     model.root.traverse((part) => {
       if (part.isMesh) {
         part.material = ghostMaterial;
@@ -720,59 +814,198 @@ function alpine(canvas, gl, lineup) {
     c.fillStyle = grad;
     c.fillRect(0, 0, 128, 128);
   });
-  const crew = lineup.map(({ id, model, gear }) => {
-    const rider = makeRider(model || id, gear);
-    const shadow = new T.Mesh(
-      new T.PlaneGeometry(2.78, 1.67),
+  // Compact visible quads into a fixed-size buffer. One draw for all soft
+  // contacts (per-vertex alpha) and one for all billboards (one name atlas).
+  const crew = lineup.map(({ id, model, gear }) => ({ id, ...makeRider(model || id, gear) }));
+  const names = texture(384, 144 * crew.length, (c) => {
+    for (let i = 1; i < crew.length; i++) {
+      c.save();
+      c.translate(0, i * 144);
+      FieldPrint.sign(c, 384, 144, crew[i].id, '#ffffff', '#071935');
+      c.restore();
+    }
+  });
+  function quads(map, shadow) {
+    const geom = new T.BufferGeometry(),
+      n = crew.length * 4;
+    const pos = new T.BufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage);
+    const uv = new T.BufferAttribute(new Float32Array(n * 2), 2).setUsage(T.DynamicDrawUsage);
+    const colors = new T.BufferAttribute(new Float32Array(n * 4).fill(1), 4).setUsage(T.DynamicDrawUsage);
+    const indices = [];
+    for (let i = 0; i < n; i += 4) indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    geom.setAttribute('position', pos);
+    geom.setAttribute('uv', uv);
+    if (shadow) geom.setAttribute('color', colors);
+    geom.setIndex(indices);
+    const mesh = new T.Mesh(
+      geom,
       new T.MeshBasicMaterial({
-        map: contact,
-        transparent: true,
-        depthWrite: false,
-        side: T.DoubleSide,
+        map,
+        transparent: shadow,
+        vertexColors: shadow,
+        depthWrite: !shadow,
+        side: shadow ? T.DoubleSide : T.FrontSide,
         forceSinglePass: true
       })
     );
-    scene.add(shadow);
-    shadow.rotation.x = -pi / 2 - 0.072;
-    const tag = ['nova', 'jett'].includes(id) ? null : sign(id, 0, 0, 0, 1, 1, '#ffffff');
-    if (tag) scene.add(tag);
-    return { id, ...rider, shadow, tag };
-  });
+    mesh.frustumCulled = false;
+    mesh.name = shadow ? 'Contact shadows' : 'Rider names';
+    scene.add(mesh);
+    let count = 0;
+    const corner = new V();
+    return {
+      add(center, rotation, w, h, row = 0, alpha = 1) {
+        const height = shadow ? 1 : crew.length;
+        for (let j = 0; j < 4; j++) {
+          const right = j === 1 || j === 2,
+            top = j > 1;
+          corner
+            .set(w * (right ? 0.5 : -0.5), h * (top ? 0.5 : -0.5), 0)
+            .applyQuaternion(rotation)
+            .add(center);
+          pos.setXYZ(count, corner.x, corner.y, corner.z);
+          uv.setXY(count, right ? 1 : 0, 1 - (row + (top ? 0.01 : 0.99)) / height);
+          if (shadow) colors.setW(count, alpha);
+          count++;
+        }
+      },
+      submit() {
+        mesh.visible = !!count;
+        if (!count) return;
+        geom.setDrawRange(0, count * 1.5);
+        pos.needsUpdate = uv.needsUpdate = true;
+        if (shadow) colors.needsUpdate = true;
+        count = 0;
+      }
+    };
+  }
+  const contacts = quads(contact, true),
+    tags = quads(names, false);
+  // Leave a short groove behind every grounded board. Sample distance,
+  // not frame count, so the shape stays consistent across refresh rates.
+  const grooves = (() => {
+    const depth = 32;
+    const pos = new T.BufferAttribute(new Float32Array(crew.length * depth * 4 * 3), 3).setUsage(
+      T.DynamicDrawUsage
+    );
+    const colors = new T.BufferAttribute(new Float32Array(crew.length * depth * 4 * 4), 4).setUsage(
+      T.DynamicDrawUsage
+    );
+    const geom = new T.BufferGeometry(),
+      indices = [];
+    for (let i = 0; i < pos.count; i += 4) indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    geom.setAttribute('position', pos);
+    geom.setAttribute('color', colors);
+    geom.setIndex(indices);
+    const mesh = new T.Mesh(
+      geom,
+      new T.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexColors: true,
+        side: T.DoubleSide,
+        forceSinglePass: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      })
+    );
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    mesh.name = 'Board tracks';
+    for (const rider of crew) {
+      rider.history = Array.from({ length: depth }, () => ({ p: new V(), time: -Infinity }));
+      rider.cursor = 0;
+    }
+    const dark = color(0x528cca),
+      light = color(0xf1ffff);
+    let count = 0;
+    function edge(sample, fade) {
+      const p = sample.p;
+      pos.setXYZ(count, p.x - sample.w, p.y + 0.033, p.z);
+      colors.setXYZW(count++, dark.r, dark.g, dark.b, fade * 0.6);
+      pos.setXYZ(count, p.x + sample.w, p.y + 0.033, p.z);
+      colors.setXYZW(count++, light.r, light.g, light.b, fade * 0.85);
+    }
+    return function update(s) {
+      count = 0;
+      for (let i = 0; i < crew.length; i++) {
+        const rider = crew[i],
+          history = rider.history,
+          a = rider.state;
+        let q = history[rider.cursor];
+        if (s.time < q.time || s.reduced || !a || a.z < s.z - 2.2 || a.z > s.z + 32) {
+          if (q.time !== -Infinity) for (const h of history) h.time = -Infinity;
+          continue;
+        }
+        const grounded = !(a.air || a.rail || a.down || a.h > 0.04);
+        if (q.time === -Infinity || a.z + q.p.z > 0.42 || grounded !== q.grounded) {
+          rider.cursor = (rider.cursor + 1) % depth;
+          q = history[rider.cursor];
+          place(q.p, a.x, a.z);
+          q.grounded = grounded;
+          q.w = 0.075 + Math.abs(a.lean || 0) * 0.056;
+          q.time = s.time;
+        }
+        let opacity = 1;
+        for (let j = 1; j < depth; j++) {
+          const prev = history[(rider.cursor + depth - j) % depth];
+          const fade = 1 - (s.time - prev.time) * 1.8;
+          if (fade <= 0 || -prev.p.z < s.z - 10) break;
+          if (q.grounded && prev.grounded && q.p.distanceToSquared(prev.p) < 14) {
+            edge(q, opacity);
+            edge(prev, fade);
+          }
+          q = prev;
+          opacity = fade;
+        }
+      }
+      mesh.visible = !!count;
+      if (!count) return;
+      geom.setDrawRange(0, count * 1.5);
+      pos.needsUpdate = colors.needsUpdate = true;
+    };
+  })();
   const updateCrew = batchRiders(T, scene, crew);
   // Batch each kind of moving structure once. The same geometry and memory
   // are reused across the whole descent and every retry.
   const props = new Map();
   const paint = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
   const placement = new T.Object3D();
-  function scenery(kind, x, z, y, turn = 0, size = 1) {
-    let mesh = props.get(kind);
-    if (!mesh) {
-      const vertices = [],
-        indices = [],
-        colors = [];
-      for (const { color: tint, points } of Festival.models[kind]) {
-        const rgb = color(tint);
-        const start = vertices.length / 3;
-        for (let j = 2; j < points.length; j++) indices.push(start, start + j - 1, start + j);
-        for (const point of points) {
-          vertices.push(...point);
-          colors.push(rgb.r, rgb.g, rgb.b);
-        }
+  // Prebuild the starting field before the first camera pass. New landmark
+  // types added farther down the trail still work on first encounter.
+  function buildProp(kind) {
+    if (props.has(kind)) return;
+    const vertices = [],
+      indices = [],
+      colors = [];
+    for (const { color: tint, points } of Festival.models[kind]) {
+      const rgb = color(tint);
+      const start = vertices.length / 3;
+      for (let j = 2; j < points.length; j++) indices.push(start, start + j - 1, start + j);
+      for (const point of points) {
+        vertices.push(...point);
+        colors.push(rgb.r, rgb.g, rgb.b);
       }
-      const geom = new T.BufferGeometry();
-      geom.setIndex(indices);
-      geom.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-      geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-      geom.computeBoundingSphere();
-      // Rotation is about the local origin, not the bounding sphere centre.
-      geom.userData.extent = geom.boundingSphere.radius + geom.boundingSphere.center.length();
-      mesh = new T.InstancedMesh(geom, paint, kind === 'wave' ? 96 : 32);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      props.set(kind, mesh);
-      scene.add(mesh);
     }
+    const geom = new T.BufferGeometry();
+    geom.setIndex(indices);
+    geom.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geom.computeBoundingSphere();
+    // Rotation is about the local origin, not the bounding sphere centre.
+    geom.userData.extent = geom.boundingSphere.radius + geom.boundingSphere.center.length();
+    const mesh = new T.InstancedMesh(geom, paint, kind === 'wave' ? 96 : 32);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    props.set(kind, mesh);
+    scene.add(mesh);
+    return mesh;
+  }
+  Festival.visit(Ride.course, { z: 0, time: 0, reduced: true }, 176, buildProp);
+  function scenery(kind, x, z, y, turn = 0, size = 1) {
+    const mesh = props.get(kind) ?? buildProp(kind);
     if (kind.startsWith('fan') || kind === 'wave') place(placement.position, x, z, y);
     else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
     if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
@@ -903,7 +1136,7 @@ function alpine(canvas, gl, lineup) {
     sun.color.copy(color(s.night ? 0xe2dfff : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
     place(sun.target.position, s.x, z, s.h * 0.52);
     sun.position.copy(sun.target.position).add(sunOffset);
-    for (const { g, start, shade } of chunks.values()) {
+    for (const { g, start, shade } of orderedChunks) {
       g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
       if (shade) {
         // A strip starting at -64 only contains the last 16 metres.
@@ -952,6 +1185,8 @@ function alpine(canvas, gl, lineup) {
       }
       if (lamps.count) lamps.instanceMatrix.needsUpdate = true;
     }
+    showScenery(z);
+    wind(z, moving ? s.time : 0);
     for (const mesh of props.values()) mesh.count = 0;
     Festival.visit(Ride.course, s, scene.fog.far, scenery);
     for (const mesh of props.values()) {
@@ -968,11 +1203,12 @@ function alpine(canvas, gl, lineup) {
         'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
     }
 
-    for (const { id, root, pose, shadow, tag } of crew) {
-      const hero = id === s.rider;
-      const a = hero ? s : s.rivals.find((a) => a.name === id);
-      root.visible = shadow.visible = !!a && a.z > z - 2.2 && a.z < z + 100;
-      if (tag) tag.visible = root.visible && a.z > z + 0.5 && a.z < z + 49;
+    for (let i = 0; i < crew.length; i++) {
+      const { id, root, pose } = crew[i];
+      const hero = i === 0;
+      const a = hero ? s : s.rivals[i - 1]?.name === id ? s.rivals[i - 1] : s.rivals.find((a) => a.name === id);
+      crew[i].state = a;
+      root.visible = !!a && a.z > z - 2.2 && a.z < z + 100;
       if (!root.visible) continue;
       place(root.position, a.x, a.z, a.h + 0.06);
       // Keep nameplates and contact shadows independent of body visibility.
@@ -990,17 +1226,19 @@ function alpine(canvas, gl, lineup) {
       );
       if (root.visible) pose(a, s.time);
       const heightAtFeet = !a.air && !a.rail && a.h < 1.62 ? a.h : 0;
-      place(shadow.position, a.x, a.z, heightAtFeet + 0.084);
-      shadow.material.opacity = a.h > 2 ? 0.42 : 1;
-      shadow.rotation.set(-pi / 2 + slope + (onRamp ? 0.126 : 0), 0, 0.73 - yaw, 'XYZ');
-      if (tag && tag.visible) {
+      place(point, a.x, a.z, heightAtFeet + 0.084);
+      quaternion.setFromEuler(angles.set(-pi / 2 + slope + (onRamp ? 0.126 : 0), 0, 0.73 - yaw, 'XYZ'));
+      contacts.add(point, quaternion, 2.78, 1.67, 0, a.h > 2 ? 0.42 : 1);
+      if (!hero && a.z > z + 0.5 && a.z < z + 49) {
         const k = clamp((a.z - z + 5) * 0.084, 0.66, 2.6);
-        tag.position.copy(root.position);
-        tag.position.y += 1.94 + 0.24 * k;
-        tag.quaternion.copy(camera.quaternion);
-        tag.scale.set(k * 1.43, k * 0.54, 1);
+        point.copy(root.position);
+        point.y += 1.94 + 0.24 * k;
+        tags.add(point, camera.quaternion, k * 1.43, k * 0.54, i);
       }
     }
+    grooves(s);
+    contacts.submit();
+    tags.submit();
     updateCrew(camera, canvas.height);
     bestTag.visible = rivalTag.visible = paceTag.visible = false;
     const tag = s.challenge?.label === 'Rival' ? rivalTag : s.challenge?.label === 'Pacer' ? paceTag : bestTag;
@@ -1025,14 +1263,16 @@ function alpine(canvas, gl, lineup) {
     if (moving && s.time > 0) {
       const boost = s.boost || s.burst > 0.65;
       const splash = s.powder * s.squat + (s.carry || 0) * 0.32;
-      for (let i = 0; i < 46 + quality * 78; i++) {
+      const arc = s.signature || (s.rush && s.air);
+      const particleCount = s.air && !arc ? 0 : 46 + quality * 78;
+      if (arc) place(point, s.x, z, s.h);
+      for (let i = 0; i < particleCount; i++) {
         const d = i % 2 ? 1 : -1,
           age = (i * 0.75487 + s.time * 2.27) % 1;
-        const arc = s.signature || (s.rush && s.air);
-        if (s.air && !arc) break;
         if (arc) {
           const t = i * 2.399 + s.time * 4;
-          place(spark.position, s.x, z, s.h + age * 1.92);
+          spark.position.copy(point);
+          spark.position.y += age * 1.92;
           spark.position.x += Math.sin(t) * (1 + age);
           spark.position.z -= Math.cos(t) * (1 + age);
         } else {

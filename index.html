@@ -54,7 +54,7 @@
         <svg class="emblem" aria-hidden="true"><use href="#peaks" /></svg>
         <h1>Driftline</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.6.1</span><b></b></div>
+        <div class="edition"><span>V. 0.7.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and lighting">
@@ -305,6 +305,10 @@
         <div class="stand">
           <canvas id="model" width="480" height="480" aria-label="Rider preview"></canvas>
           <strong id="signature"></strong>
+          <button type="button" id="deckView" aria-label="Show board base">
+            <canvas id="deckPreview" width="1024" height="192"></canvas>
+            <span>Flip board</span>
+          </button>
         </div>
         <div class="equipment">
           <div id="riderPick" class="choices"></div>
@@ -466,6 +470,7 @@
     <script src="src/ghost.js"></script>
     <script src="src/challenges.js"></script>
     <script src="src/rhythm.js"></script>
+    <script src="src/print.js"></script>
     <script src="src/rider.js"></script>
     <script src="src/festival.js"></script>
     <script src="src/world.js"></script>

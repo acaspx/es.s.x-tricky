@@ -4,6 +4,12 @@ Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat f
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
+## On the mountain
+
+The field guide on the menu continues onto the snow. Look for blue compass banners on **Kestrel Ridge**, orange waveforms on **Ember Canyon** and pink skyline bars on **Prism Heights**. The large 01–03 numbers identify mountains. Cyan and gold still mark the two lines at a fork. Violet diamonds mark the hidden entrances.
+
+Nova wears 01 and Jett wears 02. In 3D, board tracks widen when you lean and break on airtime and rails. Watch the crowd cheer, birds bank and an airship drift over Prism. Reduced motion holds the new scenery still and disables the new 3D tracks.
+
 ## First run
 
 Open **index.html** in a recent desktop browser. All game assets and scripts are local. No game disc, package install or account is needed for the local copy.
@@ -80,7 +86,7 @@ The standalone server stores temporary seats, appearance, race updates and finis
 
 Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
 
-Open **Locker** to preview either rider, choose a jacket and equip a board. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
+Open **Locker** to preview either rider, choose a jacket and equip a board. Use **Flip board** below the rider to inspect both faces. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
 
 The announcer has 15 event calls. Settings provides separate options for the announcer and captions. Muting audio keeps captions available. Reduce motion also freezes the animated preview.
 
@@ -114,6 +120,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `src/cup.js` | Six-event schedule, rival targets, round results, standings and saved season validation |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
+| `src/print.js` | Shared procedural artwork for the banners, gates, bibs and snowboard faces |
 | `src/locker.js` and `src/booth.js` | Rider previews, gear unlocks and reactive voice calls |
 | `src/pad.js` and `src/run.js` | Controller mapping, vibration, interpolated poses, medals and mountain goals |
 | `src/festival.js` and `src/rhythm.js` | Shared scenery, moving landmarks and articulated rider poses |

@@ -272,3 +272,30 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
   assert.equal(Ride.total(again), 0);
   assert.deepEqual(again.tour.legs, []);
 });
+
+test('flight paths move above the trails and paired markers stay clear of tunnel and shelf entries', () => {
+  for (const [course, kind] of ['kite', 'kite', 'airship'].entries()) {
+    const flight = (time, reduced = false) => {
+      const seen = [];
+      Festival.visit(course, { z: 0, time, reduced, applause: 0 }, 176, (name, x, z, y, angle, size) => {
+        if (name === kind) seen.push([x, z, y, angle, size]);
+      });
+      return seen;
+    };
+    assert.ok(flight(0).length > 0);
+    assert.ok(flight(0).every(([, , y]) => y >= 10));
+    assert.notDeepEqual(flight(0), flight(2));
+    assert.deepEqual(flight(0, true), flight(2, true));
+  }
+  let count = 0;
+  for (let z = 0; z < Ride.length; z++) {
+    if (Festival.marker(z)) {
+      count++;
+      assert.equal(z % 8, 0);
+      assert.ok(z < 576 || z > 752);
+      assert.ok(z < 990 || z > 1160);
+    }
+    if (Festival.marker(z - 182)) count--;
+    assert.ok(count * 2 <= 8);
+  }
+});

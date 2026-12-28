@@ -237,21 +237,20 @@ function mountain(canvas, slowDevice=false) {
     stroke(r, t, t[2] * 0.05, lime);
     for (let j = 0; j < 3; j++) {
       const v = z + 0.45 + 1.65 * j;
-      poly([[v, 0.2], [v + 0.65, 0.2], [v + 1.19, 0.47], [v + 0.65, 0.75], [v, 0.75], [v + 0.49, 0.47]].map(([d, y]) => point(x, d, y)), white);
+      poly([[v, .85], [v+.38, .85], [v+.38, j?.45:.08], [v, j?.45:.08]].map(([d, y]) => point(x, d, y)), white);
     }
   }
 
-  function flag(x, z) {
-    const [a, b, k] = point(x, z), s = Math.sign(x);
-    if (a < -3 * k || a > W + 3 * k) return;
-    rect(a - 0.054 * k, b - 5.75 * k, 0.108 * k, 5.75 * k, ink);
+  const fabric=FieldPrint.canvas(document,192,704,g=>FieldPrint.pylon(g,Ride.course));
+  const gates=new Map();
+  function flag(x,z,t) {
+    const [a,b,k]=point(x,z), d=Math.sign(x);
+    if(a < -3*k || a > W+3*k)return;
+    rect(a-.055*k,b-8.2*k,.11*k,8.2*k,ink);
     c.save();
-    c.translate(a, b - 5.7 * k);
-    c.scale(k, k);
-    const col = z % 72 === 0 ? lime : red;
-    poly([[0, 0], [1.05 * s, 0.25], [1.05 * s, 3.98], [0, 4.33]], col);
-    c.rotate(s === 1 ? pi / 2 : -pi / 2);
-    txt('DRIFTLINE', 2.03 * s, -0.55, 0.68, col === lime ? ink : white);
+    c.translate(a,b-8.12*k);
+    c.transform(k,0,.034*k*Math.sin(t*3+z),k,0,0);
+    c.drawImage(fabric,d<0?-1.92:0,0,1.92,7.04);
     c.restore();
   }
 
@@ -267,13 +266,9 @@ function mountain(canvas, slowDevice=false) {
       for (let i = 0; i < 4; i++) rect(10.2 * s - 0.55, -4.05 - i * 0.8, 1.1, 0.3, color);
     }
     rect(-10.96, -9.82, 21.92, 2.48, ink);
-    rect(-11, -9.82, 22, 0.2, color);
-    for (const s of[-1, 1]) for (let j = 0; j < 3; j++) {
-      let k = s * (6.4 + j * 1.36);
-      poly([[k, -8.4], [k + s, -9.33], [k + 1.68 * s, -9.33], [k + 0.72 * s, -8.4], [k + 1.68 * s, -7.65], [k + s, -7.65]], color);
-    }
-    c.transform(1, 0, -0.15, 1, 0, 0);
-    txt(title, -1.28, -8.5, 1.86, white);
+    if(!gates.has(title))gates.set(title,FieldPrint.canvas(document,960,160,(g,w,h)=>FieldPrint.sign(g,w,h,title,color,ink)));
+    c.drawImage(gates.get(title),-7.5,-9.82,15,2.48);
+    for(const d of [-1,1])for(let j=0;j<4;j++)rect(d*(8.2+j*.64)-.14,-9.82,.28,2.48-j*.49,color);
     c.restore();
   }
 
@@ -306,6 +301,7 @@ function mountain(canvas, slowDevice=false) {
     g.scale(r,-r);
     for(const f of faces){
       if(kind==='balloon' && f.points[0][1]>3 && f.points.some(p=>p[2]<-0.01))continue;
+      if(kind==='airship' && f.points.every(p=>p[2]<=.001))continue;
       g.fillStyle='#'+f.color.toString(16).padStart(6,'0');
       g.beginPath();
       for(const [x,y] of f.points) g.lineTo(x,y);
@@ -327,6 +323,11 @@ function mountain(canvas, slowDevice=false) {
       if(city||z%24===0)poly([point(edge, a), point(edge, b), point(edge, b, top), point(edge, a, top)], z % 16 === 0 ? '#21245a' : '#253176');
       for (const h of[1.5, 9.5]) {
         poly([point(edge, a, h), point(edge, b, h), point(edge, b, h + 0.15), point(edge, a, h + 0.15)], accent);
+      }
+      for(let i=0;i<4;i++){
+        const at=z+i*2;
+        if(at<a)continue;
+        stroke(point(edge,at,3.6),point(edge,at,i?5.7:7.2),point(edge,at)[2]*.22,accent);
       }
       poly([point(edge, b, 5), point(edge, b, top), point(6 * s, b, top)], '#12214e');
       stroke(point(edge, b), point(edge, b, 5), point(edge, b)[2] * 0.32, accent);
@@ -369,7 +370,8 @@ function mountain(canvas, slowDevice=false) {
       poly([pr(s, near), pr(0.88 * s, near), pr(0.88 * s, end), pr(s, end)], pad ? '#64ecff' : ink);
       for (let j = z; j < end; j += 2) {
         if (j < near) continue;
-        poly([pr(s, j), pr(0.88 * s, j + 0.65), pr(0.88 * s, j + 1.6), pr(s, j + 0.95)], col);
+        const u=s*((j-z)%4?.92:.81);
+        poly([pr(s,j),pr(u,j),pr(u,j+.61),pr(s,j+.61)],col);
       }
     }
     for (let n = 0; n < 3; n++) {
@@ -592,7 +594,7 @@ function mountain(canvas, slowDevice=false) {
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
           if (!Festival.clear(Ride.course,z) && ((canyon||city)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140)))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
           if (quality===1 && v2 > 0.62 && !Festival.clear(Ride.course,z)) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
-          if (z>48 && z % 96 === 0) flag(side * 10.9, z);
+          if (Festival.marker(z)) flag(side * 11.4,z,s.reduced?0:now);
           if (z % 12 === 0 && z % 120 < 48 && (quality || z - ground < 60)) {
             fence(z, side);
             fence(z + 6, side);

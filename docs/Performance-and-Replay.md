@@ -1,3 +1,32 @@
+# Driftline 0.7.0 — mountain graphics and frame pacing
+
+## What to look for
+
+The course plates use the menu’s condensed lettering, profile plots, numbered panels and ruler marks. On Kestrel the birds move in a loose formation. On Ember they circle in rising air. On Prism a survey airship crosses the skyline. The crowd wave follows the stands and grows with applause. Nova and Jett have double-sided printed boards. **Locker → Flip board** shows the artwork before you ride. This update leaves controls, course physics, race rules and scoring unchanged.
+
+## Full-quality measurements
+
+One paired pass on the same host compared 0.6.1 with 0.7.0 in Chromium 149 using the SwiftShader software renderer. Each run started a six-rider race at 1280 × 720, with 12 seconds of automatic downhill riding. Both builds stayed in full-quality 3D through the run. The draw counts are separate Spector.js captures at 28 m, 390 m and 820 m respectively.
+
+| 0.6.1 → 0.7.0 | Draw calls | Average FPS | p95 frame interval (ms) | p99 frame interval (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Kestrel Ridge, day | 40 → 34 | 10.6 → 15.4 | 210.2 → 125.0 | 305.6 → 249.6 |
+| Ember Canyon, day | 43 → 32 | 13.0 → 16.1 | 172.6 → 133.5 | 291.1 → 204.1 |
+| Prism Heights, night | 44 → 36 | 11.0 → 14.9 | 223.6 → 147.4 | 279.3 → 187.5 |
+
+**60 FPS remains unverified on hardware.** The software renderer missed the 16.67 ms target on every course. These short samples cover 325–352 m and vary with host load. Frame intervals measure the time between consecutive game draws. Averages alone cannot establish smooth presentation. The worst Kestrel interval increased from 332.4 to 335.8 ms.
+
+In the full-course CPU test, two physics ticks plus the scene update at the 95th percentile took 1.062 ms, 0.812 ms and 0.692 ms respectively. Three of the 8,864 samples crossed 16.67 ms, all on Kestrel. This test uses a stand-in renderer and excludes GPU work, audio, UI and presentation. In the fixed scenes, stats-gl measured median CPU submission times of 1.8, 1.7 and 2.1 ms. Only 18, 26 and 16 of 40 GPU queries resolved. Average time for resolved queries rose on Kestrel and Prism and fell on Ember, so the captures do not establish a GPU speedup.
+
+## How the renderer handles the new details
+
+- The game paints boards, race bibs and signs once, then reuses their images. Rival boards share one print with individual tints. Multiplayer boards keep their own artwork.
+- Two indexed draws cover fixed lit props and unlit markings. The camera selects a contiguous range of 64 m sections in each buffer. Snow keeps its own smaller buffers for the moving shadow.
+- Contact shadows, rival labels and fresh tracks each use a single reusable mesh. The track history stores up to 32 samples per rider and breaks on takeoff, rails and retries. Fabric deforms on one shared mesh. The new moving landmarks use instancing and respect reduced motion.
+- The full-quality resolution limit, snow filtering, particle counts and shadow resolution are unchanged. Use **Settings → Show frame rate** and pause offline to inspect timing on the target device. Follow [the test procedure](#reproduce-on-a-target-device) below for full runs and retries.
+
+---
+
 # Driftline 0.6.0 — frame pacing and replay value
 
 ## What changed

@@ -49,7 +49,10 @@ const Locker = (() => {
     const start = (id, gear) => {
       cancelAnimationFrame(frame);
       if (make) {
-        if (model) scene.remove(model.root);
+        if (model) {
+          model.releasePrints();
+          scene.remove(model.root);
+        }
         model = make(id, gear);
       }
       const began = performance.now();
@@ -87,6 +90,7 @@ const Locker = (() => {
       start,
       dispose() {
         cancelAnimationFrame(frame);
+        model?.releasePrints();
         scene?.traverse((n) => {
           n.geometry?.dispose();
           n.material?.dispose();

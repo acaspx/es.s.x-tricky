@@ -1635,6 +1635,22 @@
     };
     dialog('Rider locker', 'Team Driftline', $('garage').content.cloneNode(true), [['Done', menuReturn]]);
     stand = Locker.preview($('model'), best);
+    let underside = false;
+    function showDeck() {
+      const kit = outfit(),
+        art = FieldPrint.sample(document, best.rider, kit);
+      $('deckPreview')
+        .getContext('2d')
+        .drawImage(underside ? art.base : art.top, 0, 0);
+      $('deckView').setAttribute(
+        'aria-label',
+        Locker.decks[kit.board][0] + ' · Show board ' + (underside ? 'top' : 'base')
+      );
+    }
+    $('deckView').onclick = () => {
+      underside = !underside;
+      showDeck();
+    };
     function update() {
       const id = best.rider,
         gear = outfit(),
@@ -1670,6 +1686,7 @@
             : '';
         b.setAttribute('aria-label', name + ' ' + b.lastChild.textContent);
       }
+      showDeck();
       stand.start(id, gear);
       store();
     }

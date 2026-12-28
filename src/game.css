@@ -1001,37 +1001,87 @@ summary:hover {
 .stand {
   position: relative;
   background:
-    radial-gradient(ellipse 32% 4% at 50% 83%, #062559ad 0%, transparent 100%),
-    linear-gradient(154deg, transparent 50%, #b6f7ff70 50.2%, transparent 68%),
-    linear-gradient(140deg, #154ad9, #5adfff);
+    linear-gradient(#c2edff30 1px, transparent 1px) center / 24px 24px,
+    linear-gradient(90deg, #c2edff30 1px, transparent 1px) center / 24px 24px,
+    radial-gradient(ellipse 34% 4% at 50% 71%, #062559ad, transparent),
+    linear-gradient(155deg, #095bea, #55cafa);
   display: grid;
+  grid-template-rows: auto 1fr auto;
   place-items: center;
   overflow: hidden;
-  isolation: isolate;
 }
-.stand:before {
+.stand:before,
+.stand:after {
   content: '';
-  width: 85%;
-  height: 75%;
+  height: 61%;
+  width: 9px;
   position: absolute;
-  border: 2px solid #fff6;
-  border-radius: 50%;
-  transform: rotate(-42deg) scaleY(0.47);
-  z-index: -1;
+  top: 12%;
+  left: 0;
+  background: repeating-linear-gradient(transparent 0 11px, #e6f3ff 11px 12px);
+}
+.stand:after {
+  left: auto;
+  right: 0;
 }
 #model {
   display: block;
   width: 100%;
-  max-height: 355px;
+  max-height: 258px;
   aspect-ratio: 1;
   object-fit: contain;
+  grid-row: 2;
 }
 #signature {
-  position: absolute;
-  bottom: 0.56em;
-  letter-spacing: 0.06em;
+  grid-row: 1;
+  letter-spacing: 0.065em;
+  color: #e6f3ff;
+  text-transform: uppercase;
+  font-size: 16px;
+  margin-top: 8px;
+}
+#dialog #deckView {
+  display: grid;
+  grid-row: 3;
+  place-items: center;
+  gap: 4px;
+  width: 100%;
   background: var(--ink);
-  padding: 0.18em 0.7em;
+  border-radius: 0;
+  padding: 9px 12px 6px;
+  color: #e6f3ff;
+  font:
+    700 14px Barlow,
+    sans-serif;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  border: 0;
+}
+#dialog #deckView:hover,
+#dialog #deckView:focus-visible {
+  color: #e3ff18;
+  background: #113778;
+  outline-offset: -3px;
+}
+#deckPreview {
+  display: block;
+  width: min(100%, 270px);
+  height: auto;
+  border-radius: 11% / 55%;
+  clip-path: polygon(
+    0 0,
+    15% 0,
+    36% 6%,
+    64% 6%,
+    85% 0,
+    100% 0,
+    100% 100%,
+    85% 100%,
+    64% 94%,
+    36% 94%,
+    15% 100%,
+    0 100%
+  );
 }
 .kitTitle {
   margin-top: 14px;
@@ -1265,8 +1315,8 @@ button:disabled {
   #model {
     height: clamp(125px, 26vh, 215px);
   }
-  #signature {
-    bottom: 3px;
+  #deckPreview {
+    width: min(100%, 205px);
   }
   #boards button {
     min-height: 36px;

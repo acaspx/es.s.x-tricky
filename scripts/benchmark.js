@@ -40,6 +40,7 @@ const alpine = vm.runInNewContext(
   source('mesh-layout') + '\n' + source('crew') + '\n' + source('alpine') + '\nalpine',
   {
     Ride,
+    FieldPrint: require('../src/print'),
     Rhythm,
     Festival,
     window: { devicePixelRatio: 1 },

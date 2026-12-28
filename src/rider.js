@@ -104,6 +104,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     return transform([u * cos(a) - w * sin(a), v - orbit * 0.35, u * sin(a) + w * cos(a)]);
   };
   const deck = rim.map(board);
+  const kit = hero && FieldPrint.sample(document,rider.rider,rider.gear);
   layer(cp * 0.79 + 0.12 * st, () => {
     const wall = deck.map(a => push(a, 0, 0.034));
     poly(wall, ink, ink);
@@ -112,24 +113,36 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       poly([deck[i], deck[j], wall[j], wall[i]], ink);
     }
     poly(deck, rider.gear?.deck || neon, ink, 0.014);
-    poly([
-      [-0.91, 0.095, -0.08],
-      [-0.24, 0.07, 0.09],
-      [-0.16, 0.07, 0.01],
-      [0.46, 0.07, 0.14],
-      [0.13, 0.07, -0.02],
-      [0.84, 0.1, 0.05],
-      [0.27, 0.07, -0.13],
-      [-0.01, 0.07, -0.11],
-      [-0.1, 0.07, -0.04]
-    ].map(board), ink);
-    if(rider.gear?.board) for(const u of [-.15,0,.15]) seg(board([u-.065,.058,-.14]),board([u+.065,.058,.14]),'white',.05);
+    if(kit) {
+      // Project the flat portion as two axes, clipping the decal to the curved tips.
+      const [a,b]=board([-1,.058,-.18]), [d,e]=board([1,.058,-.18]), [g,h]=board([-1,.058,.18]);
+      const reverse=(d-a)*(h-b)<(e-b)*(g-a);
+      c.save();
+      c.clip();
+      c.transform(d-a,e-b,g-a,h-b,a,b);
+      if(reverse){c.translate(0,1);c.scale(1,-1);}
+      c.drawImage(reverse?kit.base:kit.top,0,0,1,1);
+      c.restore();
+    } else {
+      for(const u of [-.63,0,.63])seg(board([u-.065,.058,-.14]),board([u+.065,.058,.14]),ink,.095);
+    }
     seg(deck[2], deck[3], '#f5ff87', 0.015);
   });
   const top = 0.88 - crouch, shoulder = top + 0.38;
   for (const sign of[-1, 1]) {
     const foot = [sign * (0.37 + orbit * 0.16), 0.17 + orbit * 0.22, -0.01], knee = [motion.hips*.5+sign * 0.41, 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     part(foot, knee, 0.135, 0.136, dark, light, ink, 0.01);
+    if(hero) {
+      const a=transform(foot), b=transform(knee);
+      layer((a[2]+b[2])/2-.02,()=>{
+        c.save();
+        c.translate(a[0]*.64+b[0]*.36,a[1]*.64+b[1]*.36);
+        c.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));
+        c.fillStyle=neon;
+        c.fillRect(-.026,-.12,.052,.24);
+        c.restore();
+      });
+    }
     part(knee, hip, 0.165, 0.175, mid, light, dark, 0.02);
     part([foot[0], foot[1] - 0.008, -0.13], [foot[0], foot[1] - 0.008, 0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
     const boot = transform(foot);
@@ -162,8 +175,14 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       c.translate(emblem[0], emblem[1]);
       c.rotate(-tilt + pi * (1 - cp) / 2);
       c.scale(0.42 + 0.48 * cy, 0.88);
-      poly([[-0.119, 0.086], [0.002, -0.093], [0.055, -0.008], [0.097, -0.07], [0.17, 0.085], [0.075, 0.085], [0.034, 0.015], [-0.006, 0.085]], '#fff6d5');
-      seg([-0.124, 0.122], [0.139, 0.122], ink, 0.023);
+      if(kit)c.drawImage(kit.bib,-.155,-.158,.34,.34);
+      else {
+        c.fillStyle=ink;
+        c.fillRect(-.12,-.125,.25,.245);
+        c.fillStyle='white';
+        for(let j=-1;j<=1;j++)c.fillRect(j*.067-.02,j?-.039:-.085,.041,j?.078:.17);
+      }
+      if(!kit)seg([-0.124, 0.122], [0.139, 0.122], ink, 0.023);
       c.restore();
     });
   }

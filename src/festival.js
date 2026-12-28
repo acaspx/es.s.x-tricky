@@ -68,7 +68,7 @@ const Festival = (() => {
       box(x, 1.2, -1.8, 1.1, 5.1, 1.31, 0xd14129);
     }
   });
-  model('cabin', (box, bar, solid) => {
+  model('cabin', (box, bar, solid, face) => {
     box(0, -0.66, 0, 0.15, 1.51, 0.23, ink);
     box(0, 0, 0, 0.78, 0.26, 0.34, ink);
     solid(
@@ -92,7 +92,12 @@ const Festival = (() => {
       bar(d * 0.87 - 0.42, -2.89, d * 0.87 + 0.23, -2.12, 1.33, 0.065, teal);
     }
     box(0, -1.24, 0, 3.13, 0.17, 2.36, snow);
-    box(0, -3.55, 1.25, 3.33, 0.13, 0.08, amber);
+    box(0, -3.53, 1.25, 3.33, 0.11, 0.08, amber);
+    for (let j = 0; j < 13; j++) {
+      const x = j * 0.24 - 1.46,
+        y = j % 3 ? -3.78 : -4.06;
+      face(snow, [x, -3.61, 1.26], [x + 0.085, -3.61, 1.26], [x + 0.085, y, 1.26], [x, y, 1.26]);
+    }
   });
   model('stone', (box, bar, solid) => {
     // Separate, irregular strata wrapping the opening, with a shelf of snow.
@@ -173,6 +178,8 @@ const Festival = (() => {
     box(0, 1.63, 0, 11.13, 1.46, 2.84, ink);
     for (let i = -4; i <= 4; i++) box(i * 1.18, 1.65, 1.44, 1, 0.96, 0.08, i % 3 ? teal : 0x4d8efa);
     box(0, 0.53, 1.39, 11.27, 0.29, 0.1, pink);
+    for (let j = -3; j <= 3; j++) box(j * 0.35, 0.53, 1.47, 0.17, 0.32 + 0.09 * (3 - Math.abs(j)), 0.08, ink);
+    box(5.42, 0.52, 1.47, 0.51, 0.27, 0.1, teal);
   });
   model('frame', (box, bar) => {
     for (const d of [-1, 1]) {
@@ -197,8 +204,54 @@ const Festival = (() => {
     box(0, -0.74, 1, 0.98, 0.68, 0.1, amber);
     box(0, 0.16, 0, 2.02, 0.26, 2.4, snow);
   });
+  // Long wings and a forked tail read against the snow even at a distance.
+  model('kite', (box, bar, solid, face) => {
+    for (const d of [-1, 1]) {
+      face(
+        ink,
+        [0, 0, 0.6],
+        [0.89 * d, 0.38, 0.22],
+        [1.78 * d, 0.23, -0.36],
+        [0.81 * d, 0.17, -0.19],
+        [0, -0.14, -0.42]
+      );
+      face(ink, [0, 0, 0.32], [0.36 * d, -0.08, -0.94], [0, -0.14, -0.42]);
+      face(snow, [0.15 * d, 0.05, 0.46], [0.83 * d, 0.34, 0.23], [0.71 * d, 0.23, 0.13]);
+    }
+  });
+  model('airship', (box, bar, solid, face) => {
+    // Rings of elliptical ribs. The nose travels towards positive X.
+    const p = (i, j) => {
+      const t = (j * PI) / 12,
+        a = (i * tau) / 16;
+      return [-8 * cos(t), 3.1 * sin(t) * sin(a), 3.1 * sin(t) * cos(a)];
+    };
+    for (let i = -8; i < 8; i++)
+      for (let j = 0; j < 12; j++) {
+        const col = j === 2 || j === 9 ? pink : j === 3 ? teal : i >= 2 ? snow : i < -1 ? 0x095bea : ink;
+        face(col, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1));
+      }
+    for (const d of [-1, 1])
+      solid(
+        [
+          [-8, 0],
+          [-8.8, d * 3.64],
+          [-7, d * 3.64],
+          [-4, 0]
+        ],
+        0,
+        0.48,
+        teal
+      );
+    box(0.47, -3, 0, 4.1, 1.2, 1.92, ink);
+    box(0.47, -3.1, 0.98, 3.47, 0.38, 0.14, pink);
+    for (let i = 0; i < 11; i++) {
+      const x = -3.3 + i * 0.65;
+      box(x, 0.1, 3.13 - 0.021 * x * x, 0.27, 0.39 + 1.3 * Math.abs(cos(1.75 * i)), 0.09, teal);
+    }
+  });
   for (const [i, coat] of [red, teal, amber, pink].entries()) {
-    model('fan' + i, (box, bar) => {
+    model('fan' + i, (box, bar, solid, face) => {
       box(0, 0.55, 0, 0.53, 1.1, 0.41, ink);
       box(0, 1.09, 0, 0.73, 0.94, 0.54, coat);
       box(0, 1.66, 0, 0.5, 0.51, 0.48, i % 2 ? 0xffb380 : 0x995340);
@@ -206,6 +259,17 @@ const Festival = (() => {
       box(0, 1.7, 0.24, 0.55, 0.14, 0.12, ink);
       box(0, 2.06, 0, 0.18, 0.21, 0.19, coat);
       box(0, 1.47, 0.08, 0.64, 0.18, 0.59, snow);
+      face(ink, [-0.25, 0.88, 0.28], [0.25, 0.88, 0.28], [0.25, 1.32, 0.28], [-0.25, 1.32, 0.28]);
+      for (let j = -1; j <= 1; j++) {
+        const x = j * 0.14;
+        face(
+          snow,
+          [x - 0.04, 0.94, 0.29],
+          [x + 0.04, 0.94, 0.29],
+          [x + 0.04, j ? 1.11 : 1.26, 0.29],
+          [x - 0.04, j ? 1.11 : 1.26, 0.29]
+        );
+      }
       bar(-0.32, 1.3, -0.6, 1.84, 0, 0.19, coat);
       box(-0.65, 1.93, 0, 0.24, 0.29, 0.26, ink);
     });
@@ -221,9 +285,41 @@ const Festival = (() => {
   function clear(course, z) {
     return (course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);
   }
+  // Double-sided wayfinding at open edges, clear of fork signs and the hidden shelf.
+  const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656];
+  function marker(z) {
+    return stakes.includes(z);
+  }
+  const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633];
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
+    for (const z of flight) {
+      if (z < s.z - 33 || z > s.z + range + 33) continue;
+      if (course === 2) {
+        if (z !== 74 && z !== 387 && z !== 983 && z !== 1453) continue;
+        const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
+        add('airship', x, z + 12, 19 + 1.6 * cos(z + t * 0.57), 0.05 * cos(t * 0.52), 1.18);
+      } else {
+        // Loose formations in the pines. Ember birds bank in a rising thermal.
+        const phase = t * (course ? 0.46 : 0.32) + z;
+        for (let i = 0; i < (course ? 3 : 5); i++) {
+          const d = i % 2 ? 1 : -1,
+            a = phase + (course ? i * 1.91 : 0.04 * i);
+          const x = course ? 18 * sin(a) : 23 * sin(a) + d * i * 2.4;
+          const at = z + (course ? 13 : 6) * cos(a) + i * 2.3;
+          if (near(at))
+            add(
+              'kite',
+              x,
+              at,
+              13 + 1.75 * cos(t * 0.76 + i) + i * 1.39,
+              -0.36 * sin(a) + 0.11 * sin(3 * t + i),
+              course ? 1.42 : 0.88
+            );
+        }
+      }
+    }
     if (course === 0)
       for (const z of lifts) {
         if (!near(z)) continue;
@@ -275,10 +371,11 @@ const Festival = (() => {
           const z = base + i * 1.46;
           if (!near(z)) continue;
           const x = side * (12.12 + 0.41 * sin(i * 3)),
-            phase = t * 5 + i * 2.7 + side;
-          const y = 0.26 + (s.reduced ? 0 : Math.max(0, sin(phase)) * (0.094 + 0.29 * s.applause));
+            phase = t * 5 - i * 0.72 + side * 0.68 + 0.42 * sin(i * 12),
+            cheer = s.reduced ? 0 : (s.applause || 0) * Math.max(0, 1 - Math.abs(z - s.z - 9) / 31);
+          const y = 0.26 + (s.reduced ? 0 : Math.max(0, sin(phase)) * (0.094 + 0.43 * cheer));
           add('fan' + ((i + side + base) % 4), x, z, y);
-          add('wave', x + 0.31, z - 0.03, y + 1.36, -0.87 + 0.61 * sin(phase));
+          add('wave', x + 0.31, z - 0.03, y + 1.36, -0.87 + 0.42 * cheer + 0.61 * sin(phase));
         }
     }
   }
@@ -288,6 +385,6 @@ const Festival = (() => {
     const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
     return intensity * shelter * (course === 2 ? 0.52 : 1);
   }
-  return { models, visit, clear, weather };
+  return { models, visit, clear, weather, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;
