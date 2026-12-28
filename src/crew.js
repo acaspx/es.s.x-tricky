@@ -176,6 +176,16 @@ function riderFactory(T, scene) {
     }
     if (!hero) box(torso, white, 0, 0.18, 0.294, 0.042, 0.171, 0.009);
     box(torso, accent, 0, 0.084, 0.296, 0.181, 0.019, 0.009);
+    if (gear?.coat >= 4) {
+      // Reflective piping and champion epaulettes use the existing rigid batch.
+      for (const side of [-1, 1]) {
+        const shade = gear.coat === 6 ? 0xffce42 : gear.coat === 5 ? trim : white;
+        const band = box(torso, shade, side * 0.222, 0.33, 0, 0.105, 0.09, 0.347);
+        band.rotation.z = -side * 0.31;
+        if (gear.coat === 6) box(torso, white, side * 0.21, 0.24, 0, 0.064, 0.032, 0.354);
+      }
+      oval(torso, gear.coat === 6 ? 0xffce42 : accent, 0.015, -0.062, 0, 0.326, 0.036, 0.235);
+    }
     head.position.set(0.058, 0.62, -0.056);
     head.rotation.y = -0.76;
     oval(head, 0x9e5536, 0, 0, 0, 0.16, 0.2, 0.166);
@@ -254,7 +264,7 @@ function riderFactory(T, scene) {
       };
       const thigh = bone(slate, 0.164),
         shin = bone(ink, 0.143);
-      const sleeve = bone(coat, rook ? 0.159 : 0.131),
+      const sleeve = bone(gear?.coat === 5 ? trim : coat, rook ? 0.159 : 0.131),
         forearm = bone(coat, 0.113);
       const shinTape = hero && bone(accent, 0.145);
       const stripe = bone(rook ? ink : hero && d === 1 ? accent : white, rook ? 0.162 : 0.134),

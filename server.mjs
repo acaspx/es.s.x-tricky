@@ -72,5 +72,5 @@ export function createGameServer() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const host = process.env.HOST || '127.0.0.1',
     port = Number(process.env.PORT || 8000);
-  createGameServer().listen(port, host, () => console.log('Driftline running on http://' + host + ':' + port));
+  createGameServer().listen(port, host, () => console.log('Shred the Sky running on http://' + host + ':' + port));
 }

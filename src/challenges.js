@@ -4,20 +4,34 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
   const maxTicks = 30 * 120;
-  const version = 2;
+  const version = 3;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
   }
   function daily(course, now = Date.now()) {
     const day = Math.floor(now / 86400000);
-    const schedule = ['carve', 'fork1', 'switch', 'hidden', 'press', 'fork2', 'sky', 'fork0', 'sprint', 'fork3'];
+    const schedule = [
+      'carve',
+      'fork1',
+      'switch',
+      'hidden',
+      'press',
+      'fork2',
+      'sky',
+      'fork0',
+      'sprint',
+      'fork3'
+    ];
     return { day, id: schedule[(day + 3 * course) % schedule.length], course };
   }
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
     if (id < 0) throw Error('Choose a section');
-    return { bytes: [version, s.course, id, Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider)], ticks: 0 };
+    return {
+      bytes: [version, s.course, id, Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider)],
+      ticks: 0
+    };
   }
   // Quantize the stick before simulating, so playback receives exactly
   // the same samples. Keyboard and touch axes already use -1, 0 and 1.
@@ -47,7 +61,7 @@ const Challenges = ((ride, ghosts) => {
     if (
       b.length < 7 ||
       (b.length - 4) % 3 ||
-      (b[0] !== 1 && b[0] !== version) ||
+      (b[0] !== 1 && b[0] !== 2 && b[0] !== version) ||
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
       !ids[b[2]] ||
@@ -56,20 +70,31 @@ const Challenges = ((ride, ghosts) => {
       throw Error('Unknown replay');
     return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), rider: ride.roster.ids[b[3] >> 1], b };
   }
-  function resolve(code) {
-    const { course, id, assist, rider, b } = inspect(code);
+  function replay(code, header, oldSkyline = false) {
+    const { course, id, assist, rider, b } = header;
     if (course !== ride.course) throw Error('Wrong mountain');
     const s = ride.practice(id, rider),
-      track = ghosts.begin(s),
       k = ride.empty();
     let ticks = 0;
     s.assist = assist;
     s.legacy = b[0] === 1;
+    s.classicRoute = b[0] < version;
+    if (oldSkyline) {
+      s.x = -2.2;
+      s.oldSkyline = true;
+    }
+    const track = ghosts.begin(s);
     for (let i = 4; i < b.length; i += 3) {
       const axis = b[i],
         flags = b[i + 1],
         count = b[i + 2];
-      if (axis > 254 || flags > (s.legacy ? 31 : 63) || (flags & 3) > 2 || !count || (ticks += count) > maxTicks)
+      if (
+        axis > 254 ||
+        flags > (s.legacy ? 31 : 63) ||
+        (flags & 3) > 2 ||
+        !count ||
+        (ticks += count) > maxTicks
+      )
         throw Error('Invalid input');
       k.x = (axis - 127) / 127;
       k.y = (flags & 3) - 1;
@@ -85,6 +110,18 @@ const Challenges = ((ride, ghosts) => {
     }
     if (!s.finish || !s[s.practice.stat]) throw Error('Incomplete section');
     return { id, course, track, time: s.time, score: s.score, code };
+  }
+  function resolve(code) {
+    const header = inspect(code);
+    const { b, id } = header;
+    if (id !== 'sky' || b[0] >= version || b[1] >= 3) return replay(code, header);
+    // 0.8 and 0.9 share the v2 header. Prefer the original Skyline entry
+    // when both paths work. Preserve the newer start for 0.9-only links.
+    try {
+      return replay(code, header, true);
+    } catch {
+      return replay(code, header);
+    }
   }
   function pacer() {
     const s = ride.practice('sprint', 'jett'),

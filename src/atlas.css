@@ -1,0 +1,643 @@
+/* A single portrait map, followed by a strip of four destinations. */
+#dialog:has(.atlas) {
+  --guide-gap: clamp(9px, 1.45dvh, 18px);
+  --map-height: clamp(380px, calc(94dvh - 238px), 735px);
+  width: min(96vw, calc(0.8 * var(--map-height) + 362px), 970px);
+  padding: var(--guide-gap);
+  max-height: 96dvh;
+}
+#dialog:has(.atlas) #label {
+  display: none;
+}
+#dialog:has(.atlas) #heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(25px, 3.9dvh, 40px);
+  margin: 0.06em 0.1em 0.24em;
+}
+#dialog:has(.atlas) #heading::after {
+  content: '';
+  width: 66px;
+  height: 15px;
+  background: repeating-linear-gradient(-64deg, var(--lime) 0 4px, transparent 4px 9px);
+}
+#dialog:has(.atlas) #details {
+  padding: 4px;
+}
+#dialog:has(.atlas) #actions {
+  grid-template-columns: 1.3fr 1fr 1fr 0.7fr;
+  margin: var(--guide-gap) 4px 2px;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(243px, 36%);
+  gap: var(--guide-gap);
+}
+.faceMap,
+.postcards button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  --art: url(../assets/peaks/atlas.webp);
+  --side: 0%;
+  --row: 0%;
+}
+.atlas [data-mountain='1'],
+.atlas [data-mountain='3'] {
+  --side: 100%;
+}
+.atlas [data-mountain='2'],
+.atlas [data-mountain='3'] {
+  --row: 100%;
+}
+.faceMap {
+  --fall: 168px;
+  --drift: 0px;
+  --speed: 7s;
+  align-self: center;
+  border-radius: 13px;
+  aspect-ratio: 4/5;
+  width: 100%;
+  max-height: var(--map-height);
+  max-width: calc(0.8 * var(--map-height));
+  justify-self: center;
+  touch-action: pan-y;
+  background: #17427d var(--art) var(--side) var(--row) / 200.6% 200.5%;
+  box-shadow: inset 0 0 0 1px #ffffff52;
+}
+.faceMap[data-mountain='1'] {
+  --fall: 0px;
+  --drift: 168px;
+  --speed: 4.6s;
+}
+.faceMap[data-mountain='1'] .flakes {
+  background: radial-gradient(ellipse 24px 1px at 13% 37%, #fff8, transparent) 0 0 / 168px 84px;
+}
+.faceMap[data-mountain='2'] {
+  --speed: 10s;
+}
+.faceMap[data-mountain='3'] {
+  --speed: 1.7s;
+  --drift: 168px;
+}
+.faceMap[data-mountain='3'] .flakes {
+  background-size: 84px 84px;
+}
+.faceMap .flakes {
+  opacity: 0.73;
+}
+.descent {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: none;
+  --marker: var(--lime);
+}
+.descent .casing {
+  stroke: #041839;
+  stroke-width: 7;
+}
+.descent .linesDown {
+  stroke: var(--paper);
+  stroke-width: 3.2;
+}
+.descent .secret {
+  --marker: #ec99ff;
+}
+.descent .gap {
+  --marker: #ff9452;
+}
+.descent .linesDown :is(.low, .high, .secret) {
+  stroke: var(--marker);
+}
+.descent .point {
+  fill: var(--marker);
+  stroke: #081a36;
+  stroke-width: 2;
+}
+.descent .leader {
+  stroke-width: 1.6;
+  stroke: #051633;
+}
+.descent rect {
+  fill: #061737f5;
+  stroke-width: 0.6;
+  stroke: #eef7ff70;
+}
+.descent text {
+  font:
+    700 16px Barlow,
+    sans-serif;
+  letter-spacing: 0.015em;
+  fill: var(--marker);
+}
+.descent .start rect,
+.descent .finish rect {
+  fill: var(--lime);
+}
+.descent .start text,
+.descent .finish text {
+  fill: var(--ink);
+}
+.brief {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(9px, 1.7dvh, 22px);
+  justify-content: center;
+  padding: 4px 7px 0;
+  min-width: 0;
+}
+.brief header {
+  display: grid;
+  gap: 0.4em;
+}
+.brief header span {
+  color: var(--cyan);
+  font-size: clamp(15px, 1.95dvh, 21px);
+  text-wrap: balance;
+  letter-spacing: 0.02em;
+}
+.brief header strong {
+  font-size: clamp(35px, 6dvh, 72px);
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  text-wrap: balance;
+  max-width: 5.6em;
+}
+.brief header b {
+  color: var(--lime);
+  font-size: clamp(17px, 2.2dvh, 24px);
+  white-space: pre-wrap;
+}
+.mapWeather {
+  font-size: clamp(16px, 2dvh, 21px);
+  padding-block: 0.55em;
+  border-block: 1px solid #6389b9a8;
+}
+#dialog .brief p {
+  margin: 0;
+  font-size: clamp(15px, 1.95dvh, 19px);
+  line-height: 1.35;
+}
+.mapKey {
+  display: flex;
+  gap: 0.34em 0.73em;
+  flex-wrap: wrap;
+  font-size: clamp(14px, 1.8dvh, 19px);
+}
+.mapKey span::before {
+  content: '';
+  width: 0.52em;
+  height: 0.52em;
+  background: var(--marker);
+  display: inline-block;
+  border-radius: 50%;
+  margin: 0 0.34em 0.06em 0;
+}
+.mapKey .gap::before {
+  border-radius: 0;
+  background: #ff9452;
+  transform: rotate(45deg);
+}
+.trailProgress {
+  border-top: 1px solid #6389b9a8;
+  padding-top: 0.52em;
+  display: grid;
+  gap: 0.25em;
+  font-size: clamp(16px, 2.2dvh, 23px);
+}
+.trailProgress b {
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+  color: var(--cyan);
+}
+.trailProgress small {
+  font-size: max(14px, 0.78em);
+  color: #c6daff;
+}
+#dialog .tourTicket {
+  display: flex;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(16px, 2dvh, 22px);
+  padding: 0.66em;
+  min-height: 44px;
+  background: #194685;
+  text-align: left;
+  letter-spacing: 0;
+}
+.tourTicket span {
+  font-size: 14px;
+  color: #c6f7ff;
+}
+#dialog .tourTicket:hover {
+  background: var(--blue);
+}
+.postcards {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1.12vw, 10px);
+}
+#dialog .postcards button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: end;
+  background: #142f64;
+  border: 2px solid #a7c2ec6e;
+  padding: 0.5em 0.62em;
+  min-height: clamp(72px, 10.5dvh, 109px);
+  color: white;
+  line-height: 1.05;
+  font-size: clamp(16px, 2.15dvh, 23px);
+  text-align: left;
+  letter-spacing: 0;
+}
+.postcards button::before,
+.postcards button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.postcards button::before {
+  background: var(--art) var(--side) var(--row) / 200.6% 200.5%;
+  height: 195%;
+  transition: transform 0.2s;
+}
+.postcards button:hover::before {
+  transform: scale(1.07);
+}
+.postcards button::after {
+  background: linear-gradient(transparent, #071935d9 56%, #071935);
+}
+#dialog .postcards button[aria-pressed='true'] {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.postcards button[aria-pressed='true']::after {
+  content: '✓';
+  font:
+    700 15px/24px Arial,
+    sans-serif;
+  text-align: center;
+  bottom: auto;
+  left: auto;
+  width: 24px;
+  height: 24px;
+  background: var(--lime);
+  color: var(--ink);
+  border-radius: 0 0 0 7px;
+}
+.postcards button span {
+  color: #d1e8ff;
+  font-size: max(13px, 0.74em);
+  margin-top: 3px;
+}
+@media (max-height: 740px) and (min-width: 681px) {
+  #dialog:has(.atlas) {
+    --map-height: clamp(345px, calc(96dvh - 196px), 535px);
+  }
+  .brief {
+    gap: 9px;
+  }
+  .brief header strong {
+    font-size: 37px;
+  }
+  .brief header span {
+    font-size: 14px;
+  }
+  .trailProgress {
+    font-size: 17px;
+  }
+  #dialog .brief p {
+    font-size: 15px;
+  }
+  #dialog .tourTicket {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 680px) {
+  #dialog:has(.atlas) {
+    width: min(96vw, 480px);
+    --guide-gap: 8px;
+    --map-height: clamp(315px, calc(94dvh - 326px), 541px);
+  }
+  #dialog:has(.atlas) #heading {
+    font-size: 22px;
+    margin: 0 4px 4px;
+  }
+  #dialog:has(.atlas) #actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  #dialog:has(.atlas) #actions button {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .atlas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .faceMap {
+    grid-row: 2;
+  }
+  .postcards {
+    grid-row: 3;
+  }
+  .brief {
+    display: contents;
+  }
+  .brief header {
+    grid-row: 1;
+    grid-template-columns: 1fr auto;
+    gap: 3px;
+    align-items: end;
+  }
+  .brief header strong {
+    grid-row: 1;
+    grid-column: 1;
+    font-size: clamp(22px, 6.55vw, 29px);
+    max-width: none;
+  }
+  .brief header b {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 14px;
+    white-space: normal;
+  }
+  .brief header span {
+    grid-column: span 2;
+    font-size: 14px;
+  }
+  #dialog .postcards button {
+    min-height: 65px;
+    padding: 4px;
+    font-size: clamp(13px, 3.6vw, 17px);
+    line-height: 0.98;
+  }
+  .postcards button b {
+    max-width: 4.4em;
+  }
+  .postcards button span {
+    display: none;
+  }
+  .mapKey {
+    grid-row: 4;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+  .mapWeather {
+    grid-row: 5;
+    font-size: 16px;
+    padding: 5px 0;
+  }
+  #dialog .brief p {
+    display: none;
+  }
+  .trailProgress {
+    grid-row: 6;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.18em 0.48em;
+    align-items: center;
+    font-size: 16px;
+    padding: 0;
+    border: 0;
+  }
+  .trailProgress small {
+    width: 100%;
+  }
+  #dialog .tourTicket {
+    grid-row: 7;
+    min-height: 40px;
+    padding: 7px 11px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #dialog:has(.atlas) {
+    width: min(96vw, 690px);
+    --map-height: 305px;
+  }
+  .atlas {
+    grid-template-columns: 0.86fr 1.14fr;
+  }
+  #dialog:has(.atlas) #actions {
+    grid-template-columns: 1.3fr 1fr 1fr 0.7fr;
+  }
+  .brief {
+    gap: 7px;
+    display: flex;
+    padding: 0;
+  }
+  .brief header {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    font-size: 14px;
+  }
+  .brief header strong {
+    font-size: 28px;
+  }
+  #dialog .brief p {
+    display: none;
+  }
+  .postcards {
+    grid-row: auto;
+  }
+  .faceMap {
+    grid-row: auto;
+  }
+  #dialog .postcards button {
+    min-height: 62px;
+    font-size: 16px;
+  }
+  .postcards button span {
+    display: none;
+  }
+}
+
+/* The legend has a fixed ten-count scale. The ring and shape carry meaning
+   when the accent color is difficult to distinguish. */
+.ratings > div {
+  display: grid;
+  grid-template-columns: 1.1em 2.45em minmax(0, 1fr) 2.5em;
+  gap: 0.43em;
+  align-items: center;
+}
+.ratings svg {
+  color: var(--cyan);
+  width: 1.06em;
+  height: 1.06em;
+}
+.ratings b {
+  text-align: right;
+  font: 700 0.95em/1 var(--type);
+  font-variant-numeric: tabular-nums;
+}
+.ratings small {
+  color: #c7dbfa;
+  font-size: 0.76em;
+  margin-left: 0.08em;
+}
+.ratings i {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+.ratings i span {
+  border-radius: 50%;
+  border: 1px solid #95acd1;
+  width: min(71%, 0.68em);
+  aspect-ratio: 1;
+}
+.ratings .filled {
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+#watchMove {
+  gap: 0.42em;
+  padding: 0.28em 0;
+}
+#watchMove .pose {
+  width: 2.05em;
+  height: 1.52em;
+  flex: none;
+}
+#boardSpin {
+  font: 600 0.72em/1 var(--tabular);
+  color: #c2e1ff;
+  letter-spacing: -0.09em;
+}
+#menu .emblem {
+  width: 78%;
+  height: min(11cqh, 54cqw);
+}
+@media (max-aspect-ratio: 6/5) {
+  #menu .emblem {
+    width: 15%;
+    height: 88%;
+  }
+}
+@container rider (max-width:320px) {
+  #homeStats > div {
+    grid-template-columns: 1.07em 2.4em minmax(0, 1fr) 1em;
+    gap: 0.22em;
+  }
+  #homeStats small {
+    display: none;
+  }
+  #watchMove {
+    gap: 0.24em;
+    font-size: clamp(13px, 6.1cqw, 17px);
+  }
+  .playMove {
+    font-size: 0;
+  }
+  .playMove svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+@container rider (max-height:335px) {
+  #watchMove {
+    padding: 0.16em 0;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #watchMove:is(:hover, :focus-visible) .pose {
+    animation: popBoard 0.66s ease-in-out;
+  }
+  body:not(.still) .descent .linesDown {
+    animation: drawTrack 0.52s ease-out;
+  }
+  body:not(.still) .descent .finish .point {
+    animation: pulseFlag 1.55s ease-in-out infinite;
+  }
+}
+@keyframes popBoard {
+  35% {
+    transform: translateY(-12%) rotate(-14deg);
+  }
+  65% {
+    transform: translateY(-5%) rotate(9deg);
+  }
+}
+@keyframes drawTrack {
+  from {
+    stroke-dasharray: 0 680;
+  }
+  to {
+    stroke-dasharray: 680 680;
+  }
+}
+@keyframes pulseFlag {
+  50% {
+    stroke-width: 5;
+  }
+}
+.still .faceMap i,
+.still .postcards button::before {
+  animation: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .faceMap i,
+  .postcards button::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The small word between the two beats sits between racing stripes. */
+#menu .imprint h1 {
+  gap: 0.095em;
+  font-size: min(89cqw, 14cqh);
+  letter-spacing: -0.035em;
+  transform: rotate(180deg) scaleY(1.1);
+}
+#menu .imprint h1 span {
+  font-size: 0.42em;
+  letter-spacing: 0.015em;
+  border-block: 0.1em solid;
+  padding-block: 0.18em;
+  line-height: 0.82;
+}
+@media (max-aspect-ratio: 6/5) {
+  #menu .imprint h1 {
+    font-size: min(86cqh, 12.9cqw);
+    transform: none;
+  }
+}
+#dialog .shotSwitch #signature {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+#signature .pose {
+  width: 2em;
+  height: 1.62em;
+  color: var(--cyan);
+}
+#dialog .shotSwitch #signature:hover {
+  background: #173366;
+  color: var(--lime);
+}
+#dialog .shotSwitch #signature:hover .pose {
+  color: var(--lime);
+}
+#dialog .postcards button[aria-pressed='true']::before {
+  background-image: linear-gradient(transparent 1%, #071935df 35%, #071935 54%, transparent 59%), var(--art);
+  background-size:
+    100% 100%,
+    200.6% 200.5%;
+}

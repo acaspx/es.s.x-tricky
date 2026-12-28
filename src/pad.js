@@ -47,6 +47,7 @@ const RidePad = (() => {
     return pad;
   }
   const impulses = {
+    apex: [210, 0.84, 0.46],
     orbit: [130, 0.19, 0.52],
     signature: [145, 0.65, 0.25],
     bail: [165, 0.75, 0.2],

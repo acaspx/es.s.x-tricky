@@ -4,16 +4,63 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#095bea" />
-    <title>Driftline • Arcade Snowboarding</title>
+    <title>Shred the Sky • Arcade Snowboarding</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/riders.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
     <link rel="stylesheet" href="src/plates.css" />
+    <link rel="stylesheet" href="src/interface.css" />
+    <link rel="stylesheet" href="src/atlas.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="carveMark" viewBox="0 0 84 56">
+        <g fill="currentColor" stroke="none">
+          <circle cx="55" cy="8" r="7"/>
+          <path d="M19 12 44 6l4 8 14 4 9-5 1 5-10 8-12-2-8 6 10 4-9 11-9 1 6-8-15-5 3-8 10-10-20 2zM34 25 19 29 7 43l12-4 7-5 9-2z"/>
+          <path d="M0 50Q53 46 83 22C79 34 45 58 10 55Z"/>
+          <path d="m4 23 26-5-4 5-16 3zm-4 8 16-3-5 5z"/>
+        </g>
+      </symbol>
+      <symbol id="stat-boost" viewBox="0 0 24 24">
+        <path d="M2 7h6m-7 5h4m-2 5h4"/>
+        <path fill="currentColor" stroke="none" d="M13 2h9l-7 8h7L8 23l3-9H6Z"/>
+      </symbol>
+      <symbol id="stat-turn" viewBox="0 0 24 24"><path d="M2 20Q22 19 11 13T13 5h8M17 1l4 4-4 4M4 23l4-.5" /></symbol>
+      <symbol id="stat-air" viewBox="0 0 24 24"><path d="M2 20 10 16v4H2m2-6Q11 0 21 9M9 8l1-5 5 1m4 9 2 2m1 4v1"/></symbol>
+      <!-- The board is cyan, the body white and the direction of travel dotted. -->
+      <symbol id="pose-nova" viewBox="0 0 60 44">
+        <circle cx="28" cy="8" r="4.5" fill="white" stroke="none"/>
+        <path d="M9 7 22 16 35 15 47 5M28 16 28 22M14 28 28 21 43 26" stroke="white" stroke-width="5"/>
+        <path d="M15 35Q23 39 42 33" stroke-width="5"/>
+        <path d="M37 42Q55 39 48 28m0 0-1 5m1-5 5 3M3 20l8 3M4 26l4 1"/>
+      </symbol>
+      <symbol id="pose-jett" viewBox="0 0 60 44">
+        <circle cx="34" cy="7" r="4.5" fill="white" stroke="none"/>
+        <path d="m42 19-11-6-12 6 7 4-6 6m3-9 13 1 2 7M15 12l12 2" stroke="white" stroke-width="5"/>
+        <path d="M12 35 48 26" stroke-width="5"/>
+        <path d="M11 16C-9 22 12 33 37 31M50 15c18 12-9 27-35 25m4-4-5 4 6 2"/>
+      </symbol>
+      <symbol id="pose-mika" viewBox="0 0 60 44">
+        <circle cx="21" cy="30" r="4.5" fill="white" stroke="none"/>
+        <path d="m13 15 10 8 12-6 3 9 8-3M26 22l7 7-6 11M35 17 31 8 39 5" stroke="white" stroke-width="5"/>
+        <path d="M39 3 50 29" stroke-width="5"/>
+        <path d="M11 35Q0 12 26 3m-6-1 6 1-4 5M4 35h11"/>
+      </symbol>
+      <symbol id="pose-rook" viewBox="0 0 60 44">
+        <circle cx="24" cy="21" r="4.8" fill="white" stroke="none"/>
+        <path d="M18 32 16 21 25 14 34 13 39 18 34 25 31 18M36 14l5 13M27 13 20 8" stroke="white" stroke-width="5"/>
+        <path d="M13 6 44 9" stroke-width="5"/>
+        <path d="M8 16Q3 31 19 38M47 12q8 13-3 24l-1-6m1 6 6-1M29 28v13l-4-5m4 5 4-5"/>
+      </symbol>
+      <symbol id="pose-vesper" viewBox="0 0 60 44">
+        <circle cx="29" cy="9" r="4" fill="white" stroke="none"/>
+        <path d="M14 20 28 16 40 11M29 16l4 8M12 28l12-3 9-1 13 9" stroke="white" stroke-width="4.8"/>
+        <path d="M51 11 49 30" stroke-width="5"/>
+        <path d="M44 34C17 55 3 26 20 9Q33-5 46 7M39 7h7l-3-5" stroke-dasharray="4 3"/>
+      </symbol>
       <symbol id="peaks" viewBox="0 0 56 32">
         <path fill="currentColor" d="M0 30 21 2l5.4 7-5 7-1-1.4L9 30zm14 0L35 1l21 29H45L35 15l-3 4 8 11z" />
       </symbol>
@@ -51,10 +98,10 @@
     <canvas id="world" aria-label="Kestrel Ridge downhill course"></canvas>
     <main id="menu" data-selected="nova">
       <div class="folio imprint">
-        <svg class="emblem" aria-hidden="true"><use href="#peaks" /></svg>
-        <h1>Driftline</h1>
+        <svg class="emblem" aria-hidden="true"><use href="#carveMark" /></svg>
+        <h1 aria-label="Shred the Sky">Shred <span>The</span> Sky</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.9.0</span><b></b></div>
+        <div class="edition"><span>V. 0.10.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -95,11 +142,12 @@
       </section>
 
       <section class="folio riderPlate" aria-label="Rider selection">
-        <div class="legend"><b>Rider</b></div>
-        <div id="pilotArt" class="pilotArt photo" aria-hidden="true"></div>
+        <div class="legend"><b>Rider</b><button id="filmToggle" aria-label="Pause rider preview">Ⅱ</button></div>
+        <div id="pilotArt" class="pilotArt photo" aria-hidden="true"><canvas id="actionShot" width="640" height="720"></canvas></div>
         <div class="pilotProfile" aria-live="polite" aria-atomic="true">
           <div class="pilotName"><strong id="pilotName">Nova</strong><span id="pilotRole">Freestyle</span></div>
           <button type="button" id="watchMove">
+            <svg class="pose" aria-hidden="true"><use id="moveGlyph" href="#pose-nova" /></svg>
             <span id="boardSpin">360°</span><b id="moveName">Comet Kick</b>
             <span class="playMove"
               ><svg viewBox="0 0 16 16" aria-hidden="true">
@@ -174,48 +222,16 @@
       <section class="folio utilityPlate" aria-label="Gear and controls">
         <button id="locker">
           <span class="legend"><b>Locker</b></span>
-          <svg class="schematic" viewBox="0 0 116 330" aria-hidden="true">
-            <defs>
-              <pattern id="caliper" width="10" height="40" patternUnits="userSpaceOnUse">
-                <path d="M0 1H10 M0 11H5 M0 21H5 M0 31H5" />
-              </pattern>
-              <pattern id="rib" width="5" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
-                <path d="M1 0V5" />
-              </pattern>
-              <g id="binding">
-                <rect x="-18" y="-15" width="36" height="30" rx="5" fill="var(--lime)" />
-                <circle r="12" fill="url(#rib)" />
-                <circle r="6" fill="var(--lime)" />
-                <path d="M-2 0H2 M0 -2V2 M-18 -10H-9 M18 -10H9 M-18 10H-9 M18 10H9" />
-                <rect x="-24" y="-13" width="8" height="26" rx="3" fill="var(--lime)" />
-                <rect x="16" y="-13" width="8" height="26" rx="3" fill="var(--lime)" />
-              </g>
-              <path
-                id="deckEdge"
-                d="M56 13C37 13 31 29 32 53 Q39 165 32 277 C30 310 43 317 56 317 S82 310 80 277 Q73 165 80 53 C81 29 75 13 56 13Z"
-              />
-            </defs>
-            <path
-              d="M99 12V318M94 13H104M94 317H104M4 13H91 M4 317H91M24 165H109 M56 4V326"
-              stroke-dasharray="2 3"
-            />
-            <rect x="0" y="26" width="10" height="280" stroke="none" fill="url(#caliper)" />
-            <use href="#deckEdge" stroke-width="2" />
-            <use href="#deckEdge" transform="translate(5.6 6.6) scale(.9 .96)" />
-            <path d="M40 37Q56 27 72 37M40 294Q56 304 72 294M45 58H67M45 272H67" />
-            <path d="M34 113H12V153 M77 217H104V170 M25 87H88M25 243H88" />
-            <use href="#binding" transform="translate(56 104) rotate(-14)" />
-            <use href="#binding" transform="translate(56 226) rotate(14)" />
-            <path
-              fill="currentColor"
-              d="M41 177 53 155 56 160 47 177Zm9 0L62 154 74 177H68L62 166 59 171 62 177Z"
-            />
-            <path d="M106 26Q98 39 104 56 Q112 172 104 278Q99 291 106 304" stroke-width="2" />
-            <circle cx="12" cy="153" r="2" fill="currentColor" />
-            <circle cx="104" cy="170" r="2" fill="currentColor" />
-          </svg>
+          <span class="productShot">
+            <canvas id="boardArt" width="220" height="800" aria-hidden="true"></canvas>
+          </span>
           <span class="deckInfo"><i></i><span id="deckName">Factory</span></span>
+          <span id="deckState" aria-live="polite"></span>
         </button>
+        <div class="boardNav" aria-label="Browse boards" role="group">
+          <button id="deckBack" aria-label="Previous board">‹</button>
+          <button id="deckNext" aria-label="Next board">›</button>
+        </div>
         <button id="help">
           <svg><use href="#pad" /></svg>How to play
         </button>
@@ -238,26 +254,32 @@
       </section>
     </main>
     <section id="hud" aria-label="Run status">
-      <div class="leftBox">
-        <div id="pos"></div>
-        <div class="plate" id="clock"></div>
-      </div>
-      <div id="line">
-        <div><i id="done"></i><span id="field" aria-hidden="true"></span><b id="mark"></b></div>
-        <span id="metres"></span>
+      <div id="eventInfo">
+        <div class="leftBox">
+          <div id="pos"></div>
+          <div id="clock"></div>
+        </div>
+        <div id="line">
+          <div><i id="done"></i><span id="field" aria-hidden="true"></span><b id="mark"></b></div>
+          <span id="metres"></span>
+        </div>
       </div>
       <div role="status" class="sr-only" id="status"></div>
-      <div id="split"></div>
-      <div id="gap"></div>
+      <div id="directions">
+        <div id="banter"></div>
+        <div id="fork" hidden><b></b><b></b></div>
+        <div id="split"></div>
+        <div id="gap"></div>
+      </div>
       <div id="netStatus"></div>
-      <div id="banter"></div>
-      <div id="fork" hidden><b></b><b></b></div>
       <div id="fps" hidden></div>
-      <div id="rush"></div>
-      <div id="scoreBox"><small id="mult"></small></div>
+      <div id="chainInfo">
+        <div id="scoreBox"><small id="mult"></small></div>
+        <div id="rush"></div>
+      </div>
       <div id="energy">
         <div><strong id="speed">0</strong> KM/H</div>
-        <div id="bar">
+        <div id="bar" role="meter" aria-label="Boost reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <svg><use href="#bolt" /></svg>
           <div><i id="charge"></i></div>
         </div>
@@ -277,7 +299,11 @@
           <span id="powerHint"></span>
         </div>
       </div>
-      <div id="message"><strong id="call"></strong><span id="note"></span><i id="airbar"></i></div>
+      <div id="message">
+        <strong id="call"></strong>
+        <span id="note"></span>
+        <i id="airbar"></i>
+      </div>
       <div id="keys"></div>
       <div id="touch">
         <div>
@@ -308,11 +334,19 @@
       <div class="garage">
         <div class="stand">
           <canvas id="model" width="480" height="480" aria-label="Rider preview"></canvas>
-          <button type="button" id="signature"></button>
-          <button type="button" id="deckView" aria-label="Show board base">
-            <canvas id="deckPreview" width="1024" height="192"></canvas>
-            <span>Flip board</span>
-          </button>
+          <canvas id="lockerFilm" width="640" height="720" aria-label="Racing and signature preview" hidden></canvas>
+          <div class="shotSwitch"><button type="button" id="signature"></button>
+          <button type="button" id="raceShot">▶ Race</button></div>
+          <div class="boardStage">
+            <canvas id="inspectDeck" width="880" height="360" aria-label="Drag to rotate board"></canvas>
+            <div class="deckControls">
+              <button type="button" id="prevStyle" aria-label="Previous board">‹</button>
+              <button type="button" id="deckView">Flip board</button>
+              <button type="button" id="nextStyle" aria-label="Next board">›</button>
+            </div>
+            <div role="status" id="boardStatus"></div>
+            <button id="equipDeck" type="button">Equip board</button>
+          </div>
         </div>
         <div class="equipment">
           <div class="ratings" id="lockerStats"></div>
@@ -323,6 +357,8 @@
         </div>
       </div>
       <p id="bio"></p>
+      <div class="kitTitle">Prize jackets <span id="earnedCount"></span></div>
+      <div id="collection"></div>
       <p id="goals"></p>
     </template>
     <template id="joinPanel">
@@ -385,8 +421,9 @@
         beyond the far flags earns 25 extra base points per metre. Try <b>Practice lines</b> to rehearse any gap.
       </p>
       <p>
-        Enter <b>Peak Cup</b> to compete across all four mountains. Each rider has a separate season. Retry a
-        round or save the result to move on.
+        Choose <b>Downhill</b> for races, <b>Freestyle</b> for tricks or <b>Peak</b> for all eight rounds.
+        Save a round to keep its result. Each rider earns jackets at one and three race wins, a board for
+        each short cup title and a champion jacket for winning Peak.
       </p>
       <p>
         On a big jump, tap <b data-bind="KeyX"></b> again when <b>Switch grab</b> appears. On a rail, hold left or
@@ -397,7 +434,9 @@
         Link three different moves within a chain for <b>Rush</b> and four seconds of free boost. Each landing buys
         5.4 seconds to extend the chain. Land tricks or finish grinds to fill the cyan signature meter. Once full,
         press <b>Shift + Return</b> (or Return), tap <b>Special</b> or press <b>RB</b> to launch <b id="move"></b>.
-        Use it from the snow or early in the air. Boost uses the separate lime bar.
+        Trigger early on a ramp with at least 1.78 s left for an <b>Apex</b> signature. Land it for
+        3.2 seconds of free speed. A short jump earns the standard version. Change grip, direction or landing
+        edge to build a chain. Holding the same move across jumps earns reduced points.
       </p>
       <details>
         <summary>Advanced tips</summary>
@@ -419,6 +458,7 @@
     </template>
     <template id="preferences">
       <div class="prefs">
+        <h3>Riding</h3>
         <label
           >Controls<select id="scheme">
             <option value="assist">Assisted</option>
@@ -434,13 +474,19 @@
           </select></label
         >
         <label>Controller vibration<input id="rumble" type="checkbox" /></label>
-        <label>Show frame rate<input id="showFPS" type="checkbox" /></label>
-        <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
-        <label>Sports announcer<input type="checkbox" id="announcer" /></label>
-        <label>Announcer captions<input type="checkbox" id="captions" /></label>
+        <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
+        <h3>Run display</h3>
+        <label>HUD layout<select id="hudLayout">
+          <option value="standard">Standard</option>
+          <option value="focus">Focus</option>
+          <option value="large">Large text</option>
+        </select></label>
+        <p id="hudInfo"></p>
         <label>On-screen tips<input type="checkbox" id="tips" /></label>
         <label>Reduce motion<input type="checkbox" id="reduced" /></label>
-        <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
+        <label>Show frame rate<input id="showFPS" type="checkbox" /></label>
+        <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
+        <h3>Mountain</h3>
         <label
           >Lighting<select id="light">
             <option value="day">Course default</option>
@@ -455,6 +501,9 @@
             <option value="classic">Classic · 2D</option>
           </select></label
         >
+        <h3>Sound</h3>
+        <label>Sports announcer<input type="checkbox" id="announcer" /></label>
+        <label>Announcer captions<input type="checkbox" id="captions" /></label>
         <label
           >Soundtrack<select id="track">
             <option value="kickflip">Kickflip</option>
@@ -495,11 +544,13 @@
     <script src="src/crew.js"></script>
     <script src="src/alpine.js"></script>
     <script src="src/locker.js"></script>
+    <script src="src/showcase.js"></script>
     <script src="src/online.js"></script>
     <script src="src/booth.js"></script>
     <script src="src/run.js"></script>
     <script src="src/pad.js"></script>
     <script src="src/cup.js"></script>
+    <script src="src/atlas.js"></script>
     <script src="src/plates.js"></script>
     <script src="src/game.js"></script>
   </body>

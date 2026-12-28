@@ -453,9 +453,6 @@ article p b,
     align-items: start;
     font-size: 14px;
   }
-  #message {
-    top: 24%;
-  }
   #note {
     font-size: 14px;
   }
@@ -546,9 +543,6 @@ article p b,
     height: 34px;
   }
 
-  #message {
-    top: 24%;
-  }
   #scoreBox {
     top: 62px;
   }
@@ -586,9 +580,6 @@ article p b,
     white-space: normal;
     max-width: 88vw;
     font-size: clamp(27px, 7vw, 43px);
-  }
-  #message {
-    width: 92vw;
   }
   #airbar.on {
     max-width: 50vw;
@@ -801,9 +792,6 @@ summary:hover {
   #banter {
     max-width: 56vw;
   }
-  #message {
-    top: 30%;
-  }
   #call {
     max-width: 86vw;
   }
@@ -831,9 +819,6 @@ summary:hover {
   #rush {
     font-size: 14px;
     top: 135px;
-  }
-  #message {
-    top: 19%;
   }
   #keys {
     font-size: 14px;
@@ -1089,8 +1074,7 @@ summary:hover {
 }
 .equipment button,
 .invite,
-#enterRoom button,
-.trails button {
+#enterRoom button {
   min-height: 42px;
   background: #1a3768;
   flex: 1;
@@ -1099,12 +1083,10 @@ summary:hover {
 }
 .equipment button:hover:enabled,
 .invite:hover,
-#enterRoom button:hover,
-.trails button:hover {
+#enterRoom button:hover {
   box-shadow: inset 0 0 0 2px #fff;
 }
 .equipment [aria-pressed='true'],
-.trails [aria-pressed='true'],
 .invite,
 #enterRoom button {
   background: var(--lime);
@@ -1187,45 +1169,6 @@ button:disabled {
 }
 #roomHint {
   min-height: 2.75em;
-}
-#dialog:has(.trails) {
-  width: min(575px, 95vw);
-  padding: clamp(12px, 2.4dvh, 25px);
-}
-#dialog:has(.trails) h2 {
-  font-size: clamp(28px, 5dvh, 52px);
-  margin: .25em 0;
-}
-#dialog:has(.trails) #actions { margin-top: 10px; }
-.trails {
-  display: grid;
-  gap: 7px;
-}
-.trails button {
-  display: grid;
-  text-align: left;
-  grid-template-columns: clamp(55px, 8.5dvh, 80px) minmax(0, 1fr);
-  gap: 2px 12px;
-  align-items: center;
-  padding: 8px 11px;
-}
-.trails button:before {
-  content: '';
-  background: var(--peak) 50% 41% / cover;
-  aspect-ratio: 1;
-  width: 100%;
-  grid-row: span 3;
-  border-radius: 5px;
-}
-.trails strong {
-  font-size: 1.4em;
-}
-.trails span {
-  font:
-    16px Arial,
-    sans-serif;
-  text-transform: none;
-  letter-spacing: 0;
 }
 #caption,
 #netStatus {
@@ -1318,11 +1261,6 @@ button:disabled {
   #dialog:has(.garage) h2 {
     font-size: 31px;
   }
-  #dialog:has(.garage) #actions {
-    position: sticky;
-    bottom: 0;
-    background: var(--ink);
-  }
 }
 #caption {
   box-shadow: inset 3px 0 #56fbff;
@@ -1363,17 +1301,7 @@ body:has(#overlay:not([hidden])) #caption {
   letter-spacing: 0.025em;
 }
 
-.trails small {
-  font-size: 16px;
-  letter-spacing: 0.015em;
-  color: var(--lime);
-  margin-top: 4px;
-}
 @media (max-width: 520px) {
-  .trails button {
-    grid-template-columns: 60px 1fr;
-    padding: 8px;
-  }
   #call {
     font-size: clamp(21px, 6vw, 30px);
     max-width: 82vw;
@@ -1382,9 +1310,6 @@ body:has(#overlay:not([hidden])) #caption {
     font-size: 15px;
     letter-spacing: 0.02em;
   }
-}
-.trails [aria-pressed='true'] small {
-  color: var(--ink);
 }
 
 /* Keep the default retry visible even when the result details scroll. */
@@ -1462,39 +1387,6 @@ body:has(#overlay:not([hidden])) #caption {
   }
   .lines button {
     padding: 12px;
-  }
-}
-
-.trails button.tour {
-  grid-template-columns: 1fr;
-  padding: 13px 16px;
-  background: #12385c;
-  border-left: 5px solid #45f6ef;
-}
-.trails button.tour:before {
-  display: none;
-}
-.trails button.tour:hover {
-  background: #125cc8;
-  color: white;
-}
-@media (max-height: 830px) {
-  .trails {
-    gap: 7px;
-  }
-  .trails button {
-    padding: 9px 12px;
-    grid-template-columns: 65px 1fr;
-  }
-  #dialog:has(.trails) {
-    padding: 20px;
-  }
-  #dialog:has(.trails) h2 {
-    font-size: clamp(30px, 6vh, 48px);
-    margin-bottom: 16px;
-  }
-  #dialog:has(.trails) #actions {
-    margin-top: 15px;
   }
 }
 
@@ -1703,11 +1595,6 @@ body:has(#overlay:not([hidden])) #caption {
 #fps:empty {
   display: none;
 }
-@media (max-height: 840px) and (orientation: landscape) {
-  #hud:has(#fork:not([hidden])) #message {
-    top: calc(var(--safe) + 138px);
-  }
-}
 @media (max-height: 550px) and (orientation: landscape) {
   #fork {
     left: var(--edge);
@@ -1717,18 +1604,6 @@ body:has(#overlay:not([hidden])) #caption {
   #fork b {
     font-size: 13px;
     padding: 3px 6px;
-  }
-  #hud:has(#fork:not([hidden])) #message {
-    top: 26%;
-    max-width: 48vw;
-  }
-  #hud:has(#fork:not([hidden])) #call {
-    font-size: 20px;
-  }
-}
-@media (max-aspect-ratio: 1/1) {
-  #hud:has(#fork:not([hidden])) #message {
-    top: max(30%, calc(var(--safe) + 166px));
   }
 }
 .challengeHub,

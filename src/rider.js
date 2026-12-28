@@ -160,7 +160,11 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     elbow[0]+=sign*(.1+.09*hand);
     elbow[1]-=.1+.07*motion.speed;
     elbow[2]-=.14;
-    part(arm, elbow, 0.125, 0.108, color, bright, shadow, 0, true);
+    part(arm, elbow, 0.125, 0.108, rider.gear?.coat === 5 ? shadow : color, bright, shadow, 0, true);
+    if (rider.gear?.coat >= 4) {
+      const piping = rider.gear.coat === 6 ? '#ffce42' : bright;
+      part(mix(arm,elbow,.22), mix(arm,elbow,.4), .135, .13, piping, piping, shadow, 0, true);
+    }
     part(elbow, glove, 0.113, 0.085, color, bright, shadow, -0.012);
     const g = transform(glove);
     layer(g[2] - 0.055, () => {

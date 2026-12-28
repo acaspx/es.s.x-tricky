@@ -434,7 +434,7 @@ function mountain(canvas, slowDevice=false) {
   }
   for(const g of trail.gaps) roadside(g.x+(g.x>0?-1:1)*(g.w+1.8),g.start-8,g.span+' M GAP','#ff994a');
   roadside(-7.2,864,'← 98 KM/H',lime);
-  for (let[z, t, col] of[[555, 'THE CUT', red], [1148, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
+  for (let[z, t, col] of[[555, trail.lines[1].name.toUpperCase(), red], [1148, trail.lines[2].name.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
   }
   const shelf=Ride.shelf;

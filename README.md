@@ -1,6 +1,6 @@
-# Driftline
+# Shred the Sky
 
-Start with Nova or Jett, unlock three more riders and ride one of four 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for an eight-round championship.
+Start with Nova or Jett, unlock three more riders and ride one of four 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
@@ -69,7 +69,13 @@ At 266 m and 1,198 m, each course splits into two paths. The signs appear 98 m a
 
 Select any of the sixteen routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
 
-## Peak Cup
+## Championships and gear
+
+Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. All 25 prizes are cosmetic. Equip them in the rider locker. They never change the rider ratings.
+
+Each mountain has three optional objectives. On Kestrel, land a ramp trick, carve out of a trick and finally carve out of a gap trick. Ember asks for a speed pad, two gates and a 108 km/h gap trick. On Prism, ride a rail, press and then link a press to an aerial. Whiteout builds from switching grabs to a gap trick and finally tricking both Icefall and Last Light. The Trail map records objectives across completed solo runs and saved Cup rounds. Each objective pays once per run. Trick Run awards 350, 700 and 1,400 points respectively. The last two also give 12 boost in either mode. Practice and online runs skip these bonuses.
+
+### Peak Cup
 
 Every rider has a separate saved season. Solo play uses the ratings on the rider panel. Ride one Race and one Trick Run per mountain, ending with a race on Whiteout Pass. The original first six round results carry forward. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
 
@@ -87,6 +93,15 @@ The standalone server stores temporary seats, appearance, race updates and finis
 
 ## Mountains and locker
 
+Choose **Change mountain** and select a thumbnail, swipe the map or press left and right to preview. **Select course** confirms the destination. Back or Escape discards the preview. Gold branches are the high trick lines, cyan branches are the low boost lines and orange diamonds identify gaps. **Trail map** lets you practice either branch. The illustrated settings take inspiration from these freeride venues. The routes, conditions and difficulty grades are fictional.
+
+- Kestrel Ridge — [Bec des Rosses, Verbier, Switzerland](https://www.freerideworldtour.com/events/2026-yeti-xtreme-verbier/)
+- Ember Canyon — [Santa Teresa, El Colorado, Chile](https://www.freerideworldtour.com/news-videos/this-august-freeride-takes-over-el-colorado/)
+- Prism Heights — [Nordkette, Innsbruck, Austria](https://www.innsbruck.info/en/skiing/freeride/freeride-areas/nordkette.html)
+- Whiteout Pass — [The Venue, Haines, Alaska](https://www.freerideworldtour.com/events/2026-yeti-alaska-pro/)
+
+The site address and internal Driftline storage keys stay unchanged so existing saves, records and challenge links remain accessible.
+
 Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. **Whiteout Pass** has a moving blizzard, ice towers and three gaps, with a 68 m crossing above a 12 m drop on the final approach. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
 
 The three stats run from 1 to 10. Boost controls top boost speed, Turn controls response on snow and Air controls ramp airtime. All five riders have 22 points. Online races, practice and challenges use equal handling. Existing local records count toward unlocks.
@@ -99,11 +114,15 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
 | Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
 
-Select a portrait on the home screen to ride or inspect a locked character. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
+Select a portrait to watch the rider race into their signature. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
-Open **Locker** to preview any rider, choose a jacket and equip a board. Use **Flip board** below the rider to inspect both faces. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
+Open **Locker** to preview any rider, choose a jacket and equip a board. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
 
 The announcer has 15 event calls. Settings provides separate options for the announcer and captions. Muting audio keeps captions available. Reduce motion also freezes the animated preview.
+
+### Riding display
+
+Settings → HUD layout lets you change the display during a run. Standard shows the next route choice or gap at the top, results at lower right and speed, boost and signature charge at lower left. Focus removes optional coaching and split times but keeps forks and jump warnings. Large text increases the main readouts. The display choice is local and does not alter scoring or replay inputs.
 
 ## Forecast, lighting and your personal ghost
 
@@ -118,7 +137,7 @@ Set a new personal best in Race to record your line. The next race shows a trans
 - **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeating a flat jump within 4.8 seconds pays 5% of base points rounded to tens and breaks the chain. Ramps and rails still score normally.
 - **Rail transfer** rewards landing on a pink rail from above with 10 boost and a grind. Align before takeoff and complete your rotation by the time you reach the rail.
 - **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Bronze, silver and gold start at 6,000, 12,000 and 20,000. A 45,000-point platinum run is an extra challenge with no additional gear requirement.
-- **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A signature pays 2,200 base points on landing and gives a 2.6 s burst. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
+- **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A standard signature pays 2,200 base points on landing and gives a 2.6 s burst. Start early on a ramp with at least 1.78 s of airtime remaining for **Apex**. A clean landing earns 4,000 base points and 3.2 s of free boost. Brake to cancel. Holding one command across successive jumps keeps a reduced base score. Tap on takeoff, switch grips or set a landing edge to link moves. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
 
 ## Development
 
@@ -133,7 +152,10 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | Path | Responsibility |
 | --- | --- |
 | `src/courses.js` | Shared mountain terrain, conditions, lighting, routes, shortcuts and gaps |
-| `src/cup.js` | Eight-event schedule, rival targets, round results, standings and saved season validation |
+| `src/atlas.js`, `src/atlas.css` | Portrait descent guides and destination previews |
+| `src/showcase.js` | Rider action previews and 3D board turntable |
+| `src/interface.css` | Run display and menu layout |
+| `src/cup.js` | Three championship schedules, rival targets, round results, standings and saved season validation |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
 | `src/roster.js` | Rider profiles, handling, colors and record-based unlocks |
@@ -158,4 +180,4 @@ See the [course rendering notes](docs/Course-Rendering.md) for browser checks, f
 ## Assets and licenses
 
 The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
-The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). Driftline uses its own game logic, courses, characters and audio. No EA executable or game data is included.
+The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). Shred the Sky uses its own game logic, courses, characters and audio. No EA executable or game data is included.

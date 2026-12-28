@@ -10,7 +10,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     starting = false;
   let lastReply = performance.now(),
     epoch = 0;
-  const gearFor = (p) => Locker.kit(p.rider, p, 5);
+  const gearFor = (p) => Locker.remoteKit(p);
   const peers = () => info.players.filter((p) => p.id !== info.me && !p.out);
   const publicState = () => {
     if (!player) return;
@@ -67,7 +67,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     });
     const data = await result.json().catch(() => null);
     if (!data && result.status >= 500) throw new Error('Server unavailable.');
-    if (!data) throw new Error('This host needs the Driftline room server. Use npm start for local play.');
+    if (!data) throw new Error('This host needs the Shred the Sky room server. Use npm start for local play.');
     if (!result.ok) throw Object.assign(new Error(data.error), { status: result.status });
     if (data.token) token = data.token;
     info = data;
@@ -80,6 +80,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     if (!player) {
       epoch = (sent + lastReply) / 2 + info.startAt - info.now;
       const me = info.players.find((p) => p.id === info.me);
+      Ride.setCourse(info.course);
       player = Ride.start('race', me.rider);
       player.gear = gearFor(me);
       player.online = true;

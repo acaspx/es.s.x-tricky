@@ -106,7 +106,8 @@ const FieldPrint = (() => {
     if (course === 0) compass(c, 96, 632, 60, ice, lime);
     if (course === 1) signal(c, base, 15, 632, 157, 61);
     if (course === 2)
-      for (let i = 0; i < 12; i++) block(c, i < 6 ? accent : base, 18 + i * 13, 682, 10, -26 - ((i * 37) % 82));
+      for (let i = 0; i < 12; i++)
+        block(c, i < 6 ? accent : base, 18 + i * 13, 682, 10, -26 - ((i * 37) % 82));
     c.restore();
   }
   function bib(c, id) {
@@ -114,7 +115,7 @@ const FieldPrint = (() => {
     block(c, ink, 0, 0, 256, 256);
     block(c, ice, 9, 9, 238, 238);
     block(c, ink, 10, 10, 236, 42);
-    type(c, id.toUpperCase() + '   //   DL', accent, 128, 29, 42, 217, 'center');
+    type(c, id.toUpperCase() + '   //   STS', accent, 128, 29, 42, 217, 'center');
     type(c, roster.get(id).number, ink, 126, 132, 222, 198, 'center');
     block(c, accent, 10, 213, 236, 33);
     rule(c, ink, 15, 214, 222, 25, 29);
@@ -137,7 +138,42 @@ const FieldPrint = (() => {
     c.beginPath();
     c.rect(0, 6, base ? 284 : 265, 180);
     c.clip();
-    if (n === 0 && id === 'vesper') {
+    if (n >= 4) {
+      // Individual nose marks, mirrored on the Freestyle edition.
+      c.translate(145, 96);
+      c.rotate(n === 4 ? -0.22 : 0.28);
+      if (id === 'nova') {
+        for (let j = 0; j < 8; j++) {
+          c.rotate(tau / 8);
+          block(c, j % 2 ? accent : fg, 22, -7, j % 2 ? 54 : 85, 14);
+        }
+      } else if (id === 'mika') {
+        for (let j = 0; j < 5; j++) {
+          c.rotate(tau / 5);
+          c.beginPath();
+          c.ellipse(48, 0, 46, 19, 0, 0, tau);
+          c.fillStyle = j % 2 ? accent : fg;
+          c.fill();
+        }
+      } else if (id === 'jett') {
+        for (let j = -2; j <= 2; j++)
+          block(c, j === 0 ? accent : fg, -128 + j * 13, j * 29 - 9, 205 - Math.abs(j) * 22, 17);
+      } else if (id === 'rook') {
+        for (let j = 0; j < 4; j++) {
+          c.strokeStyle = j % 2 ? accent : fg;
+          c.lineWidth = 10;
+          c.strokeRect(-84 + j * 19, -84 + j * 19, 168 - j * 38, 168 - j * 38);
+        }
+      } else {
+        for (let j = -1; j <= 1; j++) {
+          c.beginPath();
+          c.ellipse(0, 0, 115, 36, j * 0.78, 0, tau);
+          c.strokeStyle = j ? fg : accent;
+          c.lineWidth = 10;
+          c.stroke();
+        }
+      }
+    } else if (n === 0 && id === 'vesper') {
       for (let i = 0; i < 6; i++) {
         c.beginPath();
         c.arc(137 + i * 8, 96, 82 - i * 8, 0, tau);
@@ -164,15 +200,24 @@ const FieldPrint = (() => {
     else compass(c, 155, 96, 88, fg, accent);
     c.restore();
     if (base) {
-      type(c, 'DRIFTLINE', fg, 523, 84, 192, 442, 'center');
+      type(c, n >= 4 ? gear.boardName.toUpperCase() : 'SHRED THE SKY', fg, 523, 84, 192, 442, 'center');
       rule(c, ice, 302, 164, 440, 40, 19);
     } else {
       block(c, ink, 265, 7, 494, 178);
       block(c, accent, 270, 7, 28, 178);
       block(c, accent, 726, 7, 28, 178);
       rule(c, ice, 345, 10, 334, 30, 26);
-      type(c, ['FACTORY', 'WILDFIRE', 'GLACIER', 'SOLAR'][n], color, 512, 86, 112, 228, 'center');
-      type(c, 'DL  //  0' + (n + 1) + '    ' + id.toUpperCase(), ice, 512, 158, 37, 210, 'center');
+      type(
+        c,
+        n >= 4 ? gear.boardName.toUpperCase() : ['FACTORY', 'WILDFIRE', 'GLACIER', 'SOLAR'][n],
+        color,
+        512,
+        86,
+        112,
+        228,
+        'center'
+      );
+      type(c, 'STS  //  0' + (n + 1) + '    ' + id.toUpperCase(), ice, 512, 158, 37, 210, 'center');
     }
     block(c, accent, 762, 6, 37, 180);
     type(c, roster.get(id).number, fg, 891, 82, 178, 156, 'center');

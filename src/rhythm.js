@@ -56,6 +56,16 @@ const Rhythm = (() => {
     const grip = s.swapFrom && s.swapAge < 0.06 ? s.swapFrom : s.grabType;
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const move = signature(id, s.special);
+    // Ease into the rider's extended apex pose, then return to the bindings
+    // before the stick can start another grab. Never mutate the rest pose.
+    if (s.bigAir && move !== rest) {
+      const peak = kick * kick;
+      if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
+      if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
+      if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * s.special) * peak; }
+      if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
+      if (id === 'vesper') { move.x *= 1.18; move.rx += 0.68 * peak; move.z -= 0.26 * peak; }
+    }
     const attack =
       id === 'rook'
         ? 0.085 + 0.22 * kick

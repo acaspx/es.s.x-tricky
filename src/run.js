@@ -39,7 +39,8 @@ const Run = (() => {
   }
   function blend(old, current, phase, buffer) {
     const out = buffer ? Object.assign(buffer, current) : { ...current };
-    for (const key of linear) if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
+    for (const key of linear)
+      if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
     // A signature resets on touchdown. Blending backwards would replay
     // half an inversion for one frame on the snow.
     if (!current.special) out.special = current.special;
@@ -186,6 +187,59 @@ const Run = (() => {
     while (target > m.hist[bin] && bin < 2000) target -= m.hist[bin++];
     return { fps: Math.round(m.samples / m.duration), p95: bin * 0.5 };
   }
-  return { capture, present, goals, medal, load, meter, frame, timing };
+  // DOM events use the same time origin as animation frames. Replay transitions
+  // at each physics boundary. Even a down/up pair within one tick reaches it once.
+  function inputClock() {
+    const queue = [],
+      held = new Set(),
+      pressed = new Set();
+    let cursor = 0;
+    function feed(key, down, time) {
+      queue.push({ key, down, time });
+    }
+    function advance(time) {
+      pressed.clear();
+      while (cursor < queue.length && queue[cursor].time <= time + 0.001) {
+        const event = queue[cursor++];
+        if (event.down) {
+          if (!held.has(event.key)) pressed.add(event.key);
+          held.add(event.key);
+        } else held.delete(event.key);
+      }
+      if (cursor === queue.length) cursor = queue.length = 0;
+    }
+    function clear() {
+      held.clear();
+      pressed.clear();
+      cursor = queue.length = 0;
+    }
+    return { feed, advance, clear, down: (key) => held.has(key) || pressed.has(key) };
+  }
+  // Keep the approaching hazard independent from the current trick. Defer
+  // optional guidance rather than writing over a fork or a jump warning.
+  function navigation({ warning, nextFork, focus, prize, secret, goal, guidance, taunt }) {
+    if (warning) return warning;
+    if (nextFork || focus) return '';
+    return prize || secret || goal || guidance || taunt || '';
+  }
+  function landingDetail(note = '', focus) {
+    if (!note.startsWith('+')) return note;
+    const [points, detail] = note.split(/\s+\/\s+/);
+    if (focus || !detail || detail.startsWith('×')) return points;
+    return points + '  ·  ' + detail;
+  }
+  return {
+    capture,
+    present,
+    goals,
+    medal,
+    load,
+    meter,
+    frame,
+    timing,
+    inputClock,
+    navigation,
+    landingDetail
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Run;

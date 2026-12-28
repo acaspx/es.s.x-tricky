@@ -9,7 +9,15 @@ async function verifyMenu(page) {
   assert.equal(await page.locator('#lighting, #courseNo, #riderNo, #lightName').count(), 0);
   for (const [i, course] of courses.entries()) {
     await page.click('#mountains');
-    await page.locator('.trails button').nth(i).click();
+    const saved = await page.textContent('#courseName');
+    const strip = page.locator('.postcards button');
+    await strip.nth(i).click();
+    assert.equal(await page.textContent('#courseName'), saved);
+    assert.equal(await strip.nth(i).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.faceMap').count(), 1);
+    assert.equal(await page.locator('.descent g.gap').count(), course.gaps.length);
+    assert.equal(await page.locator('.descent .linesDown .high').count(), 2);
+    await page.click('#actions button:first-child');
     assert.equal(await page.textContent('#courseName'), course.name);
     assert.equal(await page.textContent('#conditions'), course.conditions);
     const preview = await page.locator('#peakArt').evaluate(async (art) => {
@@ -18,26 +26,41 @@ async function verifyMenu(page) {
       await image.decode();
       return {
         url: image.src,
-        full: art.clientWidth === art.parentElement.clientWidth && art.clientHeight === art.parentElement.clientHeight,
+        full:
+          art.clientWidth === art.parentElement.clientWidth &&
+          art.clientHeight === art.parentElement.clientHeight,
         animated: art.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
       };
     });
-    assert.ok(preview.url.endsWith('/assets/peaks/' + i + '.webp') && preview.full && preview.animated,
-      JSON.stringify(preview));
+    assert.ok(
+      preview.url.endsWith('/assets/peaks/' + i + '.webp') && preview.full && preview.animated,
+      JSON.stringify(preview)
+    );
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await page.locator('#peakArt').evaluate((art) => art.getAnimations({ subtree: true }).length), 0);
+  assert.equal(
+    await page.locator('#peakArt').evaluate((art) => art.getAnimations({ subtree: true }).length),
+    0
+  );
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 720]]) {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [1280, 720]
+  ]) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {
       const card = document.getElementById('mountains');
       const title = document.getElementById('courseName');
       const forecast = card.querySelector('.forecast');
       const change = card.querySelector('.change');
-      return card.scrollWidth <= card.clientWidth + 1 && card.scrollHeight <= card.clientHeight + 1 &&
+      return (
+        card.scrollWidth <= card.clientWidth + 1 &&
+        card.scrollHeight <= card.clientHeight + 1 &&
         title.getBoundingClientRect().bottom < forecast.getBoundingClientRect().top &&
-        forecast.getBoundingClientRect().bottom < change.getBoundingClientRect().top;
+        forecast.getBoundingClientRect().bottom < change.getBoundingClientRect().top
+      );
     });
     assert.ok(fits, 'Mountain card overflow at ' + width);
   }
@@ -91,10 +114,15 @@ async function main() {
       headless: process.env.HEADED !== '1',
       args: process.env.SOFTWARE_GL === '1' ? ['--use-gl=angle', '--use-angle=swiftshader'] : []
     });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' });
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+      reducedMotion: 'no-preference'
+    });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     await verifyMenu(page);
     for (const mode of ['classic', 'full']) {

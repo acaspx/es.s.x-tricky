@@ -13,16 +13,85 @@ const Locker = (() => {
     ['Glacier', '#70faff', 3],
     ['Solar', '#ffcf1a', 5]
   ];
-  function kit(id, choices = {}, badges = 0) {
-    const coat = coats[choices.coat] ? Number(choices.coat) : 0;
-    const board = decks[choices.board]?.[2] <= badges ? Number(choices.board) : 0;
+  // Rider-specific shells, trim and base graphics. Gear is visual only.
+  const collection = {
+    nova: [
+      ['Firefly', '#ff7265', '#741454'],
+      ['Stardust', '#c0ebff', '#af2364'],
+      ['Supernova', '#ff288e', '#341052'],
+      ['Meteor', '#ff8661'],
+      ['Pulsar', '#fc72ea']
+    ],
+    jett: [
+      ['Jetstream', '#205aff', '#03234c'],
+      ['Redline', '#ff313b', '#2e1531'],
+      ['Afterburn', '#fafd60', '#fa3917'],
+      ['Mach', '#90ecff'],
+      ['Vortex', '#ff6b27']
+    ],
+    mika: [
+      ['Lotus', '#ff87cb', '#531c61'],
+      ['Mint', '#92ffc4', '#164278'],
+      ['Wildcat', '#16e6c3', '#182654'],
+      ['Whisker', '#34ffc8'],
+      ['Koi', '#fbb2bb']
+    ],
+    rook: [
+      ['Basalt', '#7c83a4', '#151930'],
+      ['Kiln', '#f45821', '#591c15'],
+      ['Titan', '#fff1aa', '#612335'],
+      ['Anvil', '#f0b647'],
+      ['Quake', '#ff824c']
+    ],
+    vesper: [
+      ['Dusk', '#633aff', '#120c50'],
+      ['Solstice', '#4ec7fe', '#462471'],
+      ['Nocturne', '#39257e', '#ff67dd'],
+      ['Umbra', '#9586ff'],
+      ['Halo', '#f89dff']
+    ]
+  };
+  function rewards(id, best) {
+    const wins = Math.max(best.raceWins?.[id] || 0, Number(!!best.medals?.[id]?.includes('Race win')));
+    const open = [
+      wins >= 1,
+      wins >= 3,
+      !!best.titles[id],
+      !!best.titles[id + ':speed'],
+      !!best.titles[id + ':style']
+    ];
+    const goals = [
+      'Win a race',
+      Math.min(3, wins) + '/3 race wins',
+      'Win Peak Cup',
+      'Win Downhill Cup',
+      'Win Freestyle Cup'
+    ];
+    return collection[id].map(([name, color], i) => ({
+      name,
+      color,
+      slot: i < 3 ? 'coat' : 'board',
+      value: i < 3 ? i + 4 : i + 1,
+      open: open[i],
+      goal: goals[i]
+    }));
+  }
+  function kit(id, choices = {}, badges = 0, earned = []) {
+    const owns = (slot, n) => earned.some((item) => item.slot === slot && item.value === n && item.open);
+    const coat = coats[choices.coat] || owns('coat', choices.coat) ? Number(choices.coat) : 0;
+    const board =
+      decks[choices.board]?.[2] <= badges || owns('board', choices.board) ? Number(choices.board) : 0;
+    const jacket = coats[coat] || collection[id][coat - 4];
+    const base = decks[board] || collection[id][board - 1];
     const profile = roster.get(id);
     return {
       coat,
       board,
-      color: coats[coat][1] || profile.color,
-      trim: coats[coat][2] || profile.trim,
-      deck: decks[board][1] || profile.deck
+      coatName: jacket[0],
+      boardName: base[0],
+      color: jacket[1] || profile.color,
+      trim: jacket[2] || profile.trim,
+      deck: base[1] || profile.deck
     };
   }
   // Reuse the articulated in-game rig. Animating bones keeps both bindings
@@ -30,7 +99,9 @@ const Locker = (() => {
   function preview(canvas, preferences) {
     const T = window.THREE;
     const gl =
-      T && preferences.graphics !== 'classic' && canvas.getContext('webgl2', { alpha: true, antialias: true });
+      T &&
+      preferences.graphics !== 'classic' &&
+      canvas.getContext('webgl2', { alpha: true, antialias: true });
     let renderer, model, scene, camera, make, c;
     if (gl) {
       renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
@@ -73,6 +144,7 @@ const Locker = (() => {
           rider: id,
           time: t,
           special: phase,
+          bigAir: show,
           salute: show || preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
           gear,
           spin: turn,
@@ -101,6 +173,9 @@ const Locker = (() => {
     };
     return {
       start,
+      stop() {
+        cancelAnimationFrame(frame);
+      },
       dispose() {
         cancelAnimationFrame(frame);
         model?.releasePrints();
@@ -113,6 +188,32 @@ const Locker = (() => {
       }
     };
   }
-  return { kit, coats, decks, preview };
+  // Room membership already validates the cosmetic slots. A remote rider's
+  // appearance is independent of the local player's career.
+  function remoteKit(player) {
+    const available = rewards(player.rider, { titles: {} });
+    for (const item of available) item.open = true;
+    return kit(player.rider, player, decks.at(-1)[2], available);
+  }
+  // Build a read-only catalogue. Previewing a prize never grants it.
+  function catalogue(id, best) {
+    const earned = rewards(id, best);
+    const count = best.medals?.[id]?.length || 0;
+    const worn = kit(id, best.gear?.[id], count, earned);
+    const boards = decks
+      .map(([name, , need], value) => ({
+        name,
+        value,
+        open: count >= need,
+        goal: 'Earn ' + need + (need === 1 ? ' badge' : ' badges')
+      }))
+      .concat(earned.filter((item) => item.slot === 'board'));
+    return boards.map((item) => ({
+      ...item,
+      equipped: item.value === worn.board,
+      kit: remoteKit({ rider: id, coat: worn.coat, board: item.value })
+    }));
+  }
+  return { kit, coats, decks, rewards, preview, remoteKit, catalogue };
 })();
 if (typeof module !== 'undefined') module.exports = Locker;

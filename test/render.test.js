@@ -124,7 +124,8 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
     const draw = alpine(canvas(), { isContextLost: () => true }, [{ id: 'nova' }]);
     const classic = mountain(canvas());
     for (const z of [
-      0, 64, 110, 265, 301, 362, 431, 590, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511, 1654
+      0, 64, 110, 265, 301, 362, 431, 590, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
+      1654
     ]) {
       s.time = z / 26;
       s.z = z;
@@ -188,7 +189,9 @@ test('printed boards keep both faces, team colours and distinct kit maps in a mi
   const roster = ['mika', 'rook', 'vesper', 'jett', 'SOL', 'KAI'];
   const group = roster.map((id, board) => make(id, board < 4 ? Locker.kit(id, { board }, 5) : undefined));
   const update = batchRiders(THREE, scene, group);
-  group.forEach((m, i) => m.pose({ ...Ride.start('style', roster[i]), air: 0.4, spin: 1.8, special: 0.64 }, 0.4));
+  group.forEach((m, i) =>
+    m.pose({ ...Ride.start('style', roster[i]), air: 0.4, spin: 1.8, special: 0.64 }, 0.4)
+  );
   update();
   const boards = group.map((r) => r.parts.find((p) => p.node.material.map?.image.height === 416));
   const { uv, normal } = boards[0].batch.geometry.attributes;
@@ -326,4 +329,23 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   draw(s);
   assert.ok(!ribbon.visible && !smoke.visible);
   draw.dispose();
+});
+
+test('both Cup boards and all prize jackets render through the 3D race rig for every rider', () => {
+  const Locker = require('../src/locker');
+  const scene = new THREE.Scene();
+  const make = riderFactory(THREE, scene);
+  for (const rider of Ride.roster.ids)
+    for (const board of [4, 5])
+      for (const coat of [4, 5, 6]) {
+        const kit = Locker.remoteKit({ rider, board, coat });
+        const rig = make(rider, kit);
+        for (const special of [0, 0.25, 0.5, 0.75, 1]) {
+          rig.pose({ ...Ride.start('style', rider), gear: kit, air: 0.8, bigAir: true, special }, 0.5);
+          rig.root.updateMatrixWorld(true);
+          rig.root.traverse((node) => assert.ok(node.matrixWorld.elements.every(Number.isFinite)));
+        }
+        rig.releasePrints();
+        scene.remove(rig.root);
+      }
 });

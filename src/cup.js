@@ -14,13 +14,21 @@ const Cup = (() => {
     { course: 3, mode: 'style', scores: [22500, 29300, 34700, 16000, 20400] },
     { course: 3, mode: 'race' }
   ];
+  // Keep existing Peak saves at their original keys. The short series have
+  // independent calendars, standings and trophies for every rider.
+  const series = {
+    peak: { name: 'Peak Cup', events },
+    speed: { name: 'Downhill Cup', events: events.filter((e) => e.mode === 'race') },
+    style: { name: 'Freestyle Cup', events: events.filter((e) => e.mode === 'style') }
+  };
+  const key = (rider, id = 'peak') => (id === 'peak' ? rider : rider + ':' + id);
   const title = (event) => (event.mode === 'race' ? 'Race' : 'Trick Run');
   const field = (rider) => [rider, ...rivals];
-  function restore(saved, rider) {
+  function restore(saved, rider, id = 'peak') {
     const history = [];
     if (!Array.isArray(saved)) return history;
     const names = field(rider);
-    for (const result of saved.slice(0, events.length)) {
+    for (const result of saved.slice(0, series[id].events.length)) {
       if (
         !Array.isArray(result?.order) ||
         result.order.length !== names.length ||
@@ -34,7 +42,7 @@ const Cup = (() => {
     return history;
   }
   function classify(s) {
-    const event = events[s.round];
+    const event = series[s.series || 'peak']?.events[s.round];
     if (
       !event ||
       s.course !== event.course ||
@@ -60,7 +68,8 @@ const Cup = (() => {
         .map((a) => a.name);
       order.splice(s.place - 1, 0, s.rider);
     }
-    if (order.length !== 6 || !field(s.rider).every((id) => order.includes(id))) throw RangeError('Invalid field');
+    if (order.length !== 6 || !field(s.rider).every((id) => order.includes(id)))
+      throw RangeError('Invalid field');
     return { order, mark };
   }
   function standings(history, rider) {
@@ -75,6 +84,32 @@ const Cup = (() => {
     if (history.length !== s.round) throw RangeError('Unexpected round');
     return [...history, classify(s)];
   }
-  return { title, events, points, rivals, restore, classify, standings, accept };
+  function save(best, s, history) {
+    const id = s.series || 'peak';
+    const name = key(s.rider, id);
+    if (best.seasons[name].length !== s.round || history.length !== s.round + 1) return false;
+    best.seasons[name] = history;
+    if (s.mode === 'race' && s.place === 1) recordWin(best, s.rider);
+    if (history.length === series[id].events.length && standings(history, s.rider)[0].name === s.rider)
+      best.titles[name] = (best.titles[name] || 0) + 1;
+    return true;
+  }
+  function recordWin(best, rider) {
+    best.raceWins[rider] = (best.raceWins[rider] || 0) + 1;
+  }
+  return {
+    series,
+    key,
+    save,
+    recordWin,
+    title,
+    events,
+    points,
+    rivals,
+    restore,
+    classify,
+    standings,
+    accept
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Cup;

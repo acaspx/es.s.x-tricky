@@ -78,3 +78,29 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   update(best, kit);
   assert.ok(nodes.trackShelf.d.length > 0);
 });
+
+const Atlas = require('../src/atlas');
+test('mountain previews preserve the active run and chart every real branch, gap and discovered shelf', () => {
+  Ride.setCourse(0);
+  const seen = new Set();
+  for (const [id, course] of Ride.courses.entries()) {
+    const { paths, pins } = Atlas.plot(Ride, id);
+    seen.add(Atlas.faces[id][0]);
+    assert.equal(pins.filter((p) => p.kind === 'gap').length, course.gaps.length);
+    for (const gap of course.gaps)
+      assert.ok(pins.some((p) => p.label === gap.name + ' · ' + gap.span + ' m'));
+    for (const fork of Ride.forks)
+      for (const side of [-1, 1]) {
+        const r = Ride.route(fork, side, id);
+        assert.ok(
+          pins.some((p) => p.label === r.name && p.side === side && p.kind === (r.high ? 'high' : 'low'))
+        );
+      }
+    assert.ok(!pins.some((p) => p.kind === 'secret'));
+    assert.ok(Atlas.plot(Ride, id, true).pins.some((p) => p.label === course.shelf.name));
+    for (const path of paths)
+      for (const [x, y] of path.points) assert.ok(x >= 0 && x <= 400 && y >= 0 && y <= 500);
+    assert.equal(Ride.course, 0);
+  }
+  assert.equal(seen.size, Ride.courses.length);
+});

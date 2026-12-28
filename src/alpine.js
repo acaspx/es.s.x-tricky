@@ -636,8 +636,8 @@ function alpine(canvas, gl, lineup) {
   // The old overhead gantry crossed the new landing arc.
   sign('← SKYLINE  98 KM/H', -7.4, 864, 2.64, 6.8, 1.32, '#ffce00');
   for (const [z, title] of [
-    [555, 'THE CUT'],
-    [1148, trail.sector.toUpperCase()],
+    [555, trail.lines[1].name.toUpperCase()],
+    [1148, trail.lines[2].name.toUpperCase()],
     [1680, 'FINISH']
   ]) {
     const span = z === 1148 ? 12.5 : 10.94;
@@ -1366,8 +1366,8 @@ function alpine(canvas, gl, lineup) {
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
     const highlight = moving && s.signature ? Math.sin(pi * s.special) ** 2 : 0;
     const settle = moving ? s.squat * (1 - s.squat) * 4 * s.powder : 0;
-    const sideView = highlight * (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
-    camera.fov = (w < h ? 65 : 57) + 6 * power - 3.2 * highlight;
+    const sideView = highlight * (s.bigAir ? 1.45 : 1) * (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
+    camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight;
     camera.updateProjectionMatrix();
     // Frame the field at the gate, then ease into the chase view.
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;

@@ -1,4 +1,4 @@
-/* Driftline field guide. Dark gutters separate the five printed panels. */
+/* Shred the Sky field guide. Dark gutters separate the five printed panels. */
 :root {
   --blue: #095bea;
   --paper: #e6f3ff;
@@ -463,21 +463,6 @@ body[data-view='menu'] {
 #homeStats {
   font-size: clamp(13px, min(4.9cqw, 2.6cqh), 32px);
 }
-.ratings > div {
-  display: grid;
-  grid-template-columns: 2.55em auto 1.5em;
-  align-items: center;
-  gap: 0.5em;
-}
-.ratings b {
-  text-align: right;
-  font: 700 0.85em/1 var(--tabular);
-}
-.ratings i {
-  height: 0.57em;
-  background: linear-gradient(90deg, var(--cyan) var(--level), #49628a var(--level));
-  mask: repeating-linear-gradient(to right, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
-}
 .pilotList {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -766,21 +751,9 @@ body[data-view='menu'] {
   gap: var(--gutter);
   align-items: stretch;
 }
-.schematic {
-  color: var(--paper);
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  flex: 1;
-  stroke-width: 1.25;
-  --lime: var(--blue);
-}
 #locker .legend:after {
   content: '+';
   font: normal 1.35em/0.72 var(--tabular);
-}
-#locker:hover .schematic {
-  color: var(--lime);
 }
 .deckInfo {
   min-height: 2em;
@@ -1065,8 +1038,7 @@ body[data-view='menu'] {
     padding: 0;
   }
   #locker .legend::after,
-  .deckInfo,
-  .schematic {
+  .deckInfo {
     display: none;
   }
   #locker,
@@ -1413,14 +1385,6 @@ body[data-view='menu'] {
 #tools button {
   border-radius: 8px;
 }
-@media (min-aspect-ratio: 1/1) {
-  #hud:not(.counting):has(#fork[hidden]) #message {
-    top: max(13.4dvh, calc(var(--safe) + 61px));
-  }
-  #hud:not(.counting) #call:not(.long) {
-    font-size: clamp(25px, min(4vw, 6.5dvh), 75px);
-  }
-}
 @media (max-aspect-ratio: 1/1), (max-height: 560px) {
   #energy {
     min-width: 124px;
@@ -1481,7 +1445,6 @@ body[data-view='menu'] {
 }
 #dialog button,
 .secretTrail,
-.trails button::before,
 .routeMap section > button,
 #joinPanel input,
 .ghostLink,
@@ -1525,9 +1488,6 @@ body[data-view='menu'] {
 }
 #dialog .challengeHub :focus-visible {
   outline-color: white;
-}
-#dialog .trails [aria-pressed='true']:before {
-  outline: 1px solid var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .eventCard:is(:hover, :focus-visible) .print {
@@ -1667,4 +1627,102 @@ body:not(.still) #powerGauge i {
 @container mountain (max-height: 260px) {
   #mountains .legend { display: none; }
   #mountains #courseName { font-size: 21px; }
+}
+
+/* Cup switcher, earned kit and course objectives */
+.cupPick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.cupPick button, #collection button {
+  background: #183460;
+  color: white;
+  border: 1px solid #7194c2;
+  min-height: 44px;
+  letter-spacing: .02em;
+  padding: 6px;
+  font-size: clamp(16px, 3.5vw, 20px);
+}
+.cupPick button[aria-pressed=true], #collection button[aria-pressed=true] {
+  background: var(--lime);
+  color: var(--ink);
+}
+#dialog .prize { color: var(--cyan); font-weight: bold; }
+#collection {
+  margin: 9px 0 13px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(188px,100%), 1fr));
+  gap: 6px;
+}
+#collection button {
+  border-left: 7px solid var(--paint);
+  text-align: left;
+  min-height: 58px;
+  padding-left: 10px;
+  display: grid;
+}
+#collection button:disabled { background: #142948; opacity: 1; color: #d5e3fc; }
+#collection small { font: 14px/1.28 Arial, sans-serif; letter-spacing: 0; text-transform: none; }
+.linePlan { margin: 10px 0 19px; }
+.linePlan > div { display: grid; grid-template-columns: 1fr 1.8fr auto; align-items: center; gap: 10px;
+  border-bottom: 1px solid #315280; padding: 7px 0; font-size: 16px; }
+.linePlan span { font: 14px/1.25 Arial,sans-serif; letter-spacing: 0; text-transform: none; }
+.linePlan small { color: #abddff; }
+.linePlan .cleared b { color: var(--lime); }
+#banter.jumpCue { box-shadow: -5px 0 0 #ff8844; color: #fff; }
+#banter { max-width: 27vw; }
+@media (max-aspect-ratio: 1/1) {
+  #banter { max-width: 57vw; }
+}
+
+/* Action photography and product turntable */
+#pilotArt { height: 78cqh; mask-image: linear-gradient(black 55%,transparent 94%); }
+#pilotArt::before { display:none; }
+#actionShot { display:block; width:100%; height:86%; object-fit:cover; object-position:50% 46%; }
+#pilotArt::after { background:linear-gradient(#051636b0,transparent 19%,transparent 49%,#061937dc 85%,#061937); }
+#menu #filmToggle { line-height:1; font:700 14px/1 Arial,sans-serif; padding:4px 9px; background:#04194199; color:white; border:1px solid #fff8; border-radius:4px; }
+#filmToggle[hidden], .stand [hidden] { display:none !important; }
+.productShot { width:100%; flex:1; min-height:0; position:relative; background:
+  linear-gradient(90deg,#c9edff50 1px,transparent 1px) center/100% 100%,
+  repeating-linear-gradient(transparent 0 12px,#c9edff77 12px 13px) left center/6px 100% no-repeat; }
+#boardArt { width:100%; height:100%; position:absolute; inset:0; object-fit:contain; filter:drop-shadow(7px 10px 5px #05133257); }
+#menu #locker { gap:6px; }
+#menu .deckInfo { white-space:normal; overflow-wrap:anywhere; line-height:1.02; }
+#deckState { font:600 clamp(10px,1vw,16px)/1.1 var(--tabular); color:#deffff; }
+#deckState.locked { color:var(--lime); }
+.boardNav,.deckControls,.shotSwitch { display:flex; align-items:center; justify-content:center; gap:6px; }
+#menu .boardNav button,#dialog .deckControls button,#dialog .shotSwitch button {
+  min-height:40px; padding:3px 8px; min-width:0; background:#0918389c; color:white; border-radius:6px; border:1px solid #fff9;
+}
+#menu .boardNav button, #dialog .deckControls button:not(#deckView) {
+  flex:1; font:400 30px/.78 Arial,sans-serif; padding:0 0 3px;
+}
+#menu .boardNav button:hover,#dialog .deckControls button:hover,#dialog .shotSwitch button:hover {color:var(--ink); background:var(--lime);}
+.shotSwitch { grid-row:1; margin:7px 4px; }
+#dialog .shotSwitch button { margin:0; font-size:16px; letter-spacing:.025em; }
+#lockerFilm { width:100%; height:100%; object-fit:cover; object-position:50% 44%; max-height:280px; grid-row:2; }
+#model { max-height:275px; }
+.boardStage { background:#0c2348; padding:0 8px 9px; width:100%; min-width:0; grid-row:3; text-align:center; }
+#inspectDeck { display:block; width:100%; height:auto; max-height:127px; object-fit:contain; touch-action:none; cursor:grab; }
+#inspectDeck:active { cursor:grabbing; }
+#dialog .deckControls #deckView { width:54%; font-size:16px; }
+#dialog #boardStatus { font: bold 14px/1.3 Arial,sans-serif; margin:9px 0; color:var(--cyan); text-transform:none; letter-spacing:0; }
+#dialog #equipDeck { width:100%; color:var(--ink); background:var(--lime); min-height:42px; }
+#dialog #equipDeck:disabled { color:var(--paper);background:#243c64;opacity:1; }
+#boards button.locked span::before { content:''; display:inline-block; margin-right:6px; width:8px; height:7px; background:currentColor; border-radius:1px; box-shadow:0 -3px 0 -1px currentColor; }
+#boards button.locked:not([aria-pressed=true]) { background:#152c51; }
+#boards button { letter-spacing:0; }
+#dialog .stand { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; min-width:0; }
+.stand::before,.stand::after { pointer-events:none; height:42%; }
+@container rider (min-aspect-ratio: 4/5) { #actionShot { object-fit:contain; background:#164a91; } }
+@media (max-aspect-ratio:6/5) {
+  #menu .boardNav,#menu .productShot,#deckState { display:none; }
+}
+@media(max-width:610px) {
+  .garage { display:block; }
+  #dialog .stand { margin-bottom:12px; }
+  #dialog #model,#dialog #lockerFilm { height:clamp(140px,26dvh,230px); }
+  #inspectDeck { max-height:105px; }
+  #dialog #pilotStatus { min-height:1.4em; }
 }

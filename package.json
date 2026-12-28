@@ -1,8 +1,8 @@
 {
   "name": "driftline",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
-  "description": "Driftline arcade snowboarding with private racing rooms",
+  "description": "Shred the Sky arcade snowboarding with private racing rooms",
   "scripts": {
     "test": "node --test",
     "meshes": "node scripts/bake-meshes.mjs",
@@ -11,7 +11,7 @@
     "verify:courses": "node scripts/verify-courses.cjs",
     "benchmark": "node scripts/benchmark.js",
     "balance": "node scripts/balance.js",
-    "check": "node --check src/courses.js && node --check src/roster.js && node --check src/print.js && node --check src/plates.js && node --check src/challenges.js && node --check src/mesh-layout.js && node --check scripts/verify-courses.cjs && node --check scripts/profile.cjs && node --check scripts/bake-meshes.mjs && node --check scripts/browser-benchmark.cjs && node --check rooms.mjs && node --check server.mjs && node --check src/online.js && node --check src/locker.js && node --check src/booth.js && node --check src/ghost.js && node --check src/rhythm.js && node --check src/festival.js && node --check src/ride.js && node --check src/rider.js && node --check src/world.js && node --check src/alpine.js && node --check src/crew.js && node --check src/pad.js && node --check src/run.js && node --check src/cup.js && node --check src/game.js && node --test",
+    "check": "node --check src/courses.js && node --check src/roster.js && node --check src/print.js && node --check src/plates.js && node --check src/atlas.js && node --check src/challenges.js && node --check src/mesh-layout.js && node --check scripts/verify-courses.cjs && node --check scripts/profile.cjs && node --check scripts/bake-meshes.mjs && node --check scripts/browser-benchmark.cjs && node --check rooms.mjs && node --check server.mjs && node --check src/online.js && node --check src/locker.js && node --check src/showcase.js && node --check src/booth.js && node --check src/ghost.js && node --check src/rhythm.js && node --check src/festival.js && node --check src/ride.js && node --check src/rider.js && node --check src/world.js && node --check src/alpine.js && node --check src/crew.js && node --check src/pad.js && node --check src/run.js && node --check src/cup.js && node --check src/game.js && node --test",
     "start": "node server.mjs"
   },
   "engines": {
