@@ -16,6 +16,8 @@ const Run = (() => {
     'balance',
     'tuck',
     'edgeChange',
+    'grade',
+    'compression',
     'grindPose'
   ];
   const turns = ['spin', 'flip'];
@@ -32,8 +34,8 @@ const Run = (() => {
     }
     return buffer;
   }
-  function blend(old, current, phase) {
-    const out = { ...current };
+  function blend(old, current, phase, buffer) {
+    const out = buffer ? Object.assign(buffer, current) : { ...current };
     for (const key of linear) if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
     for (const key of turns) {
       const delta = current[key] - old[key];
@@ -41,11 +43,17 @@ const Run = (() => {
     }
     return out;
   }
-  function present(old, s, phase) {
+  function present(old, s, phase, buffer) {
     if (!old || s.finish || phase >= 1) return s;
-    const out = blend(old, s, phase);
+    const out = blend(old, s, phase, buffer?.hero);
+    if (buffer) buffer.hero = out;
     // Remote riders already interpolate against the room clock.
-    if (!s.online) out.rivals = s.rivals.map((r, i) => blend(old.rivals[i], r, phase));
+    if (!s.online) {
+      const rivals = buffer ? (buffer.field ||= []) : [];
+      rivals.length = s.rivals.length;
+      for (let i = 0; i < rivals.length; i++) rivals[i] = blend(old.rivals[i], s.rivals[i], phase, rivals[i]);
+      out.rivals = rivals;
+    }
     return out;
   }
 
@@ -72,7 +80,15 @@ const Run = (() => {
       const eligible = !mode || mode === s?.mode;
       const progress = s && eligible ? Math.min(target, measure(s)) : 0;
       const done = completed.includes(id);
-      const earned = !!(s?.finish && !s.online && !s.practice && !s.tour && !done && progress >= target);
+      const earned = !!(
+        s?.finish &&
+        !s.online &&
+        !s.practice &&
+        s.round == null &&
+        !s.tour &&
+        !done &&
+        progress >= target
+      );
       return { id, label, target, mode, progress, done, earned, eligible };
     });
     const saved = stamps.filter((g) => g.done || g.earned).map((g) => g.id);
@@ -102,10 +118,60 @@ const Run = (() => {
     };
   }
   function load(previous, dt, quality) {
-    const limit = quality ? 0.029 : 0.063;
-    const delta = dt > limit ? Math.min(3, dt / limit) : -1.5;
+    const limit = quality ? 1 / 54 : 0.063;
+    const delta = dt > limit ? Math.min(3, dt / limit) : quality ? -0.48 : -1.5;
     return Math.min(15, Math.max(0, previous + delta));
   }
-  return { capture, present, goals, medal, load };
+  // Track real presentation intervals, separate from simulation speed or
+  // catch-up caps. Only probe a higher quality after sustained headroom.
+  function meter() {
+    return {
+      samples: 0,
+      duration: 0,
+      hist: new Uint32Array(2001),
+      elapsed: 0,
+      frames: 0,
+      misses: 0,
+      fps: 0,
+      stable: 0,
+      cooldown: 0,
+      debt: 0,
+      retries: 0
+    };
+  }
+  function frame(m, seconds, quality) {
+    if (seconds <= 0) return quality;
+    // A fixed-size histogram keeps the full run's 0.5 ms frame-time
+    // distribution without allocating an array or sorting on each frame.
+    m.hist[Math.min(2000, Math.round(seconds * 2000))]++;
+    m.duration += seconds;
+    m.samples++;
+    m.elapsed += seconds;
+    m.frames++;
+    if (seconds > 1 / 54) m.misses++;
+    if (m.elapsed >= 1) {
+      m.fps = Math.round(m.frames / m.elapsed);
+      m.stable = m.fps >= 59 && m.misses <= 1 ? m.stable + 1 : 0;
+      m.frames = m.elapsed = m.misses = 0;
+    }
+    m.cooldown = Math.max(0, m.cooldown - seconds);
+    if (m.cooldown > 0) return quality;
+    m.debt = load(m.debt, seconds, quality);
+    const lower = quality > 0 && m.debt >= 10;
+    const recover = quality < 1 && m.stable >= 8 && m.retries < 2;
+    if (!lower && !recover) return quality;
+    if (recover) m.retries++;
+    m.stable = m.debt = 0;
+    m.cooldown = 0.65;
+    return Math.max(0, Math.min(1, quality + (lower ? -0.5 : 0.5)));
+  }
+  function timing(m) {
+    if (!m.samples) return { fps: 0, p95: 0 };
+    let target = Math.ceil(m.samples * 0.95),
+      bin = 0;
+    while (target > m.hist[bin] && bin < 2000) target -= m.hist[bin++];
+    return { fps: Math.round(m.samples / m.duration), p95: bin * 0.5 };
+  }
+  return { capture, present, goals, medal, load, meter, frame, timing };
 })();
 if (typeof module !== 'undefined') module.exports = Run;

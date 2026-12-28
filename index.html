@@ -111,6 +111,12 @@
           <button class="big" id="style">
             <svg><use href="#bolt" /></svg><strong>Trick Run</strong><span id="bestScore">Solo</span>
           </button>
+          <button class="big" id="cup">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M8 4h16v7q0 10-8 11-8-1-8-11Z M8 7H3q0 9 7 9m14-9h5q0 9-7 9M16 22v6m-6 0h12" />
+            </svg>
+            <strong>Peak Cup</strong><span id="season">Career</span>
+          </button>
           <div class="links extra">
             <button id="locker">
               <svg viewBox="0 0 30 30">
@@ -151,6 +157,8 @@
       <div id="gap"></div>
       <div id="netStatus"></div>
       <div id="banter"></div>
+      <div id="fork" hidden><b></b><b></b></div>
+      <div id="fps" hidden></div>
       <div id="rush"></div>
       <div id="scoreBox"><small id="mult"></small></div>
       <div id="energy">
@@ -199,6 +207,7 @@
           <div id="boards"></div>
         </div>
       </div>
+      <p id="bio"></p>
       <p id="goals"></p>
     </template>
     <template id="joinPanel">
@@ -240,6 +249,15 @@
       <p>
         Follow the <b>striped ramps</b> for air, <b>pink rails</b> for grinds and <b>blue arrows</b> for speed. In
         Trick Run, jump through a gold ring and land to double your points.
+      </p>
+      <p>
+        Pick a side before each fork. Land a trick off the <b>high line</b> ramp for 700 extra base points, or pass
+        between both pairs of <b>blue flags</b> on the low line for a burst of speed. Open the mountain menu for
+        your trail map.
+      </p>
+      <p>
+        Enter <b>Peak Cup</b> to compete across all three mountains. Each rider has a separate season. Retry a
+        round or save the result to move on.
       </p>
       <p>
         On a big jump, tap <b data-bind="KeyX"></b> again when <b>Switch grab</b> appears. On a rail, hold left or
@@ -292,6 +310,7 @@
           </select></label
         >
         <label>Controller vibration<input id="rumble" type="checkbox" /></label>
+        <label>Show frame rate<input id="showFPS" type="checkbox" /></label>
         <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
         <label>Sports announcer<input type="checkbox" id="announcer" /></label>
         <label>Announcer captions<input type="checkbox" id="captions" /></label>
@@ -344,6 +363,7 @@
     <script src="src/booth.js"></script>
     <script src="src/run.js"></script>
     <script src="src/pad.js"></script>
+    <script src="src/cup.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

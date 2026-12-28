@@ -1,6 +1,6 @@
 # Why would someone ride the same mountain twice?
 
-Driftline 0.4 · Gameplay and interface study
+Driftline 0.5 · Gameplay and interface study
 
 A rider who misses a rail should be able to say **“Next time, I’ll take the left ramp and save my boost.”** That is a useful design test. It requires visible alternatives, enough control to choose one, a legible consequence and a quick way back. Three more menus or a bigger score counter cannot do that work.
 
@@ -23,7 +23,8 @@ A [contemporary GameCube review](https://www.nintendoworldreport.com/review/3841
 | The start | A broad central jump at 60 m, flanked by pads. A wider opening camera shows the field. | Every course teaches the same first choice. Reduced motion skips the camera sweep. |
 | Close pursuit | Five rivals have different paces. Sol hunts boost pads. Rex follows your line and swings out. Sitting in a wake and passing can trigger a response. | Each rival gives one draft reward. Pursuit acceleration is bounded. There is no forced knockdown or feud that traps a beginner. |
 | The landing | A fresh move can give speed. Cross an unused pink rail on descent to carry a clean landing into a grind and get 10 boost. | The board must cross the rail height, align laterally and have at least 8 m left. A bad manual rotation can still fail. Skyline has its own gate. |
-| The fork | At 882 m spend speed to get onto the left express rail, or aim right for a pad. | The fast line needs 98 km/h. A miss leaves a way to recover. |
+| The forks | At 266 m and 1,198 m the high path offers a ramp bonus. The low path gives a speed burst for clearing two gates. | The approach shows both names and objectives. Practice either side from the trail map. |
+| Skyline | At 882 m spend speed to get onto the left express rail, or aim right for a pad. | The fast line needs 98 km/h. A miss leaves a way to recover. |
 | The next attempt | Local times, splits and ghosts belong to one mountain. Gear belongs to one rider. Course stamps persist across both riders. | All routes are playable immediately. Equipment changes appearance only. |
 
 ### Why sound changes how a landing feels
@@ -52,8 +53,8 @@ Examined [revision 221803f](https://github.com/GiZcesi/OpenTricky/tree/221803f06
 
 | Screen | Question to answer first | What remains visible |
 | --- | --- | --- |
-| Home | How do I start? | Two riders, one high-contrast race action, Trick Run and a smaller row for the locker and online rooms. The current mountain opens the picker. |
-| Mountain picker | What is different here? | Course art, terrain, stamp count, a remaining goal and a choice between short practice and a full tour. No locked mountains. |
+| Home | How do I start? | Two riders, Race, Trick Run, Peak Cup with season progress, locker and online rooms. The current mountain opens the picker. |
+| Mountain picker | What is different here? | Course art, terrain, stamp count, a remaining goal and a trail map with timed routes, practice lines and Summit Tour. No locked mountains. |
 | Countdown | Where am I going? | Start sign, number, one short objective. Private racers see their seat and mountain. |
 | Race | Who is ahead? | Position, time and a strip showing the field. The local marker is a tall white bar and competitors are cyan circles. Personal splits temporarily take priority over ghost distance. |
 | Trick Run | What is this worth? | Score and next medal replace position and race time. The active link has a timer. The landing window has a bar and seconds. |
@@ -78,11 +79,11 @@ Run `npm run check` and `npm run balance`. Each cell reports a Race time and a s
 
 | Course | Tap every ⅓ s | Tap on takeoff | Add a timed grab switch | Manual combination |
 | --- | ---: | ---: | ---: | ---: |
-| Kestrel Ridge | 60.01 s / 10,120 | 51.80 s / 62,170 | 51.22 s / 78,480 | 48.18 s / 83,560 |
-| Ember Canyon | 63.32 s / 6,440 | 52.90 s / 44,040 | 51.71 s / 53,740 | 49.41 s / 47,160 |
-| Prism Heights | 62.04 s / 8,850 | 56.61 s / 17,050 | 55.88 s / 22,360 | 50.65 s / 51,070 |
+| Kestrel Ridge | 54.90 s / 36,940 | 54.36 s / 43,750 | 53.34 s / 55,410 | 47.99 s / 68,010 |
+| Ember Canyon | 60.05 s / 14,030 | 55.44 s / 17,690 | 54.25 s / 27,640 | 51.00 s / 33,690 |
+| Prism Heights | 61.07 s / 12,370 | 53.46 s / 25,490 | 52.93 s / 31,810 | 48.72 s / 43,150 |
 
-Timing the extra grip improves all three simulated scores. Ember’s timed two-tap route beats this particular manual scoring route. Prism rewards aiming for the rail park. The test for pad selection, boost and assisted takeoff taps can win on every mountain. Other regular rhythms can coincide with real ramps, so the comparison here only covers the listed strategies.
+Timing the extra grip improves all three simulated scores. The manual combination leads these scripts on each mountain. The test for pad selection, boost and assisted takeoff taps can win on every mountain. Other regular rhythms can coincide with real ramps, so the comparison here only covers the listed strategies.
 
 The old corner force could move a rider out of reach of a rail during the 40 m practice approach. With the current tuning, every press drill can be started hands-off until contact. A rail catch eases in over 160 ms. A held direction locks the press after 280 ms. The second-grip input can arrive up to 100 ms early. Missed landings discard pending aerial bonuses.
 

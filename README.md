@@ -1,6 +1,6 @@
 # Driftline
 
-Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose the mountain name for **Practice lines** and **Summit Tour**.
+Choose Nova or Jett and ride one of three 1,680 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose the mountain name for **Trail map**, **Practice lines** and **Summit Tour**. Open **Peak Cup** from home for a six-round championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
@@ -41,6 +41,21 @@ Choose the mountain name, then **Practice lines**. Each mountain has three short
 In Manual, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
 
 **Summit Tour** links Kestrel Ridge, Ember Canyon and Prism Heights for a 5.04 km score attack. Your speed, boost meter and score carry across the two course changes. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember and finish Skyline on Prism for 5,000 bonus points each. Restarting resets the whole tour. The tour has its own local record. Practice and tours leave career stamps, race ghosts and solo records untouched.
+
+## Pick a line
+
+At 266 m and 1,198 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
+
+- **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
+- **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
+
+Select any of the twelve routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
+
+## Peak Cup
+
+Nova and Jett each have their own stance, reactions, celebrations and saved season. They share the same handling. Ride one Race and one Trick Run per mountain, ending with a race on Prism Heights. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
+
+First through sixth place earn 12, 9, 7, 5, 3 and 1 point respectively. The most recent placing breaks a tie in the standings. Retry a round as often as you like before selecting **Save round** or **Save final**. The highest total wins the cup. Progress saves in this browser when local storage is available. Cup rounds leave solo records and ghosts intact.
 
 ## Private races
 
@@ -85,6 +100,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 | Path | Responsibility |
 | --- | --- |
+| `src/cup.js` | Six-event schedule, rival targets, round results, standings and saved season validation |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
 | `src/locker.js` and `src/booth.js` | Rider previews, gear unlocks and reactive voice calls |
@@ -97,6 +113,10 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `test/ride.test.js` and `scripts/balance.js` | Gameplay checks and repeatable comparisons |
 
 **Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** skips the performance switch. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
+
+Enable **Settings → Show frame rate** for live FPS and the active renderer. Pause offline or open **Run details** after a solo run for average FPS and the 95th-percentile frame interval since the start or last renderer switch. The histogram records 0.5 ms increments up to 1,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
+
+Run `npm run benchmark` to time two simulation steps and one scene update per sample across all three courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 
 ## Assets and licenses
 

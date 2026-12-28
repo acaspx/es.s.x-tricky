@@ -1,6 +1,6 @@
 # Driftline 2027 release checklist
 
-Version 0.4 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
+Version 0.5 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
 
 ## What a player can test today
 
@@ -9,6 +9,9 @@ Version 0.4 is a playable browser prototype. A 2027 launch is a target. The foll
 3. Complete Summit Tour. Check that the second stage retains speed and boost, the score reflects the first stage, each objective pays once and the final total equals the three stage scores.
 4. Turn off audio and enable reduced motion. Verify that trick timing, route markers, the press lock and the result are understandable. Repeat using only the keyboard, then one gamepad, then a touch device.
 5. Host a six-player session across separate devices. Compare the finish order and check how other riders move during network delays.
+6. Practice both sides of each fork. Check that the board tracks the slope, the landing cue matches touchdown and neither branch snaps sideways at the merge. Compare the route map after practice, an abandoned run and a full finish.
+7. Save a Peak Cup round, reload, switch riders and switch back. Retry a round before accepting it. Verify one points award per saved round and the final standings after six events.
+8. Enable **Show frame rate**. Record the device, browser, resolution, renderer, average FPS and p95 frame time on each mountain. Include a cold start, a full field of rivals, a ghost, both forks and repeated restarts. Check for stalls on a renderer change separately because it resets the report.
 
 ## Proposed milestones
 
@@ -21,6 +24,6 @@ Version 0.4 is a playable browser prototype. A 2027 launch is a target. The foll
 
 ## Reproducible developer checks
 
-Run `npm run check` and `npm run balance` with Node 22.13 or later. The rendering smoke test uses the real Three.js scene graph with a stand-in renderer. It checks scene construction, matrices and object counts. Verify shaders, image quality and frame pacing in a real browser. See [the strategy comparison](Gameplay-and-UI.md) for the exact inputs.
+Run `npm run check`, `npm run balance` and `npm run benchmark` with Node 22.13 or later. The benchmark measures simulation and scene updates on the CPU. The rendering smoke test uses the real Three.js scene graph with a stand-in renderer. It checks scene construction, matrices and object counts. Verify shaders, image quality and frame pacing in a real browser. See [the strategy comparison](Gameplay-and-UI.md) for the exact inputs.
 
 The game keeps records on the player's device. Collect playtest notes with consent. Avoid inferring player enjoyment from automated scores.

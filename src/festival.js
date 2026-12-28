@@ -214,9 +214,9 @@ const Festival = (() => {
     box(0, 0.39, 0, 0.18, 0.82, 0.2, snow);
     box(0, 0.82, 0, 0.27, 0.24, 0.26, ink);
   });
-  const lifts = [78, 436, 835, 1278, 1610],
-    arches = [98, 459, 1234, 1616],
-    wheels = [72, 493, 1198, 1602];
+  const lifts = [78, 436, 835, 1339, 1610],
+    arches = [98, 459, 1167, 1616],
+    wheels = [72, 493, 1140, 1602];
   const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662];
   function clear(course, z) {
     return (course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);

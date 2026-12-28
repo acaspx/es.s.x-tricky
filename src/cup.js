@@ -1,0 +1,78 @@
+// Local championship. Only accepted, complete six-rider classifications
+// enter storage. Totals and titles are derived so a retry can't add points.
+'use strict';
+const Cup = (() => {
+  const rivals = ['AZUL', 'KAI', 'BEA', 'SOL', 'REX'];
+  const points = [12, 9, 7, 5, 3, 1];
+  const events = [
+    { course: 0, mode: 'race' },
+    { course: 0, mode: 'style', scores: [12500, 18500, 23000, 7000, 15500] },
+    { course: 1, mode: 'race' },
+    { course: 1, mode: 'style', scores: [16400, 24900, 21800, 10500, 13200] },
+    { course: 2, mode: 'style', scores: [21600, 26500, 32200, 12800, 17900] },
+    { course: 2, mode: 'race' }
+  ];
+  const title = (event) => (event.mode === 'race' ? 'Race' : 'Trick Run');
+  const field = (rider) => [rider, ...rivals];
+  function restore(saved, rider) {
+    const history = [];
+    if (!Array.isArray(saved)) return history;
+    const names = field(rider);
+    for (const result of saved.slice(0, events.length)) {
+      if (
+        !Array.isArray(result?.order) ||
+        result.order.length !== names.length ||
+        !names.every((name) => result.order.includes(name)) ||
+        !Number.isFinite(result.mark) ||
+        result.mark < 0
+      )
+        break;
+      history.push(result);
+    }
+    return history;
+  }
+  function classify(s) {
+    const event = events[s.round];
+    if (
+      !event ||
+      s.course !== event.course ||
+      !s.finish ||
+      event.mode !== s.mode ||
+      s.online ||
+      s.practice ||
+      s.tour
+    )
+      throw RangeError('Incomplete event');
+    const mark = event.scores ? s.score : s.time;
+    let order;
+    if (event.scores) {
+      const scores = Object.fromEntries(rivals.map((name, i) => [name, event.scores[i]]));
+      scores[s.rider] = mark;
+      order = field(s.rider).sort((a, b) => scores[b] - scores[a]);
+    } else {
+      // Finish times decide ranked riders. At the player's finish line,
+      // remaining opponents are classified by distance travelled.
+      order = s.rivals
+        .slice()
+        .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.z - a.z)
+        .map((a) => a.name);
+      order.splice(s.place - 1, 0, s.rider);
+    }
+    if (order.length !== 6 || !field(s.rider).every((id) => order.includes(id))) throw RangeError('Invalid field');
+    return { order, mark };
+  }
+  function standings(history, rider) {
+    const table = field(rider).map((name) => {
+      const results = history.map((r) => points[r.order.indexOf(name)]);
+      return { name, results, total: results.reduce((a, b) => a + b, 0) };
+    });
+    // The most recent head-to-head placing breaks ties.
+    return table.sort((a, b) => b.total - a.total || (b.results.at(-1) || 0) - (a.results.at(-1) || 0));
+  }
+  function accept(history, s) {
+    if (history.length !== s.round) throw RangeError('Unexpected round');
+    return [...history, classify(s)];
+  }
+  return { title, events, points, rivals, restore, classify, standings, accept };
+})();
+if (typeof module !== 'undefined') module.exports = Cup;

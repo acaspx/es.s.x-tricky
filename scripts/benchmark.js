@@ -1,0 +1,83 @@
+// Time CPU work for a full six-rider run. Submit the scene to a matrix-only
+// driver to keep CI dependency-free. This deliberately does not estimate GPU FPS.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const Ride = require('../src/ride');
+const Run = require('../src/run');
+const Ghost = require('../src/ghost');
+const THREE = require('../src/vendor/three.min.js');
+const Festival = require('../src/festival');
+const Rhythm = require('../src/rhythm');
+const source = (name) => fs.readFileSync(path.join(__dirname, '../src', name + '.js'), 'utf8');
+class MatrixDriver {
+  shadowMap = {};
+  capabilities = { getMaxAnisotropy: () => 4 };
+  setPixelRatio() {}
+  setSize() {}
+  render(scene, camera) {
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+  }
+  dispose() {}
+}
+const ctx = new Proxy(
+  { createRadialGradient: () => ({ addColorStop() {} }) },
+  { get: (o, k) => o[k] || (() => {}) }
+);
+const canvas = () => ({ style: {}, clientWidth: 1920, clientHeight: 1080, getContext: () => ctx });
+const alpine = vm.runInNewContext(source('crew') + '\n' + source('alpine') + '\nalpine', {
+  Ride,
+  Rhythm,
+  Festival,
+  window: { devicePixelRatio: 1 },
+  document: { createElement: canvas },
+  THREE: { ...THREE, WebGLRenderer: MatrixDriver }
+});
+function stats(marks) {
+  marks.sort((a, b) => a - b);
+  const p = (q) => marks[Math.ceil(marks.length * q) - 1].toFixed(3);
+  return { p50: p(0.5), p95: p(0.95), p99: p(0.99), overBudget: marks.filter((v) => v > 1000 / 60).length };
+}
+console.log(
+  'CPU milliseconds per two physics ticks and one scene update at 1080p. Excludes GPU, DOM, audio and display.'
+);
+for (const [id, c] of Ride.courses.entries()) {
+  Ride.setCourse(id);
+  const s = Ride.start('race', 'nova');
+  s.night = true;
+  const track = Ghost.begin(s);
+  const draw = alpine(canvas(), { isContextLost: () => true }, [
+    { id: s.rider },
+    ...s.rivals.map((a) => ({ id: a.name }))
+  ]);
+  const updates = [],
+    sim = [],
+    total = [];
+  const pose = {},
+    prior = {},
+    k = Ride.empty();
+  draw(s);
+  while (!s.finish) {
+    const start = performance.now();
+    for (let i = 0; i < 2 && !s.finish; i++) {
+      k.x = s.air ? 1 : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0;
+      k.grab = k.boost = true;
+      if (i) Run.capture(s, prior);
+      Ride.tick(s, k);
+      Ghost.record(track, s);
+    }
+    s.events.length = 0;
+    const view = Run.present(prior, s, 0.5, pose);
+    const render = performance.now();
+    draw(view);
+    const end = performance.now();
+    sim.push(render - start);
+    updates.push(end - render);
+    total.push(end - start);
+  }
+  draw.dispose();
+  console.log(c.name, total.length, 'samples');
+  console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total) });
+}

@@ -62,6 +62,12 @@ test('the six-rider start batches matching opaque parts without losing joints or
     assert.ok(color.toArray().every((v, j) => Math.abs(v - node.material.color.toArray()[j]) < 1e-5));
     cursor.set(mesh, i + 1);
   }
+  const rev = scene.children.map((m) => m.instanceColor.version);
+  update();
+  assert.deepEqual(
+    scene.children.map((m) => m.instanceColor.version),
+    rev
+  );
   riders.slice(1).forEach((m) => (m.root.visible = false));
   update();
   assert.equal(
@@ -99,10 +105,16 @@ test('both render paths build all three mountains and draw day, night, tunnels, 
     const s = Ride.start('style', 'nova');
     const draw = alpine(canvas(), { isContextLost: () => true }, [{ id: 'nova' }]);
     const classic = mountain(canvas());
-    for (const z of [0, 64, 110, 431, 590, 728, 828, 1210, 1511, 1654]) {
+    for (const z of [0, 64, 110, 265, 301, 362, 431, 590, 728, 828, 1210, 1264, 1290, 1511, 1654]) {
       s.time = z / 26;
       s.z = z;
       s.night = z > 400;
+      s.x = z % 2 ? -5 : 5;
+      s.ghost = z === 362 || z === 1290 ? { ...Ride.start('race', 'jett'), x: -s.x, z: z + 10 } : null;
+      if (z === 301) {
+        draw.setQuality(0.5);
+        classic.setQuality(0.5);
+      }
       s.squat = 0.65;
       s.powder = 0.7;
       if (z === 728) {
@@ -114,5 +126,5 @@ test('both render paths build all three mountains and draw day, night, tunnels, 
     }
     draw.dispose();
   }
-  assert.equal(frames, 30);
+  assert.equal(frames, 45);
 });

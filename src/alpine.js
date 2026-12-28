@@ -24,7 +24,9 @@ function alpine(canvas, gl, lineup) {
   scene.add(sky, sun, sun.target);
   const mid = (z) => 0.71 * Ride.bend(z);
   const ground = (z) => Ride.rise(z) - 0.072 * z;
-  const path = (x, z, y = 0) => new V(mid(z) + x, ground(z) + y, -z);
+  const place = (out, x, z, y = 0) =>
+    out.set(mid(z) + x + Ride.offset(x, z), ground(z) + Ride.surface(x, z) + y, -z);
+  const path = (x, z, y = 0) => place(new V(), x, z, y);
   const navy = 0x091934,
     cyan = 0x39f4ff,
     lime = 0xdfff0b,
@@ -197,6 +199,12 @@ function alpine(canvas, gl, lineup) {
       1
     );
     p.tint = color(0xffffff).clone().lerp(color(0x649cef), t);
+    const fork = Ride.forkAt(z);
+    if (fork && Math.abs(x) < 1.1)
+      p.tint.lerp(
+        color(x === 0 ? 0xffffff : canyon ? 0x884b51 : city ? 0x36377c : 0x4675a9),
+        Ride.profile(fork, z) * 0.86
+      );
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
@@ -214,7 +222,8 @@ function alpine(canvas, gl, lineup) {
     return p;
   }
   const lateral = [
-    -58, -36, -25, -18, -14, -12, -11, -10, -9, -7, -5, -3, 0, 3, 5, 7, 9, 10, 11, 12, 14, 18, 25, 36, 58
+    -58, -36, -25, -18, -14, -12, -11, -10, -9, -7, -5, -3, -1, -0.34, 0, 0.34, 1, 3, 5, 7, 9, 10, 11, 12, 14, 18,
+    25, 36, 58
   ];
   let row = lateral.map((x) => snow(x, -16));
   for (let z = -16; z < 1872; z += 2) {
@@ -238,7 +247,7 @@ function alpine(canvas, gl, lineup) {
   const cliff = new T.CylinderGeometry(0.78, 1, 1, 7).toNonIndexed();
   function landmark(x, z, h) {
     if (canyon) {
-      const radius = Math.min(Math.abs(x) - 13, 5 + random() * 3);
+      const radius = x === 0 ? 3.65 : Math.min(Math.abs(x) - 13, 5 + random() * 3);
       const rot = quaternion.setFromEuler(angles.set(0, random(), 0));
       const bands = [0x7d3a50, 0xc96146, 0xff9762, 0xab4140, 0xf67741, 0xffb17a, white];
       let y = -2;
@@ -256,7 +265,7 @@ function alpine(canvas, gl, lineup) {
       box(x - 3 * Math.sign(x), z - 4.06, h / 2, 0.24, h, 0.1, light, 0, solid);
       for (let y = 3; y < h - 2; y += 2.8) {
         const col = random() > 0.4 ? 0xffcf78 : 0x4c89d1;
-        box(x + 0.44, z - 4.03, y, 5.52, 0.82, 0.04, col, 0, solid);
+        box(x === 0 ? 0 : x + 0.44, z - 4.03, y, 5.52, 0.82, 0.04, col, 0, solid);
         box(x - 4.03 * Math.sign(x), z, y, 0.04, 0.82, 6.58, col, 0, solid);
       }
       if (h > 24) box(x, z, h + 1.5, 0.15, 3, 0.15, 0xff4171, 0, solid);
@@ -366,6 +375,69 @@ function alpine(canvas, gl, lineup) {
       }
     }
   }
+  for (const f of Ride.forks) {
+    // The spine hides the other line at the crest, then drops away so
+    // riders can see each other accelerate into the merge.
+    const middle = (f.start + f.end) / 2;
+    for (let z = middle - (f.id ? 22 : 36); z <= middle + (f.id ? 22 : 36); z += city ? 18 : canyon ? 11 : 7) {
+      if (city || canyon) landmark(0, z, 6 + random() * 8);
+      else pine(0, z, 4.5 + random() * 5);
+    }
+    for (const side of [-1, 1]) {
+      const r = Ride.route(f, side);
+      const tint = r.high ? gold : cyan;
+      const z = f.start;
+      const label = r.name.toUpperCase();
+      // Keep the aerial corridor clear above the approach jump.
+      box(side * 11.5, z, 2.1, 0.26, 4.5, 0.26, navy);
+      box(side * 14.85, z, 4.22, 7.49, 0.19, 0.26, tint, 0, solid);
+      sign(
+        side < 0 ? '← ' + label : label + ' →',
+        side * 14.85,
+        z - 0.24,
+        3.48,
+        7.5,
+        1.44,
+        r.high ? '#ffd649' : '#60ffff'
+      );
+      for (let i = 0; i < 3; i++) {
+        const at = z - 14 + 3 * i;
+        const x = side * (2.32 + i * 1.17);
+        for (const d of [-1, 1]) {
+          const k = side * 0.64;
+          quad(
+            at,
+            path(x, at + 1, 0.07),
+            path(x + k + d * 1.13, at, 0.07),
+            path(x + k + d * 1.13, at + 0.54, 0.07),
+            path(x, at + 1.54, 0.07),
+            tint
+          );
+        }
+      }
+    }
+    for (const { x, z } of f.gates) {
+      for (const d of [-1, 1]) {
+        const u = x + 2.05 * d;
+        box(u, z, 1.75, 0.13, 3.5, 0.17, navy);
+        box(u, z, 2.63, 0.24, 1.73, 0.24, cyan, 0, solid);
+        box(u + 0.32 * d, z, 2.87, 0.64, 1.2, 0.08, 0x0754ee, 0, solid);
+        for (let i = 0; i < 3; i++)
+          box(u + 0.33 * d, z - 0.057, 2.5 + i * 0.29, 0.52, 0.12, 0.06, white, -0.44 * d, solid);
+      }
+      for (let i = 0; i < 2; i++) {
+        const a = z - i * 0.65;
+        quad(
+          z,
+          path(x - 2.05, a, 0.09),
+          path(x + 2.05, a, 0.09),
+          path(x + 2.05, a + 0.34, 0.09),
+          path(x - 2.05, a + 0.34, 0.09),
+          cyan
+        );
+      }
+    }
+  }
   for (const [z, title] of [
     [555, 'THE CUT'],
     [857, '←  SKYLINE   98 KM/H'],
@@ -413,7 +485,9 @@ function alpine(canvas, gl, lineup) {
     const pad = f.type === 'pad';
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : (d * 1.6) / 12));
     for (let i = 0; i < end - z; i += 2) {
-      quad(z, p(-1, i), p(1, i), p(1, i + 2), p(-1, i + 2), pad ? 0x0062ff : 0xaacbfc);
+      for (let j = -1; j < 1; j += 0.5) {
+        quad(z, p(j, i), p(j + 0.5, i), p(j + 0.5, i + 2), p(j, i + 2), pad ? 0x0062ff : 0xaacbfc);
+      }
       for (const d of [-1, 1]) {
         quad(
           z,
@@ -461,7 +535,8 @@ function alpine(canvas, gl, lineup) {
     const badge = sign('2×', r.x, r.z, r.y, 2.0, 1.16, '#ffdf00');
     return { hoop, badge, r };
   });
-  for (const { g, batches } of chunks.values()) {
+  for (const part of chunks.values()) {
+    const { g, batches } = part;
     for (const [mat, data] of batches) {
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(data.positions, 3));
@@ -472,9 +547,15 @@ function alpine(canvas, gl, lineup) {
       if (mat === snowMaterial) {
         const shade = new T.Mesh(geo, shadows);
         shade.receiveShadow = true;
+        part.shade = shade;
         g.add(shade);
       }
     }
+    g.updateMatrixWorld(true);
+    g.traverse((node) => {
+      node.matrixAutoUpdate = false;
+      node.matrixWorldAutoUpdate = false;
+    });
     batches.clear();
   }
   const makeRider = riderFactory(T, scene);
@@ -495,6 +576,9 @@ function alpine(canvas, gl, lineup) {
     });
     return { id, ...model };
   });
+  // Both translucent models share one group of instanced meshes. Reuse
+  // their bones without submitting an individual draw for every part.
+  const updateGhosts = batchRiders(T, scene, ghosts);
   const bestTag = sign('BEST', 0, 0, 0, 1, 1, '#021534', '#35f9ff');
   scene.add(bestTag);
   const nightLights = new T.Group();
@@ -569,7 +653,8 @@ function alpine(canvas, gl, lineup) {
       props.set(kind, mesh);
       scene.add(mesh);
     }
-    placement.position.set(mid(z) + x, ground(z) + y, -z);
+    if (kind.startsWith('fan') || kind === 'wave') place(placement.position, x, z, y);
+    else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
     placement.rotation.z = turn;
     placement.scale.setScalar(size);
     placement.updateMatrix();
@@ -590,6 +675,8 @@ function alpine(canvas, gl, lineup) {
   let quality = 1,
     width = 0,
     height = 0;
+  const aim = (a) => Math.atan(0.71 * Ride.heading(a.z) + Ride.tangent(a.x, a.z));
+  const sunOffset = new V(-9, 16, 6);
   function draw(s) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -615,7 +702,10 @@ function alpine(canvas, gl, lineup) {
       width = w;
       height = h;
       driver.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, Math.sqrt((quality ? 1750000 : 490000) / (w * h)))
+        Math.min(
+          window.devicePixelRatio || 1,
+          Math.sqrt((quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        )
       );
       driver.setSize(w, h, false);
       camera.aspect = w / h;
@@ -628,7 +718,7 @@ function alpine(canvas, gl, lineup) {
       canvas.style.backgroundRepeat = 'no-repeat';
     }
     const z = s.z,
-      angle = Math.atan(0.71 * Ride.heading(z + 4)),
+      angle = Math.atan(0.71 * Ride.heading(z + 4) + 0.9 * Ride.tangent(s.x, z)),
       moving = !s.reduced;
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (s.night) {
@@ -636,9 +726,10 @@ function alpine(canvas, gl, lineup) {
         const d = i % 2 ? 1 : -1,
           location = (Math.floor((z - 6) / 24) + (i >> 1)) * 24;
         lights[i].visible = location >= 0 && (location < 576 || location > 752);
-        lights[i].position.copy(path(d * 10.94, location, 1.37));
+        if (lights[i].visible) place(lights[i].position, d * 10.94, location, 1.37);
       }
-      spot.position.copy(path(s.x + 1.4, z + 1.2, s.h + 1.35));
+      place(spot.position, s.x, z + 1.2, s.h + 1.35);
+      spot.position.x += 1.4;
       spot.intensity = s.boost || s.rush ? 12 : 3;
     }
     scene.fog.color
@@ -659,7 +750,7 @@ function alpine(canvas, gl, lineup) {
       )
       .lerp(color(0x604ec5), tunnel * 0.64);
     const snowfall = Festival.weather(Ride.course, z);
-    scene.fog.far = (quality ? 176 : 124) - snowfall * 29;
+    scene.fog.far = 124 + quality * 52 - snowfall * 29;
     paint.color.set(s.night ? 0xdbdeff : white);
     for (const mesh of props.values()) mesh.count = 0;
     Festival.visit(Ride.course, s, scene.fog.far, scenery);
@@ -667,12 +758,14 @@ function alpine(canvas, gl, lineup) {
       mesh.visible = !!mesh.count;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }
-    flurries.count = moving ? Math.round((quality ? 180 : 65) * snowfall) : 0;
+    flurries.count = moving ? Math.round((58 + quality * 122) * snowfall) : 0;
+    const drift = Ride.offset(s.x, z),
+      deck = Ride.surface(s.x, z);
     for (let i = 0; i < flurries.count; i++) {
       const at = z + ((((i * 17.19 - z) % 33) + 33) % 33);
       const x = ((i * 5.538) % 28) - 14 + Math.sin(i + s.time * 0.81) * 1.13;
       const y = (((i * 9.86 - s.time * 2) % 16) + 16) % 16;
-      placement.position.set(mid(at) + x, ground(at) + y, -at);
+      placement.position.set(mid(at) + x + drift, ground(at) + y + deck, -at);
       placement.scale.set(0.029, 0.039, 0.067);
       placement.rotation.z = 0;
       placement.updateMatrix();
@@ -681,10 +774,14 @@ function alpine(canvas, gl, lineup) {
     if (flurries.count) flurries.instanceMatrix.needsUpdate = true;
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
     sun.color.copy(color(s.night ? 0xe2dfff : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
-    sun.target.position.copy(path(s.x, z, s.h * 0.52));
-    sun.position.copy(sun.target.position).add(new V(-9, 16, 6));
-    for (const { g, start } of chunks.values()) g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
-    for (const { hoop, badge, r } of hoops) hoop.visible = badge.visible = s.mode === 'style' && r.z > z - 1;
+    place(sun.target.position, s.x, z, s.h * 0.52);
+    sun.position.copy(sun.target.position).add(sunOffset);
+    for (const { g, start, shade } of chunks.values()) {
+      g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
+      if (shade) shade.visible = quality === 1 && start < z + 14 && start + 64 > z - 12;
+    }
+    for (const { hoop, badge, r } of hoops)
+      hoop.visible = badge.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
     const airborne = clamp(s.h / 6, 0, 1);
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
     camera.fov = (w < h ? 65 : 57) + 6 * power;
@@ -692,31 +789,40 @@ function alpine(canvas, gl, lineup) {
     // Frame the field at the gate, then ease into the chase view.
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 + (moving ? 0.45 * airborne + 0.23 * power : 0);
-    const eye = path(s.x * (1 - wide), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
+    const eye = place(point, s.x * (1 - wide), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
     camera.position.set(eye.x - Math.sin(angle) * dist, eye.y, eye.z + Math.cos(angle) * dist);
     camera.rotation.set(
-      -0.198 - (moving ? 0.074 * airborne + 0.017 * s.squat * (1 - s.squat) * 4 : 0),
+      -0.198 - (moving ? 0.074 * airborne - 0.42 * s.grade + 0.017 * s.squat * (1 - s.squat) * 4 : 0),
       -angle,
       moving ? -0.034 * s.lean : 0,
       'YXZ'
     );
     const skyHeight = Math.max(1.1 * w, 1.94 * h) / 2.33;
     const y = Math.min(0, h * (0.395 - (moving ? 0.05 * airborne : 0)) - skyHeight * (s.night ? 0.56 : 0.69));
-    canvas.style.backgroundPosition = 'center, ' + (50 + angle * 53) + '% ' + Math.floor(y) + 'px';
-    const slope = (ground(z + 1) - ground(z - 1)) / 2;
+    const backdrop = 'center, ' + (50 + Math.round(angle * 265) / 5) + '% ' + Math.round(y) + 'px';
+    if (canvas.style.backgroundPosition !== backdrop) canvas.style.backgroundPosition = backdrop;
+
     for (const { id, root, pose, shadow, tag } of crew) {
       const hero = id === s.rider;
       const a = hero ? s : s.rivals.find((a) => a.name === id);
       root.visible = shadow.visible = !!a && a.z > z - 2.2 && a.z < z + 100;
       if (tag) tag.visible = root.visible && a.z > z + 0.5 && a.z < z + 49;
       if (!root.visible) continue;
-      root.position.copy(path(a.x, a.z, a.h + 0.06));
-      const yaw = Math.atan(0.71 * Ride.heading(a.z));
+      place(root.position, a.x, a.z, a.h + 0.06);
+      const yaw = aim(a);
+      const slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
+      const sign = a.x < 0 ? -1 : 1;
+      const bank = (sign * (Ride.surface(a.x + 0.3 * sign, a.z) - Ride.surface(a.x, a.z))) / 0.3;
       const onRamp = a.h > 0 && !a.rail && !a.air && a.h < 1.62;
-      root.rotation.set(a.air ? 0 : slope + (onRamp ? 0.126 : 0), -yaw, 0, 'YXZ');
+      root.rotation.set(
+        a.air ? 0 : slope + (onRamp ? 0.126 : 0),
+        -yaw,
+        a.air || a.rail ? 0 : Math.atan(bank),
+        'YXZ'
+      );
       pose(a, s.time);
       const heightAtFeet = !a.air && !a.rail && a.h < 1.62 ? a.h : 0;
-      shadow.position.copy(path(a.x, a.z, heightAtFeet + 0.084));
+      place(shadow.position, a.x, a.z, heightAtFeet + 0.084);
       shadow.material.opacity = a.h > 2 ? 0.42 : 1;
       shadow.rotation.set(-pi / 2 + slope + (onRamp ? 0.126 : 0), 0, 0.73 - yaw, 'XYZ');
       if (tag && tag.visible) {
@@ -734,8 +840,8 @@ function alpine(canvas, gl, lineup) {
       model.root.visible =
         !!a && a.rider === model.id && a.z > z - 1 && a.z < z + 74 && Math.hypot(a.x - s.x, a.z - z) > 0.94;
       if (!model.root.visible) continue;
-      model.root.position.copy(path(a.x, a.z, a.h + 0.07));
-      model.root.rotation.set(a.air ? 0 : slope, -Math.atan(0.71 * Ride.heading(a.z)), 0, 'YXZ');
+      place(model.root.position, a.x, a.z, a.h + 0.07);
+      model.root.rotation.set(a.air ? 0 : Math.atan(Ride.grade(a.x, a.z) - 0.072), -aim(a), 0, 'YXZ');
       model.pose(a, s.time);
       bestTag.visible = a.z > z + 0.6;
       bestTag.position.copy(model.root.position);
@@ -744,23 +850,30 @@ function alpine(canvas, gl, lineup) {
       const k = clamp((a.z - z + 5) * 0.084, 0.66, 3);
       bestTag.scale.set(k * 1.43, k * 0.54, 1);
     }
+    updateGhosts();
     spray.count = 0;
     if (moving && s.time > 0) {
       const boost = s.boost || s.burst > 0.65;
       const splash = s.powder * s.squat;
-      for (let i = 0; i < (quality ? 124 : 54); i++) {
+      for (let i = 0; i < 46 + quality * 78; i++) {
         const d = i % 2 ? 1 : -1,
           age = (i * 0.75487 + s.time * 2.27) % 1;
         const arc = s.signature || (s.rush && s.air);
         if (s.air && !arc) break;
         if (arc) {
           const t = i * 2.399 + s.time * 4;
-          spark.position.copy(path(s.x + Math.sin(t) * (1 + age), z + Math.cos(t) * (1 + age), s.h + age * 1.92));
+          place(spark.position, s.x, z, s.h + age * 1.92);
+          spark.position.x += Math.sin(t) * (1 + age);
+          spark.position.z -= Math.cos(t) * (1 + age);
         } else {
-          const x = s.x + 0.42 * d + (d * (0.13 + (i % 9) * (0.094 + 0.22 * splash)) - 2.14 * s.lean) * age;
-          spark.position.copy(
-            path(x, z - 3.64 * age, s.h + 0.06 + age * (1 - age) * (i % 13) * (0.24 + 0.51 * splash))
+          const dx = 0.42 * d + (d * (0.13 + (i % 9) * (0.094 + 0.22 * splash)) - 2.14 * s.lean) * age;
+          place(
+            spark.position,
+            s.x,
+            z - 3.64 * age,
+            s.h + 0.06 + age * (1 - age) * (i % 13) * (0.24 + 0.51 * splash)
           );
+          spark.position.x += dx;
         }
         const size = (0.01 + (i % 7) * 0.004) * (1 - age * 0.71) * (1 + splash * 2.1);
         spark.scale.set(size, size, size * (s.rail || boost ? 6.5 : 2.4));
@@ -779,10 +892,10 @@ function alpine(canvas, gl, lineup) {
   draw.setQuality = (value) => {
     quality = value;
     width = 0;
-    driver.shadowMap.enabled = !!value;
+    driver.shadowMap.enabled = value === 1;
     powder.anisotropy = value ? Math.min(4, driver.capabilities.getMaxAnisotropy()) : 1;
     powder.needsUpdate = true;
-    shadows.visible = !!value;
+    shadows.visible = value === 1;
   };
   draw.dispose = () => {
     scene.traverse((node) => {

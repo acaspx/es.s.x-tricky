@@ -25,19 +25,28 @@ const Rhythm = (() => {
     const grip = s.swapFrom && s.swapAge < 0.06 ? s.swapFrom : s.grabType;
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const dip =
+      (s.compression || 0) * 0.084 +
       0.21 * folded +
       0.22 * bend +
       0.26 * reach +
       0.07 * floating +
-      0.14 * speed +
+      (nova ? 0.092 : 0.189) * speed +
       0.07 * rail +
       0.15 * crash +
       0.05 * open;
     const top = Math.max(0.46, 0.88 - dip + 0.014 * wave);
     const hips = 0.14 * lean + 0.21 * tilt + 0.06 * side * reach + 0.04 * turn;
     const pitch = -0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
-    const twist = -0.22 + 0.29 * lean + 0.2 * turn + 0.42 * folded - 0.32 * rail + 0.47 * side * reach;
-    const roll = -0.32 * lean - 0.27 * tilt - 0.33 * side * reach - 0.1 * turn;
+    const twist =
+      -0.22 +
+      (nova ? 0.37 : -0.18) * dance +
+      (nova ? 0.15 : -0.17) * floating +
+      0.29 * lean +
+      0.2 * turn +
+      0.42 * folded -
+      0.32 * rail +
+      0.47 * side * reach;
+    const roll = (nova ? -0.41 : -0.28) * lean - 0.27 * tilt - 0.33 * side * reach - 0.1 * turn;
     const shift = 0.043 + 0.08 * speed + 0.085 * folded;
     const boardYaw =
       0.76 - 0.31 * lean - 0.72 * rail - 0.15 * turn + 0.25 * floating * (nova ? 1 : -1) + 0.19 * folded;
@@ -98,7 +107,12 @@ const Rhythm = (() => {
       wave
     } = p;
     const lead = d === (nova ? 1 : -1);
-    const pump = lead ? dance : nova ? 0.42 * dance : 0;
+    // Nova opens into a two-arm salute. Jett punches twice from a low tuck.
+    const pump = nova
+      ? dance * (lead ? 1 : 0.88)
+      : lead
+        ? dance * (0.55 + 0.45 * Math.cos(dance * 2 * Math.PI))
+        : 0;
     const swing = lead ? 1 : -1;
     const flare = rail * (0.06 * wave - 0.28 * tilt) - 0.34 * lean - 0.15 * turn;
     const x =
@@ -109,7 +123,7 @@ const Rhythm = (() => {
         0.09 +
         d * flare +
         0.17 * swing +
-        0.13 * floating +
+        (nova ? 0.32 : 0.055) * floating +
         0.19 * open +
         0.44 * kick +
         0.71 * pump -
@@ -124,7 +138,7 @@ const Rhythm = (() => {
       const goal = [d * (tip ? 0.82 : 0.49), 0.108, grip === 'MELON' ? 0.165 : -0.135];
       hand = hand.map((n, i) => mix(n, goal[i], reach));
     } else {
-      hand[1] += 0.57 * reach;
+      hand[1] += (nova ? 0.68 : 0.41) * reach;
       hand[2] += 0.22 * reach;
     }
     return hand;

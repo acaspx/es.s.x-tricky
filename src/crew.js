@@ -275,14 +275,21 @@ function batchRiders(T, scene, crew) {
     batch.mesh = mesh;
     scene.add(mesh);
   }
+  // Paint is static for each kit. Upload colours again only when visibility
+  // changes the order of instances, never just because a joint moved.
+  let painted = -1;
   return function update() {
+    let mask = 0;
+    for (let i = 0; i < crew.length; i++) if (crew[i].root.visible) mask |= 1 << i;
+    const changed = mask !== painted;
+    painted = mask;
     for (const { mesh } of batches.values()) mesh.count = 0;
     for (const rider of crew) {
       if (!rider.root.visible) continue;
       rider.root.updateMatrixWorld(true);
       for (const { node, batch } of rider.parts) {
         const mesh = batch.mesh;
-        mesh.setColorAt(mesh.count, node.material.color);
+        if (changed) mesh.setColorAt(mesh.count, node.material.color);
         mesh.setMatrixAt(mesh.count++, node.matrixWorld);
       }
     }
@@ -290,7 +297,7 @@ function batchRiders(T, scene, crew) {
       mesh.visible = !!mesh.count;
       if (!mesh.visible) continue;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+      if (changed) mesh.instanceColor.needsUpdate = true;
     }
   };
 }
