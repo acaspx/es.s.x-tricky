@@ -126,6 +126,11 @@
                 /></svg
               >Locker
             </button>
+            <button id="challenges">
+              <svg viewBox="0 0 30 30" aria-hidden="true">
+                <path d="M15 2 28 15 15 28 2 15Z M15 9 21 15 15 21 9 15Z" /></svg
+              >Challenges
+            </button>
             <button id="online">
               <svg viewBox="0 0 30 30">
                 <circle cx="15" cy="15" r="12" />
@@ -238,6 +243,11 @@
         45,000. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
         run. For <b>Summit Tour</b>, choose the mountain name and ride all three in sequence. Each goal adds 5,000
         points to your tour score.
+      </p>
+      <p>
+        After a ramp trick, release the spin. Tap left or right when <b>Carve</b> appears to carry speed into the
+        next turn. Look for the violet diamonds past Skyline for a hidden jump. Open <b>Challenges</b> for a daily
+        goal, short ghost races and links to race friends.
       </p>
       <div class="guide">
         <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
@@ -353,11 +363,13 @@
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
     <script src="src/ride.js"></script>
     <script src="src/ghost.js"></script>
+    <script src="src/challenges.js"></script>
     <script src="src/rhythm.js"></script>
     <script src="src/rider.js"></script>
     <script src="src/festival.js"></script>
     <script src="src/world.js"></script>
     <script src="src/vendor/three.min.js"></script>
+    <script src="src/mesh-layout.js"></script>
     <script src="src/crew.js"></script>
     <script src="src/alpine.js"></script>
     <script src="src/locker.js"></script>

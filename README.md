@@ -26,6 +26,15 @@ In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a
 
 From **Settings** on the menu or pause screen, change the seven riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and music or effect levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
+## Challenges and hidden lines
+
+- **Carve out of a landing.** Complete a trick off a ramp or rail. Release the spin direction and steer afresh as the board comes down. A clean landing carries speed into that turn for up to 0.8 seconds and extends the combo window by 0.42 seconds. Brake or steer the other way to break out.
+- **Find the violet diamonds.** Look to the right on Kestrel Ridge and the left on Ember Canyon and Prism Heights near 1,020 m. Take the bank and land a trick off its lip for 1,200 extra base points. Finish the run to save the discovery on the trail map.
+- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has ten goals per mountain. The daily card rotates at midnight UTC on each mountain.
+- **Challenge a friend.** Clear a goal within 30 seconds and select **Copy ghost**. Open the link or use **Challenges → Enter a link** in another compatible copy. A link carries inputs and the starting setup. The receiving game replays the ride locally. A link to a private site still requires site access.
+
+Section records are separate from full runs. Choose Assisted or Manual before starting a challenge. The choice stays fixed for the replay.
+
 ## From a first trick to a full tour
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](assets/mountains.webp)
@@ -92,7 +101,7 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 ## Development
 
-See [frame pacing measurements, the browser benchmark and a proposed landing mechanic](docs/Performance-and-Replay.md).
+See [browser benchmarks, graphics profiling and replay design](docs/Performance-and-Replay.md).
 
 Read the [development interviews, gameplay research, UI decisions and current balance results](docs/Gameplay-and-UI.md).
 

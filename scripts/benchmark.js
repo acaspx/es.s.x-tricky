@@ -36,14 +36,17 @@ const ctx = new Proxy(
   { get: (o, k) => o[k] || (() => {}) }
 );
 const canvas = () => ({ style: {}, clientWidth: 1920, clientHeight: 1080, getContext: () => ctx });
-const alpine = vm.runInNewContext(source('crew') + '\n' + source('alpine') + '\nalpine', {
-  Ride,
-  Rhythm,
-  Festival,
-  window: { devicePixelRatio: 1 },
-  document: { createElement: canvas },
-  THREE: { ...THREE, WebGLRenderer: MatrixDriver }
-});
+const alpine = vm.runInNewContext(
+  source('mesh-layout') + '\n' + source('crew') + '\n' + source('alpine') + '\nalpine',
+  {
+    Ride,
+    Rhythm,
+    Festival,
+    window: { devicePixelRatio: 1 },
+    document: { createElement: canvas },
+    THREE: { ...THREE, WebGLRenderer: MatrixDriver }
+  }
+);
 function stats(marks) {
   marks.sort((a, b) => a - b);
   const p = (q) => marks[Math.ceil(marks.length * q) - 1].toFixed(3);

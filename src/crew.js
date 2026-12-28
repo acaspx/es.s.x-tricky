@@ -8,6 +8,8 @@ function riderFactory(T, scene) {
     slate = 0x262e52;
   const ball = new T.SphereGeometry(1, 16, 12);
   const tube = new T.CylinderGeometry(0.88, 1, 1, 12);
+  ball.setIndex(MeshLayout.ball.indices);
+  tube.setIndex(MeshLayout.tube.indices);
   const cube = new T.BoxGeometry();
   const paints = new Map();
   function group(parent) {
@@ -250,6 +252,7 @@ function batchRiders(T, scene, crew) {
   // r*(1-cos(pi/n)) for an n-sided ring. Below 5 output pixels a ten-sided
   // ring stays within a quarter pixel. Keep near details at full density.
   const small = new T.SphereGeometry(1, 10, 8);
+  small.setIndex(MeshLayout.small.indices);
   const view = new T.Vector3();
   function reserve(geometry, node) {
     const key = [geometry.id, node.material.shininess > 10, node.castShadow].join(':');

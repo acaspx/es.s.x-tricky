@@ -1,6 +1,6 @@
 # Driftline 2027 release checklist
 
-Version 0.5.1 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
+Version 0.6.0 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
 
 ## What a player can test today
 

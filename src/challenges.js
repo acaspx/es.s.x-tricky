@@ -1,0 +1,96 @@
+// Short ghosts are deterministic rides. Only changes of controls travel in a
+// link. A time, a score or an achievement supplied by a link is never trusted.
+'use strict';
+const Challenges = ((ride, ghosts) => {
+  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
+  const maxTicks = 30 * 120;
+  const version = 1;
+  function section(id) {
+    if (!ids.includes(id)) throw RangeError('Unknown challenge');
+    return ride.practice(id, 'nova').practice;
+  }
+  function daily(course, now = Date.now()) {
+    const day = Math.floor(now / 86400000);
+    const schedule = ['carve', 'fork1', 'switch', 'hidden', 'press', 'fork2', 'sky', 'fork0', 'sprint', 'fork3'];
+    return { day, id: schedule[(day + 3 * course) % schedule.length], course };
+  }
+  function begin(s) {
+    const id = ids.indexOf(s.practice?.id);
+    if (id < 0) throw Error('Choose a section');
+    return { bytes: [version, s.course, id, Number(s.assist) + 2 * Number(s.rider === 'jett')], ticks: 0 };
+  }
+  // Quantize the stick before simulating, so playback receives exactly
+  // the same samples. Keyboard and touch axes already use -1, 0 and 1.
+  function input(log, k) {
+    const x = Math.round(ride.clamp(k.x, -1, 1) * 127);
+    const y = Math.sign(k.y);
+    k.x = x / 127;
+    k.y = y;
+    if (++log.ticks > maxTicks) return;
+    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0);
+    const b = log.bytes,
+      i = b.length - 3;
+    if (i >= 4 && b[i] === x + 127 && b[i + 1] === flags && b[i + 2] < 255) b[i + 2]++;
+    else b.push(x + 127, flags, 1);
+  }
+  function encode(log) {
+    if (!log.ticks || log.ticks > maxTicks) throw Error('Run outside the 30 second limit');
+    return btoa(String.fromCharCode(...log.bytes))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+  }
+  function inspect(code) {
+    if (typeof code !== 'string' || code.length > 14406 || !/^[-_A-Za-z0-9]+$/.test(code))
+      throw Error('Invalid ghost');
+    const b = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (x) => x.charCodeAt(0));
+    if (b.length < 7 || (b.length - 4) % 3 || b[0] !== version || !ride.courses[b[1]] || !ids[b[2]] || b[3] > 3)
+      throw Error('Unknown replay');
+    return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), rider: b[3] & 2 ? 'jett' : 'nova', b };
+  }
+  function resolve(code) {
+    const { course, id, assist, rider, b } = inspect(code);
+    if (course !== ride.course) throw Error('Wrong mountain');
+    const s = ride.practice(id, rider),
+      track = ghosts.begin(s),
+      k = ride.empty();
+    let ticks = 0;
+    s.assist = assist;
+    for (let i = 4; i < b.length; i += 3) {
+      const axis = b[i],
+        flags = b[i + 1],
+        count = b[i + 2];
+      if (axis > 254 || flags > 31 || (flags & 3) > 2 || !count || (ticks += count) > maxTicks)
+        throw Error('Invalid input');
+      k.x = (axis - 127) / 127;
+      k.y = (flags & 3) - 1;
+      k.jump = !!(flags & 4);
+      k.boost = !!(flags & 8);
+      k.grab = !!(flags & 16);
+      for (let j = 0; j < count; j++) {
+        if (s.finish) throw Error('Trailing input');
+        ride.tick(s, k);
+        ghosts.record(track, s);
+      }
+    }
+    if (!s.finish || !s[s.practice.stat]) throw Error('Incomplete section');
+    return { id, course, track, time: s.time, score: s.score, code };
+  }
+  function pacer() {
+    const s = ride.practice('sprint', 'jett'),
+      k = ride.empty(),
+      log = begin(s);
+    while (!s.finish) {
+      k.x = s.time < 0.32 ? -0.8 : 0;
+      k.boost = s.time < 0.65;
+      input(log, k);
+      ride.tick(s, k);
+    }
+    return resolve(encode(log));
+  }
+  return { ids, maxTicks, section, daily, begin, input, encode, inspect, resolve, pacer };
+})(
+  typeof module !== 'undefined' ? require('./ride') : Ride,
+  typeof module !== 'undefined' ? require('./ghost') : Ghost
+);
+if (typeof module !== 'undefined') module.exports = Challenges;

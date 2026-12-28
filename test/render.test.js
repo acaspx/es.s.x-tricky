@@ -22,6 +22,7 @@ function canvas() {
   return { style: {}, clientWidth: 1280, clientHeight: 720, getContext: () => context };
 }
 const env = {
+  MeshLayout: vm.runInNewContext(source('mesh-layout') + '\nMeshLayout'),
   Ride,
   Festival,
   Rhythm,
@@ -121,7 +122,9 @@ test('both render paths build all three mountains and draw day, night, tunnels, 
     const s = Ride.start('style', 'nova');
     const draw = alpine(canvas(), { isContextLost: () => true }, [{ id: 'nova' }]);
     const classic = mountain(canvas());
-    for (const z of [0, 64, 110, 265, 301, 362, 431, 590, 728, 828, 1210, 1264, 1290, 1511, 1654]) {
+    for (const z of [
+      0, 64, 110, 265, 301, 362, 431, 590, 728, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511, 1654
+    ]) {
       s.time = z / 26;
       s.z = z;
       s.night = z > 400;
@@ -142,7 +145,7 @@ test('both render paths build all three mountains and draw day, night, tunnels, 
     }
     draw.dispose();
   }
-  assert.equal(frames, 45);
+  assert.equal(frames, 57);
 });
 
 test('tiny rival details switch batches without swapping colours or simplifying the player', () => {

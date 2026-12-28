@@ -1,8 +1,8 @@
 'use strict';
 
 function mountain(canvas, slowDevice=false) {
-  // Only after sustained WebGL stalls, keep all canvases on the CPU so a
-  // software GPU queue cannot block the fallback's sprite copies.
+  // The Classic path issues hundreds of small shapes per frame. Keep its
+  // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
   const c = context(canvas,false), sky = new Image();
   sky.src = 'assets/ridge.png';
@@ -172,7 +172,11 @@ function mountain(canvas, slowDevice=false) {
       if(!quality && z-ground>50 && !Ride.forkAt(a)&&!Ride.forkAt(b)) {
         band(0,11.2*d,surface);continue;
       }
-      band(6*d,11.2*d,surface);
+      if(d===Ride.shelf.side && b>=Ride.shelf.start && a<=Ride.shelf.end){
+        band(6*d,7*d,surface);
+        band(7*d,8.2*d,night?'#8260ad':'#b399d6');
+        band(8.2*d,11.2*d,surface);
+      }else band(6*d,11.2*d,surface);
       if(Ride.forkAt(a)||Ride.forkAt(b)){
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
@@ -384,8 +388,21 @@ function mountain(canvas, slowDevice=false) {
     }
   }
   const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
-  for (let[z, t, col] of[[555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1120, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
+  for (let[z, t, col] of[[555, 'THE CUT', red], [867, '← SKYLINE 98 KM/H', lime], [1148, trail.sector.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
+  }
+  const shelf=Ride.shelf;
+  for(let z=shelf.start-24;z<shelf.end-10;z+=12){
+    const x=shelf.side*(z<shelf.start?8.2:11.64);
+    obstacles.push({z,draw:()=>{
+      if(z<ground-1)return;
+      const [u,v,k]=point(x,z),h=(z<shelf.start?1.4:2.05)*k;
+      rect(u-.05*k,v-h,.1*k,h,ink);
+      for(const [r,color] of [[.65,ink],[.53,'#af3fff'],[.24,white]]){
+        const d=r*k;
+        poly([[u-d,v-h],[u,v-h-d],[u+d,v-h],[u,v-h+d]],color);
+      }
+    }});
   }
   for(const f of Ride.forks){
     const z=f.start;
@@ -545,7 +562,7 @@ function mountain(canvas, slowDevice=false) {
         c.globalAlpha=1;
         const size=clamp(k*.55,13,19);
         rect(x-1.6*size,y-1.76*k-size*1.62,3.2*size,1.32*size,'#32eeff');
-        txt('BEST',x,y-1.76*k-size,size,ink);
+        txt((s.challenge?.label||'Best').toUpperCase(),x,y-1.76*k-size,size,ink);
         c.restore();
       }});
     }
@@ -614,7 +631,7 @@ function mountain(canvas, slowDevice=false) {
       }
     }
     if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
-      const splash=s.squat*s.powder;
+      const splash=s.squat*s.powder+(s.carry||0)*.32;
       for (let j = 0; j < 3 + Math.abs(s.lean) * 4 + splash*12; j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([

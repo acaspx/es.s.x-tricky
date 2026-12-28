@@ -2369,3 +2369,129 @@ body:has(#overlay:not([hidden])) #caption {
     top: max(30%, calc(var(--safe) + 166px));
   }
 }
+
+/* The center link shares the existing row to keep the launch buttons at thumb height. */
+.links.extra button {
+  padding-inline: 0.46em;
+  justify-content: center;
+  font-size: clamp(14px, 1.35vw, 25px);
+}
+#challenges {
+  color: var(--lime);
+}
+#challenges svg {
+  color: inherit;
+}
+@media (max-width: 1100px), (max-height: 540px) {
+  .links.extra button {
+    padding-inline: 0.38em;
+    font-size: clamp(13px, 1.55vw, 17px);
+  }
+  .links.extra svg {
+    display: none;
+  }
+}
+.challengeHub,
+.sectionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.challengeHub button,
+.sectionGrid button,
+.secretTrail {
+  background: #173668;
+  text-align: left;
+  padding: 14px 16px;
+  min-height: 48px;
+  letter-spacing: 0.035em;
+  line-height: 1.13;
+}
+.challengeHub button strong,
+.sectionGrid button strong {
+  font-size: clamp(21px, 2.45vw, 32px);
+  display: block;
+  font-style: italic;
+}
+.challengeHub .dailyCard,
+.challengeHub .raceCard {
+  grid-column: 1/-1;
+}
+.challengeHub .dailyCard {
+  background:
+    linear-gradient(90deg, #041539eb, #09296599 69%, #06235a33),
+    url('../assets/mountains.webp') var(--mountain) center/300% auto;
+  padding-block: 22px;
+  box-shadow: inset 5px 0 var(--lime);
+}
+.dailyCard strong {
+  margin: 7px 0;
+  font-size: clamp(29px, 4vw, 44px) !important;
+}
+.challengeHub small,
+.sectionGrid small {
+  color: var(--lime);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+.challengeHub span,
+.sectionGrid span {
+  display: block;
+  font:
+    normal 15px/1.3 Arial,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #e8f5ff;
+  margin-top: 4px;
+}
+.sectionGrid span {
+  margin-bottom: 8px;
+}
+.raceCard {
+  box-shadow: inset 5px 0 #67faff;
+}
+.hubLink,
+.secretTrail {
+  font-size: clamp(16px, 1.7vw, 22px);
+}
+.challengeHub button:is(:hover, :focus-visible),
+.sectionGrid button:is(:hover, :focus-visible),
+.secretTrail:is(:hover, :focus-visible) {
+  outline: 3px solid #a0ffff;
+  outline-offset: -3px;
+}
+.ghostLink {
+  width: 100%;
+  background: white;
+  color: var(--ink);
+  padding: 12px;
+  font:
+    normal 16px Arial,
+    sans-serif;
+  border: none;
+}
+.rivalTarget {
+  font-size: 26px;
+  color: var(--lime);
+}
+.secretTrail {
+  width: 100%;
+  box-shadow: inset 5px 0 #ce8aff;
+}
+#banter.diamond {
+  box-shadow: -5px 0 #c993ff;
+  background: #350c65;
+}
+@media (max-width: 460px) {
+  .challengeHub button,
+  .sectionGrid button {
+    padding: 11px;
+  }
+  #dialog:has(.challengeHub, .sectionGrid) {
+    padding: 18px;
+  }
+  #dialog:has(.challengeHub, .sectionGrid) h2 {
+    font-size: 39px;
+  }
+}

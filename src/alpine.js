@@ -113,7 +113,7 @@ function alpine(canvas, gl, lineup) {
     polygonOffsetUnits: -1
   });
   const solid = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-  const lit = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
+  const lit = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const chunks = new Map();
   const colorCache = new Map();
   function color(c) {
@@ -143,11 +143,27 @@ function alpine(canvas, gl, lineup) {
   }
   function quad(z, a, b, c, d, tint, material = solid) {
     const list = batch(z, material);
-    for (const p of [a, b, c, a, c, d]) vert(list, p, p.tint || tint);
+    const i = list.positions.length / 3;
+    for (const p of [a, b, c, d]) vert(list, p, p.tint || tint);
+    list.indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
   // Reuse a unit mesh when baking props into strip geometry.
-  const cube = new T.BoxGeometry().toNonIndexed(),
-    cone = new T.ConeGeometry(1, 1, 12).toNonIndexed();
+  function rigid(geometry, layout) {
+    // One transform per shared position. Lighting uses face derivatives,
+    // so flat faces do not need separate normals at every seam.
+    const coords = [],
+      v = new V();
+    for (const i of layout.order) {
+      v.fromBufferAttribute(geometry.attributes.position, i);
+      coords.push(v.x, v.y, v.z);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
+    geo.setIndex(layout.indices);
+    return geo;
+  }
+  const cube = rigid(new T.BoxGeometry(), MeshLayout.box),
+    cone = rigid(new T.ConeGeometry(1, 1, 12), MeshLayout.pine);
   // Uneven branch tips break up the silhouette even at low resolution.
   const branches = cone.attributes.position;
   for (let i = 0; i < branches.count; i++) {
@@ -166,6 +182,8 @@ function alpine(canvas, gl, lineup) {
     const data = batch(z, mat),
       a = geometry.attributes.position;
     transform.compose(center, rotation, scale.set(w, h, d));
+    const base = data.positions.length / 3;
+    for (const i of geometry.index.array) data.indices.push(base + i);
     for (let i = 0; i < a.count; i++) vert(data, point.fromBufferAttribute(a, i).applyMatrix4(transform), tint);
   }
   function box(x, z, y, w, h, d, c, rz = 0, mat = lit) {
@@ -289,7 +307,7 @@ function alpine(canvas, gl, lineup) {
     }
   }
   // Rock stacks and towers are batched into the same strips as the snow.
-  const cliff = new T.CylinderGeometry(0.78, 1, 1, 7).toNonIndexed();
+  const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
   function landmark(x, z, h) {
     if (canyon) {
       const radius = x === 0 ? 3.65 : Math.min(Math.abs(x) - 13, 5 + random() * 3);
@@ -420,6 +438,23 @@ function alpine(canvas, gl, lineup) {
       }
     }
   }
+  // Violet diamond stakes trace the hidden shelf. Bake them into existing
+  // solid and lit batches so passing a marker adds no draw calls.
+  const shelf = Ride.shelf;
+  const violet = 0xac48ff;
+  for (let z = shelf.start - 24; z < shelf.end - 10; z += 12) {
+    const x = shelf.side * (z < shelf.start ? 8.2 : 11.64);
+    const y = z < shelf.start ? 1.4 : 2.05;
+    box(x, z, y * 0.5, 0.077, y, 0.08, navy);
+    box(x, z, y, 0.91, 0.91, 0.09, navy, pi / 4, solid);
+    box(x, z - 0.066, y, 0.75, 0.75, 0.06, violet, pi / 4, solid);
+    box(x, z - 0.113, y, 0.33, 0.33, 0.05, white, pi / 4, solid);
+  }
+  for (let z = shelf.start + 6; z < shelf.end - 6; z += 4) {
+    const x = shelf.side * 7.56;
+    beam(z, path(x, z, 0.3), path(x, z + 4, 0.3), 0.16, 0.14, violet, solid);
+    if ((z - shelf.start - 6) % 12 === 0) box(x, z, 0.4, 0.24, 0.88, 0.26, navy);
+  }
   for (const f of Ride.forks) {
     // The spine hides the other line at the crest, then drops away so
     // riders can see each other accelerate into the merge.
@@ -486,16 +521,17 @@ function alpine(canvas, gl, lineup) {
   for (const [z, title] of [
     [555, 'THE CUT'],
     [857, '←  SKYLINE   98 KM/H'],
-    [1120, trail.sector.toUpperCase()],
+    [1148, trail.sector.toUpperCase()],
     [1680, 'FINISH']
   ]) {
+    const span = z === 1148 ? 12.5 : 10.94;
     const accent = z === 857 ? gold : z === 555 ? cyan : lime;
     for (const d of [-1, 1]) {
-      box(d * 10.94, z, 5, 0.75, 10, 1.09, navy);
-      box(d * 10.94, z, 1.84, 1, 3.68, 1.4, accent);
-      for (let i = 0; i < 4; i++) box(d * 10.94, z - 0.51, 4.64 + i * 0.89, 0.8, 0.3, 0.18, accent, 0, solid);
+      box(d * span, z, 5, 0.75, 10, 1.09, navy);
+      box(d * span, z, 1.84, 1, 3.68, 1.4, accent);
+      for (let i = 0; i < 4; i++) box(d * span, z - 0.51, 4.64 + i * 0.89, 0.8, 0.3, 0.18, accent, 0, solid);
     }
-    box(0, z, 9.9, 22.64, 2.74, 1.07, navy);
+    box(0, z, 9.9, 2 * span + 0.76, 2.74, 1.07, navy);
     sign(title, 0, z - 0.55, 9.91, 15.8, 2.69, z === 857 ? '#ffce00' : z === 555 ? '#44ffff' : '#e3ff18');
     for (const d of [-1, 1])
       for (let i = 0; i < 3; i++) box(d * (8.39 + 0.84 * i), z - 0.6, 9.9, 0.44, 1.88, 0.1, accent, -0.33, solid);
@@ -531,7 +567,14 @@ function alpine(canvas, gl, lineup) {
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : (d * 1.6) / 12));
     for (let i = 0; i < end - z; i += 2) {
       for (let j = -1; j < 1; j += 0.5) {
-        quad(z, p(j, i), p(j + 0.5, i), p(j + 0.5, i + 2), p(j, i + 2), pad ? 0x0062ff : 0xaacbfc);
+        quad(
+          z,
+          p(j, i),
+          p(j + 0.5, i),
+          p(j + 0.5, i + 2),
+          p(j, i + 2),
+          pad ? 0x0062ff : f.secret ? 0xd6baff : 0xaacbfc
+        );
       }
       for (const d of [-1, 1]) {
         quad(
@@ -548,7 +591,7 @@ function alpine(canvas, gl, lineup) {
           p(0.85 * d, i + 0.65, 0.022),
           p(0.85 * d, i + 1.64, 0.022),
           p(d, i + 0.99, 0.022),
-          pad ? white : lime
+          pad ? white : f.secret ? violet : lime
         );
         if (!pad)
           quad(z, p(d, i), p(d, i + 2), path(x + w * d, z + i + 2, -0.04), path(x + w * d, z + i, -0.04), navy);
@@ -590,7 +633,11 @@ function alpine(canvas, gl, lineup) {
       if (data.indices.length) geo.setIndex(data.indices);
       // Flat-shaded landmarks derive their face normals in the shader.
       geo.computeBoundingSphere();
-      g.add(new T.Mesh(geo, mat));
+      const section = new T.Mesh(geo, mat);
+      // The snow is opaque and typically fills most of the display. Depth
+      // test it against the opaque field first to skip obscured texture taps.
+      section.renderOrder = mat === snowMaterial ? 2 : 1;
+      g.add(section);
       if (mat === snowMaterial) {
         // Local races have a single caster. Reuse the same vertex buffers
         // but submit just the snow cells under the projected silhouette.
@@ -633,7 +680,9 @@ function alpine(canvas, gl, lineup) {
   // their bones without submitting an individual draw for every part.
   const updateGhosts = batchRiders(T, scene, ghosts);
   const bestTag = sign('BEST', 0, 0, 0, 1, 1, '#021534', '#35f9ff');
-  scene.add(bestTag);
+  const rivalTag = sign('RIVAL', 0, 0, 0, 1, 1, '#071831', '#c5ff14');
+  const paceTag = sign('PACER', 0, 0, 0, 1, 1, '#071831', '#ffca39');
+  scene.add(bestTag, rivalTag, paceTag);
   const nightLights = new T.Group();
   scene.add(nightLights);
   const halo = texture(64, 64, (c) => {
@@ -644,15 +693,21 @@ function alpine(canvas, gl, lineup) {
     c.fillStyle = gradient;
     c.fillRect(0, 0, 64, 64);
   });
-  const lights = [];
-  for (let i = 0; i < 16; i++) {
-    const lamp = new T.Sprite(
-      new T.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
-    );
-    lamp.scale.set(5, 5, 1);
-    nightLights.add(lamp);
-    lights.push(lamp);
-  }
+  // Additive, camera-facing lamps commute, so a single instanced plane
+  // preserves the original halo texture and avoids 16 separate draws.
+  const lamps = new T.InstancedMesh(
+    new T.PlaneGeometry(5, 5),
+    new T.MeshBasicMaterial({
+      map: halo,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending
+    }),
+    16
+  );
+  lamps.frustumCulled = false;
+  lamps.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  nightLights.add(lamps);
   const spot = new T.PointLight(0x42f6ff, 5, 8);
   nightLights.add(spot);
   const rimLight = new T.DirectionalLight(0x709aff, 1.45);
@@ -693,16 +748,19 @@ function alpine(canvas, gl, lineup) {
     let mesh = props.get(kind);
     if (!mesh) {
       const vertices = [],
+        indices = [],
         colors = [];
       for (const { color: tint, points } of Festival.models[kind]) {
         const rgb = color(tint);
-        for (let j = 2; j < points.length; j++)
-          for (const point of [points[0], points[j - 1], points[j]]) {
-            vertices.push(...point);
-            colors.push(rgb.r, rgb.g, rgb.b);
-          }
+        const start = vertices.length / 3;
+        for (let j = 2; j < points.length; j++) indices.push(start, start + j - 1, start + j);
+        for (const point of points) {
+          vertices.push(...point);
+          colors.push(rgb.r, rgb.g, rgb.b);
+        }
       }
       const geom = new T.BufferGeometry();
+      geom.setIndex(indices);
       geom.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
       geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
       geom.computeBoundingSphere();
@@ -803,12 +861,6 @@ function alpine(canvas, gl, lineup) {
       moving = !s.reduced;
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (s.night) {
-      for (let i = 0; i < lights.length; i++) {
-        const d = i % 2 ? 1 : -1,
-          location = (Math.floor((z - 6) / 24) + (i >> 1)) * 24;
-        lights[i].visible = location >= 0 && (location < 576 || location > 752);
-        if (lights[i].visible) place(lights[i].position, d * 10.94, location, 1.37);
-      }
       place(spot.position, s.x, z + 1.2, s.h + 1.35);
       spot.position.x += 1.4;
       spot.intensity = s.boost || s.rush ? 12 : 3;
@@ -885,6 +937,21 @@ function alpine(canvas, gl, lineup) {
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     );
+    if (s.night) {
+      lamps.count = 0;
+      for (let i = 0; i < 16; i++) {
+        const d = i % 2 ? 1 : -1,
+          location = (Math.floor((z - 6) / 24) + (i >> 1)) * 24;
+        if (location < 0 || (location >= 576 && location <= 752)) continue;
+        place(point, d * 10.94, location, 1.37);
+        if (!inView(point, 3.54)) continue;
+        lamps.setMatrixAt(
+          lamps.count++,
+          transform.makeRotationFromQuaternion(camera.quaternion).setPosition(point)
+        );
+      }
+      if (lamps.count) lamps.instanceMatrix.needsUpdate = true;
+    }
     for (const mesh of props.values()) mesh.count = 0;
     Festival.visit(Ride.course, s, scene.fog.far, scenery);
     for (const mesh of props.values()) {
@@ -935,7 +1002,8 @@ function alpine(canvas, gl, lineup) {
       }
     }
     updateCrew(camera, canvas.height);
-    bestTag.visible = false;
+    bestTag.visible = rivalTag.visible = paceTag.visible = false;
+    const tag = s.challenge?.label === 'Rival' ? rivalTag : s.challenge?.label === 'Pacer' ? paceTag : bestTag;
     for (const model of ghosts) {
       const a = s.ghost;
       model.root.visible =
@@ -945,18 +1013,18 @@ function alpine(canvas, gl, lineup) {
       model.root.rotation.set(a.air ? 0 : Math.atan(Ride.grade(a.x, a.z) - 0.072), -aim(a), 0, 'YXZ');
       model.root.visible = inView(model.root.position, 2.65);
       if (model.root.visible) model.pose(a, s.time);
-      bestTag.visible = a.z > z + 0.6;
-      bestTag.position.copy(model.root.position);
-      bestTag.position.y += 2.3;
-      bestTag.quaternion.copy(camera.quaternion);
+      tag.visible = a.z > z + 0.6;
+      tag.position.copy(model.root.position);
+      tag.position.y += 2.3;
+      tag.quaternion.copy(camera.quaternion);
       const k = clamp((a.z - z + 5) * 0.084, 0.66, 3);
-      bestTag.scale.set(k * 1.43, k * 0.54, 1);
+      tag.scale.set(k * 1.43, k * 0.54, 1);
     }
     updateGhosts();
     spray.count = 0;
     if (moving && s.time > 0) {
       const boost = s.boost || s.burst > 0.65;
-      const splash = s.powder * s.squat;
+      const splash = s.powder * s.squat + (s.carry || 0) * 0.32;
       for (let i = 0; i < 46 + quality * 78; i++) {
         const d = i % 2 ? 1 : -1,
           age = (i * 0.75487 + s.time * 2.27) % 1;

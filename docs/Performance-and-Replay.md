@@ -1,4 +1,47 @@
-# Driftline 0.5.1 — frame pacing and replay value
+# Driftline 0.6.0 — frame pacing and replay value
+
+## What changed
+
+A fresh turn in the final 450 ms of an assisted trick or 290 ms in Manual can turn the landing into a carve. Three new banked lines reward exploration. **Challenges** offers 30 sections across the three courses, rotating dailies and replay links. The [play guide](../README.md#challenges-and-hidden-lines) explains the controls. For a playtest, count voluntary retries, successful carves and changes of route. The effect on retention is still unknown.
+
+For graphics, the build reuses indexed geometry for rigid props, optimizes index order for rider parts, draws snow early to reject obscured fragments and batches the luminous night markers. No resolution cap, shadow setting, texture or particle budget was reduced for these measurements. The existing Auto mode can still reduce detail on slow devices.
+
+## Full-quality comparison
+
+One paired test on the same host, Chromium 149 using SwiftShader, 1280 × 720, Full 3D, 12 seconds per course from the start of Race with five rivals and no steering. Both runs kept the 3D renderer and full buffer size. Lower intervals are better.
+
+| 0.5.1 → 0.6.0 | Average FPS | p95 frame interval (ms) | p99 frame interval (ms) |
+| --- | ---: | ---: | ---: |
+| Kestrel Ridge | 14.5 → 15.0 | 140.6 → 136.9 | 216.3 → 242.3 |
+| Ember Canyon | 13.1 → 13.8 | 171.3 → 158.7 | 279.2 → 264.1 |
+| Prism Heights | 12.0 → 14.3 | 182.3 → 151.0 | 224.8 → 177.3 |
+
+This software renderer missed the 16.67 ms budget for 60 Hz. The averages and p95 improved in this sample. Kestrel's p99 worsened. The short runs cover roughly 345 m and show substantial variance. No hardware GPU was available to establish a sustained frame rate.
+
+In separate fixed-scene Spector.js captures, draw calls were 40 → 40 at 28 m on Kestrel, 43 → 43 at 390 m on Ember and 55 → 44 at 820 m on Prism. All draws in the updated captures were indexed. Before capture, stats-gl measured median CPU submission of 1.9, 1.8 and 1.8 ms respectively. Only 17–30 GPU timing queries per 40 samples resolved. Neither submission time nor a partial set of GPU samples measures frame delivery.
+
+## Reproduce on a target device
+
+These optional development dependencies stay out of the game. The generated mesh tables are checked in.
+
+```sh
+npm install --no-save --package-lock=false playwright spectorjs@0.9.33 stats-gl@4.2.3 meshoptimizer@1.3.0
+npx playwright install chromium
+npm run meshes
+git diff --exit-code -- src/mesh-layout.js
+npm run check
+HEADED=1 npm run profile
+HEADED=1 npm run benchmark:browser
+HEADED=1 WIDTH=1920 SECONDS_PER_RUN=70 npm run benchmark:browser
+```
+
+Check the reported GPU. Compare the same device, refresh rate, quality and buffer size over at least three cold starts and three retries per course. Repeat with a shared ghost, the violet bank, spray and the night tunnel. Inspect browser traces for dropped presentations, especially on Kestrel. Use Full for acceptance and evaluate Auto separately. Run with SOFTWARE_GL=1 for the software comparison.
+
+---
+
+# 0.5.1 design study and historical measurements
+
+The earlier study below records the initial hypotheses and the baseline before the four gameplay changes.
 
 ## What would make the next run feel different?
 

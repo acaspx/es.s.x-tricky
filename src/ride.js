@@ -67,7 +67,22 @@ const Ride = (() => {
     const i = side > 0 ? 1 : 0;
     return { key: f.id * 2 + i, name: atlas[id][f.id][i], high: side === highSide(f, id), side };
   }
+  // A narrow entrance opens onto a banked shelf outside the main trail.
+  // Board coordinates stay compact for rooms and recordings. The outer
+  // scenery follows the shelf while the inner trail keeps its usual width.
+  const shelves = [
+    { name: 'Foxglove', side: 1, start: 1018, end: 1154, lip: 1046, span: 8.6, drop: 2.1 },
+    { name: 'Copper Vein', side: -1, start: 1024, end: 1158, lip: 1054, span: 9.6, drop: 3.7 },
+    { name: 'Afterglow', side: -1, start: 1016, end: 1152, lip: 1042, span: 10.4, drop: 2.8 }
+  ];
+  function shelfWeight(x, z) {
+    const r = shelves[course];
+    if (z <= r.start || z >= r.end || x * r.side <= 7) return 0;
+    return profile(r, z) * clamp((x * r.side - 7) / 1.2, 0, 1);
+  }
   function offset(x, z) {
+    const r = shelves[course];
+    if (z > r.start && z < r.end) return r.side * r.span * shelfWeight(x, z);
     const f = forkAt(z);
     if (!f) return 0;
     const w = profile(f, z);
@@ -100,6 +115,11 @@ const Ride = (() => {
     const next = terrain[i + 3] + u * terrain[i + 4] + edge * edge * terrain[i + 5];
     const f = forkAt(z);
     let height = base + (next - base) * d;
+    const shelf = shelves[course];
+    if (z > shelf.start && z < shelf.end && x * shelf.side > 7) {
+      const u = (z - shelf.start) / (shelf.end - shelf.start);
+      height += shelfWeight(x, z) * (-shelf.drop + 0.75 * Math.sin(4 * Math.PI * u));
+    }
     if (f) {
       const w = profile(f, z);
       const side = clamp(x * 3, -w, w);
@@ -124,6 +144,36 @@ const Ride = (() => {
       { z: f.end - 52, x: side * 3.6 }
     ];
   }
+  function shelfTick(a, previousZ, player) {
+    const line = shelves[course];
+    if (a.z < line.start || previousZ >= line.end) return;
+    if (a.z >= line.end) {
+      if (player && a.onShelf) {
+        a.secrets++;
+        a.burst = Math.max(a.burst, 1.85);
+        announce(a, line.name, 'Hidden line · Speed exit', 1.25);
+        sound(a, 'passGate');
+      }
+      a.onShelf = false;
+      return;
+    }
+    if (previousZ < line.start) {
+      a.onShelf = a.x * line.side >= 7.8 && !a.down;
+      if (player && a.onShelf) {
+        a.burst = Math.max(a.burst, 1.7);
+        announce(a, line.name, 'Hidden line · Land a trick for +1,200', 1.4);
+        sound(a, 'passGate');
+      }
+    }
+
+    const entry = clamp(Math.min(a.z - line.start, line.end - a.z) / 18, 0, 1);
+    const limit = a.onShelf ? 7.8 + 0.55 * entry : 7.8 - 0.98 * entry;
+    if ((a.x * line.side - limit) * (a.onShelf ? 1 : -1) < 0) {
+      a.x = limit * line.side;
+      a.vx = 0;
+    }
+  }
+
   function trail(s, previousX, previousZ) {
     const f = forkAt(s.z);
     if (!f) {
@@ -259,6 +309,9 @@ const Ride = (() => {
       add('rail', 80, -7.9, 1.65, 54);
       add('rail', 1462, -6.3, 2, 51);
     }
+    const shelf = shelves[course];
+    add('jump', shelf.lip, 9.26 * shelf.side, 1.05);
+    features.at(-1).secret = true;
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
@@ -273,7 +326,7 @@ const Ride = (() => {
       if (f.type === 'jump') {
         const i = ramps.length;
         ramps.push(f);
-        rings.push({ id: i, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: 7.3 });
+        rings.push({ id: i, secret: !!f.secret, x: f.x + (i % 2 ? -1 : 1) * f.w * 0.47, z: f.end + 26, y: 7.3 });
       }
     return course;
   }
@@ -318,6 +371,15 @@ const Ride = (() => {
       mastered: [],
       gates: 0,
       highLaunch: null,
+      onShelf: false,
+      secrets: 0,
+      secretTricks: 0,
+      shelfLaunch: false,
+      edgeIntent: 0,
+      lastAxis: 0,
+      carry: 0,
+      carveSide: 0,
+      carves: 0,
       compression: 0,
       grade: 0,
       assist: false,
@@ -564,6 +626,8 @@ const Ride = (() => {
     s.perfect = perfect;
     s.grabType = 'INDY';
     s.launchFrom = source;
+    s.shelfLaunch = source === 'ramp' && s.onShelf;
+    s.edgeIntent = s.carry = 0;
     s.highLaunch = source === 'ramp' && s.route?.high ? s.route : null;
     if (s.highLaunch) force += 1.45;
     if (source !== 'rail') s.railLink = false;
@@ -632,7 +696,18 @@ const Ride = (() => {
     return (s.roll > 0 && s.roll < 0.83) || (s.pitch > 0 && s.pitch < 0.87);
   }
 
-  function land(s) {
+  function canCarve(s) {
+    return !!(
+      s.air &&
+      !s.stale &&
+      s.launchFrom !== 'flat' &&
+      s.airLength - s.air <= (s.assist ? 0.45 : 0.29) &&
+      !s.roll &&
+      !s.pitch &&
+      (s.spins || s.flips || s.held > 0.12 || s.signature)
+    );
+  }
+  function land(s, transfer = false) {
     const bail = wouldBail(s);
     s.powder = clamp(-s.vy / 18, 0, 1);
     s.vy = s.h = s.air = 0;
@@ -653,7 +728,9 @@ const Ride = (() => {
         const link = s.railLink && s.link > 0;
         const summitBonus = s.highLaunch && !s.mastered.includes(s.highLaunch.key);
         if (summitBonus) s.mastered.push(s.highLaunch.key);
-        const bonus = (summitBonus ? 700 : 0) + (s.swapFrom ? 600 : 0) + (link ? 480 : 0);
+        if (s.shelfLaunch) s.secretTricks++;
+        const bonus =
+          (s.shelfLaunch ? 1200 : 0) + (summitBonus ? 700 : 0) + (s.swapFrom ? 600 : 0) + (link ? 480 : 0);
         if (s.swapFrom) s.switches++;
         if (link) s.railLinks++;
         s.landed++;
@@ -667,7 +744,13 @@ const Ride = (() => {
             '+' +
             s.points.toLocaleString('en-US') +
             '  /  ' +
-            (summitBonus ? 'High line +700' : link ? 'Rail to air' : 'Grab switch') +
+            (s.shelfLaunch
+              ? 'Hidden line +1,200'
+              : summitBonus
+                ? 'High line +700'
+                : link
+                  ? 'Rail to air'
+                  : 'Grab switch') +
             '  /  ×' +
             s.chain;
         if (bonus) s.burst = Math.max(s.burst, 0.94);
@@ -677,8 +760,18 @@ const Ride = (() => {
           s.charge = 42;
           sound(s, 'signature');
         }
+        if (s.edgeIntent && !transfer) {
+          s.carves++;
+          s.carveSide = s.edgeIntent;
+          s.carry = 0.8;
+          s.link += 0.42;
+          s.note += ' · ' + (s.carveSide < 0 ? '← Carve' : 'Carve →');
+          sound(s, 'passGate');
+        }
       } else sound(s, 'land');
     }
+    s.edgeIntent = 0;
+    s.shelfLaunch = false;
     s.stale = s.perfect = false;
     s.railLink = false;
     s.highLaunch = null;
@@ -711,7 +804,11 @@ const Ride = (() => {
     const left = s.airLength - s.air;
     if (s.mode === 'style' && !s.ring) {
       for (const r of rings) {
-        if (Math.abs(r.z - s.z) < 0.85 && Math.hypot(s.x - r.x, s.h + 0.76 - r.y) < 2.35) {
+        if (
+          s.onShelf === r.secret &&
+          Math.abs(r.z - s.z) < 0.85 &&
+          Math.hypot(s.x - r.x, s.h + 0.76 - r.y) < 2.35
+        ) {
           s.ring = true;
           sound(s, 'ring');
           break;
@@ -740,7 +837,13 @@ const Ride = (() => {
     // A direction used to choose the second grip needn't also commit an
     // accidental rotation. Continuing to hold it still works.
     const selecting = s.switchBuffer > 0 || (s.swapFrom && s.swapAge < 0.16);
-    const spin = k.x || (trickTap && !k.y && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
+    // A fresh edge command after a completed trick is a landing setup.
+    // Keeping the stick held from a spin never arms an accidental carve.
+    const axis = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
+    if (!selecting && canCarve(s) && axis && axis !== s.lastAxis) s.edgeIntent = axis;
+    const spin = s.edgeIntent
+      ? 0
+      : k.x || (trickTap && !k.y && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
     const flip = k.y || (trickTap && !k.x && s.landed % 2 === 1 ? (s.landed % 4 === 1 ? -1 : 1) : 0);
 
     // A full meter is an explicit choice between speed and one board-off move.
@@ -811,6 +914,7 @@ const Ride = (() => {
     if (s.vy < 0 && !(s.assist && wouldBail(s))) {
       const rail = features.find(
         (f) =>
+          !s.onShelf &&
           f.type === 'rail' &&
           f !== skyline &&
           !s.used.has(f.id) &&
@@ -821,7 +925,7 @@ const Ride = (() => {
           s.h <= railHeight(f, s.z)
       );
       if (rail) {
-        land(s);
+        land(s, true);
         if (!s.down) {
           catchRail(s, rail, true);
           s.transfers++;
@@ -854,7 +958,16 @@ const Ride = (() => {
       const phase = a.seed + s.time * 0.47;
       const gap = s.z - a.z;
       const sameLine = !forkAt(s.z) || !forkAt(a.z) || sideOf(s.x) === sideOf(a.x);
-      if (sameLine && gap < 0 && gap > -8 && Math.abs(a.x - s.x) < 1.8 && !s.air && !s.down && !s.rail) {
+      if (
+        sameLine &&
+        !!a.onShelf === !!s.onShelf &&
+        gap < 0 &&
+        gap > -8 &&
+        Math.abs(a.x - s.x) < 1.8 &&
+        !s.air &&
+        !s.down &&
+        !s.rail
+      ) {
         if (!a.drafted) inWake = true;
         if (!a.drafted && s.time > 1) {
           a.wake = (a.wake || 0) + t;
@@ -951,7 +1064,9 @@ const Ride = (() => {
           a.v) *
         1.15 *
         t;
+      const lastZ = a.z;
       a.z += a.v * t;
+      shelfTick(a, lastZ, false);
       const active = forkAt(a.z);
       if (active) constrain(a, active, sideOf(a.x));
       // Give each rival a recognizable airborne style. Commit once
@@ -964,7 +1079,7 @@ const Ride = (() => {
       a.squat = Math.max(0, (a.squat || 0) - 3.8 * t);
       if (!a.takeoff)
         for (const f of ramps)
-          if (a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
+          if (!!a.onShelf === !!f.secret && a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
             a.takeoff = f;
             break;
           }
@@ -990,6 +1105,7 @@ const Ride = (() => {
     if (s.finish) return;
     s.time += t;
     for (const key of [
+      'carry',
       'switchBuffer',
       'flatCooldown',
       'draft',
@@ -1035,9 +1151,13 @@ const Ride = (() => {
     s.prevBoost = k.boost;
     s.prevJump = k.jump;
     const input = s.down ? 0 : k.x;
-    const steer = s.air || s.rail ? 0 : input;
+    if (s.carry && (s.down || s.rail || k.y < 0 || input * s.carveSide < 0)) s.carry = 0;
+    const carry = s.carry / 0.8;
+    const carve = carry * carry * s.carveSide;
+    const steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
     s.edgeChange += (steer - s.lean - s.edgeChange) * Math.min(1, 12 * t);
-    s.lean += (steer - s.lean) * Math.min(1, 10 * t);
+    const prepare = s.air && s.edgeIntent ? s.edgeIntent * clamp((0.35 - s.airLength + s.air) * 0.78, 0, 0.26) : 0;
+    s.lean += (steer + prepare - s.lean) * Math.min(1, 10 * t);
     s.boost = !s.down && (s.rush > 0 || ((s.assist ? s.boostLatch : k.boost) && s.charge > 0));
     s.tuck += (Number(s.boost && !s.air && !s.rail) - s.tuck) * Math.min(1, 8 * t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
@@ -1053,6 +1173,7 @@ const Ride = (() => {
     // extra drag in loose snow at the margins. Keep the first lip consistent.
     const slope = s.z < 96 ? 0 : grade(s.x, s.z) * clamp((s.z - 96) / 40, 0, 1);
     const contact = !s.air && !s.rail && !s.down;
+    if (contact && carry) target = Math.max(target, 30 + carry * 11) + 2 * carry;
     if (contact && k.y >= 0) {
       const powder = clamp((Math.abs(s.x) - 8.3) / 2, 0, 1);
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
@@ -1098,12 +1219,14 @@ const Ride = (() => {
         s.x *= 0.998;
       }
     }
+    shelfTick(s, previousZ, true);
     trail(s, previousX, previousZ);
     if (s.air) aerial(s, k, t);
     else if (!s.rail && !s.down) {
       s.h = 0;
       let onRamp = false;
       for (const f of features) {
+        if (s.onShelf !== !!f.secret) continue;
         if (f.z > s.z || f.end + 1 < s.z || s.used.has(f.id) || Math.abs(s.x - f.x) > f.w) continue;
         if (f.type === 'jump') {
           onRamp = true;
@@ -1140,7 +1263,10 @@ const Ride = (() => {
         // Preserve a tap made just before the ramp. At braking speeds the
         // approach alone can consume most of the normal jump buffer.
         const approach =
-          onRamp || ramps.some((f) => f.z > s.z && f.z - s.z <= s.v * 0.14 && Math.abs(s.x - f.x) <= f.w);
+          onRamp ||
+          ramps.some(
+            (f) => !!f.secret === s.onShelf && f.z > s.z && f.z - s.z <= s.v * 0.14 && Math.abs(s.x - f.x) <= f.w
+          );
         if (approach) {
           s.buffer = Math.max(s.buffer, 0.15);
           if (s.queueTrick) s.queueTrick = Math.max(s.queueTrick, 0.18);
@@ -1152,6 +1278,7 @@ const Ride = (() => {
     // Fixed-clock damping keeps the camera consistent at different refresh
     // rates. Bound the lag so the landing and takeoff remain in frame.
     s.cameraH = clamp(s.cameraH + (s.h * 0.955 - s.cameraH) * (1 - Math.exp(-t * 17)), s.h - 0.67, s.h + 0.56);
+    s.lastAxis = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
     s.prevGrab = k.grab;
     if (s.online) {
       s.place = 1;
@@ -1228,8 +1355,45 @@ const Ride = (() => {
       stat: 'routeCleared'
     };
   }
+  function drills() {
+    const shelf = shelves[course];
+    return [
+      {
+        id: 'sprint',
+        title: 'First tracks',
+        goal: 'Sprint to 262 m',
+        start: 18,
+        end: 262,
+        x: 0,
+        v: 24,
+        stat: 'finish'
+      },
+      {
+        id: 'carve',
+        title: 'Edge control',
+        goal: 'Trick, then tap a turn just before landing',
+        start: 18,
+        end: 149,
+        x: 0,
+        v: 24,
+        stat: 'carves'
+      },
+      {
+        id: 'hidden',
+        title: shelf.name,
+        goal: 'Take the ' + (shelf.side < 0 ? 'far left' : 'far right') + ' diamond path',
+        start: shelf.start - 24,
+        end: shelf.end + 8,
+        x: shelf.side * 6.3,
+        v: 26,
+        stat: 'secrets'
+      }
+    ];
+  }
   function practice(id, rider) {
-    const line = /^fork[0-3]$/.test(id) ? branchLine(Number(id.at(-1))) : lines().find((l) => l.id === id);
+    const line = /^fork[0-3]$/.test(id)
+      ? branchLine(Number(id.at(-1)))
+      : [...lines(), ...drills()].find((l) => l.id === id);
     if (!line) throw new RangeError('Unknown line');
     const s = start('style', rider);
     s.practice = line;
@@ -1290,6 +1454,11 @@ const Ride = (() => {
     },
     forks,
     branchLine,
+    drills,
+    canCarve,
+    get shelf() {
+      return shelves[course];
+    },
     forkAt,
     profile,
     route,
