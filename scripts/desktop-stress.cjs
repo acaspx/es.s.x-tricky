@@ -73,9 +73,9 @@ async function desktopStress(pack) {
       }
     };
   }
-  write('course | frames | fps | p50 / p95 / p99 ms | >16.67 / >25 ms | signature p95 | JS p95 | mean calls / triangles');
+  write('course | frames | fps | p50 / p95 / p99 ms | >16.67 / >25 ms | carve / signature / super landing p95 | JS p95 | mean calls / triangles');
   for (let round = 0; round < rounds; round++) for (let course = 0; course < Ride.courses.length; course++) {
-    const replay = pack(Ride, course);
+    const replay = pack(Ride, course, true, true);
     state = replay.hero;
     best.course = course;
     if (args.get('gear') === 'prizes') {
@@ -112,7 +112,7 @@ async function desktopStress(pack) {
     if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
       throw Error('Unexpected drawing buffer ' + gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight);
     const gpu = timer(gl);
-    const frames = [], signature = [], cpu = [], calls = [], triangles = [];
+    const frames = [], signature = [], carving = [], touchdown = [], cpu = [], calls = [], triangles = [];
     let longest = 0, consecutive = 0;
     let previous = await next();
     for (let tick = 0; tick < 648; tick += step) {
@@ -135,15 +135,17 @@ async function desktopStress(pack) {
       longest = Math.max(longest, consecutive);
       frames.push(now - previous);
       if (state.special > 0 && state.special < 1) signature.push(now - previous);
+      if (!state.air && !state.rail && Math.abs(state.carveLean) > .37) carving.push(now - previous);
+      if (state.supers && state.celebration > 0) touchdown.push(now - previous);
       previous = now;
     }
     replay.verify();
-    if (interrupted || gl.isContextLost() || gl.getError() !== gl.NO_ERROR || !signature.length || !mean(triangles))
+    if (interrupted || gl.isContextLost() || gl.getError() !== gl.NO_ERROR || !signature.length || !carving.length || !touchdown.length || !mean(triangles))
       throw Error('Invalid rendering');
     write([Ride.courses[course].name, frames.length, (1000 / mean(frames)).toFixed(1),
       [0.5, 0.95, 0.99].map(p => ms(pct(frames, p))).join(' / '),
       [16.67, 25].map(t => frames.filter(x => x > t).length).join(' / '),
-      ms(pct(signature, 0.95)), ms(pct(cpu, 0.95)),
+      [carving, signature, touchdown].map(a => ms(pct(a, .95))).join(' / '), ms(pct(cpu, 0.95)),
       Math.round(mean(calls)) + ' / ' + Math.round(mean(triangles))].join(' | '));
     if (diagnose) {
       const timing = gpu ? await gpu.finish() : 'unavailable';
@@ -153,7 +155,7 @@ async function desktopStress(pack) {
     }
     render.dispose();
   }
-  write('Replay verified · All six riders linked signature, tweak and cork on every mountain.');
+  write('Replay verified · All six riders landed a super, tweak and cork on every mountain.');
   write('Check frame intervals separately. A complete trick sequence does not certify 60 FPS.');
 }
 
@@ -165,7 +167,7 @@ if (stop < 0 || !html.includes('src="src/game.js"') || !html.includes('<script s
 // The Full renderer uses window.devicePixelRatio. A 1080p benchmark must
 // also allocate exactly 1080p on a Retina screen. Pin this in the test copy.
 const alpine = fs.readFileSync(path.join(root, 'src/alpine.js'), 'utf8');
-const pinned = alpine.replace('window.devicePixelRatio || 1', '1');
+const pinned = alpine.replaceAll('window.devicePixelRatio || 1', '1');
 if (pinned === alpine) throw Error('Renderer resolution logic changed');
 const code = pinned + '\n' + source.slice(0, stop) + '\n  (' + desktopStress + ')(' + pack + `).catch(error => {
     const report = document.createElement('pre');

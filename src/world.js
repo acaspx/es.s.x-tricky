@@ -81,15 +81,24 @@ function mountain(canvas, slowDevice=false, preview=false) {
 
   // Most points on a cross section share the same centre and horizon.
   const sections = new Map();
+  const points = [], rows = [];
+  let cursor = 0;
 
   function point(x, z, y = 0) {
     let sample = sections.get(z);
     if (!sample) {
       const k = F / Math.max(1, z - camZ);
-      sample = [W * 0.5 + (bend(z) - camX - (z - ground) * angle) * k, horizon + (eye - rise(z)) * k, k];
+      sample = rows[sections.size] ??= [0,0,0];
+      sample[0] = W * 0.5 + (bend(z) - camX - (z - ground) * angle) * k;
+      sample[1] = horizon + (eye - rise(z)) * k;
+      sample[2] = k;
       sections.set(z, sample);
     }
-    return [sample[0] + (Ride.spread(x,z) + Ride.offset(x,z)) * sample[2], sample[1] - (y + Ride.surface(x,z)) * sample[2], sample[2]];
+    const out = points[cursor++] ??= [0,0,0];
+    out[0] = sample[0] + (Ride.spread(x,z) + Ride.offset(x,z)) * sample[2];
+    out[1] = sample[1] - (y + Ride.surface(x,z)) * sample[2];
+    out[2] = sample[2];
+    return out;
   }
   const white = '#fbfeff', ink = '#081939', blue = '#1046ac', lime = '#e1ff18', red = '#ff4c1d';
 
@@ -447,6 +456,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     return result;
   }
 
+  if (!preview) Festival.prepare(Ride.course, sprite);
+
   function tunnel(z) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
@@ -674,6 +685,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
 
   function draw(s) {
     sections.clear();
+    cursor = 0;
     night=s.night;
     const boost = !s.reduced && (s.boost || s.burst > 0.6);
     if (s.z < lastZ || s.time < lastT) {

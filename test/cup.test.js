@@ -231,3 +231,31 @@ test('frame pacing isolates air and signature hitches without changing the quali
   assert.equal(Run.timing(m.signature).p95, 47);
   assert.deepEqual(Run.timing(m), Run.timing(base));
 });
+
+test('frame meter isolates edge changes and the first 720 ms after a super on all courses', () => {
+  const pack = require('../scripts/stress.cjs');
+  const saved = Ride.course;
+  try {
+    for (let i = 0; i < Ride.courses.length; i++) {
+      const replay = pack(Ride, i, true, true);
+      const m = Run.meter(), hero = replay.hero;
+      for (let j = 0; j < 324; j++) {
+        replay.tick();
+        replay.tick();
+        Run.frame(m, 1 / 60, 1, true, hero);
+      }
+      replay.verify();
+      assert.ok(m.carving.samples > 20);
+      assert.ok(m.signature.samples > 20);
+      assert.ok(m.touchdown.samples >= 38 && m.touchdown.samples <= 44);
+      const count = m.touchdown.samples;
+      hero.celebration = .7;
+      hero.time += 5;
+      Run.frame(m, .05, 1, true, hero);
+      assert.equal(m.touchdown.samples, count);
+      assert.equal(m.touchdown.stalls, 0);
+    }
+  } finally {
+    Ride.setCourse(saved);
+  }
+});

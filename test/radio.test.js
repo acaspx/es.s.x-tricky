@@ -106,7 +106,8 @@ test('radio follows the actual race, gives the rider space, then calls the highl
 
 test('the sampler reuses decoded loops, ducks for a super and releases all voices on stop', async () => {
   const requests = [], nodes = [];
-  const param = () => ({value:0, setTargetAtTime(v) { assert.ok(Number.isFinite(v)); this.value=v; }, cancelScheduledValues() {}});
+  let writes = 0;
+  const param = () => ({value:0, setTargetAtTime(v) { writes++; assert.ok(Number.isFinite(v)); this.value=v; }, cancelScheduledValues() {}});
   const link = {connect(target) { this.output = target; return target; }};
   const ctx = {
     currentTime:1, destination:{}, createGain:()=>({...link,gain:param()}),
@@ -133,6 +134,12 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   assert.equal(nodes.length,4);
   assert.ok(sampler.ready());
   const s = Object.assign(Ride.start(),{v:26,lean:1,edgeLoad:.8});
+  sampler.update(s,1);
+  const first = writes;
+  for (let i = 0; i < 120; i++) sampler.update(s,1);
+  assert.equal(writes,first);
+  sampler.update({...s,air:.1},1);
+  assert.ok(writes>first);
   sampler.update(s,1);
   assert.ok(nodes.find(n=>n.buffer.path.endsWith('pack.mp3')).output.gain.value>0);
   sampler.music('zen',true,0);

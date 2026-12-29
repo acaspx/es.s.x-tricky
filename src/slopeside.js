@@ -7,7 +7,7 @@ function slopeside(ctx, destination) {
   const pan = ctx.createStereoPanner?.();
   if (pan) surface.connect(pan).connect(destination);
   else surface.connect(destination);
-  const smoothing = (p, n, tau) => p.setTargetAtTime(n, ctx.currentTime, tau);
+  const smoothing = (p, n, tau) => glide(p, n, ctx.currentTime, tau);
   const snow = ['pack','powder','ice','steel'];
   let flourish, transient, cutAfter = 0, generation = 0;
   function load(key, loop = false) {
@@ -39,7 +39,7 @@ function slopeside(ctx, destination) {
   function fade(node, tau = .025) {
     if (!node) return;
     node.gain.cancelScheduledValues(ctx.currentTime);
-    smoothing(node.gain, 0, tau);
+    node.gain.setTargetAtTime(0, ctx.currentTime, tau);
     node.source.stop(ctx.currentTime + tau * 5);
   }
   function music(id, full, volume) {
@@ -119,3 +119,19 @@ function slopeside(ctx, destination) {
   };
 }
 if (typeof module !== 'undefined') module.exports = slopeside;
+
+
+// Continuous voices already move toward the previous target on the audio
+// clock. Repeating it at display rate only adds automation to the queue.
+// One-shot sounds and envelopes with explicit cancellations stay separate.
+const audioTargets = new WeakMap();
+function glide(param, value, now, tau) {
+  let last = audioTargets.get(param);
+  if (!last) {
+    last = {};
+    audioTargets.set(param, last);
+  } else if (last.value === value && last.tau === tau) return;
+  param.setTargetAtTime(value, now, tau);
+  last.value = value;
+  last.tau = tau;
+}

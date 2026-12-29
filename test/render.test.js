@@ -82,7 +82,7 @@ test('the six-rider start batches matching opaque parts without losing joints or
     riders[0].parts.length
   );
 });
-test('both render paths build all six mountains and draw day, night, tunnels, crowds and landings', () => {
+test('both render paths build all seven courses and draw day, night, tunnels, crowds and landings', () => {
   let frames = 0;
   const snow = new Map();
   class Driver {
@@ -93,8 +93,25 @@ test('both render paths build all six mountains and draw day, night, tunnels, cr
     }
     setDrawingBufferSize() {}
     dispose() {}
+    compile(scene) {
+      this.compiles = (this.compiles || 0) + 1;
+      this.maps = new Set();
+      for (const name of ['Snow spray', 'Snow plume', 'Edge light'])
+        assert.ok(scene.getObjectByName(name).instanceColor);
+    }
+    initTexture(map) {
+      assert.ok(!this.maps.has(map));
+      this.maps.add(map);
+    }
     render(scene, camera) {
       scene.updateMatrixWorld();
+      assert.equal(this.compiles, 1);
+      if (!this.checked) {
+        scene.traverse((o) => {
+          if (o.material?.map) assert.ok(this.maps.has(o.material.map));
+        });
+        this.checked = true;
+      }
       assert.ok(camera.position.toArray().every(Number.isFinite));
       scene.traverseVisible((o) => {
         if (o.name === 'Mountain scenery' || o.name === 'Course markings') {
@@ -299,6 +316,10 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   const cloth = scene.getObjectByName('Course markers').geometry.attributes.position;
   const version = cloth.version;
   at(15, 1.1);
+  const run = tracks.geometry;
+  const active = run.attributes.position.updateRanges[0].count / 3;
+  assert.ok(run.index.array.subarray(0, run.drawRange.count).every(i => i < active));
+  assert.ok(active < run.drawRange.count * 2 / 3);
   assert.ok(cloth.version > version);
   s.reduced = true;
   at(15, 1.2);
@@ -357,7 +378,8 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   s.superMove = false;
   assert.ok(ribbon.visible);
   const pos = ribbon.geometry.attributes.position;
-  assert.ok(ribbon.geometry.drawRange.count > 0 && ribbon.geometry.drawRange.count <= pos.count);
+  assert.ok(ribbon.geometry.drawRange.count > 0 && ribbon.geometry.drawRange.count <= ribbon.geometry.index.count);
+  assert.ok(ribbon.geometry.index.array.subarray(0, ribbon.geometry.drawRange.count).every(i => i < pos.count));
   assert.ok(pos.array.every(Number.isFinite));
   // Let the player's samples expire, leaving just the five rivals in the buffer.
   s.rivals.push(...rivals);
@@ -369,7 +391,8 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
     draw(s);
   }
   assert.ok(ribbon.visible && ribbon.geometry.drawRange.count > 0);
-  assert.ok(ribbon.geometry.drawRange.count <= pos.count);
+  assert.ok(ribbon.geometry.drawRange.count <= ribbon.geometry.index.count);
+  assert.ok(ribbon.geometry.index.array.subarray(0, ribbon.geometry.drawRange.count).every(i => i < pos.count));
   assert.ok(pos.array.every(Number.isFinite));
   s.reduced = true;
   draw(s);
@@ -447,7 +470,8 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
         assert.equal(o.count, original);
         rejected += original - end;
         for (let k = 0; k < original; k++) {
-          const box = new THREE.Box3(), pos = o.geometry.attributes.position;
+          const box = new THREE.Box3();
+          const pos = o.geometry.attributes.cloth ? projectSuit(o).position : o.geometry.attributes.position;
           o.getMatrixAt(k, instance);
           instance.premultiply(sun.shadow.matrix);
           for (let j = 0; j < pos.count; j++)
@@ -780,4 +804,62 @@ test('new shells and boots render together under a fully loaded carve', () => {
     m.root.removeFromParent();
   }
   make.dispose();
+});
+
+// Independently evaluate the compact GPU attributes for geometry tests
+// that inspect the final pose without access to a graphics driver.
+function projectSuit(mesh) {
+  const pass = { ...THREE.ShaderLib.phong, uniforms: {} };
+  const depth = { ...THREE.ShaderLib.depth, uniforms: {} };
+  mesh.material.onBeforeCompile(pass);
+  mesh.customDepthMaterial.onBeforeCompile(depth);
+  const frames = pass.uniforms.joints.value;
+  assert.equal(frames, depth.uniforms.joints.value);
+  for (const shader of [pass,depth]) assert.match(shader.vertexShader, /vec3 transformed = center/);
+  const { position: p, normal: n, cloth } = mesh.geometry.attributes;
+  const position = p.clone(), normal = n.clone();
+  const origin = new THREE.Vector3(), axis = origin.clone(), bend = origin.clone(), side = origin.clone();
+  const tangent = origin.clone(), outward = origin.clone(), pt = origin.clone();
+  for (let i = 0; i < p.count; i++) {
+    const k = cloth.getZ(i) * 4;
+    origin.fromArray(frames,k);
+    axis.fromArray(frames,k+4);
+    bend.fromArray(frames,k+8);
+    side.fromArray(frames,k+12);
+    const span = frames[k+3], height = frames[k+11];
+    tangent.copy(axis).multiplyScalar(span).addScaledVector(bend, height * p.getZ(i)).normalize();
+    outward.crossVectors(side,tangent);
+    const r = n.getX(i) < 0 ? Math.max(cloth.getX(i), n.getX(i)*frames[k+7]) : cloth.getX(i);
+    pt.copy(origin).addScaledVector(axis, span*p.getX(i)).addScaledVector(bend, height*p.getY(i))
+      .addScaledVector(outward, r).addScaledVector(side, cloth.getY(i)).toArray(position.array, i*3);
+    pt.copy(outward).multiplyScalar(n.getX(i)).addScaledVector(side,n.getY(i))
+      .addScaledVector(tangent,n.getZ(i)).normalize().toArray(normal.array,i*3);
+  }
+  return { position, normal };
+}
+
+test('joint uniforms preserve suit geometry and normals through carves and super landings', () => {
+  const scene = new THREE.Scene(), make = riderFactory(THREE,scene), gpu = riderFactory(THREE,scene,true);
+  for (const rider of Ride.roster.ids) {
+    const reference = make(rider), avatar = gpu(rider);
+    const update = batchRiders(THREE,scene,[avatar]);
+    const mesh = avatar.parts.find(p => p.node.name === 'Riding suit').batch.mesh;
+    const expected = reference.root.getObjectByName('Riding suit').geometry.attributes;
+    for (const pose of [{carveLean:-1}, {carveLean:1}, {air:.9, special:.41, bigAir:true, superMove:true},
+      {air:1.73, special:.83, bigAir:true, variation:1}, {squat:.23, celebration:.7}]) {
+      const state = {rider, ...pose};
+      reference.pose(state,1);
+      avatar.pose(state,1);
+      update();
+      const result = projectSuit(mesh);
+      for (const key of ['position','normal']) {
+        assert.equal(mesh.geometry.attributes[key].version, 0);
+        const actual = result[key].array, target = expected[key].array;
+        let error = 0;
+        for (let i = 0; i < actual.length; i++) error = Math.max(error, Math.abs(actual[i] - target[i] / (expected[key].normalized ? 32767 : 1)));
+        assert.ok(error < (key === 'normal' ? 3.2e-5 : 2e-6), rider + ' ' + key + ' error ' + error);
+      }
+    }
+    update.dispose();
+  }
 });

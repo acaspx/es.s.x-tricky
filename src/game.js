@@ -588,15 +588,15 @@
     if (active) {
       setupAudio();
       if (riding && state) slopes?.prepare(state.rider);
-      if (effectsBus) effectsBus.gain.setTargetAtTime(level?.effects ?? 1, ctx.currentTime, 0.012);
-      if (lowCut) lowCut.frequency.setTargetAtTime(level?.bass ?? 24, ctx.currentTime, .05);
-      if (musicFilter) musicFilter.frequency.setTargetAtTime(level?.cutoff ?? 18500, ctx.currentTime, 0.05);
+      if (effectsBus) glide(effectsBus.gain, level?.effects ?? 1, ctx.currentTime, 0.012);
+      if (lowCut) glide(lowCut.frequency, level?.bass ?? 24, ctx.currentTime, .05);
+      if (musicFilter) glide(musicFilter.frequency, level?.cutoff ?? 18500, ctx.currentTime, 0.05);
       radio.play(track,best.track==='mountain');
     } else {
       radio.stop(best.mute || document.hidden);
-      if (railGain) railGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
-      if (effectsBus) effectsBus.gain.setTargetAtTime(best.mute ? 0 : 1, ctx.currentTime, 0.01);
-      if (windGain) windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+      if (railGain) glide(railGain.gain, 0, ctx.currentTime, 0.01);
+      if (effectsBus) glide(effectsBus.gain, best.mute ? 0 : 1, ctx.currentTime, 0.01);
+      if (windGain) glide(windGain.gain, 0, ctx.currentTime, 0.01);
     }
   }
 
@@ -1034,7 +1034,8 @@
     if (!meter.samples) return '';
     const report = Run.timing(meter);
     const interval = (label, samples) => samples.samples
-      ? ' · ' + label + ' p95 ' + Run.timing(samples).p95.toFixed(1) + ' ms (' + samples.samples + ' frames)'
+      ? ' · ' + label + ' p95 ' + Run.timing(samples).p95.toFixed(1) + ' ms (' + samples.samples + ' frames' +
+          (samples.stalls ? ', ' + samples.stalls + ' over 25 ms' : '') + ')'
       : '';
     return (
       prefix +
@@ -1044,6 +1045,7 @@
         ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
           interval('Game update', meter.update) + interval('Scene + HUD', meter.draw) +
           interval('Big air', meter.flight) + interval('Signature', meter.signature) +
+          interval('Carving', meter.carving) + interval('Super landing', meter.touchdown) +
           (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
         : $('world').dataset.graphics)
     );
@@ -3242,15 +3244,15 @@
         booth.level(mix.effects);
         if (ctx) {
           const now = ctx.currentTime;
-          if (lowCut) lowCut.frequency.setTargetAtTime(mix.bass, now, .048);
-          if (musicFilter) musicFilter.frequency.setTargetAtTime(mix.cutoff, now, 0.06);
-          effectsBus.gain.setTargetAtTime(mix.effects, now, 0.012);
-          railTone.frequency.setTargetAtTime(1200 + state.v * 24 + 340 * state.balance, now, 0.038);
+          if (lowCut) glide(lowCut.frequency, mix.bass, now, .048);
+          if (musicFilter) glide(musicFilter.frequency, mix.cutoff, now, 0.06);
+          glide(effectsBus.gain, mix.effects, now, 0.012);
+          glide(railTone.frequency, 1200 + state.v * 24 + 340 * state.balance, now, 0.038);
           slopes?.update(state, fxLevel);
           const synth = slopes?.ready() ? .18 : 1;
-          railGain.gain.setTargetAtTime(state.rail ? fxLevel * .21 * synth : 0, now, 0.027);
-          windGain.gain.setTargetAtTime(mix.edge * fxLevel * synth, now, 0.035);
-          filter.frequency.setTargetAtTime(mix.brightness, now, 0.046);
+          glide(railGain.gain, state.rail ? fxLevel * .21 * synth : 0, now, 0.027);
+          glide(windGain.gain, mix.edge * fxLevel * synth, now, 0.035);
+          glide(filter.frequency, mix.brightness, now, 0.046);
         }
       }
       if (!state.practice) booth.observe(state, mix.voice && !state.signature && riderMic.paused &&

@@ -29,7 +29,7 @@ function snowLight(shader) {
 // Sweep one garment over each two-bone chain. The elbow/knee is a shared
 // bend, not a pair of cylinder caps. Four closed shells share a single upload
 // and draw. The colour layout and topology are immutable between outfit edits.
-function ridingSuit(T, body, fit, id, palette) {
+function ridingSuit(T, body, fit, id, palette, gpu) {
   const { coat, trim, accent, ink, lower, upper, shin, tape, stripe } = palette;
   // Axial station (hip/shoulder = 0, knee/elbow = 1, ankle/wrist = 2),
   // radius and panel tint. Close pairs give narrow sewn-in reflective bands.
@@ -63,10 +63,14 @@ function ridingSuit(T, body, fit, id, palette) {
   if (palette.style===2 || palette.style===5)
     for (let i=2;i<17;i++) sleeve[i][1] *= i%3===1 ? .965 : 1.08;
   const sides = 14, rings = sleeve.length, stride = sides*rings;
-  const pos = new T.BufferAttribute(new Float32Array(4*stride*3),3).setUsage(T.DynamicDrawUsage);
-  // Floating point anchors, packed normals. The index and panel colours
-  // never change. The four deforming chains stream about 20 KiB per update.
-  const norm = new T.Int16BufferAttribute(pos.array.length,3,true).setUsage(T.DynamicDrawUsage);
+  // Course rendering sends four joint frames per pose. Preview scenes
+  // without the course shader still use the same sweep on the CPU.
+  const frames = gpu ? new Float32Array(4 * 16) : null;
+  const pos = new T.Float32BufferAttribute(4*stride*3,3);
+  const norm = gpu ? new T.Float32BufferAttribute(pos.array.length,3) :
+    new T.Int16BufferAttribute(pos.array.length,3,true).setUsage(T.DynamicDrawUsage);
+  const cloth = gpu ? new T.Float32BufferAttribute(pos.array.length,3) : null;
+  if (!gpu) pos.setUsage(T.DynamicDrawUsage);
   const tint = new T.Uint8BufferAttribute(pos.array.length,3,true);
   const vertices = new T.BufferGeometry(), indices = [];
   const paint = new T.Color();
@@ -130,6 +134,14 @@ function ridingSuit(T, body, fit, id, palette) {
       for (let j=0; j<sides; j++) {
         paint.set(panel(limb,i,j,rows[i][2]));
         const a = row+j, b = row+(j+1)%sides;
+        if (gpu) {
+          const { t, rise, slope, radius, tilt } = (limb%2 ? arm : leg)[i];
+          const crease = (i === 10 || i === 17 || i === 4) ? .038 : 0;
+          const width = radius * (1 - crease * (.6 + .4*sin[j]));
+          pos.setXYZ(a, t, rise, slope);
+          norm.setXYZ(a, cos[j], sin[j], tilt);
+          cloth.setXYZ(a, width*cos[j], width*sin[j], limb*4);
+        }
         // A dark underarm / inseam reads even with a pale jacket.
         const seam = j === sides/2 || j === (limb<2 ? 4 : sides-4);
         const shade = (seam ? .72 : 1) * (i === 10 || i === 17 ? .87 : 1);
@@ -150,6 +162,36 @@ function ridingSuit(T, body, fit, id, palette) {
   const material = new T.MeshPhongMaterial({vertexColors:true, shininess:4, specular:0x101324});
   material.onBeforeCompile = snowLight;
   const surface = new T.Mesh(vertices,material);
+  if (gpu) {
+    vertices.setAttribute('cloth', cloth);
+    // Both passes must use the same joint frames. Each suit has its own
+    // material (and uniform array), with one shared program per pass.
+    function deform(shader) {
+      shader.uniforms.joints = { value: frames };
+      shader.vertexShader = `
+        attribute vec3 cloth;
+        uniform vec4 joints[16];
+      ` + shader.vertexShader.replace('void main() {', `
+        void main() {
+          int j = int(cloth.z);
+          vec4 anchor = joints[j];
+          vec4 axis = joints[j+1];
+          vec4 bend = joints[j+2];
+          vec3 side = joints[j+3].xyz;
+          vec3 along = normalize(axis.xyz * anchor.w + bend.xyz * (bend.w * position.z));
+          vec3 radial = cross(side, along);
+          vec3 center = anchor.xyz + axis.xyz * (position.x * anchor.w) + bend.xyz * (bend.w * position.y);
+          float width = normal.x < 0.0 ? max(cloth.x, normal.x * axis.w) : cloth.x;
+      `).replace('#include <beginnormal_vertex>', `
+        vec3 objectNormal = normalize(radial * normal.x + side * normal.y + along * normal.z);
+      `).replace('#include <begin_vertex>', `
+        vec3 transformed = center + radial * width + side * cloth.y;
+      `);
+    }
+    material.onBeforeCompile = shader => { snowLight(shader); deform(shader); };
+    surface.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+    surface.customDepthMaterial.onBeforeCompile = deform;
+  }
   surface.name = 'Riding suit';
   surface.castShadow = true;
   body.add(surface);
@@ -167,6 +209,17 @@ function ridingSuit(T, body, fit, id, palette) {
     // Limit the inner fabric to the bend radius. At full compression
     // Monk's and Dom's inseams otherwise fold through themselves.
     const inside = .81*half*half*blend / height;
+    if (gpu) {
+      const at = 16 * limb;
+      a.toArray(frames, at);
+      frames[at+3] = half;
+      axis.toArray(frames, at+4);
+      frames[at+7] = Math.min(1, inside);
+      bend.toArray(frames, at+8);
+      frames[at+11] = height;
+      binormal.toArray(frames, at+12);
+      return;
+    }
     const points = pos.array, normals = norm.array;
     let at = stride * limb * 3, lastSlope;
     for (let i = 0; i < rings; i++) {
@@ -194,13 +247,13 @@ function ridingSuit(T, body, fit, id, palette) {
   }
   return {
     sweep,
-    commit() { pos.needsUpdate = norm.needsUpdate = true; },
-    dispose() { vertices.dispose(); material.dispose(); }
+    commit() { if (!gpu) pos.needsUpdate = norm.needsUpdate = true; },
+    dispose() { vertices.dispose(); material.dispose(); surface.customDepthMaterial?.dispose(); }
   };
 }
 
 
-function riderFactory(T, scene) {
+function riderFactory(T, scene, gpu = false) {
   const V = T.Vector3,
     up = new V(0, 1, 0),
     white = 0xf6fbff,
@@ -738,7 +791,7 @@ function riderFactory(T, scene) {
       coat, trim, accent, ink, lower, shoe: gear?.shoe, style: gear?.coat, upper: gear?.coat === 5 || riff ? trim : coat,
       shin: gear?.coat === 6 ? trim : ink, tape: gear?.coat === 6 ? 0xffd344 : accent,
       stripe: rook ? ink : mika ? 0xffcf10 : white
-    });
+    }, gpu);
     const limbs = [],
       plaits = [];
     for (const d of [-1, 1]) {
@@ -917,8 +970,9 @@ function riderFactory(T, scene) {
     });
     const along = new V(0, 0, 1), strand = new V();
     const edgeAxis = new V(1, 0, 0);
+    const stance = {};
     function pose(s, t) {
-      const p = Rhythm.pose(s, t, nova, id);
+      const p = Rhythm.pose(s, t, nova, id, stance);
       const { move, top } = p;
       // Rotate about the board contact on a rail and during carves. In air,
       // use the centre of mass, so an inversion does not orbit the feet.
@@ -1012,6 +1066,7 @@ function batchRiders(T, scene, crew) {
       batches.set(key, {
         geometry,
         material: node.material,
+        depth: node.customDepthMaterial,
         shadow: node.castShadow,
         capacity: 0
       });
@@ -1036,9 +1091,11 @@ function batchRiders(T, scene, crew) {
   }
   for (const batch of batches.values()) {
     const material = batch.material.clone();
-    if (material.isMeshPhongMaterial) material.onBeforeCompile = snowLight;
+    if (material.isMeshPhongMaterial) material.onBeforeCompile = batch.material.onBeforeCompile;
     material.color.set(0xffffff);
     const mesh = new T.InstancedMesh(batch.geometry, material, batch.capacity);
+    mesh.customDepthMaterial = batch.depth;
+    mesh.setColorAt(0, material.color);
     mesh.name = 'Rider parts';
     mesh.castShadow = batch.shadow;
     // The pack is ordered by seat. Shadow only the prefix ending at

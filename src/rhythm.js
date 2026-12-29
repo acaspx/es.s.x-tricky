@@ -251,7 +251,7 @@ const Rhythm = (() => {
   // Retain each rival's proportions from the gate to the catch. Changing
   // skeletons on takeoff used to make the taller rivals pop at touchdown.
   const build = id => builds[rivals[id] || id] || neutral;
-  function pose(s, t = s.time || 0, nova = s.rider === 'nova', id = s.rider) {
+  function pose(s, t = s.time || 0, nova = s.rider === 'nova', id = s.rider, out = {}) {
     if (!s.rider && rivals[s.name]) {
       id = rivals[s.name];
       nova = id === 'nova';
@@ -424,50 +424,59 @@ const Rhythm = (() => {
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
     const head = -.105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
-    return {
-      id, clock:t, celebrate:s.celebrate,
-      variation,
-      fit,
-      arc,
-      accent, extension, shiftEdge, weight, change, flex, settle,
-      reachBias: pressure * stance.reach,
-      lotus,
-      meditation: id === 'zen' ? s.meditation || dance : 0,
-      superMove: !!s.superMove,
-      phase: s.special || 0,
-      load,
-      spring,
-      brace,
-      counter,
-      coil,
-      move,
-      top,
-      hips,
-      pitch,
-      twist,
-      roll,
-      shift,
-      boardYaw,
-      bank,
-      head,
-      grip,
-      lean,
-      rail,
-      speed,
-      kick,
-      tilt,
-      air,
-      crash,
-      turn,
-      reach,
-      folded,
-      wave,
-      floating,
-      open,
-      dance,
-      bend,
-      nova
-    };
+    // Each rig owns one output, so an entire pack can change edges or
+    // land together without creating a new object for every pose.
+    out.id = id;
+    out.clock = t;
+    out.celebrate = s.celebrate;
+    out.variation = variation;
+    out.fit = fit;
+    out.arc = arc;
+    out.accent = accent;
+    out.extension = extension;
+    out.shiftEdge = shiftEdge;
+    out.weight = weight;
+    out.change = change;
+    out.flex = flex;
+    out.settle = settle;
+    out.reachBias = pressure * stance.reach;
+    out.lotus = lotus;
+    out.meditation = id === 'zen' ? s.meditation || dance : 0;
+    out.superMove = !!s.superMove;
+    out.phase = s.special || 0;
+    out.load = load;
+    out.spring = spring;
+    out.brace = brace;
+    out.counter = counter;
+    out.coil = coil;
+    out.move = move;
+    out.top = top;
+    out.hips = hips;
+    out.pitch = pitch;
+    out.twist = twist;
+    out.roll = roll;
+    out.shift = shift;
+    out.boardYaw = boardYaw;
+    out.bank = bank;
+    out.head = head;
+    out.grip = grip;
+    out.lean = lean;
+    out.rail = rail;
+    out.speed = speed;
+    out.kick = kick;
+    out.tilt = tilt;
+    out.air = air;
+    out.crash = crash;
+    out.turn = turn;
+    out.reach = reach;
+    out.folded = folded;
+    out.wave = wave;
+    out.floating = floating;
+    out.open = open;
+    out.dance = dance;
+    out.bend = bend;
+    out.nova = nova;
+    return out;
   }
   // The race rig supplies one persistent XYZ buffer per arm. Preview and
   // Classic callers can still ask for a fresh point to rotate independently.

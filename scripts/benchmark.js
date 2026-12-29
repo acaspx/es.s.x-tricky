@@ -14,6 +14,9 @@ const source = (name) => fs.readFileSync(path.join(__dirname, '../src', name + '
 // Optional instrumentation uses the same array ranges Three will see.
 // Measure dynamic, steady-state submissions separately from CPU timings.
 // This is a requested payload comparison, not a driver or GPU measurement.
+const thread = process.argv.includes('--thread');
+if (thread && !process.threadCpuUsage) throw Error('--thread requires Node with process.threadCpuUsage()');
+const carve = process.argv.includes('--carve');
 const uploads = process.argv.includes('--uploads');
 const versions = new WeakMap();
 let full = 0, submitted = 0;
@@ -60,7 +63,14 @@ const ctx = new Proxy(
   { get: (o, k) => o[k] || (() => {}) }
 );
 const canvas = () => ({ style: {}, clientWidth: 1920, clientHeight: 1080, getContext: () => ctx });
-const alpine = vm.runInNewContext(
+// The default isolated context matches historical reports. Also allow a
+// shared realm like a game page, without cross-context Three.js calls.
+function loadRenderer(code, bindings) {
+  if (!process.argv.includes('--shared')) return vm.runInNewContext(code, bindings);
+  const init = vm.compileFunction(code + '; return alpine;', Object.keys(bindings));
+  return init(...Object.values(bindings));
+}
+const alpine = loadRenderer(
   source('mesh-layout') + '\n' + source('crew') + '\n' + source('alpine') + '\nalpine',
   {
     Ride,
@@ -84,7 +94,7 @@ console.log(
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
-  const flight = process.argv.includes('--stress') && require('./stress.cjs')(Ride, id, process.argv.includes('--supers'));
+  const flight = (carve || process.argv.includes('--stress')) && require('./stress.cjs')(Ride, id, carve || process.argv.includes('--supers'), carve);
   if (flight && process.argv.includes('--prizes')) {
     const Locker = require('../src/locker');
     for (const [i, seat] of flight.lineup.entries()) {
@@ -98,7 +108,8 @@ for (const [id, c] of Ride.courses.entries()) {
   const draw = alpine(canvas(), { isContextLost: () => true }, flight?.lineup || [
     { id: s.rider },
     ...s.rivals.map((a) => ({ id: a.name }))
-  ]);
+  ], carve || process.argv.includes('--full'));
+  const edges = [], landings = [], active = [];
   const updates = [],
     sim = [],
     total = [],
@@ -117,6 +128,7 @@ for (const [id, c] of Ride.courses.entries()) {
   draw(s);
   while (!s.finish && (!flight || total.length < 324)) {
     if (s.time > 360) throw Error('Race timed out on ' + c.name);
+    const used = thread && process.threadCpuUsage();
     const start = performance.now();
     for (let i = 0; i < 2 && !s.finish; i++) {
       k.x = s.air ? 1 : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0;
@@ -131,18 +143,28 @@ for (const [id, c] of Ride.courses.entries()) {
     const render = performance.now();
     draw(view);
     const end = performance.now();
+    if (thread) {
+      // Wall time includes work on the JS thread, pauses and scheduling.
+      // Per-thread CPU helps identify which spikes warrant a JS profile.
+      const delta = process.threadCpuUsage(used);
+      active.push((delta.user + delta.system) / 1000);
+    }
     sim.push(render - start);
     updates.push(end - render);
     total.push(end - start);
+    if (!s.air && !s.rail && Math.abs(s.carveLean) > .37) edges.push(end - start);
+    if (s.supers && s.celebration > 0) landings.push(end - start);
     if (!uploads && end - start > 1000 / 60) {
       spikes.push({
         sample: total.length, metres: Math.round(s.z),
+        ...(thread && { thread: active.at(-1).toFixed(2) }),
         phase: s.signature ? 'signature' : s.air ? 'air' : s.squat ? 'landing' : 'ground',
         simulation: (render - start).toFixed(2), scene: (end - render).toFixed(2)
       });
     }
   }
   if (flight) flight.verify();
+  if (carve && (!edges.length || !landings.length)) throw Error('Missing events on ' + c.name);
   draw.dispose();
   console.log(c.name, total.length, 'samples');
   if (uploads) {
@@ -152,5 +174,7 @@ for (const [id, c] of Ride.courses.entries()) {
     continue;
   }
   if (spikes.length) console.table(spikes);
-  console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total) });
+  console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total),
+    ...(thread && { thread: stats(active) }),
+    ...(carve && { carving: stats(edges), superLanding: stats(landings) }) });
 }

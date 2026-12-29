@@ -47,10 +47,14 @@ const Run = (() => {
     }
     return buffer;
   }
-  function blend(old, current, phase, buffer) {
-    const out = buffer ? Object.assign(buffer, current) : { ...current };
+  function blend(old, current, phase, buffer, live) {
+    // A buffered pose is read synchronously by the renderer. Borrow the
+    // unchanged fields instead of copying the whole race state every frame.
+    // Unbuffered callers still get independent snapshots.
+    const out = live ? (buffer && Object.getPrototypeOf(buffer) === current ? buffer : Object.create(current))
+      : { ...current };
     for (const key of linear)
-      if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
+      out[key] = old[key] === undefined ? current[key] : old[key] + (current[key] - old[key]) * phase;
     // A signature resets on touchdown. Blending backwards would replay
     // half an inversion for one frame on the snow.
     if (!current.air || !old.air) out.air = current.air;
@@ -68,15 +72,15 @@ const Run = (() => {
   }
   function present(old, s, phase, buffer) {
     if (!old || s.finish || phase >= 1) return s;
-    const out = blend(old, s, phase, buffer?.hero);
+    const out = blend(old, s, phase, buffer?.hero, !!buffer);
     if (buffer) buffer.hero = out;
     // Remote riders already interpolate against the room clock.
     if (!s.online) {
       const rivals = buffer ? (buffer.field ||= []) : [];
       rivals.length = s.rivals.length;
-      for (let i = 0; i < rivals.length; i++) rivals[i] = blend(old.rivals[i], s.rivals[i], phase, rivals[i]);
+      for (let i = 0; i < rivals.length; i++) rivals[i] = blend(old.rivals[i], s.rivals[i], phase, rivals[i], !!buffer);
       out.rivals = rivals;
-    }
+    } else if (buffer) out.rivals = s.rivals;
     return out;
   }
 
@@ -191,6 +195,8 @@ const Run = (() => {
       draw: distribution(),
       flight: distribution(),
       signature: distribution(),
+      carving: distribution(),
+      touchdown: distribution(),
       elapsed: 0,
       frames: 0,
       misses: 0,
@@ -227,6 +233,10 @@ const Run = (() => {
     // display. The next simulation step can land or start a new move.
     if (previous?.air && previous.sky) sample(m.flight, seconds);
     if (previous?.special > 0 && previous.special < 1) sample(m.signature, seconds);
+    if (previous && !previous.air && !previous.rail && !previous.down && Math.abs(previous.carveLean) > .37)
+      sample(m.carving, seconds);
+    if (previous?.supers && previous.celebration > 0 && previous.time - previous.lastSuperAt <= .72)
+      sample(m.touchdown, seconds);
     m.elapsed += seconds;
     m.frames++;
     if (seconds > 1 / 54) m.misses++;

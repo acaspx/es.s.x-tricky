@@ -95,7 +95,9 @@ function radioDeck(primary, advance) {
     param.linearRampToValueAtTime(target,now+seconds);
   }
   function level(value) {
-    goal=Math.min(1,Math.max(0,value));
+    const next=Math.min(1,Math.max(0,value));
+    if (goal===next) return;
+    goal=next;
     if (!active) return;
     if (ctx) bus.gain.setTargetAtTime(goal,ctx.currentTime,.032);
     else decks[index].volume=goal;

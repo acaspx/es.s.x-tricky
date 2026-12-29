@@ -103,3 +103,28 @@ test('platinum leaves gold career progress intact and the HUD points to the next
   assert.deepEqual(Run.medal(45000), { gold: true, target: 'Platinum 120K', title: 'Gold run' });
   assert.deepEqual(Run.medal(120000), { gold: true, target: 'Platinum', title: 'Platinum run' });
 });
+
+test('reused display poses follow fresh physics, changing seats and online riders', () => {
+  const buffer = {};
+  for (const rider of ['nova', 'rook']) {
+    const s = Ride.start('race', rider);
+    let last;
+    for (let i = 0; i < 240; i++) {
+      const prior = Run.capture(s);
+      Ride.tick(s, {...Ride.empty(), x: i%60 < 30 ? 1 : -1});
+      if (i === 40) s.ghost = { rider: 'jett' };
+      if (i === 50) delete s.ghost;
+      if (i === 120) s.online = true;
+      const snapshot = Run.present(prior,s,.5);
+      const view = Run.present(prior,s,.5,buffer);
+      if (last) assert.equal(last,view);
+      last = view;
+      assert.equal(view.ghost,s.ghost);
+      if (s.online) assert.equal(view.rivals,s.rivals);
+      for (const key of Object.keys(snapshot)) if (key !== 'rivals') assert.equal(view[key],snapshot[key]);
+      snapshot.rivals.forEach((r,index) => {
+        for (const key of Object.keys(r)) assert.equal(view.rivals[index][key],r[key]);
+      });
+    }
+  }
+});

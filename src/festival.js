@@ -868,6 +868,25 @@ const Festival = (() => {
         box(x+j*.105, 1.83, y+.07-.052*Math.abs(j), .108, .084, .025, snow);
     }
   }
-  return { startingGate, facade, models, visit, clear, skyline, weather, gust, marker };
+  // Enumerate at load time so a new section cannot trigger a mesh build
+  // or a large canvas rasterization in the middle of a race.
+  const catalogs = [];
+  function prepare(course, build, seat) {
+    if (!catalogs[course]) {
+      const kinds = new Set(['shard', 'beacon']);
+      const scan = { z: 0, time: 0, reduced: true };
+      const spots = [new Map(),new Map()];
+      function collect(kind, x, z) {
+        kinds.add(kind);
+        if (kind === 'wave' || kind.startsWith('fan')) spots[+(x > 0)].set(z,x);
+      }
+      for (; scan.z <= mountains.length; scan.z += 64) visit(course, scan, 176, collect);
+      catalogs[course] = { kinds: [...kinds], spots };
+    }
+    const { kinds, spots } = catalogs[course];
+    for (const kind of kinds) build(kind);
+    if (seat) for (const side of spots) side.forEach(seat);
+  }
+  return { startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

@@ -4,6 +4,10 @@ Start with Nova, Dom or Cosmo, unlock five more riders and ride one of seven 5,7
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
 
+## 0.27.1 · Frame pacing
+
+This update reduces work during hard edge changes and six-rider landings across all seven courses. It keeps the Full graphics settings, the existing 120 Hz physics and the same rider silhouettes. Turn on **Show frame rate** to see separate carving and super landing timings in the run report. The [frame pacing report](docs/Frame-Pacing.md) covers the before-and-after tests and the remaining display performance risk.
+
 ## 0.27.0 · Saffron Rift
 
 Finish the first half of a Cup in the top three to earn your rider’s second prize jacket. Three race wins still unlock it too. Each round counts when you save it. The calendar shows your next event, your points gap and the rewards you can still earn.
@@ -346,7 +350,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 **Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** keeps adaptive 3D. **3D · Full quality** requests hardware antialiasing and renders up to 3.69 million pixels (2560 × 1440 at 16∶9) without adaptive downscaling. Auto and Prefer 3D cap at 1.58 million pixels to protect frame time. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
 
-Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
+Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. Carving and Super landing show p95 display intervals and sample counts for grounded turns and the first 720 ms of the super celebration. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
 Run `npm run benchmark` to time two simulation steps and one scene update per sample across all seven courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 

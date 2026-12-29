@@ -722,6 +722,7 @@ const Ride = (() => {
       catchAt: 0,
       superMove: false,
       supers: 0,
+      lastSuperAt: -1,
       styleGain: 0,
       styleFlash: 0,
       signatureQueue: 0,
@@ -1434,6 +1435,7 @@ const Ride = (() => {
             s.expression = 1;
             if (s.superMove) {
               s.supers++;
+              s.lastSuperAt = s.time;
               sound(s, 'superLand');
               award(s, 'super');
             }
