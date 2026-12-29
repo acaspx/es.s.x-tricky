@@ -6,6 +6,7 @@ const Run = (() => {
     'z',
     'h',
     'lean',
+    'carveLean',
     'hand',
     'squat',
     'special',

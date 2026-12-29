@@ -102,7 +102,8 @@
     else meter.debt = 0;
     $('fps').textContent = '';
   }
-  const music = $('music');
+  const music = $('music'), airBed = $('airBed');
+  const mix = { solo: 0, effects: 1 };
   const keys = Run.keyHolds(),
     fingers = new Map(),
     taps = new Set(),
@@ -120,7 +121,7 @@
   let meter = Run.meter(),
     quality = 1,
     slowDevice = false;
-  let ctx, wind, windGain, filter, musicFilter;
+  let ctx, wind, windGain, filter, musicFilter, effectsBus, railTone, railGain;
   let best = {
     time: 0,
     score: 0,
@@ -149,7 +150,8 @@
     mastered: {},
     mastery: {},
     showGhost: true,
-    track: 'kickflip',
+    track: 'mountain',
+    voiceLevel: 45,
     musicLevel: 75,
     effects: 75,
     tips: true,
@@ -170,7 +172,14 @@
   try {
     savedRecord = localStorage.getItem(recordKey);
     const saved = JSON.parse(savedRecord ?? '{}');
-    if (Roster.restoreProfile(best, saved)) readable = true;
+    if (Roster.restoreProfile(best, saved)) {
+      readable = true;
+      // The old build persisted Kickflip on first paint, including for
+      // players who never opened Settings. Keep both older tracks available.
+      for (const [key, fallback] of [['voiceLevel', 45], ['musicLevel', 75], ['effects', 75]])
+        best[key] = Number.isFinite(best[key]) ? Math.min(100, Math.max(0, best[key])) : fallback;
+      if (saved.voiceLevel === undefined && saved.track === 'kickflip') best.track = 'mountain';
+    }
   } catch {}
   function saveProgress() {
     let saved = false;
@@ -377,6 +386,15 @@
       musicFilter.frequency.value = 18500;
       ctx.createMediaElementSource(music).connect(musicFilter).connect(ctx.destination);
     }
+    effectsBus = ctx.createGain();
+    effectsBus.connect(ctx.destination);
+    // Narrow metallic resonance on a grind. The board surface is driven
+    // by the same noise source as the edge, with its own envelope.
+    railTone = ctx.createBiquadFilter();
+    railTone.type = 'bandpass';
+    railTone.Q.value = 7;
+    railGain = ctx.createGain();
+    railGain.gain.value = 0;
     const sample = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = sample.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -388,13 +406,14 @@
     filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     wind.connect(filter).connect(windGain).connect(ctx.destination);
+    wind.connect(railTone).connect(railGain).connect(effectsBus);
     wind.start();
   }
 
   function syncAudio() {
     if (best.mute || !best.announcer) booth.stop();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute;
-    const track = 'assets/' + best.track + '.mp3';
+    const track = 'assets/' + Soundscape.track(best.track, state?.course ?? best.course) + '.mp3';
     if (music.getAttribute('src') !== track) music.src = track;
     if (scene !== 'ride' || best.mute) crowd.pause();
     $('sound')
@@ -403,14 +422,25 @@
     const label = best.mute ? 'Enable sound' : 'Mute sound';
     $('sound').title = label + ' (M)';
     $('sound').setAttribute('aria-label', label);
-    music.volume = best.musicLevel * 0.007;
-    crowd.volume = best.effects * 0.007;
+    const riding = !preview && (scene === 'ride' || scene === 'count');
+    const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z)) : null;
+    if (!level) mix.solo = 0;
+    music.volume = best.musicLevel * 0.01 * (level?.music ?? 0.75);
+    crowd.volume = best.effects * 0.003 * (level?.effects ?? 1);
+    booth.level(level?.effects ?? 1);
+    if (active && level && best.effects) {
+      airBed.volume = Math.min(1, level.air * best.effects * 0.01);
+      if (airBed.paused) airBed.play().catch(() => {});
+    } else airBed.pause();
     if (active) {
       setupAudio();
-      if (musicFilter) musicFilter.frequency.setTargetAtTime(18500, ctx.currentTime, 0.05);
+      if (effectsBus) effectsBus.gain.setTargetAtTime(level?.effects ?? 1, ctx.currentTime, 0.012);
+      if (musicFilter) musicFilter.frequency.setTargetAtTime(level?.cutoff ?? 18500, ctx.currentTime, 0.05);
       music.play().catch(() => {});
     } else {
       music.pause();
+      if (railGain) railGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+      if (effectsBus) effectsBus.gain.setTargetAtTime(best.mute ? 0 : 1, ctx.currentTime, 0.01);
       if (windGain) windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
     }
   }
@@ -431,6 +461,7 @@
     pop: [190, 710, 0.13],
     land: [114, 40, 0.11],
     bank: [420, 1230, 0.23],
+    tree: [162, 43, 0.18],
     bail: [265, 41, 0.42],
     pad: [190, 690, 0.32],
     rail: [1200, 570, 0.17],
@@ -443,8 +474,8 @@
   };
 
   function fx(name) {
-    if (!ctx || best.mute || !best.effects || !noises[name]) return;
-    if (name === 'signature' || name === 'rush' || (name === 'finish' && !state?.practice)) {
+    if (!ctx || best.mute || !best.effects || !noises[name] || mix.solo === 1) return;
+    if ((name === 'signature' && !state?.air) || name === 'rush' || (name === 'finish' && !state?.practice)) {
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
     }
@@ -455,9 +486,10 @@
     o.type = name === 'bail' ? 'sawtooth' : 'triangle';
     o.frequency.setValueAtTime(lo, now);
     o.frequency.exponentialRampToValueAtTime(hi, now + t);
-    g.gain.setValueAtTime(0.0011 * best.effects, now);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.00068 * best.effects, now + 0.007);
     g.gain.exponentialRampToValueAtTime(0.0001, now + t);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(effectsBus);
     o.start();
     o.stop(now + t + 0.01);
   }
@@ -644,6 +676,8 @@
           : best.scheme === 'pro'
             ? 'Line up first. Hold Jump to lock steering. Aim a spin or flip, then release Jump. Down winds a backflip while charging.'
             : 'Steer while charging. Release Jump to launch. Hold Grab or Boost. Late rotations can cause a wipeout.';
+      $('voiceOut').textContent = best.voiceLevel + '%';
+      $('testVoice').disabled = !best.announcer;
       $('musicOut').textContent = best.musicLevel + '%';
       $('fxOut').textContent = best.effects + '%';
       $('listen').textContent = preview ? 'Stop music' : 'Preview music';
@@ -667,6 +701,14 @@
       }
       syncAudio();
       update();
+    };
+    $('testVoice').onclick = () => {
+      if (best.mute) {
+        best.mute = false;
+        store();
+      }
+      syncAudio();
+      booth.call('rail');
     };
     $('testFX').onclick = () => {
       if (best.mute) {
@@ -1167,6 +1209,7 @@
       beforeTick = undefined;
       accumulator = budgetStep.deferred = 0;
       previous = undefined;
+      syncAudio();
       booth.begin();
       graphicsForRun();
       const canvas = $('world');
@@ -1484,6 +1527,7 @@
         s.laneLandings + ' lane landings',
         s.corks + ' corks · ' + s.tweaks + ' tweaks',
         s.carves + ' landing carves',
+        s.skims + ' close cuts · ' + s.treeHits + ' pine clips',
         s.grinds + ' grinds',
         s.switches + ' grab switches',
         s.presses + ' presses',
@@ -2120,6 +2164,7 @@
       $('mastery').textContent = list.at(-1).name + ' · ' + progress.progress + '/3 · ' + progress.goal;
       $('bio').textContent = active.signature + ' · ' + active.move;
       const glyph = $('watchMove').querySelector('.pose').cloneNode(true);
+      glyph.classList.toggle('reverse', variation === 1);
       const pose = glyph.querySelector('use');
       pose.removeAttribute('id');
       pose.setAttribute('href', '#pose-' + id);
@@ -2790,65 +2835,33 @@
           Roster.moveFor(state.rider, state.gear?.variation).signature +
           ' ready. Press Shift plus Return, Special or right bumper.';
       }
-      if (musicFilter) {
-        const frequency = state.down
-          ? 480
-          : state.air
-            ? 1300 + (3800 * Math.abs(state.vy)) / 18
-            : state.z > 576 && state.z < 752
-              ? 6300
-              : 18500;
-        musicFilter.frequency.setTargetAtTime(frequency, ctx.currentTime, 0.082);
+      Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z));
+      // Don't resume the end of a line after a long pause in the air.
+      if (mix.solo === 1 && booth.active()) booth.stop();
+      if (!best.mute) {
+        const fxLevel = best.effects * 0.01;
+        // The height envelope is already smooth. Applying an additional
+        // filter here would leave audible drums playing through the apex.
+        const goal = mix.music * best.musicLevel * 0.01;
+        if (mix.solo > 0) music.volume = goal;
+        else music.volume += (goal - music.volume) * Math.min(1, dt * 14);
+        const air = Math.min(1, mix.air * fxLevel);
+        airBed.volume += (air - airBed.volume) * Math.min(1, dt * 12);
+        crowd.volume = fxLevel * 0.30 * mix.effects;
+        booth.level(mix.effects);
+        if (ctx) {
+          const now = ctx.currentTime;
+          if (musicFilter) musicFilter.frequency.setTargetAtTime(mix.cutoff, now, 0.06);
+          effectsBus.gain.setTargetAtTime(mix.effects, now, 0.012);
+          railTone.frequency.setTargetAtTime(1200 + state.v * 24 + 340 * state.balance, now, 0.038);
+          railGain.gain.setTargetAtTime(state.rail ? fxLevel * 0.21 : 0, now, 0.027);
+          windGain.gain.setTargetAtTime(mix.edge * fxLevel, now, 0.035);
+          filter.frequency.setTargetAtTime(mix.brightness, now, 0.046);
+        }
       }
-      if (!state.practice) booth.observe(state);
+      if (!state.practice) booth.observe(state, mix.voice);
       for (const event of state.events) fx(event);
       state.events.length = 0;
-      if (windGain && !best.mute) {
-        windGain.gain.setTargetAtTime(
-          ((((state.air
-            ? 0.026
-            : 0.052 +
-              0.046 * state.edgeLoad +
-              0.043 * state.braking +
-              0.047 * state.looseSnow +
-              0.075 * state.powder * state.squat) *
-            best.effects *
-            (state.course === 3 ? 1 + Festival.weather(3, state.z) * 0.48 : 1)) /
-            75) *
-            state.v) /
-            30,
-          ctx.currentTime,
-          0.05
-        );
-        filter.frequency.setTargetAtTime(
-          290 +
-            18 * state.v +
-            650 * state.edgeLoad +
-            850 * state.braking -
-            295 * state.looseSnow +
-            (state.rail ? 1500 : 0) +
-            (state.boost ? 610 : 0),
-          ctx.currentTime,
-          0.05
-        );
-      }
-
-      // The track recedes on takeoff. A landing or a pass brings the beat forward.
-      const volume =
-        (booth.active() ? 0.4 : 1) *
-        (best.musicLevel / 100) *
-        (state.down
-          ? 0.17
-          : state.air
-            ? 0.32
-            : state.rush || state.burst > 1.55
-              ? 1
-              : state.rail === Ride.skyline
-                ? 0.53
-                : state.mode === 'race' && state.place === 1
-                  ? 0.86
-                  : 0.68);
-      music.volume += (volume - music.volume) * Math.min(1, dt * 11);
       paint();
       if (state.finish) finish();
     }

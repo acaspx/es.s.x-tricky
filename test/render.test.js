@@ -280,7 +280,7 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   assert.equal(still, cloth.version);
   assert.equal(tracks.visible, false);
   s.reduced = false;
-  s.rivals.length = 0;
+  const rivals = s.rivals.splice(0);
   s.air = 0.45;
   s.h = 4;
   draw(s);
@@ -324,6 +324,18 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   assert.ok(ribbon.visible);
   const pos = ribbon.geometry.attributes.position;
   assert.ok(ribbon.geometry.drawRange.count > 0 && ribbon.geometry.drawRange.count <= pos.count);
+  assert.ok(pos.array.every(Number.isFinite));
+  // Let the player's samples expire, leaving just the five rivals in the buffer.
+  s.rivals.push(...rivals);
+  s.rivals.forEach((a, i) => Object.assign(a, { z: s.z + i + 3, air: 0.4, special: 0.43, spin: 0.42 }));
+  Object.assign(s, { signature: false, special: 0, air: 0, celebration: 0, carveLean: 0 });
+  for (let i = 0; i < 24; i++) {
+    s.time += 1 / 60;
+    for (const a of s.rivals) a.z += 0.4;
+    draw(s);
+  }
+  assert.ok(ribbon.visible && ribbon.geometry.drawRange.count > 0);
+  assert.ok(ribbon.geometry.drawRange.count <= pos.count);
   assert.ok(pos.array.every(Number.isFinite));
   s.reduced = true;
   draw(s);

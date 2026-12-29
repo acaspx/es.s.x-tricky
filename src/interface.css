@@ -563,9 +563,6 @@ body[data-view='run'] #caption {
 
 /* Start gate. Race is the primary action. Each event keeps its own record
    and illustration, with a clear area for longer championship names. */
-#menu .eventCard {
-  border: 1px solid #f1f8ff2e;
-}
 #menu .eventCard span {
   border: 0;
   padding-top: 0;
@@ -580,16 +577,12 @@ body[data-view='run'] #caption {
   min-height: 30px;
   display: grid;
   place-items: center;
-  border: 1px solid #ffffff80;
   background: #071937d9;
   border-radius: 7px;
 }
 #menu #filmToggle:hover {
   background: var(--lime);
   color: var(--ink);
-}
-#menu .extras button {
-  border-color: #92b2d687;
 }
 #menu #challenges:not(:hover) {
   color: var(--paper);
@@ -870,7 +863,6 @@ body[data-view='run'] #caption {
 /* Keep the main events prominent. Big Air is a one-jump practice start. */
 #menu #bigAir {
   background: #123775;
-  border-color: #60eaff99;
   color: var(--cyan);
 }
 #menu #bigAir:hover, #menu #bigAir:focus-visible {

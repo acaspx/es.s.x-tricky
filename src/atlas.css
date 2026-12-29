@@ -16,12 +16,6 @@
   font-size: clamp(25px, 3.9dvh, 40px);
   margin: 0.06em 0.1em 0.24em;
 }
-#dialog:has(.atlas) #heading::after {
-  content: '';
-  width: 66px;
-  height: 15px;
-  background: repeating-linear-gradient(-64deg, var(--lime) 0 4px, transparent 4px 9px);
-}
 #dialog:has(.atlas) #details {
   padding: 4px;
 }
@@ -64,7 +58,6 @@
   justify-self: center;
   touch-action: pan-y;
   background: #17427d var(--art) var(--side) var(--row) / 200.6% 200.5%;
-  box-shadow: inset 0 0 0 1px #ffffff52;
 }
 .faceMap[data-mountain='1'] {
   --fall: 0px;
@@ -175,7 +168,6 @@
 .mapWeather {
   font-size: clamp(16px, 2dvh, 21px);
   padding-block: 0.55em;
-  border-block: 1px solid #6389b9a8;
 }
 #dialog .brief p {
   margin: 0;
@@ -203,7 +195,6 @@
   transform: rotate(45deg);
 }
 .trailProgress {
-  border-top: 1px solid #6389b9a8;
   padding-top: 0.52em;
   display: grid;
   gap: 0.25em;
@@ -250,7 +241,6 @@
   align-items: start;
   justify-content: end;
   background: #142f64;
-  border: 2px solid #a7c2ec6e;
   padding: 0.5em 0.62em;
   min-height: clamp(72px, 10.5dvh, 109px);
   color: white;
@@ -278,7 +268,6 @@
   background: linear-gradient(transparent, #071935d9 56%, #071935);
 }
 #dialog .postcards button[aria-pressed='true'] {
-  border-color: var(--lime);
   color: var(--lime);
 }
 .postcards button[aria-pressed='true']::after {
@@ -496,7 +485,7 @@
 .ratings i span {
   border-radius: 50%;
   border: 1px solid #95acd1;
-  width: min(71%, 0.68em);
+  width: min(86%, 0.92em);
   aspect-ratio: 1;
 }
 .ratings .filled {
@@ -509,24 +498,13 @@
 }
 #watchMove .pose {
   width: 2.05em;
-  height: 1.52em;
+  height: 1.68em;
   flex: none;
 }
 #boardSpin {
   font: 600 0.72em/1 var(--tabular);
   color: #c2e1ff;
   letter-spacing: -0.09em;
-}
-#menu .emblem {
-  width: 96%;
-  object-fit: contain;
-  height: min(11cqh, 54cqw);
-}
-@media (max-aspect-ratio: 6/5) {
-  #menu .emblem {
-    width: 18%;
-    height: 95%;
-  }
 }
 @container rider (max-width:320px) {
   #homeStats > div {
@@ -599,19 +577,6 @@
   }
 }
 
-/* Keep the name legible on both the vertical and horizontal spine. */
-#menu .imprint h1 {
-  gap: 0.095em;
-  font-size: min(89cqw, 14cqh);
-  letter-spacing: -0.035em;
-  transform: rotate(180deg) scaleY(1.1);
-}
-@media (max-aspect-ratio: 6/5) {
-  #menu .imprint h1 {
-    font-size: min(86cqh, 12.9cqw);
-    transform: none;
-  }
-}
 #dialog .shotSwitch #signature {
   display: flex;
   align-items: center;
@@ -634,4 +599,20 @@
   background-size:
     100% 100%,
     200.6% 200.5%;
+}
+
+#watchMove .pose, #signature .pose { stroke: none; color: var(--cyan); }
+#watchMove .pose.reverse, #signature .pose.reverse { scale: -1 1; }
+#menu .eventCard strong { font-size: min(16cqw, 31cqh); }
+#menu .eventCard .print { width: 46%; height: 74%; right: 3%; bottom: 4%; }
+#menu #cup.shortSeries strong { font-size:min(12cqw, 29cqh); }
+@media (max-aspect-ratio: 6/5) {
+  #menu .eventCard strong, #menu #cup.shortSeries strong { font-size:min(14cqw, 23cqh); }
+  #menu .eventCard .print { width:54%; height:69%; right:6%; bottom:5%; }
+  #menu .eventCard span { font-size:min(7.1cqw, 14cqh); }
+  #menu .peakData { font-size: clamp(12px,4.85cqw,24px); }
+}
+@media (max-width:640px), (max-height:500px) {
+  #menu .eventCard .print { width:42%; height:67%; bottom:4%; }
+  #menu .eventCard span { font-size:min(7.9cqw, 15cqh); }
 }

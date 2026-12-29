@@ -12,7 +12,7 @@ const Mountains = (() => {
       conditions: 'Flurries',
       temperature: -4,
       wind: 12,
-      level: 'Easy',
+      level: 'Beginner',
       light: 'Daylight',
       bend: (z) => 25 * sin(z / 94) + 16 * sin(z / 51 + 0.4) + 7 * cos(z / 36 + 2),
       rise: (z) => 1.8 * sin(z / 53) + 0.88 * sin(z / 27),
@@ -30,7 +30,7 @@ const Mountains = (() => {
       conditions: 'Dry gusts',
       temperature: -1,
       wind: 26,
-      level: 'Medium',
+      level: 'Intermediate',
       light: 'Sunset',
       bend: (z) => 47 * sin(z / 108 + 0.8) - 14 * cos(z / 46),
       rise: (z) => 3.3 * sin(z / 63) + 1.4 * cos(z / 32),
@@ -48,7 +48,7 @@ const Mountains = (() => {
       conditions: 'Light snow',
       temperature: -6,
       wind: 8,
-      level: 'Hard',
+      level: 'Advanced',
       light: 'Twilight',
       bend: (z) => 13 * cos(z / 35) + 19 * sin(z / 58) + 4 * sin(z / 22),
       rise: (z) => 0.85 * cos(z / 23) + 1.5 * sin(z / 40),
@@ -151,8 +151,23 @@ const Mountains = (() => {
       ['jump', 1726, -6.55, 2.75], ['pad', 1782, 5, 2.2], ['pad', 1860, -3, 2]
     ] }
   ];
+  // Slalom gates in metres along the fall line. Leave space on the
+  // approaches to transfers, drop landings and both lines through forks.
+  const glades = [
+    [[134, 3.7], [215, -2.4], [468, -2.7], [545, 3.6], [994, -1.6],
+      [1188, 3.9], [1624, -3.3], [1657, 1.2], [1786, 0.1], [1830, -3.5], [1871, 1.9]],
+    [[130, -2.9], [214, 1.8], [460, 3.5], [546, -1.2], [1003, 2.5],
+      [1170, -2.1], [1620, 1.5], [1643, -3], [1668, 0], [1790, -2.5], [1824, 0.6], [1860, -0.9], [1894, 3.6]],
+    [[133, 2.4], [222, -1.5], [464, 1.3], [550, -2.8], [988, 0],
+      [1187, 2.7], [1614, -0.7], [1639, 5.5], [1664, -3.2], [1785, -2.2], [1823, 0.8], [1853, -3.2], [1881, 1.3]],
+    [[130, -2.3], [211, 0.9], [463, -2.2], [542, 3.1], [990, -1.4],
+      [1185, 1.4], [1621, -1], [1645, 6.7], [1666, -3.4], [1754, 1.7],
+      [1781, -1.8], [1807, 1.2], [1832, -3.1], [1860, 2.1], [1886, 5.2]]
+  ];
   const finishPhase = (z) => Math.max(0, Math.min(1, (z - runout) / (length - runout)));
   for (const [i, course] of courses.entries()) {
+    course.trees = glades[i].map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
+    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132]][i];
     const { bend, rise } = course;
     const { name, drop, turn, features } = finales[i];
     course.finale = { name, start: runout, features };

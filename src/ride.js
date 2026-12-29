@@ -230,8 +230,15 @@ const Ride = (() => {
   add('pad', 897, 3, 3);
   add('rail', 882, -5.2, 2.35, 84);
   const skyline = features[features.length - 1];
-  const railX = (f, z) =>
-    f.x - (f === skyline ? 4.6 * Math.sin(Math.PI * clamp((z - f.z) / (f.end - f.z), 0, 1)) ** 2 : 0);
+  function railX(f, z, legacy = false) {
+    const t = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    if (f === skyline) return f.x - 4.6 * Math.sin(Math.PI * t) ** 2;
+    if (legacy) return f.x;
+    const side = Math.sign(f.x);
+    if (f.shape === 'snake') return f.x - side * 2.1 * Math.sin(Math.PI * 2 * t) ** 3;
+    if (f.shape === 'twin') return f.x - side * 1.65 * Math.sin(Math.PI * t) ** 2;
+    return f.x;
+  }
   add('jump', 972, 5.2, 4.05);
   add('pad', 977, -4.6, 3);
   add('jump', 1061, -5, 4.4);
@@ -248,8 +255,15 @@ const Ride = (() => {
   add('jump', 1540, -0.6, 5.6);
   add('pad', 1544, 7.6, 2.35);
 
-  function railHeight(f, z) {
+  function railHeight(f, z, legacy = false) {
     const t = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    if (!legacy && f !== skyline) {
+      if (f.shape === 'kink') return 0.65 + 2.15 * clamp(Math.min(t, 1 - t) * 3.5, 0, 1);
+      if (f.shape === 'rainbow') return 0.65 + 3.9 * Math.sin(Math.PI * t) ** 2;
+      if (f.shape === 'snake') return 0.65 + 0.86 * Math.sin(Math.PI * t * 2) ** 2;
+      if (f.shape === 'twin') return 0.65 + 1.45 * Math.sin(Math.PI * t) ** 2;
+      if (f.shape === 'box') return 0.65;
+    }
     return 0.65 + (f === skyline ? 8 : f.end - f.z >= 50 ? 3.6 : 0) * Math.sin(Math.PI * t) ** 2;
   }
   const original = features.map((f) => ({ ...f }));
@@ -341,6 +355,16 @@ const Ride = (() => {
       }
     }
     ramps.length = rings.length = 0;
+    let rail = course, jump = course;
+    for (const f of features) {
+      if (f.type === 'rail') {
+        const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
+        f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
+        if (f.shape === 'snake' && (Math.abs(f.x) > 6.4 || forkAt(f.z))) f.shape = 'twin';
+      } else if (f.type === 'jump') {
+        f.shape = f.z === 60 ? 'intro' : f.sky ? 'flight' : ['table', 'bank', 'kicker'][jump++ % 3];
+      } else f.shape = 'pad';
+    }
     for (const f of features)
       if (f.type === 'jump') {
         f.gap = courses[course].gaps.find((g) => g.start >= f.end && g.start <= f.end + 3) || null;
@@ -400,6 +424,9 @@ const Ride = (() => {
       route: null,
       routes: [],
       mastered: [],
+      treeHits: 0,
+      skims: 0,
+      carveLean: 0,
       gates: 0,
       gaps: 0,
       gapTricks: 0,
@@ -824,8 +851,17 @@ const Ride = (() => {
     // Low shoulders feed the rail and the bypass, even at full boost.
     return f.gap ? clamp((4.5 - Math.abs(x - f.x)) / 3.15, 0, 1) : 1;
   }
-  function rampHeight(f, z, x = f.x, classic = false) {
+  function rampHeight(f, z, x = f.x, classic = false, legacy = false) {
     const u = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    if (!legacy && !classic) {
+      if (f.shape === 'table') return 1.6 * Math.min(u * 1.38, 1);
+      if (f.shape === 'kicker') return 1.6 * u * (0.24 + 0.76 * u);
+      if (f.shape === 'bank') {
+        const wall = clamp((x - f.x) / f.w, -1, 1) * Math.sign(f.x);
+        return 1.6 * u + 0.65 * wall * u * u;
+      }
+      if (f.shape === 'flight') return (1.6 + skyLip(f, x) * 1.5) * u * (0.42 + 0.58 * u);
+    }
     return 1.6 * u + (classic ? 0 : skyLip(f, x) * u * u * 1.5);
   }
   // The lanes stay clear of the gap bypass. Only a fresh input commits a
@@ -1392,9 +1428,9 @@ const Ride = (() => {
           !s.used.has(f.id) &&
           s.z >= f.z &&
           s.z <= f.end - 8 &&
-          Math.abs(s.x - f.x) <= (s.assist ? 1.22 : 0.86) &&
-          lastHeight >= railHeight(f, s.z - s.v * t) &&
-          s.h <= railHeight(f, s.z)
+          Math.abs(s.x - railX(f, s.z, s.oldPark)) <= (s.assist ? 1.22 : 0.86) &&
+          lastHeight >= railHeight(f, s.z - s.v * t, s.oldPark) &&
+          s.h <= railHeight(f, s.z, s.oldPark)
       );
       if (rail) {
         land(s, true);
@@ -1415,9 +1451,9 @@ const Ride = (() => {
     s.press = s.pressHeld = s.balance = 0;
     s.transfer = transfer;
     s.railTime = 0;
-    s.entryX = s.x - railX(f, s.z);
+    s.entryX = s.x - railX(f, s.z, s.oldPark);
     s.entryHeight = s.h;
-    if (transfer) s.h = railHeight(f, s.z);
+    if (transfer) s.h = railHeight(f, s.z, s.oldPark);
     s.vx = 0;
     sound(s, 'rail');
     s.flash = 0;
@@ -1479,6 +1515,40 @@ const Ride = (() => {
     }
   }
 
+  function shade(z) {
+    const [start, end] = courses[course].shadow;
+    const depth = Math.max(Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22);
+    const u = clamp(depth, 0, 1);
+    return u * u * (3 - 2 * u);
+  }
+
+  // Sweep through the trunk plane once, even at rush speed. Height is
+  // measured from the same surface that supports the tree and the board.
+  function treeContact(s, lastX, lastZ, player) {
+    for (const tree of courses[course].trees) {
+      if (lastZ >= tree.z || s.z < tree.z || s.h >= tree.h || s.rail || s.onShelf || s.down) continue;
+      const offset = lastX + (s.x - lastX) * (tree.z - lastZ) / (s.z - lastZ) - tree.x;
+      if (Math.abs(offset) < tree.radius) {
+        s.v = Math.max(9, s.v * 0.72);
+        if (!player) {
+          s.surge = s.challenge = 0;
+          continue;
+        }
+        s.treeHits++;
+        s.burst = s.surge = 0;
+        s.vx += (Math.sign(offset) || Math.sign(s.vx) || 1) * 6;
+        if (!s.air) s.squat = 0.8;
+        sound(s, 'tree');
+        announce(s, 'Pine clip', 'Speed lost', 0.7);
+      } else if (player && !s.air && Math.abs(offset) < tree.radius + 0.92) {
+        s.skims++;
+        s.charge = Math.min(100, s.charge + 8);
+        sound(s, 'passGate');
+        announce(s, 'Close cut', '+8 boost', 0.72);
+      }
+    }
+  }
+
   function runAI(s, t) {
     for (const a of s.rivals) {
       if (a.done) continue;
@@ -1530,6 +1600,13 @@ const Ride = (() => {
             highSide(split);
         target = side === highSide(split) ? side * 5.4 : split.gates[a.z > split.gates[0].z ? 1 : 0].x;
       }
+      if (!s.oldPark) for (const tree of courses[course].trees) {
+        if (tree.z <= a.z || tree.z - a.z > 32) continue;
+        if (Math.abs(target - tree.x) < 1.6 || (target - tree.x) * (a.x - tree.x) <= 0)
+          target = tree.x + (a.x < tree.x ? -2.2 : 2.2);
+        break;
+      }
+      const lastX = a.x;
       a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
       a.x += clamp(target - a.x, -4, 4) * 2.6 * t;
@@ -1584,6 +1661,7 @@ const Ride = (() => {
           a.hand = p > 0.73 ? Math.sin((p - 0.73) * Math.PI / 0.27) ** 2 : 0;
         } else a.hand = Math.sin(Math.PI * p) ** 2;
       }
+      if (!s.oldPark) treeContact(a, lastX, lastZ, false);
       if (a.z >= length) a.done = s.time;
     }
     s.place = 1;
@@ -1683,7 +1761,9 @@ const Ride = (() => {
     const spring = Math.min(1, t * (s.air ? 20 : 13));
     s.coilX += (preload * s.windX - s.coilX) * spring;
     s.coilY += (preload * s.windY - s.coilY) * spring;
-    const input = s.down || winding ? 0 : k.x;
+    // Feather small stick movements without dulling a full cut or changing
+    // the threshold for a spin, a rail press or a charged jump.
+    const input = s.down || winding ? 0 : s.air || s.rail || s.oldPark ? k.x : k.x * (0.76 + 0.24 * Math.abs(k.x));
     if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
@@ -1741,7 +1821,7 @@ const Ride = (() => {
       // Ease onto the rail instead of teleporting laterally up to 2.35 m.
       const u = clamp(s.railTime / 0.16, 0, 1);
       const lock = u * u * (3 - 2 * u);
-      s.x = railX(s.rail, s.z) + s.entryX * (1 - lock);
+      s.x = railX(s.rail, s.z, s.oldPark) + s.entryX * (1 - lock);
       const tilt = Math.abs(k.x) > 0.42 ? Math.sign(k.x) : 0;
       if (!s.press) {
         if (!tilt || tilt * s.pressHeld < 0) s.pressHeld = 0;
@@ -1752,7 +1832,7 @@ const Ride = (() => {
         }
       }
       s.balance += ((s.press || 0.62 * tilt) - s.balance) * Math.min(1, t * 10);
-      const height = railHeight(s.rail, s.z);
+      const height = railHeight(s.rail, s.z, s.oldPark);
       s.h = s.transfer
         ? height
         : s.entryHeight + (height - s.entryHeight) * lock + 0.18 * Math.sin(Math.PI * u);
@@ -1807,17 +1887,19 @@ const Ride = (() => {
       for (const f of features) {
         if (s.onShelf !== !!f.secret) continue;
         if (f.alternate && s.practice && s.classicRoute) continue;
-        if (f.z > s.z || f.end + 1 < s.z || s.used.has(f.id) || Math.abs(s.x - f.x) > f.w) continue;
+        if (f.z > s.z || f.end + 1 < s.z || s.used.has(f.id) || Math.abs(s.x - (f.type === 'rail' ? railX(f, s.z, s.oldPark) : f.x)) > f.w) continue;
         if (f.type === 'jump') {
           onRamp = true;
-          s.h = rampHeight(f, s.z, s.x, s.oldAir);
+          s.h = rampHeight(f, s.z, s.x, s.oldAir, s.oldPark);
           if (s.z >= f.end || (s.buffer && s.z > f.z + (f.gap ? 10 : 6))) {
             s.used.add(f.id);
             const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7;
             const lift = s.oldAir ? 0 : skyLip(f, s.x);
+            // Ride the high edge of a bank for a little extra pop.
+            const pop = !s.oldPark && f.shape === 'bank' ? 1.35 * clamp((s.x - f.x) * Math.sign(f.x) / f.w, 0, 1) : 0;
             launch(
               s,
-              14.5 + Math.max(s.windup, s.load) * 3 + (s.buffer ? 1 : 0) + Math.max(0, s.v - 26) * 0.07,
+              14.5 + pop + Math.max(s.windup, s.load) * 3 + (s.buffer ? 1 : 0) + Math.max(0, s.v - 26) * 0.07,
               'ramp',
               perfect,
               f.gap,
@@ -1874,6 +1956,9 @@ const Ride = (() => {
       s.v = Math.max(s.v, 19);
       s.h = 0;
     }
+    if (!s.oldPark) treeContact(s, previousX, previousZ, true);
+    const cut = s.rail || s.air || s.down ? 0 : clamp(s.vx / 15.2, -1, 1);
+    s.carveLean += (cut - s.carveLean) * (1 - Math.exp(-t * 12));
     // Fixed-clock damping keeps the camera consistent at different refresh
     // rates. Bound the lag so the landing and takeoff remain in frame.
     s.cameraH = clamp(
@@ -2124,6 +2209,7 @@ const Ride = (() => {
     surface,
     grade,
     skyline,
+    shade,
     railX,
     roster,
     signatures,

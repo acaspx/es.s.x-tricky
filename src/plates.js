@@ -85,6 +85,7 @@ const Plates = (() => {
       const profile = ride.roster.get(best.rider);
       const move = ride.roster.moveFor(best.rider, gear.variation);
       el('boardSpin').textContent = move.rotation;
+      el('moveGlyph').ownerSVGElement?.classList.toggle('reverse', gear.variation === 1);
       el('watchMove').title = move.move;
       el('moveGlyph').setAttribute('href', '#pose-' + profile.id);
       el('watchMove').setAttribute('aria-description', move.move);

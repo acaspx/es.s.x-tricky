@@ -58,7 +58,7 @@ const Rhythm = (() => {
       id = rivals[s.name];
       nova = id === 'nova';
     }
-    const lean = s.lean || 0,
+    const lean = (s.lean || 0) + 0.13 * (s.carveLean || 0),
       reach = s.hand || 0,
       tilt = s.balance || 0;
     const air = s.air ? 1 : 0,
@@ -302,15 +302,55 @@ const Rhythm = (() => {
   }
   // Frame-rate independent history. Two tip samples per entry, reused
   // by both the screen-space and world-space ribbon renderers.
-  function ribbons() {
-    const points = Array.from({ length: 24 }, () => ({ a: {}, b: {} }));
+  // Tip colours and edge profiles are independent of a rider's cosmetic kit.
+  const trails = {
+    nova: ['#10edff', '#ff3585', 1],
+    jett: ['#ff5217', '#ffe341', 0.91],
+    mika: ['#20ffbc', '#ebff2e', 0.84],
+    rook: ['#ffac12', '#ffede0', 1.36],
+    vesper: ['#983cff', '#ff6cff', 1.08]
+  };
+  function riderTrail(s, out = {}, rival = false) {
+    const special = s.signature || s.special > 0;
+    const power = special || s.celebration > 0 ? 1 : clamp((s.stylePower || 0) / 100);
+    const trick = s.air && (special || s.hand > 0.04 || s.cork || s.spin || s.flip);
+    const carving = !s.air && Math.abs(s.carveLean) > 0.37 && power >= 0.5;
+    out.active = !s.reduced && !s.down && !!(trick || carving || s.celebration > 0 || (s.rail && s.press));
+    out.rider = s.rider || rivals[s.name] || 'nova';
+    out.colors = trails[out.rider] || trails.nova;
+    out.duration = 0.135 + 0.175 * power;
+    out.width = (0.038 + 0.052 * power) * out.colors[2] * (carving ? 0.71 : 1);
+    out.power = power;
+    out.length = 0.97 + 1.52 * power;
+    // Give nearby rivals a shorter, single-colour edge on each tip. Keep
+    // silhouettes and landing lanes visible in a crowded jump.
+    if (rival) {
+      out.active = out.active && !!s.air;
+      out.duration *= 0.59;
+      out.width *= 0.68;
+      out.length *= 0.65;
+    }
+    return out.active;
+  }
+  function pulse(line, fade, tip) {
+    const u = 1 - fade;
+    if (line.rider === 'jett') return u % 0.27 < 0.19 ? 1 : 0.16;
+    if (line.rider === 'mika') return 0.71 + 0.29 * sin(u * 29 + tip * PI);
+    if (line.rider === 'vesper') return 0.6 + 0.4 * sin(u * 13 + tip * PI);
+    if (line.rider === 'rook') return 1.18 - u * 0.33;
+    return 1 - 0.8 * u * u;
+  }
+
+  const trailSamples = 48;
+  function ribbons(capacity = trailSamples, hz = 145) {
+    const points = Array.from({ length: capacity }, () => ({ a: {}, b: {} }));
     let count = 0,
       cursor = 0,
       previous = -Infinity;
-    function record(time, active, a, b, draw) {
+    function record(time, active, a, b, draw, duration = 0.2) {
       if (!active || time < previous || time - previous > 0.15) count = 0;
       if (!active) return;
-      if (!count || time - previous >= 1 / 145) {
+      if (!count || time - previous >= 1 / hz) {
         cursor = (cursor + 1) % points.length;
         const p = points[cursor];
         p.time = previous = time;
@@ -321,9 +361,9 @@ const Rhythm = (() => {
       let last = points[cursor];
       for (let i = 1; i < count; i++) {
         const next = points[(cursor + points.length - i) % points.length];
-        const fade = 1 - (time - next.time) / 0.2;
+        const fade = 1 - (time - next.time) / duration;
         if (fade <= 0) break;
-        draw(last, next, fade);
+        draw(last, next, fade, 1 - (time - last.time) / duration);
         last = next;
       }
     }
@@ -344,6 +384,6 @@ const Rhythm = (() => {
     out.dive = high * down;
     out.sweep = out.close * smooth((phase - 0.11) / 0.34);
   }
-  return { pose, arm, signature, ribbons, flight };
+  return { pose, arm, signature, ribbons, flight, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

@@ -27,6 +27,9 @@ function commentary(prefs, caption) {
     mic.pause();
     caption.textContent = '';
   }
+  function level(factor = 1) {
+    mic.volume = Math.min(1, Math.max(0, prefs.voiceLevel * 0.01 * factor));
+  }
   function call(key) {
     if (!prefs.announcer || !lines[key]) return;
     heard.add(key);
@@ -35,19 +38,19 @@ function commentary(prefs, caption) {
       caption.textContent = lines[key];
       timer = setTimeout(() => (caption.textContent = ''), 2350);
     }
-    if (!prefs.mute && prefs.effects) {
-      mic.volume = Math.min(1, prefs.effects / 80);
+    if (!prefs.mute && prefs.voiceLevel) {
+      level();
       mic.src = 'assets/booth/' + key + '.mp3';
       mic.play().catch(() => {});
     }
   }
-  function observe(s) {
+  function observe(s, allow = true) {
     const pass = lastPlace > s.place;
     lastPlace = s.place;
-    if (s.finish || !prefs.announcer || s.time - last < 4.6) return;
+    if (!allow || s.finish || !prefs.announcer || s.time - last < 7.5 || !mic.paused) return;
     const options = [
       ['stretch', s.z > 1475 && s.z < 1580],
-      ['signature', s.events.includes('signature') && s.specials],
+      ['signature', s.events.includes('signature') && s.events.includes('bank') && s.specials],
       ['rush', s.events.includes('rush')],
       ['bail', s.events.includes('bail')],
       ['ring', s.events.includes('ring')],
@@ -68,7 +71,8 @@ function commentary(prefs, caption) {
     call,
     stop,
     observe,
-    active: () => !mic.paused,
+    level,
+    active: () => !mic.paused && mic.volume > 0,
     begin() {
       heard.clear();
       last = 0;

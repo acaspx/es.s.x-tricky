@@ -142,7 +142,8 @@ function alpine(canvas, gl, lineup, full = false) {
     };
   }
   const chunks = new Map();
-  const colorCache = new Map();
+  const colorCache = new Map(), skyBlend = new T.Color();
+  let lastCover = 0;
   function color(c) {
     if (c instanceof T.Color) return c;
     if (!colorCache.has(c)) colorCache.set(c, new T.Color(c));
@@ -284,6 +285,9 @@ function alpine(canvas, gl, lineup, full = false) {
         color(x === 0 ? 0xffffff : canyon ? 0x884b51 : city ? 0x36377c : 0x4675a9),
         Ride.profile(fork, z) * 0.86
       );
+    // Striations from the passing canopy are baked once into the snow.
+    const cover = Ride.shade(z);
+    if (cover) p.tint.lerp(color(0x335aa3), cover * (0.31 + 0.09 * Math.sin(z * 0.84 + x * 0.43)));
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
@@ -399,8 +403,8 @@ function alpine(canvas, gl, lineup, full = false) {
     const side = x > 0 ? -1 : 1;
     sign(span + ' M GAP', x + side * (w + 1.8), start - 8, 2.4, 4.3, 1.04, '#ff8844');
   }
-  function pine(x, z, h) {
-    const b = Math.max(0, Math.abs(x) - 11) * 0.15;
+  function pine(x, z, h, padded = false) {
+    const b = padded ? 1.24 : Math.max(0, Math.abs(x) - 11) * 0.15;
     box(x, z, b, 0.41, 5, 0.43, 0x1b2d4b);
     for (let i = 0; i < 4; i++) {
       const r = h * (0.186 - i * 0.024),
@@ -410,6 +414,13 @@ function alpine(canvas, gl, lineup, full = false) {
       prop(z, cone, path(x, z, y), r, ht, r, i % 2 ? 0x123f68 : 0x164878, q);
       prop(z, cone, path(x, z, y + 0.064 * h), r * 0.89, ht * 0.94, r * 0.89, i === 3 ? 0xe8f8ff : 0xc2e5ff, q);
     }
+  }
+  for (const { x, z, h } of Ride.courses[Ride.course].trees) {
+    pine(x, z, (h - 1.24) / 1.04, true);
+    box(x, z, 0.68, 0.76, 1.36, 0.76, orange, 0, solid);
+    for (const band of [0.38, 1.07]) box(x, z, band, 0.79, 0.11, 0.79, white, 0, solid);
+    const base = (dx, dz) => path(x + dx, z + dz, 0.055);
+    quad(z, base(-0.76,-0.43), base(0.59,-0.4), base(1.22,1.9), base(0.15,2.2), 0x7693c2);
   }
   // Rock stacks and towers are batched into the same strips as the snow.
   const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
@@ -715,20 +726,21 @@ function alpine(canvas, gl, lineup, full = false) {
     const { x, z, end, w } = f;
     if (f.type === 'rail') {
       const express = f === Ride.skyline;
-      const top = (d) => path(Ride.railX(f, d), d, Ride.railHeight(f, d) - 0.12);
+      const twin = f.shape === 'twin', wide = f.shape === 'box';
+      const width = express ? 1.39 : wide ? 1.24 : twin ? 0.29 : 0.54;
+      const trim = express ? gold : f.shape === 'snake' ? violet : f.shape === 'kink' ? orange : pink;
+      const top = (d, dx = 0) => path(Ride.railX(f, d) + dx, d, Ride.railHeight(f, d) - 0.12);
       for (let i = z; i < end; i += 2) {
-        const a = top(i),
-          b = top(Math.min(i + 2, end));
-        beam(i, a, b, express ? 1.39 : 0.54, 0.25, navy);
-        beam(
-          i,
-          a.add(new V(0, 0.09, 0)),
-          b.add(new V(0, 0.09, 0)),
-          express ? 1.28 : 0.48,
-          0.13,
-          express ? gold : pink,
-          solid
-        );
+        const next = Math.min(i + 2, end);
+        for (const dx of twin ? [-0.36, 0.36] : [0]) {
+          const a = top(i, dx), b = top(next, dx);
+          beam(i, a, b, width, 0.25, navy);
+          beam(i, a.add(new V(0, 0.09, 0)), b.add(new V(0, 0.09, 0)), width * 0.91, 0.13, trim, solid);
+          if (wide) for (const d of [-0.47, 0.47])
+            beam(i, a.clone().add(new V(d, 0.065, 0)), b.clone().add(new V(d, 0.065, 0)), 0.075, 0.03, white, solid);
+        }
+        if (twin && (i - z) % 4 === 0)
+          box(Ride.railX(f, i), i, Ride.railHeight(f, i) - 0.26, 1.02, 0.13, 0.17, navy);
         if ((i - z) % 4 === 0)
           box(Ride.railX(f, i), i, Ride.railHeight(f, i) / 2, 0.22, Ride.railHeight(f, i), 0.22, navy);
       }
@@ -739,6 +751,8 @@ function alpine(canvas, gl, lineup, full = false) {
       continue;
     }
     const pad = f.type === 'pad';
+    const trim = f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? pink : f.shape === 'kicker' ? cyan : lime;
+    const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     for (let i = 0; i < end - z; i += 2) {
       for (let j = -1; j < 1; j += 0.5) {
@@ -766,7 +780,7 @@ function alpine(canvas, gl, lineup, full = false) {
           p((i % 4 ? 0.916 : 0.81) * d, i, 0.022),
           p((i % 4 ? 0.916 : 0.81) * d, i + 0.61, 0.022),
           p(d, i + 0.61, 0.022),
-          pad ? white : f.gap ? orange : f.secret ? violet : lime
+          pad ? white : trim
         );
         if (!pad)
           quad(z, p(d, i), p(d, i + 2), path(x + w * d, z + i + 2, -0.04), path(x + w * d, z + i, -0.04), navy);
@@ -774,11 +788,13 @@ function alpine(canvas, gl, lineup, full = false) {
     }
     for (const d of [-1, 1]) {
       if (!pad) {
-        box(x + w * d, end, 1.4, 0.13, 2.8, 0.13, navy);
-        box(x + w * d, end, 2.85, 0.2, 0.71, 0.2, lime, 0, solid);
+        const height = Ride.rampHeight(f, end, x + d * w) + (f.sky ? 2.25 : 1.24);
+        box(x + w * d, end, height / 2, 0.13, height, 0.13, navy);
+        box(x + w * d, end, height, 0.21, 0.76, 0.21, trim, 0, solid);
+        if (f.sky) box(x + (w + 0.37) * d, end, height - 0.33, 0.66, 1.41, 0.12, trim, 0, solid);
       }
-      for (let i = 0; i < 3; i++) {
-        const q = ((i + 0.2) * (end - z)) / 3.5;
+      for (let i = 0; i < arrows; i++) {
+        const q = ((i + 0.2) * (end - z)) / (arrows + 0.5);
         quad(
           z,
           p(d * 0.61, q, 0.033),
@@ -790,7 +806,7 @@ function alpine(canvas, gl, lineup, full = false) {
       }
     }
     if (!pad) for (let j = -1; j < 1; j += 0.5)
-      quad(z, p(j, 11.32, 0.04), p(j + 0.5, 11.32, 0.04), p(j + 0.5, 12, 0.04), p(j, 12, 0.04), f.gap ? orange : lime);
+      quad(z, p(j, 11.32, 0.04), p(j + 0.5, 11.32, 0.04), p(j + 0.5, 12, 0.04), p(j, 12, 0.04), trim);
   }
   // These inlaid landing marks are baked into the existing scenery strips.
   // Double chevrons mark speed. Open diamonds mark the style line.
@@ -1293,10 +1309,12 @@ function alpine(canvas, gl, lineup, full = false) {
   mist.name = 'Snow plume';
   mist.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(mist);
-  const traces = Rhythm.ribbons();
+  const rivalSamples = 14;
+  const traces = crew.map((_, i) => i ? Rhythm.ribbons(rivalSamples, 72) : Rhythm.ribbons());
+  const vertexCount = 6 * (Rhythm.trailSamples * 4 + (crew.length - 1) * rivalSamples * 2);
   const streaks = new T.BufferGeometry();
-  const strokePos = new T.BufferAttribute(new Float32Array(24 * 2 * 6 * 3), 3).setUsage(T.DynamicDrawUsage);
-  const strokeColor = new T.BufferAttribute(new Float32Array(24 * 2 * 6 * 4), 4).setUsage(T.DynamicDrawUsage);
+  const strokePos = new T.BufferAttribute(new Float32Array(vertexCount * 3), 3).setUsage(T.DynamicDrawUsage);
+  const strokeColor = new T.BufferAttribute(new Float32Array(vertexCount * 4), 4).setUsage(T.DynamicDrawUsage);
   streaks.setAttribute('position', strokePos);
   streaks.setAttribute('color', strokeColor);
   const ribbon = new T.Mesh(
@@ -1317,41 +1335,56 @@ function alpine(canvas, gl, lineup, full = false) {
     tipB = new V();
   let cursor = 0;
   const style = Ride.roster.get(lineup[0].id);
-  function section(at, other, tint, opacity) {
-    const w = 0.064 * opacity;
+  const edgeTrail = {};
+  let origin, rival;
+  function section(at, other, tint, fade, w, opacity) {
     // Work relative to the moving rider so a fast boost never pulls
     // a strip through the chase camera.
-    const origin = crew[0].root.position;
     strokePos.setXYZ(
       cursor,
       origin.x + at.x + (other.x - at.x) * w,
       origin.y + at.y + (other.y - at.y) * w,
-      origin.z + at.z + (other.z - at.z) * w + (1 - opacity) * 1.5
+      origin.z + at.z + (other.z - at.z) * w + (1 - fade) * edgeTrail.length
     );
     strokeColor.setXYZW(cursor++, tint.r, tint.g, tint.b, opacity);
   }
-  function streak(a, b, fade) {
+  function streak(a, b, fade, head) {
     for (let i = 0; i < 2; i++) {
-      const x = i ? a.b : a.a,
-        y = i ? b.b : b.a;
-      const tint = color(i ? style.color : style.deck);
-      section(x, x, tint, fade);
-      section(x, i ? a.a : a.b, tint, fade);
-      section(y, y, tint, fade);
-      section(y, y, tint, fade);
-      section(x, i ? a.a : a.b, tint, fade);
-      section(y, i ? b.a : b.b, tint, fade);
+      const x = i ? a.b : a.a, y = i ? b.b : b.a;
+      // Use identical positions and widths for adjoining segments, even
+      // when the frame cadence changes during a trick.
+      const front = head * Rhythm.pulse(edgeTrail, head, i);
+      const back = fade * Rhythm.pulse(edgeTrail, fade, i);
+      const alpha = rival ? 0.58 : 0.63 + edgeTrail.power * 0.37;
+      const endA = i ? a.a : a.b, endB = i ? b.a : b.b;
+      const layers = !rival && edgeTrail.power === 1 ? 2 : 1;
+      for (let core = 0; core < layers; core++) {
+        const tint = color(core ? 0xffffff : edgeTrail.colors[i]);
+        const width = core ? edgeTrail.width * 0.28 : edgeTrail.width;
+        const h = Math.min(1, alpha * front), t = Math.min(1, alpha * back);
+        section(x, x, tint, head, 0, h);
+        section(x, endA, tint, head, width * front, h);
+        section(y, y, tint, fade, 0, t);
+        section(y, y, tint, fade, 0, t);
+        section(x, endA, tint, head, width * front, h);
+        section(y, endB, tint, fade, width * back, t);
+      }
     }
   }
   function boardTrail(s) {
-    const active = !s.reduced && ((s.signature && s.special < 1) || (s.cork > 0 && s.cork < 1));
-    if (active) {
-      const matrix = crew[0].deck.matrixWorld;
-      tipA.set(-0.99, 0.114, 0).applyMatrix4(matrix).sub(crew[0].root.position);
-      tipB.set(0.99, 0.114, 0).applyMatrix4(matrix).sub(crew[0].root.position);
-    }
     cursor = 0;
-    traces(s.time, active, tipA, tipB, streak);
+    for (let i = 0; i < crew.length; i++) {
+      const { state, root, deck } = crew[i];
+      rival = i !== 0;
+      const active = !s.reduced && root.visible && state && state.z - s.z < 39 &&
+        Rhythm.riderTrail(state, edgeTrail, rival);
+      if (active) {
+        origin = root.position;
+        tipA.set(-0.99, 0.114, 0).applyMatrix4(deck.matrixWorld).sub(origin);
+        tipB.set(0.99, 0.114, 0).applyMatrix4(deck.matrixWorld).sub(origin);
+      }
+      traces[i](s.time, active, tipA, tipB, streak, edgeTrail.duration);
+    }
     ribbon.visible = cursor > 0;
     if (cursor) {
       streaks.setDrawRange(0, cursor);
@@ -1558,6 +1591,20 @@ function alpine(canvas, gl, lineup, full = false) {
     moveWeather(s, z);
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
     sun.color.copy(color(s.night ? 0xe2dfff : storm ? 0xcaedff : canyon ? 0xffd2ad : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
+    const cover = Ride.shade(z);
+    sun.intensity = 2.15 * (1 - cover * 0.81);
+    sky.intensity = 1.95 * (1 - cover * 0.4);
+    scene.fog.color.lerp(color(0x202c60), cover * 0.61);
+    if (panorama) {
+      // Fade on the composited sky layer. The photo masks into this same
+      // backing colour, so its horizon stays continuous on entering shade.
+      if (cover || lastCover) {
+        const skyBase = s.night ? 0x132c69 : 0xc1e6fd;
+        panorama.style.backgroundColor = skyBlend.copy(color(skyBase)).lerp(color(0x132653), cover).getStyle();
+      }
+      lastCover = cover;
+      panorama.firstElementChild.style.opacity = String(1 - cover * 0.64);
+    }
     place(sun.target.position, s.x, z, s.h * 0.52);
     sun.position.copy(sun.target.position).add(sunOffset);
     for (const { g, start } of orderedChunks)
@@ -1578,7 +1625,7 @@ function alpine(canvas, gl, lineup, full = false) {
     // Frame the field at the gate, then ease into the chase view.
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
-    const eye = place(point, s.x * (1 - wide), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
+    const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
     // Look along the actual chord of the run. Following the slope directly
     // under the board would pitch the view through a drop or sharp roller.
     let bearing = angle;
