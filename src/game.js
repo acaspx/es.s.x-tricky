@@ -2231,7 +2231,7 @@
       items = slot === 'board' ? Locker.catalogue(id, best) :
         slot === 'coat' ? Locker.jackets(id, best) : [0,1].map(value => {
           const move = Roster.moveFor(id, value);
-          return { name: move.signature, move: move.move, rotation: move.rotation, open: true, value };
+          return { name: move.signature, move: move.move, open: true, value };
         });
       gallery.replaceChildren();
       for (const item of items) {
@@ -2245,7 +2245,7 @@
           const icon = $('watchMove').querySelector('.pose').cloneNode(true);
           icon.querySelector('use').removeAttribute('id');
           icon.querySelector('use').setAttribute('href', Plates.glyph(id, item.value));
-          b.append(icon, node('span', item.rotation));
+          b.append(icon);
         } else {
           const art = Locker.thumbnail(document, id, slot, item.value);
           art.setAttribute('aria-hidden', 'true');

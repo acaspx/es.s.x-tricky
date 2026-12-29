@@ -141,6 +141,7 @@ const Ride = (() => {
       { z: f.end - 52, x: side * 3.6 }
     ];
   }
+  const shelfEdge = 7.8, shelfInset = .98;
   function shelfTick(a, previousZ, player) {
     const line = shelves[course];
     if (a.z < line.start || previousZ >= line.end) return;
@@ -155,7 +156,7 @@ const Ride = (() => {
       return;
     }
     if (previousZ < line.start) {
-      a.onShelf = a.x * line.side >= 7.8 && !a.down;
+      a.onShelf = a.x * line.side >= shelfEdge && !a.down;
       if (player && a.onShelf) {
         a.burst = Math.max(a.burst, 1.7);
         announce(a, line.name, 'Hidden line · Land a trick for +1,200', 1.4);
@@ -164,7 +165,7 @@ const Ride = (() => {
     }
 
     const entry = clamp(Math.min(a.z - line.start, line.end - a.z) / 18, 0, 1);
-    const limit = a.onShelf ? 7.8 + 0.55 * entry : 7.8 - 0.98 * entry;
+    const limit = a.onShelf ? shelfEdge + .55 * entry : shelfEdge - shelfInset * entry;
     if ((a.x * line.side - limit) * (a.onShelf ? 1 : -1) < 0) {
       a.x = limit * line.side;
       a.vx = 0;
@@ -247,7 +248,7 @@ const Ride = (() => {
     if (f === skyline) return f.x - 4.6 * Math.sin(Math.PI * t) ** 2;
     if (legacy) return f.x;
     const side = Math.sign(f.x);
-    if (f.shape === 'snake') return f.x - side * 2.1 * Math.sin(Math.PI * 2 * t) ** 3;
+    if (f.shape === 'snake') return f.x - side * (f.sweep ?? 2.1) * Math.sin(Math.PI * 2 * t) ** 3;
     if (f.shape === 'twin') return f.x - side * 1.65 * Math.sin(Math.PI * t) ** 2;
     return f.x;
   }
@@ -311,6 +312,7 @@ const Ride = (() => {
     features.splice(original.length);
     for (const base of original) {
       const f = Object.assign(features[base.id], base);
+      f.sweep = undefined;
       f.gap = null;
       // Keep the tutorial lip and Skyline Express in the same places.
       if (!course || f.z < 100 || (f.z >= 785 && f.z < 970)) continue;
@@ -399,6 +401,10 @@ const Ride = (() => {
         const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
         f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
         if (f.shape === 'snake' && (Math.abs(f.x) > 6.4 || forkAt(f.z))) f.shape = 'twin';
+        // The outside arc must stay on the main run. Otherwise shelfTick
+        // blocks the rider but offset() projects the rail down the shelf.
+        const besideShelf = f.z < shelf.end && f.end > shelf.start && f.x * shelf.side > 0;
+        f.sweep = besideShelf ? clamp(shelfEdge - shelfInset - Math.abs(f.x), 0, 2.1) : 2.1;
       } else if (f.type === 'jump') {
         f.shape = f.z === 60 ? 'intro' : f.sky ? 'flight' : ['table', 'bank', 'kicker'][jump++ % 3];
       } else f.shape = 'pad';
@@ -406,6 +412,7 @@ const Ride = (() => {
     for (const f of features)
       if (f.type === 'jump') {
         f.gap = courses[course].gaps.find((g) => g.start >= f.end && g.start <= f.end + 3) || null;
+        f.stops = rampStops(f);
         const i = ramps.length;
         ramps.push(f);
         rings.push({
@@ -920,8 +927,28 @@ const Ride = (() => {
     }
     return 1.6 * u + (classic ? 0 : skyLip(f, x) * u * u * 1.5);
   }
+  // Bake the two shoulders of a flight deck into both renderers. Even
+  // spacing alone misses the flat centre and cuts below the contact plane.
+  function rampStops(f) {
+    const stops = [-1, -.5, 0, .5, 1];
+    if (f.sky && f.gap) {
+      for (const w of [1.35, 4.5]) if (w < f.w && w !== f.w / 2) stops.push(-w / f.w, w / f.w);
+      stops.sort((a, b) => a - b);
+    }
+    return stops;
+  }
+  function lipAt(a) {
+    for (const r of nearby(a.z).jumps)
+      if (a.z >= r.z && a.z <= r.end + 1 && Math.abs(a.x - r.x) < r.w + .25) return r;
+  }
+  function lipBank(a, f = lipAt(a)) {
+    if (!f || !(f.shape === 'bank' || (f.sky && f.gap))) return 0;
+    const spread = .18;
+    const x0 = Math.max(f.x - f.w, a.x - spread), x1 = Math.min(f.x + f.w, a.x + spread);
+    return x1 > x0 ? (rampHeight(f, a.z, x1) - rampHeight(f, a.z, x0)) / (x1 - x0) : 0;
+  }
   function lipPitch(a, ramp) {
-    const f = ramp || nearby(a.z).jumps.find(r => a.z >= r.z && a.z <= r.end + 1 && Math.abs(a.x - r.x) < r.w + .25);
+    const f = ramp || lipAt(a);
     if (!f) return 0;
     const z = clamp(a.z, f.z + .24, f.end - .24);
     const slope = (rampHeight(f, z + .24, a.x) - rampHeight(f, z - .24, a.x)) / .48;
@@ -990,6 +1017,7 @@ const Ride = (() => {
     s.load = 0;
     s.lockJump = s.prevJump;
     s.takeoffPitch = source === 'ramp' ? lipPitch(s) : 0;
+    s.takeoffBank = source === 'ramp' ? lipBank(s) : 0;
     s.launchHeight = s.h;
     s.launchSpeed = force;
     s.vy = force;
@@ -1719,7 +1747,10 @@ const Ride = (() => {
       if (a.takeoff) {
         const f = a.takeoff;
         const p = clamp((a.z - f.end) / a.flightSpan, 0, 1);
-        if (p < .15) a.takeoffPitch = lipPitch(a, f);
+        if (p < .15) {
+          a.takeoffPitch = lipPitch(a, f);
+          a.takeoffBank = lipBank(a, f);
+        }
         const arc = f.sky ? (f.gap ? 82 : 52) : f.gap ? 38 : 14;
         a.h = rampHeight(f, a.z, a.x) * (1 - p) + arc * p * (1 - p);
         a.airLength = a.flightSpan / Math.max(18, a.v);
@@ -2316,7 +2347,7 @@ const Ride = (() => {
     offset,
     tangent,
     sightline,
-    lipPitch,
+    lipPitch, lipBank,
     surface,
     grade,
     skyline,

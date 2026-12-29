@@ -84,6 +84,7 @@ test('the six-rider start batches matching opaque parts without losing joints or
 });
 test('both render paths build all four mountains and draw day, night, tunnels, crowds and landings', () => {
   let frames = 0;
+  const snow = new Map();
   class Driver {
     shadowMap = {};
     capabilities = { getMaxAnisotropy: () => 1 };
@@ -97,6 +98,11 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
       assert.ok(camera.position.toArray().every(Number.isFinite));
       scene.traverseVisible((o) => {
         if (o.material?.map?.wrapS === THREE.RepeatWrapping) {
+          for (const item of [o.geometry, o.material, o.material.map]) {
+            if (snow.has(item)) continue;
+            snow.set(item, 0);
+            item.addEventListener('dispose', () => snow.set(item, snow.get(item) + 1));
+          }
           assert.ok(o.geometry.index);
           assert.ok(o.geometry.attributes.position.count <= 957);
           assert.equal(o.geometry.index.count, (o.geometry.attributes.position.count / 29 - 1) * 28 * 6);
@@ -146,6 +152,9 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
       classic(s);
     }
     draw.dispose();
+    assert.ok(snow.size > 2);
+    for (const count of snow.values()) assert.equal(count, 1);
+    snow.clear();
   }
   assert.equal(frames, 32 * Ride.courses.length);
 });
@@ -585,4 +594,146 @@ test('all prize outfits batch in the locker and release on each change', (t) => 
     assert.equal(scene.children.length, 0);
   }
   t.diagnostic(min + '–' + max + ' locker parts in up to ' + draws + ' batches');
+});
+
+// Each edge must be used exactly twice, in opposite directions. UV seams
+// deliberately duplicate deck vertices, so join those by position first.
+function checkClosed(g, weld = false) {
+  const p = g.attributes.position, keys = new Map(), edges = new Map();
+  const id = Array.from({ length:p.count }, (_,i) => {
+    if (!weld) return i;
+    const key = [p.getX(i),p.getY(i),p.getZ(i)].join(',');
+    if (!keys.has(key)) keys.set(key,keys.size);
+    return keys.get(key);
+  });
+  const indices = g.index.array;
+  for (let i=0; i<indices.length; i+=3) {
+    for (let j=0; j<3; j++) {
+      const a = id[indices[i+j]], b = id[indices[i+(j+1)%3]];
+      assert.notEqual(a,b);
+      const edge = a*p.count+b;
+      assert.ok(!edges.has(edge));
+      edges.set(edge, b*p.count+a);
+    }
+  }
+  for (const opposite of edges.values()) assert.ok(edges.has(opposite));
+}
+
+function checkFaces(g) {
+  const { position:p, normal:n } = g.attributes, indices = g.index.array;
+  const a = new THREE.Vector3(), b = a.clone(), c = a.clone();
+  for (let i=0; i<n.count; i++)
+    assert.ok(Math.abs(a.fromBufferAttribute(n,i).lengthSq() - 1) < .00015);
+  for (let i=0; i<indices.length; i+=3) {
+    const x = indices[i], y = indices[i+1], z = indices[i+2];
+    a.fromBufferAttribute(p,x);
+    b.fromBufferAttribute(p,y).sub(a).cross(c.fromBufferAttribute(p,z).sub(a));
+    a.fromBufferAttribute(n,x).add(c.fromBufferAttribute(n,y)).add(c.fromBufferAttribute(n,z));
+    if (!(b.lengthSq() > 1e-12 && a.dot(b) > 0)) assert.fail('Folded or collapsed triangle ' + i/3);
+  }
+}
+
+test('tailored limbs stay closed through both signatures, deep flexion and edge changes', t => {
+  const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
+  let poses = 0;
+  for (const rider of Ride.roster.ids) {
+    const m = make(rider), suit = m.root.getObjectByName('Riding suit');
+    const g = suit.geometry, { position, normal, color } = g.attributes;
+    const boots = m.root.getObjectsByProperty('name','Boot');
+    assert.equal(boots.length,2);
+    checkClosed(g);
+    const pose = state => {
+      m.pose({ rider, ...state },poses/60);
+      assert.equal(g.attributes.position,position);
+      assert.equal(g.attributes.normal,normal);
+      assert.equal(color.version,0);
+      checkFaces(g);
+      if (!state.air)
+        for (const foot of boots) assert.ok(Math.abs(foot.position.y - .09 - .048) < 1e-6);
+      poses++;
+    };
+    for (let j=0;j<=30;j++) {
+      const f = j/30;
+      for (const variation of [0,1])
+        pose({ variation, air:.1+2*f, airLength:2.2, special:f, bigAir:true });
+      for (const tuck of [0,1]) pose({ lean:2*f-1, edgeLoad:1, tuck, squat:.8*tuck });
+    }
+    let released = 0;
+    for (const resource of [g,suit.material]) resource.addEventListener('dispose', () => released++);
+    m.releasePrints();
+    m.root.removeFromParent();
+    assert.equal(released,2);
+  }
+  make.dispose();
+  t.diagnostic(poses + ' poses with closed surfaces and outward winding');
+});
+
+test('all 42 kits share seven binding-free, sealed deck profiles and release them once', () => {
+  const Locker = require('../src/locker');
+  const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
+  const shapes = new Map(), silhouettes = new Set();
+  let released = 0;
+  for (const rider of Ride.roster.ids) for (let board=0; board<7; board++) {
+    const kit = Locker.remoteKit({ rider, board, coat:board });
+    const m = make(rider,kit);
+    assert.equal(m.deck.children.length,1);
+    const g = m.deck.children[0].geometry;
+    if (!shapes.has(board)) {
+      shapes.set(board,g);
+      silhouettes.add(g.attributes.position.array.join(','));
+      checkClosed(g,true);
+      checkFaces(g);
+      g.addEventListener('dispose', () => released++);
+    }
+    assert.equal(g,shapes.get(board));
+    m.releasePrints();
+    m.root.removeFromParent();
+  }
+  assert.equal(released,0);
+  assert.equal(silhouettes.size,7);
+  make.dispose();
+  assert.equal(released,7);
+});
+
+test('the locker camera keeps the entire model visible while rotating, hopping and saluting', () => {
+  const extent = new THREE.Box3(), m = new THREE.Matrix4(), vp = m.clone(), v = new THREE.Vector3();
+  class Driver {
+    setSize() {}
+    dispose() {}
+    forceContextLoss() {}
+    render(scene, camera) {
+      camera.updateMatrixWorld();
+      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      for (const mesh of scene.children) {
+        if (!mesh.visible || !mesh.isInstancedMesh) continue;
+        const p = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i,m);
+          m.premultiply(vp);
+          for (let j = 0; j < p.count; j++)
+            extent.expandByPoint(v.fromBufferAttribute(p,j).applyMatrix4(m));
+        }
+      }
+    }
+  }
+  const locker = vm.runInNewContext(source('locker') + '\nLocker', {
+    ...env, performance:{now:() => 0}, window:{THREE:{...THREE,WebGLRenderer:Driver}},
+    riderFactory, batchRiders, Roster:Ride.roster
+  });
+  const card = {...canvas(), width:512, height:512, clientHeight:345, setPointerCapture() {}};
+  const stage = locker.preview(card,{});
+  for (const rider of Ride.roster.ids) {
+    extent.makeEmpty();
+    stage.start(rider,locker.remoteKit({rider,board:6,coat:6}));
+    card.onpointerdown({isPrimary:true,button:0,pointerId:1,clientX:0});
+    for (let i=0;i<125;i++) {
+      card.onpointermove({pointerId:1,clientX:i*9.48});
+      stage.draw(i*35);
+    }
+    assert.ok(!extent.isEmpty());
+    for (const axis of ['x','y'])
+      assert.ok(extent.min[axis] > -.98 && extent.max[axis] < .98, rider + ' ' + axis);
+  }
+  stage.dispose();
+  assert.equal(card.onpointermove,null);
 });

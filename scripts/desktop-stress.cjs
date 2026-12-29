@@ -37,6 +37,42 @@ async function desktopStress(pack) {
     start = t;
   }
   write('Idle RAF p50 / p95 ms ' + ms(pct(idle, 0.5)) + ' / ' + ms(pct(idle, 0.95)));
+  // Optional diagnostics use the same canvas and pixel count as the game.
+  // A timer query measures GPU commands. RAF includes browser/compositor waits.
+  const diagnose = args.get('diagnose') === '1';
+  function timer(gl) {
+    const ext = diagnose && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (!ext) return null;
+    const pending = [], times = [];
+    let invalid = false;
+    function collect() {
+      if (gl.getParameter(ext.GPU_DISJOINT_EXT)) invalid = true;
+      while (pending.length && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const q = pending.shift();
+        times.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+        gl.deleteQuery(q);
+      }
+    }
+    return {
+      begin() {
+        const q = gl.createQuery();
+        if (!q) throw Error('GPU timer allocation failed');
+        pending.push(q);
+        gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+      },
+      end() { gl.endQuery(ext.TIME_ELAPSED_EXT); },
+      collect,
+      async finish() {
+        for (let i = 0; pending.length && i < 8; i++) {
+          await next();
+          collect();
+        }
+        for (const q of pending) gl.deleteQuery(q);
+        if (invalid || pending.length || !times.length) return 'unreliable timing';
+        return ms(pct(times,.95)) + ' ms (' + times.length + ' samples)';
+      }
+    };
+  }
   write('course | frames | fps | p50 / p95 / p99 ms | >16.67 / >25 ms | signature p95 | JS p95 | mean calls / triangles');
   for (let round = 0; round < rounds; round++) for (let course = 0; course < 4; course++) {
     const replay = pack(Ride, course);
@@ -75,7 +111,9 @@ async function desktopStress(pack) {
     }
     if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
       throw Error('Unexpected drawing buffer ' + gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight);
+    const gpu = timer(gl);
     const frames = [], signature = [], cpu = [], calls = [], triangles = [];
+    let longest = 0, consecutive = 0;
     let previous = await next();
     for (let tick = 0; tick < 648; tick += step) {
       if (interrupted || document.hidden || gl.isContextLost()) throw Error('Interrupted benchmark');
@@ -85,11 +123,16 @@ async function desktopStress(pack) {
         replay.tick();
       }
       state.events.length = 0;
+      gpu?.begin();
       paint();
+      gpu?.end();
       cpu.push(performance.now() - t);
       calls.push(render.stats.calls);
       triangles.push(render.stats.triangles);
       const now = await next();
+      gpu?.collect();
+      consecutive = now - previous > 25 ? consecutive + 1 : 0;
+      longest = Math.max(longest, consecutive);
       frames.push(now - previous);
       if (state.special > 0 && state.special < 1) signature.push(now - previous);
       previous = now;
@@ -102,6 +145,12 @@ async function desktopStress(pack) {
       [16.67, 25].map(t => frames.filter(x => x > t).length).join(' / '),
       ms(pct(signature, 0.95)), ms(pct(cpu, 0.95)),
       Math.round(mean(calls)) + ' / ' + Math.round(mean(triangles))].join(' | '));
+    if (diagnose) {
+      const timing = gpu ? await gpu.finish() : 'unavailable';
+      write('GPU p95 ' + timing + ' · longest stretch above 25 ms ' + longest + ' frames');
+      if (interrupted || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+        throw Error('Invalid diagnostic pass');
+    }
     render.dispose();
   }
   write('Replay verified · All six riders linked signature, tweak and cork on every mountain.');

@@ -202,7 +202,7 @@ body[data-view='menu'] {
   color: var(--cyan);
   stroke-width: 2;
 }
-.forecast span, .peakData span, #gapCount {
+.forecast span, #gapCount {
   font: 600 var(--meta)/1 var(--tabular);
   letter-spacing: -.05em;
 }
@@ -210,7 +210,9 @@ body[data-view='menu'] {
 .peakData, #gapCount { margin-left: auto; }
 .peakData { width: 100%; justify-content: space-between; }
 .peakData b { color: var(--lime); }
-.peakData span::before { content: 'Wind '; color: var(--cyan); }
+.forecast.wind { margin-top: clamp(-13px,-.56dvh,-2px); }
+.forecast.wind svg { display: block; stroke-linecap: round; }
+.forecast.wind b { font: 650 .87em/1 var(--tabular); }
 .flakes, .gust {
   position: absolute;
   inset: -185px;
@@ -405,12 +407,6 @@ body[data-view='menu'] {
   font-size: clamp(14px, min(6.1cqw, 3.6cqh), 48px);
   color: var(--cyan);
 }
-#boardSpin {
-  font:
-    400 1em/1 Georgia,
-    serif;
-  letter-spacing: -0.04em;
-}
 .playMove {
   display: flex;
   align-items: center;
@@ -541,9 +537,6 @@ body[data-view='menu'] {
   }
 }
 @container rider (max-width:300px) {
-  #boardSpin {
-    display: none;
-  }
   .pilotList button.locked::after {
     width: 15px;
     height: 15px;
@@ -1462,9 +1455,8 @@ body:not(.still) #powerGauge i {
 #mountains:is(:hover, :focus-visible) .change { background: var(--lime); color: var(--ink); }
 @container mountain (max-width: 180px) {
   .forecast { padding: .2em .25em; gap: .2em; }
-  .forecast span, .peakData span, #gapCount { font-size: 11px; }
+  .forecast span, #gapCount { font-size: 11px; }
   .forecast span { padding-left: .3em; }
-  .peakData span::before { content: ''; }
   #mountains .change svg { display: none; }
 }
 @container mountain (max-width: 129px) {

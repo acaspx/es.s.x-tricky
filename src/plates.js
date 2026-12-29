@@ -58,7 +58,8 @@ const Plates = (() => {
       art.style.setProperty('--scene', 'url(../assets/peaks/' + id + '.webp)');
       el('conditions').textContent = peak.conditions;
       el('temperature').textContent = peak.temperature + '°C';
-      el('windSpeed').textContent = peak.wind + ' km/h';
+      el('windSpeed').textContent = String(peak.wind);
+      el('windSpeed').title = 'Wind ' + peak.wind + ' km/h';
       el('difficulty').textContent = peak.level;
       el('gapCount').textContent = peak.gaps.length + ' gaps';
       el('weatherIcon').setAttribute(
@@ -84,7 +85,6 @@ const Plates = (() => {
       menu.dataset.selected = best.rider;
       const profile = ride.roster.get(best.rider);
       const move = ride.roster.moveFor(best.rider, gear.variation);
-      el('boardSpin').textContent = move.rotation;
       el('watchMove').title = move.move;
       el('moveGlyph').setAttribute('href', glyph(profile.id, gear.variation));
       el('watchMove').setAttribute('aria-description', move.move);

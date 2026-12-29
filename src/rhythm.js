@@ -61,6 +61,18 @@ const Rhythm = (() => {
         return rest;
     }
   }
+  // Art proportions in board space. The collision capsule, turn response
+  // and scoring are deliberately independent of the silhouette.
+  const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1};
+  const builds = {
+    nova:   {width:.86, height:.96, legs:1.01, sleeve:.88, pants:.95, stance:.337, lean:1.08},
+    jett:   {width:1.01,height:1.01,legs:1.06, sleeve:.93, pants:.93, stance:.35,  lean:.87},
+    mika:   {width:.83, height:.89, legs:.89,  sleeve:.85, pants:.89, stance:.308, lean:1.19},
+    rook:   {width:1.21,height:1.10,legs:1.15, sleeve:1.19,pants:1.15,stance:.392, lean:.74},
+    vesper: {width:.87, height:1.03,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03},
+    riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
+  };
+  const build = id => builds[id] || neutral;
   // Choreography stays independent from the rival's outfit.
   const rivals = { AZUL: 'nova', KAI: 'jett', BEA: 'mika', REX: 'rook', SOL: 'vesper' };
   function pose(s, t = s.time || 0, nova = s.rider === 'nova', id = s.rider) {
@@ -97,7 +109,7 @@ const Rhythm = (() => {
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const variation = s.gear?.variation ?? s.variation;
     const move = signature(id, s.special, variation);
-    // Ease into the rider's extended apex pose, then return to the bindings
+    // Ease into the rider's extended apex pose, then return to the deck
     // before the stick can start another grab. Never mutate the rest pose.
     if (s.bigAir && move !== rest) {
       const peak = kick * kick;
@@ -148,10 +160,12 @@ const Rhythm = (() => {
       0.07 * rail +
       0.15 * crash +
       0.05 * open;
-    const top = Math.max(0.46, 0.88 - dip + 0.014 * wave);
+    const fit = build(id);
+    const restHeight = Math.max(.46, .88 - dip + .014 * wave);
+    const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
     const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
-      -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
+      -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
@@ -167,7 +181,7 @@ const Rhythm = (() => {
       0.47 * side * reach;
     const roll =
       (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
-      (nova ? -0.41 : -0.28) * lean -
+      (nova ? -0.41 : -0.28) * lean * fit.lean -
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
@@ -192,6 +206,7 @@ const Rhythm = (() => {
     return {
       id,
       variation,
+      fit,
       phase: s.special || 0,
       load,
       spring,
@@ -279,6 +294,10 @@ const Rhythm = (() => {
     hand[2] = 0.09 + d * 0.14 + 0.41 * speed + 0.24 * folded - 0.23 * turn + 0.24 * swing * floating;
     hand[1] += .26 * d * Math.max(0, -tilt) * (1 - rail) + 0.25 * p.spring - 0.14 * p.load + 0.14 * p.brace;
     hand[2] += 0.31 * p.load - 0.18 * p.spring;
+    // Vary the reach of a neutral carve before blending to an absolute
+    // grab or signature target. A short rider can still reach the same tip.
+    hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);
+    hand[1] += .28*(p.fit.height-1) - d*.16*turn*p.fit.lean;
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';
@@ -405,6 +424,6 @@ const Rhythm = (() => {
     out.dive = high * down;
     out.sweep = out.close * smooth((phase - 0.11) / 0.34);
   }
-  return { pose, arm, signature, ribbons, flight, riderTrail, pulse, trailSamples };
+  return { build, pose, arm, signature, ribbons, flight, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

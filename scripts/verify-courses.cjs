@@ -20,6 +20,9 @@ async function verifyMenu(page) {
     await page.click('#actions button:first-child');
     assert.equal(await page.textContent('#courseName'), course.name);
     assert.equal(await page.textContent('#conditions'), course.conditions);
+    assert.equal(await page.textContent('#windSpeed'), String(course.wind));
+    assert.equal(await page.locator('#boardSpin, .peakData #windSpeed').count(), 0);
+    assert.ok((await page.getAttribute('#mountains', 'aria-label')).includes('Wind ' + course.wind + ' km/h'));
     const preview = await page.locator('#peakArt').evaluate(async (art) => {
       const image = new Image();
       image.src = getComputedStyle(art, '::before').backgroundImage.split('"')[1];
@@ -54,12 +57,14 @@ async function verifyMenu(page) {
       const card = document.getElementById('mountains');
       const title = document.getElementById('courseName');
       const forecast = card.querySelector('.forecast');
+      const wind = card.querySelector('.wind');
       const change = card.querySelector('.change');
       return (
         card.scrollWidth <= card.clientWidth + 1 &&
         card.scrollHeight <= card.clientHeight + 1 &&
         title.getBoundingClientRect().bottom < forecast.getBoundingClientRect().top &&
-        forecast.getBoundingClientRect().bottom < change.getBoundingClientRect().top
+        wind.getBoundingClientRect().top >= forecast.getBoundingClientRect().bottom - 1 &&
+        wind.getBoundingClientRect().bottom < change.getBoundingClientRect().top
       );
     });
     assert.ok(fits, 'Mountain card overflow at ' + width);

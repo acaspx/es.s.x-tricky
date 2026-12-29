@@ -783,14 +783,16 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const trim = f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? pink : f.shape === 'kicker' ? cyan : lime;
     const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
+    const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
     for (let i = 0; i < end - z; i += 2) {
-      for (let j = -1; j < 1; j += 0.5) {
+      for (let j = 1; j < stops.length; j++) {
+        const left = stops[j-1], right = stops[j];
         quad(
           z,
-          p(j, i),
-          p(j + 0.5, i),
-          p(j + 0.5, i + 2),
-          p(j, i + 2),
+          p(left, i),
+          p(right, i),
+          p(right, i + 2),
+          p(left, i + 2),
           pad ? 0x0062ff : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
         );
       }
@@ -824,18 +826,23 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
       for (let i = 0; i < arrows; i++) {
         const q = ((i + 0.2) * (end - z)) / (arrows + 0.5);
-        quad(
-          z,
-          p(d * 0.61, q, 0.033),
-          p(0, q + 1.21, 0.033),
-          p(0, q + 2.06, 0.033),
-          p(d * 0.61, q + 0.85, 0.033),
-          pad ? white : navy
-        );
+        // Split the inlay at the shoulder so it cannot disappear into
+        // the flat centre of a flight deck as the ramp rises.
+        let outer = .61;
+        for (let j = stops.length-1; j >= (stops.length-1)/2; j--) {
+          const inner = stops[j];
+          if (inner >= outer) continue;
+          const a = q + 1.21*(1 - outer/.61), b = q + 1.21*(1 - inner/.61);
+          quad(z, p(d*outer, a, .04), p(d*inner, b, .04),
+            p(d*inner, b+.85, .04), p(d*outer, a+.85, .04), pad ? white : navy);
+          outer = inner;
+        }
       }
     }
-    if (!pad) for (let j = -1; j < 1; j += 0.5)
-      quad(z, p(j, 11.32, 0.04), p(j + 0.5, 11.32, 0.04), p(j + 0.5, 12, 0.04), p(j, 12, 0.04), trim);
+    if (!pad) for (let j = 1; j < stops.length; j++) {
+      const left = stops[j-1], right = stops[j];
+      quad(z, p(left, 11.32, .04), p(right, 11.32, .04), p(right, 12, .04), p(left, 12, .04), trim);
+    }
   }
   // These inlaid landing marks are baked into the existing scenery strips.
   // Double chevrons mark speed. Open diamonds mark the style line.
@@ -1737,14 +1744,27 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         root.visible = inView(root.position, 3.4) ||
           (casting && driver.shadowMap.autoUpdate);
       }
-      const yaw = aim(a);
-      const slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
+      let yaw = aim(a);
+      let slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
+      // Follow the centre of the actual rail. Fade at both ends so
+      // grabbing the rail and popping off do not snap the rider's spine.
+      const rail = a.rail;
+      if (rail && rail.end > rail.z) {
+        const z0 = a.z - .5, z1 = a.z + .5;
+        const w = clamp(Math.min(a.z - rail.z, rail.end - a.z) / 3, 0, 1);
+        const dx = Ride.railX(rail, z1) - Ride.railX(rail, z0);
+        const dy = Ride.railHeight(rail, z1) - Ride.railHeight(rail, z0);
+        yaw += w * (Math.atan(Math.tan(yaw) + dx) - yaw);
+        slope += w * (Math.atan(Math.tan(slope) + dy) - slope);
+      }
       const sign = a.x < 0 ? -1 : 1;
       const bank = (sign * (Ride.surface(a.x + 0.3 * sign, a.z) - Ride.surface(a.x, a.z))) / 0.3;
       // Fit the board to the actual lip, including banked kickers.
       // Transfer attitude from the takeoff into free flight, then align
       // with the landing face before contact instead of snapping upright.
-      const ramp = a.h > 0 && !a.rail && !a.air && a.h < 3.12 ? Ride.lipPitch(a) : 0;
+      const onLip = a.h > 0 && !a.rail && !a.air && a.h < 3.12;
+      const ramp = onLip ? Ride.lipPitch(a) : 0;
+      const crossSlope = onLip ? Ride.lipBank(a) : a.air && a.air < .23 ? a.takeoffBank || 0 : 0;
       const touch = a.air && a.airLength ? clamp(1 - Math.min(a.air, a.airLength - a.air) / .23, 0, 1) : Number(!a.air);
       const fit = touch * touch * (3 - 2 * touch);
       const takeoff = a.air && a.air < .23 ? a.takeoffPitch || 0 : ramp;
@@ -1752,7 +1772,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       root.rotation.set(
         stance * fit,
         -yaw,
-        a.rail ? 0 : Math.atan(bank) * fit,
+        a.rail ? 0 : Math.atan(bank + crossSlope) * fit,
         'YXZ'
       );
       if (root.visible) pose(a, s.time);
@@ -1902,12 +1922,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     shadows.visible = value === 1;
   };
   draw.dispose = () => {
+    updateCrew.dispose();
+    updateGhosts.dispose();
+    for (const rider of crew) rider.releasePrints();
+    makeRider.dispose();
+    ghostMaterial.dispose();
+    // Snow chunks, props and signs can share the same geometry, paint or atlas.
+    const resources = new Set();
     scene.traverse((node) => {
-      if (node.isInstancedMesh) node.dispose?.();
-      node.geometry?.dispose();
-      node.material?.map?.dispose();
-      node.material?.dispose();
+      if (node.isInstancedMesh) resources.add(node);
+      if (node.geometry) resources.add(node.geometry);
+      if (node.material?.map) resources.add(node.material.map);
+      if (node.material) resources.add(node.material);
     });
+    for (const resource of resources) resource.dispose();
     if (panorama) panorama.hidden = true;
     sun.shadow.dispose();
     driver.dispose();

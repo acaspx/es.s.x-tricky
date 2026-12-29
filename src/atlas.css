@@ -501,11 +501,6 @@
   height: 1.68em;
   flex: none;
 }
-#boardSpin {
-  font: 600 0.72em/1 var(--tabular);
-  color: #c2e1ff;
-  letter-spacing: -0.09em;
-}
 @container rider (max-width:320px) {
   #watchMove {
     gap: 0.24em;

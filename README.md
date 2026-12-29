@@ -156,6 +156,8 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 ## Development
 
+The [0.17 rider, course and rendering review](docs/Rendering-Review.md) covers joint movement, board shapes, surface contact, memory and desktop timing diagnostics.
+
 The [0.16 locker and rendering review](docs/Locker-Review.md) covers six distinct riders, twelve signatures, the new prize gear benchmark and the remaining desktop frame delivery risk.
 
 The [0.13 control study](docs/Control-Study.md) covers Pro controls, edge changes, trick timing, medal targets and the six-rider performance measurements.

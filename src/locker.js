@@ -139,7 +139,7 @@ const Locker = (() => {
       deck: base[1] || profile.deck
     };
   }
-  // Reuse the articulated in-game rig. Animating bones keeps both bindings
+  // Reuse the articulated in-game rig. Animating bones keeps both boots
   // planted on the board through the turn and the little landing compression.
   function preview(canvas, preferences) {
     const T = window.THREE;
@@ -188,13 +188,15 @@ const Locker = (() => {
         model = make(id, gear);
         submit = batchRiders(T, scene, [model]);
       }
+      // Leave headroom for the tall riders’ salute during a manual orbit.
+      const framing = id === 'vesper' || id === 'rook' || id === 'riff' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
       const began = performance.now();
       draw = now => {
         const t = preferences.reduced ? 0 : Math.max(0, now - began) / 1000;
         const entry = preferences.reduced ? 1 : Math.min(1, t / 0.65);
         const turn = yaw + 2.95 + .33 * Math.sin(1.65 * t) - Math.pow(1 - entry, 3) * 1.9;
         const hop = Math.sin(Math.PI * entry);
-        const zoom = 1.13 - hop * (id === 'vesper' ? .58 : .34);
+        const zoom = framing - hop * (id === 'vesper' ? .58 : .34);
         const pose = {
           rider: id,
           time: t,
@@ -235,6 +237,7 @@ const Locker = (() => {
         draw = null;
         submit?.dispose();
         model?.releasePrints();
+        make?.dispose();
         scene?.traverse((n) => {
           n.geometry?.dispose();
           n.material?.dispose();
@@ -280,8 +283,7 @@ const Locker = (() => {
         c.rotate(-.24);
         c.scale(.222, .248);
         c.translate(-512, -96);
-        c.beginPath();
-        c.roundRect(0, 0, 1024, 192, 90);
+        FieldPrint.outline(c, gear.board);
         c.clip();
         FieldPrint.deck(c, rider, gear);
         return;

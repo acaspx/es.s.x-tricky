@@ -418,9 +418,9 @@ function mountain(canvas, slowDevice=false, preview=false) {
       for (const s of[-1, 1]) poly([pr(s, near), pr(s, end), point(x + s * w, end)], '#1a4980');
     }
     if (!pad) {
-      for(let d=end; d>near; d-=2) for(let j=-1;j<1;j+=0.5) {
-        const b=Math.max(near,d-2);
-        poly([pr(j,b),pr(j+.5,b),pr(j+.5,d),pr(j,d)],f.gap?'#ffb880':'#b1d6ff');
+      for(let d=end; d>near; d-=2) for(let j=1;j<f.stops.length;j++) {
+        const b=Math.max(near,d-2), left=f.stops[j-1], right=f.stops[j];
+        poly([pr(left,b),pr(right,b),pr(right,d),pr(left,d)],f.gap?'#ffb880':'#b1d6ff');
       }
     } else poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
     for (const s of[-1, 1]) {
@@ -438,8 +438,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
       poly(p, pad ? white : ink);
     }
     if (!pad) {
-      for(let j=-1;j<1;j+=.5)
-        poly([pr(j,end-.6),pr(j+.5,end-.6),pr(j+.5,end),pr(j,end)],col);
+      for(let j=1;j<f.stops.length;j++) {
+        const left=f.stops[j-1], right=f.stops[j];
+        poly([pr(left,end-.6),pr(right,end-.6),pr(right,end),pr(left,end)],col);
+      }
       for (const s of[-1, 1]) {
         const [a, b, k] = pr(s, end);
         rect(a - 0.067 * k, b - 1.3 * k, 0.134 * k, 1.35 * k, ink);

@@ -20,6 +20,128 @@ function snowLight(shader) {
     }
     #include <opaque_fragment>`);
 }
+// Sweep one garment over each two-bone chain. The elbow/knee is a shared
+// bend, not a pair of cylinder caps. Four closed shells share a single upload
+// and draw. The colour layout and topology are immutable between outfit edits.
+function ridingSuit(T, body, fit, palette) {
+  const { coat, trim, accent, ink, lower, upper, shin, tape, stripe } = palette;
+  // Axial station (hip/shoulder = 0, knee/elbow = 1, ankle/wrist = 2),
+  // radius and panel tint. Close pairs give narrow sewn-in reflective bands.
+  const sleeve = [
+    [-.23,.052,coat],[-.16,.105,coat],[0,.133,coat],[.24,.131,coat],
+    [.37,.126,upper],[.39,.127,stripe],[.52,.125,stripe],[.54,.124,upper],
+    [.72,.12,upper],[.93,.121,coat],[1,.116,coat],[1.12,.12,coat],
+    [1.31,.113,coat],[1.55,.109,coat],[1.57,.111,accent],[1.65,.11,accent],
+    [1.67,.11,trim],[1.82,.101,trim],[1.85,.094,ink],[1.98,.081,ink]
+  ];
+  const pants = [
+    [-.1,.111,lower],[.07,.144,lower],[.26,.153,lower],[.46,.152,lower],
+    [.63,.147,lower],[.65,.149,trim],[.78,.146,trim],[.8,.143,lower],
+    [.94,.141,lower],[1,.138,lower],[1.11,.14,lower],[1.25,.136,shin],
+    [1.46,.132,shin],[1.57,.134,shin],[1.59,.135,tape],[1.68,.135,tape],
+    [1.70,.134,shin],[1.81,.136,shin],[1.87,.125,shin],[1.94,.113,ink]
+  ];
+  const sides = 10, rings = sleeve.length, stride = sides*rings;
+  const pos = new T.BufferAttribute(new Float32Array(4*stride*3),3).setUsage(T.DynamicDrawUsage);
+  // Floating point anchors, packed normals. The index and panel colours
+  // never change. The four deforming chains stream 14 KiB per update.
+  const norm = new T.Int16BufferAttribute(pos.array.length,3,true).setUsage(T.DynamicDrawUsage);
+  const tint = new T.Uint8BufferAttribute(pos.array.length,3,true);
+  const vertices = new T.BufferGeometry(), indices = [];
+  const paint = new T.Color();
+  // Sample the corner profile once per kit. Only joint positions, axes
+  // and bend radius change during a pose.
+  const blend = .41;
+  function profile(rows, fitScale) {
+    return rows.map(([t, radius], i) => {
+      const delta = t - 1, k = Math.abs(delta);
+      const rise = 1 - (k >= blend ? k : (blend + delta*delta/blend)*.5);
+      const slope = -Math.max(-1,Math.min(1,delta/blend));
+      const tilt = i === 0 ? -.86 : i===1 ? -.38 : i===rings-1 ? .64 : .04;
+      return { t, radius: radius*fitScale, rise, slope, tilt, scale: 32767/Math.sqrt(1+tilt*tilt) };
+    });
+  }
+  const arm = profile(sleeve,fit.sleeve), leg = profile(pants,fit.pants);
+  const cos = new Float64Array(sides), sin = new Float64Array(sides);
+  for (let j=0; j<sides; j++) {
+    const a = 2*Math.PI*j/sides;
+    cos[j] = Math.cos(a);
+    sin[j] = Math.sin(a);
+  }
+  for (let limb=0; limb<4; limb++) {
+    const rows = limb%2 ? sleeve : pants, first = limb*stride;
+    for (let i=0; i<rings; i++) {
+      const row = first + i*sides;
+      paint.set(rows[i][2]);
+      for (let j=0; j<sides; j++) {
+        const a = row+j, b = row+(j+1)%sides;
+        // A dark underarm / inseam reads even with a pale jacket.
+        const shade = j === 5 ? .72 : 1;
+        tint.setXYZ(a, paint.r*shade, paint.g*shade, paint.b*shade);
+        if (i) indices.push(a-sides,b-sides,a, a,b-sides,b);
+      }
+    }
+    const last = first+stride-sides;
+    for (let j=1; j<sides-1; j++)
+      indices.push(first,first+j+1,first+j, last,last+j,last+j+1);
+  }
+  vertices.setIndex(indices);
+  vertices.setAttribute('position',pos);
+  vertices.setAttribute('normal',norm);
+  vertices.setAttribute('color',tint);
+  // World culling uses the rider's conservative envelope, independent of pose.
+  vertices.boundingSphere = new T.Sphere(new T.Vector3(0,1,0),2);
+  const material = new T.MeshPhongMaterial({vertexColors:true, shininess:4, specular:0x101324});
+  material.onBeforeCompile = snowLight;
+  const surface = new T.Mesh(vertices,material);
+  surface.name = 'Riding suit';
+  surface.castShadow = true;
+  body.add(surface);
+
+  const axis = new T.Vector3(), bend = new T.Vector3(), binormal = new T.Vector3();
+  const center = new T.Vector3(), radial = new T.Vector3(), direction = new T.Vector3();
+  function sweep(limb, a, b, c) {
+    const rows = limb%2 ? arm : leg;
+    const half = Math.max(.001, axis.subVectors(c,a).length()*.5);
+    axis.normalize();
+    bend.lerpVectors(a,c,.5).sub(b).negate();
+    const height = bend.length();
+    bend.normalize();
+    binormal.crossVectors(axis,bend).normalize();
+    // Limit the inner fabric to the bend radius. At full compression
+    // Rook's and Jett's inseams otherwise fold through themselves.
+    const inside = .81*half*half*blend / height;
+    const points = pos.array, normals = norm.array;
+    let at = stride * limb * 3, lastSlope;
+    for (let i = 0; i < rings; i++) {
+      const { t, radius, rise, slope, tilt, scale } = rows[i];
+      center.copy(a).addScaledVector(axis,t*half).addScaledVector(bend,height*rise);
+      // Outside the elbow/knee the rings have a common tangent.
+      if (slope !== lastSlope) {
+        direction.copy(axis).multiplyScalar(half).addScaledVector(bend,height*slope).normalize();
+        radial.crossVectors(binormal,direction);
+        lastSlope = slope;
+      }
+      for (let j = 0; j < sides; j++, at+=3) {
+        const x = cos[j], y = sin[j];
+        const w = x * (x < 0 && inside < radius ? inside : radius), d = radius*y;
+        points[at] = center.x + radial.x*w + binormal.x*d;
+        points[at+1] = center.y + radial.y*w + binormal.y*d;
+        points[at+2] = center.z + radial.z*w + binormal.z*d;
+        normals[at] = (radial.x*x + binormal.x*y + direction.x*tilt)*scale;
+        normals[at+1] = (radial.y*x + binormal.y*y + direction.y*tilt)*scale;
+        normals[at+2] = (radial.z*x + binormal.z*y + direction.z*tilt)*scale;
+      }
+    }
+  }
+  return {
+    sweep,
+    commit() { pos.needsUpdate = norm.needsUpdate = true; },
+    dispose() { vertices.dispose(); material.dispose(); }
+  };
+}
+
+
 function riderFactory(T, scene) {
   const V = T.Vector3,
     up = new V(0, 1, 0),
@@ -38,7 +160,7 @@ function riderFactory(T, scene) {
     return g;
   }
   function mesh(parent, geometry, tint, shiny = false) {
-    const key = tint + (shiny ? 's' : 'm') + (geometry === boardGeo ? 'd' : '');
+    const key = tint + (shiny ? 's' : 'm') + (geometry.userData.deck ? 'd' : '');
     if (!paints.has(key)) {
       paints.set(
         key,
@@ -46,7 +168,7 @@ function riderFactory(T, scene) {
           color: tint,
           shininess: shiny ? 42 : 4,
           specular: shiny ? 0xb8eafa : 0x080a16,
-          side: geometry === boardGeo ? T.DoubleSide : T.FrontSide
+          side: geometry.userData.deck ? T.DoubleSide : T.FrontSide
         })
       );
       paints.get(key).onBeforeCompile = snowLight;
@@ -62,46 +184,42 @@ function riderFactory(T, scene) {
     m.scale.set(w, h, d);
     return m;
   }
-  // Rounded, upturned nose and tail, narrow waist and a deep contrasting sidewall.
-  const boardGeo = new T.BufferGeometry(),
-    verts = [],
-    faces = [],
-    uv = [];
-  // Duplicate the edges so the two prints never stretch across the sidewall.
-  // Atlas rows 0..191 and 192..383 are the deck and base. The last row is ink.
-  for (let i = 0; i <= 40; i++) {
-    const x = (i - 20) / 20,
-      tip = Math.max(0, (Math.abs(x) - 0.8) * 5),
-      y = 0.117 * tip * tip,
-      w = (0.163 + 0.036 * x * x) * Math.sqrt(Math.max(0.04, 1 - tip * tip));
-    for (const [z, h] of [
-      [-w, 0],
-      [w, 0],
-      [-w, 0.048],
-      [w, 0.048]
-    ])
-      verts.push(x, y + h, z);
-    const u = i / 40;
-    uv.push(u, 1 - 381 / 416, u, 1 - 195 / 416, u, 1 - 3 / 416, u, 1 - 189 / 416);
-    for (const z of [-w, w]) {
-      verts.push(x, y, z, x, y + 0.048, z);
-      uv.push(0.5, 0.032, 0.5, 0.032);
+  const decks = new Map();
+  function boardFor(index) {
+    if (decks.has(index)) return decks.get(index);
+    const geo = new T.BufferGeometry(), verts = [], faces = [], uv = [];
+    geo.userData.deck = true;
+    // Atlas rows 0..191 and 192..383 hold the deck and base. Use separate
+    // wall vertices so filtering never stretches a graphic over the edge.
+    const profile = FieldPrint.profiles[index] || FieldPrint.profiles[0];
+    const count = profile.length-1;
+    for (let i = 0; i <= count; i++) {
+      const u = i / count, x = 2 * u - 1;
+      const { half: w, rise: y } = profile[i];
+      for (const height of [y, y + .048]) verts.push(x, height, -w, x, height, w);
+      const v = w * 440;
+      uv.push(u, 1 - (288 + v) / 416, u, 1 - (288 - v) / 416,
+              u, 1 - (96 - v) / 416, u, 1 - (96 + v) / 416);
+      for (const z of [-w, w]) {
+        verts.push(x, y, z, x, y + .048, z);
+        uv.push(.5,.032,.5,.032);
+      }
+      if (i) {
+        const k = i * 8;
+        for (const [a, b] of [[1,0], [2,3], [4,5], [7,6]])
+          faces.push(k-8+a, k-8+b, k+a, k+a, k-8+b, k+b);
+      }
     }
-    if (i) {
-      const k = i * 8;
-      for (const [a, b] of [
-        [1, 0],
-        [2, 3],
-        [4, 5],
-        [7, 6]
-      ])
-        faces.push(k - 8 + a, k - 8 + b, k + a, k + a, k - 8 + b, k + b);
-    }
+    // Close both ends using the sidewall ink. Winding faces outwards.
+    const k = count * 8;
+    faces.push(4,6,5, 5,6,7, k+4,k+5,k+6, k+5,k+7,k+6);
+    geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    decks.set(index, geo);
+    return geo;
   }
-  boardGeo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
-  boardGeo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  boardGeo.setIndex(faces);
-  boardGeo.computeVertexNormals();
   const patch = new T.PlaneGeometry(0.326, 0.326);
   function printed(image) {
     const map = new T.CanvasTexture(image);
@@ -124,7 +242,8 @@ function riderFactory(T, scene) {
     REX: [0xff3346, 0x38fbff, 0xffce3d, 0xab1640],
     BEA: [0x9438fa, 0xff90fd, white, 0x48158f]
   };
-  return function makeRider(id, gear, ghost = false) {
+  function makeRider(id, gear, ghost = false) {
+    const boardGeo = boardFor(gear?.board || 0);
     const [base, accent, hat, shade] = kits[id];
     const coat = gear?.color || base,
       trim = gear?.trim || shade,
@@ -143,6 +262,11 @@ function riderFactory(T, scene) {
       head = group(torso);
     const oval = (parent, ...data) => form(parent, ball, ...data);
     const box = (parent, ...data) => form(parent, cube, ...data);
+    const fit = Rhythm.build(id);
+    const tailored = hero && !ghost;
+    const depth = (1 + fit.width) / 2;
+    torso.scale.set(fit.width, fit.height, depth);
+    head.scale.set(depth / fit.width, depth / fit.height, 1);
     const prints = [];
     if (hero && !ghost) {
       const art = FieldPrint.sample(document, id, gear);
@@ -154,7 +278,6 @@ function riderFactory(T, scene) {
           c.fillRect(0, 384, 1024, 32);
         })
       );
-      board.side = T.DoubleSide;
       const bib = printed(art.bib);
       prints.push(board, bib);
       const snowboard = new T.Mesh(boardGeo, board);
@@ -173,16 +296,11 @@ function riderFactory(T, scene) {
       teamDeck ??= printed(FieldPrint.canvas(document, 1024, 416, FieldPrint.team));
       const board = teamDeck.clone();
       board.color.set(top);
-      board.side = T.DoubleSide;
       deck.add(new T.Mesh(boardGeo, board));
-    }
-    for (const d of [-1, 1]) {
-      box(deck, ink, d * 0.345, 0.083, 0, 0.22, 0.067, 0.31);
-      box(deck, accent, d * 0.345, 0.15, 0.125, 0.204, 0.166, 0.055);
     }
     // Quilted shell, hem, shoulder stripes, avalanche pack and reflective insignia.
     oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
-    form(torso, tube, coat, 0, 0.142, 0, 0.302, 0.478, 0.216);
+    form(torso, tube, coat, 0, .142, 0, vesper ? .276 : .302, .478, .216);
     oval(torso, trim, 0, -0.073, 0, 0.315, 0.09, 0.224);
     oval(torso, coat, 0, -0.044, 0, 0.32, 0.099, 0.231);
     oval(torso, trim, 0, 0.4, 0.062, 0.3, 0.15, 0.228);
@@ -210,10 +328,34 @@ function riderFactory(T, scene) {
       }
       oval(torso, gear.coat === 6 ? 0xffce42 : accent, 0.015, -0.062, 0, 0.326, 0.036, 0.235);
     }
-    head.position.set(0.058, 0.62, -0.056);
+    const fitted = nova || mika || vesper;
+    head.position.set(.04, fitted ? .662 : .646, -.062);
     head.rotation.y = -0.76;
-    oval(head, riff ? 0xf5b48e : 0x9e5536, 0, 0, 0, 0.16, 0.2, 0.166);
-    oval(head, ink, 0, -0.06, 0, 0.167, 0.136, 0.18);
+    const skin = nova ? 0xbe6941 : mika ? 0xf6ac79 : vesper ? 0xffcfa7 :
+      rook ? 0x874525 : riff ? 0xf5b48e : 0xd78450;
+    oval(head, skin, 0, -.012, -.012, .16, .192, .175);
+    if (tailored) {
+      // The goggles sit above a raised scarf. Leave the lower face open.
+      const lip = fitted ? (vesper ? 0x950956 : 0xb0183d) : 0x56202a;
+      oval(head, trim, 0, -.19, .025, .183, .068, .165);
+      oval(head, skin, 0, -.067, -.175, .026, .023, .032);
+      oval(head, lip, 0, -.112, -.161, .052, .018, .014);
+      if (!riff && !vesper) oval(head, white, 0, -.107, -.17, .039, .008, .008);
+      for (const d of [-1,1]) {
+        oval(head, lip, d*.04, -.105, -.158, .024, .007, .007).rotation.z = d*.46;
+        if (fitted) {
+          oval(head, nova ? 0xd36548 : 0xfd9679, d*.091, -.076, -.145, .024, .011, .012);
+          oval(head, vesper ? white : 0xffde65, d*.156, -.108, -.052, .018, .031, .017, true);
+        }
+        if (mika || id === 'jett')
+          oval(head, mika ? ink : 0x623023, d*.146, -.034, -.062, .037, .112, .061)
+            .rotation.x = mika ? -.4 : .16;
+        if (rook) {
+          oval(head, 0x301c29, d*.091, -.119, -.081, .049, .079, .059).rotation.z = -d*.43;
+          oval(head, 0x301c29, d*.036, -.158, -.11, .059, .043, .048);
+        }
+      }
+    } else oval(head, ink, 0, -.06, 0, .167, .136, .18);
     oval(head, hat, 0, 0.102, 0.013, 0.189, 0.173, 0.197);
     form(head, tube, hat, 0, 0.094, 0, 0.205, 0.094, 0.199);
     form(head, tube, ink, 0, 0.043, 0, 0.21, 0.065, 0.203);
@@ -230,7 +372,12 @@ function riderFactory(T, scene) {
       0.082,
       hero
     );
-    // Goggle reflection, ear pieces and the same high-vis tape as the bindings.
+    if (tailored) {
+      // Keep narrow edge glints in the existing specular batch.
+      for (const d of [-1,1])
+        oval(head, white, d*.126, .012, -.213, .007, .028, .007, true).rotation.z = -.56;
+    }
+    // Goggle reflection, ear pieces and high-vis tape.
     box(head, white, -0.057, 0.054, -0.232, 0.086, 0.017, 0.009).rotation.z = 0.17;
     if (hero) {
       for (const d of [-1, 1]) {
@@ -241,7 +388,7 @@ function riderFactory(T, scene) {
     }
     if (hero && !ghost) {
       // High-contrast seams stay visible during a spin. Rigid parts inherit
-      // the parent transform and ride in the same box batch as the bindings.
+      // the parent transform and ride in the same box batch as the backpack.
       box(torso, ink, 0, 0.344, -0.198, 0.022, 0.18, 0.027);
       box(torso, accent, 0, 0.396, -0.224, 0.035, 0.062, 0.013);
       box(head, white, 0.032, 0.056, -0.236, 0.035, 0.014, 0.01).rotation.z = 0.21;
@@ -251,10 +398,18 @@ function riderFactory(T, scene) {
         box(torso, accent, d * 0.165, 0.291, 0.24, 0.051, 0.047, 0.033).rotation.z = -0.21 * d;
         box(torso, trim, d * 0.257, 0.038, 0.077, 0.047, 0.146, 0.144).rotation.x = 0.27;
         box(torso, white, d * 0.264, 0.093, 0.096, 0.051, 0.013, 0.126).rotation.x = 0.27;
-        box(deck, ink, d * 0.345, 0.212, 0.151, 0.165, 0.049, 0.03).rotation.z = d * 0.08;
       }
     }
-    if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
+    if (nova) {
+      oval(head, white, 0, .27, .055, .073, .075, .073);
+      if (tailored) {
+        for (const d of [-1,1]) {
+          oval(head, ink, d*.155, -.029, -.043, .031, .091, .068);
+          box(torso, white, d*.222, .126, -.128, .029, .246, .04).rotation.z = -d*.34;
+        }
+        form(head,tube,accent,0,.141,0,.191,.018,.192);
+      }
+    }
     if (hero && !ghost) {
       // Layer the hood over the straps. Raised storm flaps and the rear
       // cinch change the silhouette from the chase camera, even at speed.
@@ -365,19 +520,27 @@ function riderFactory(T, scene) {
             .rotation.z = -d * 0.41;
       }
     }
+    const lower = gear?.coat === 5 ? trim : riff ? 0x140f1f : mika ? 0x153560 : vesper ? 0x241846 : slate;
+    const suit = tailored && ridingSuit(T, body, fit, {
+      coat, trim, accent, ink, lower, upper: gear?.coat === 5 || riff ? trim : coat,
+      shin: gear?.coat === 6 ? trim : ink, tape: gear?.coat === 6 ? 0xffd344 : accent,
+      stripe: rook ? ink : mika ? 0xffcf10 : white
+    });
     const limbs = [],
       plaits = [];
     for (const d of [-1, 1]) {
       const boot = group(body);
-      oval(boot, ink, 0, 0, -0.036, 0.109, 0.106, 0.191);
-      box(boot, slate, 0, -0.049, -0.029, 0.186, 0.055, 0.302);
+      boot.name = 'Boot';
+      oval(boot, ink, 0, .012, -.03, .109, .092, .177);
+      box(boot, slate, 0, -.06, -.029, .186, .06, .302);
       box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
       if (hero && !ghost) {
-        box(boot, accent, 0, -0.066, -0.065, 0.192, 0.018, 0.281);
+        box(boot, accent, 0, -.078, -.04, .192, .018, .284);
         box(boot, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
         box(boot, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
       }
       const hand = [0, 0, 0];
+      const first = d<0 ? 0 : 2;
       const bone = (color, radius) => {
         const part = mesh(body, tube, color);
         const direction = new V();
@@ -390,11 +553,10 @@ function riderFactory(T, scene) {
           return part;
         };
       };
-      const lower = gear?.coat === 5 ? trim : riff ? 0x140f1f : mika ? 0x153560 : slate;
-      const thigh = bone(lower, rook ? .183 : .164),
-        shin = bone(gear?.coat === 6 ? trim : ink, rook ? .158 : .143);
-      const sleeve = bone(gear?.coat === 5 || (riff && d === 1) ? trim : coat, rook ? 0.159 : 0.131),
-        forearm = bone(coat, 0.113);
+      const thigh = !suit && bone(lower, rook ? .183 : .164),
+        shin = !suit && bone(gear?.coat === 6 ? trim : ink, rook ? .158 : .143);
+      const sleeve = !suit && bone(gear?.coat === 5 || (riff && d === 1) ? trim : coat, rook ? 0.159 : 0.131),
+        forearm = !suit && bone(coat, 0.113);
       // Stripes stay on the parent limb. Reuse its solved rotation and
       // length, including the overlap allowance at each end of a segment.
       function band(color, radius, start, end) {
@@ -406,16 +568,14 @@ function riderFactory(T, scene) {
           part.quaternion.copy(limb.quaternion);
         };
       }
-      const shinTape = hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .161 : .145, .56, .62);
-      const wrist = hero && !ghost && band(accent, .118, .57, .60);
-      const kneeBand = hero && !ghost && band(trim, .159, .66, .79);
-      const stripe = band(rook ? ink : hero && d === 1 ? accent : white, rook ? .162 : .134, .4, .53);
-      const cuff = band(trim, .116, .69, .81);
-      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, 0.106, 0.12, 0.1);
-      const thumb = oval(body, slate, 0, 0, 0, 0.05, 0.073, 0.05);
-      const knee = oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
-      const elbow = oval(body, coat, 0, 0, 0, 0.115, 0.122, 0.124);
-      const shoulder = oval(body, coat, 0, 0, 0, 0.139, 0.142, 0.139);
+      const shinTape = !suit && hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .161 : .145, .56, .62);
+      const stripe = !suit && band(rook ? ink : hero && d === 1 ? accent : white, rook ? .162 : .134, .4, .53);
+      const cuff = !suit && band(trim, .116, .69, .81);
+      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, .091*fit.sleeve, .114*depth, .09*fit.sleeve);
+      const thumb = oval(body, vesper ? white : slate, 0, 0, 0, .041*depth, .061*depth, .041*depth);
+      const knee = !suit && oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
+      const elbow = !suit && oval(body, coat, 0, 0, 0, 0.115, 0.122, 0.124);
+      const shoulder = !suit && oval(body, coat, 0, 0, 0, 0.139, 0.142, 0.139);
       const a = new V(),
         b = new V(),
         c = new V(),
@@ -433,44 +593,58 @@ function riderFactory(T, scene) {
       const joint = (length, hx, hy, hz) => {
         m.subVectors(c, a);
         const span = m.length();
-        m.divideScalar(span || 1);
+        if (span < .00001) {
+          c.copy(a).add(m.set(d*.001,0,0));
+          m.set(d,0,0);
+        } else m.divideScalar(span);
         n.set(hx, hy, hz);
-        n.addScaledVector(m, -m.dot(n)).normalize();
+        n.addScaledVector(m, -m.dot(n));
+        if (n.lengthSq() < 1e-7) {
+          n.set(0,0,1);
+          if (Math.abs(m.z)>.9) n.set(0,1,0);
+          n.addScaledVector(m,-m.dot(n));
+        }
+        n.normalize();
         b.lerpVectors(a, c, 0.5).addScaledVector(
           n,
           Math.sqrt(Math.max(0.001, length * length - (span * span) / 4))
         );
       };
       limbs.push((p) => {
-        a.set(d * 0.135, -0.043, 0.015)
+        a.set(d * .131, -.018, .015).multiply(torso.scale)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
-        c.set(d * (0.345 + p.move.spread), 0.174 + p.move.lift * (1 + d * 0.3), 0);
-        joint(0.429, d * 0.48 + 0.37 * p.lean + 0.6 * p.counter, -0.1, -1 + d * p.counter * 0.44);
-        const upperLeg = thigh(a, b), lowerLeg = shin(b, c);
-        if (shinTape) shinTape(lowerLeg, b, c);
-        if (kneeBand) kneeBand(upperLeg, a, b);
-        knee.position.copy(b);
+        c.set(d * (fit.stance + p.move.spread), .138 + p.move.lift * (1 + d * .3), 0);
+        joint(.416 * fit.legs, d * .48 + .37 * p.lean + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
+        if (suit) suit.sweep(first, a, b, c);
+        else {
+          thigh(a, b);
+          const lowerLeg = shin(b, c);
+          if (shinTape) shinTape(lowerLeg, b, c);
+          knee.position.copy(b);
+        }
         boot.position.copy(c);
         boot.rotation.set(p.move.lift, -d * 0.16 - p.move.lift, d * p.move.lift);
-        a.set(d * 0.242, 0.351, -0.015)
+        a.set(d * .237, .335, -.015).multiply(torso.scale)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
         c.fromArray(Rhythm.arm(p, d, hand));
         // Restrict reach to keep shoulders attached while tucking and twisting.
-        m.subVectors(c, a).clampLength(0.1, 0.85);
+        const reach = .79 * fit.height + .07 * p.reach;
+        m.subVectors(c, a).clampLength(.22, reach);
         c.copy(a).add(m);
-        joint(0.405, d * 0.48, -0.9, 0.64 + 0.6 * p.reach);
-        const upperArm = sleeve(a, b), lowerArm = forearm(b, c);
-        stripe(upperArm, a, b);
-        cuff(lowerArm, b, c);
-        if (wrist) wrist(lowerArm, b, c);
-        shoulder.position.copy(a);
-        elbow.position.copy(b);
+        joint(.4 * fit.height, d * .48, -.9, .64 + .6 * p.reach);
+        if (suit) suit.sweep(first + 1, a, b, c);
+        else {
+          stripe(sleeve(a, b), a, b);
+          cuff(forearm(b, c), b, c);
+          shoulder.position.copy(a);
+          elbow.position.copy(b);
+        }
         mitt.position.copy(c);
-        mitt.quaternion.copy(lowerArm.quaternion);
+        mitt.quaternion.setFromUnitVectors(up, m.subVectors(c,b).normalize());
         thumb.position.copy(c);
-        thumb.position.add(m.set(-0.078 * d, -0.015, -0.049).applyQuaternion(mitt.quaternion));
+        thumb.position.add(m.set(-.066 * d, -.015, -.041).multiplyScalar(fit.sleeve).applyQuaternion(mitt.quaternion));
       });
     }
     // The bones still move every pose. Rigid attachments only inherit their
@@ -516,6 +690,7 @@ function riderFactory(T, scene) {
       head.rotation.set(-p.pitch * .64 + .36 * p.reach - .2 * tilt,
         p.head - .20 * p.turn, -p.roll * .58, 'YXZ');
       for (const limb of limbs) limb(p);
+      if (suit) suit.commit();
       let previous;
       const clock = s.reduced ? 0 : t;
       for (const { tail, d } of tails) {
@@ -538,17 +713,27 @@ function riderFactory(T, scene) {
       }
     }
     function releasePrints() {
+      if (suit) suit.dispose();
       for (const material of prints) {
         material.map.dispose();
         material.dispose();
       }
     }
     return { root, deck, pose, releasePrints };
+  }
+  makeRider.dispose = () => {
+    for (const geometry of [ball, tube, cube, patch, ...decks.values()]) geometry.dispose();
+    for (const mat of paints.values()) mat.dispose();
+    teamDeck?.map.dispose();
+    teamDeck?.dispose();
+    decks.clear();
+    paints.clear();
   };
+  return makeRider;
 }
 
-// The rig keeps editable joints. Only per-part matrices and colours travel
-// to the renderer, so adding a racer doesn't add another draw per limb.
+// Instance rigid accessories across the pack. Each articulated suit keeps
+// its own streaming vertex buffer and participates in the same visibility pass.
 function batchRiders(T, scene, crew) {
   const batches = new Map();
   // A spherical detail with radius r projects a silhouette error of
@@ -560,7 +745,7 @@ function batchRiders(T, scene, crew) {
   medium.setIndex(MeshLayout.medium.indices);
   const view = new T.Vector3();
   function reserve(geometry, node) {
-    const key = [geometry.id, node.material.shininess > 10, node.castShadow, node.material.map?.id].join(':');
+    const key = [geometry.id, node.material.shininess > 10, node.material.map?.id].join(':');
     if (!batches.has(key))
       batches.set(key, {
         geometry,
@@ -569,6 +754,7 @@ function batchRiders(T, scene, crew) {
         capacity: 0
       });
     const batch = batches.get(key);
+    batch.shadow ||= node.castShadow;
     batch.capacity++;
     return batch;
   }
@@ -641,7 +827,7 @@ function batchRiders(T, scene, crew) {
           bucket.repaint = true;
         }
         mesh.setMatrixAt(mesh.count++, node.matrixWorld);
-        if (rider.casting !== false) bucket.casterEnd = mesh.count;
+        if (node.castShadow && rider.casting !== false) bucket.casterEnd = mesh.count;
       }
     }
     for (const { mesh, repaint } of batches.values()) {

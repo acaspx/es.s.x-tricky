@@ -181,81 +181,280 @@ const FieldPrint = (() => {
     c.lineTo(x-height*1.4,y+height);
     c.closePath(); c.fill();
   }
-  // Full-bleed art, no added meshes or material passes. The entire base
-  // reads upside down in a flip, so it has a larger, simpler graphic.
-  function deck(c, id, gear, base = false) {
-    const n = gear?.board || 0;
-    const r = roster.get(id);
-    const color = gear?.deck || r.deck;
-    const title = gear?.boardName || ['Factory', 'Wildfire', 'Glacier', 'Solar'][n] || id;
-    const dark = id === 'riff' ? '#130d1b' : '#060e2a';
-    const accent = [r.color, '#ffcc23', '#1966ff', '#ff247d', r.trim, r.deck, '#fff3b3'][n];
-    c.save();
+  function gradient(c, colors, diagonal = false) {
+    const paint = c.createLinearGradient(0, 0, diagonal ? 1024 : 0, 192);
+    colors.forEach((tint, i) => paint.addColorStop(i / (colors.length - 1), tint));
+    return paint;
+  }
+  function disk(c, x, y, r, color) {
     c.beginPath();
-    c.rect(0,0,1024,192);
-    c.clip();
-    block(c, dark, 0,0,1024,192);
-    c.save();
-    c.transform(1,0,-.29,1,37,0);
-    if (n === 0) {
-      for (let j=0; j<7; j++) flash(c, 45*j, j*29, 1024-68*j, j%2 ? 9 : 28, j%2 ? accent : color);
-    } else if (n === 1) {
-      for (let j=0; j<11; j++) {
-        c.fillStyle = j%2 ? accent : color;
-        c.beginPath(); c.moveTo(j*106-67,197);
-        c.quadraticCurveTo(j*106+10,50,j*106+164,-12);
-        c.lineTo(j*106+44,116); c.lineTo(j*106+111,76); c.lineTo(j*106+42,200); c.fill();
-      }
-    } else if (n === 2) {
-      for (let j=0; j<10; j++) {
-        c.fillStyle = j%2 ? ice : color;
-        c.beginPath(); c.moveTo(j*125-156,210); c.lineTo(j*125+76,-45);
-        c.lineTo(j*125+34,120); c.lineTo(j*125+119,167); c.fill();
-        flash(c, j*125+8,13,62,70,accent);
-      }
-    } else if (n === 3) {
-      for (let i=0;i<2;i++) {
-        c.save(); c.translate(125+770*i,96);
-        for (let j=0;j<28;j++) {
-          c.rotate(tau/28); block(c,j%2 ? accent : color,0,-6,342,12);
-        }
-        c.restore();
-      }
-    } else if (n === 4) {
-      for (let j=-2;j<25;j++) for(let k=0;k<5;k++)
-        if ((j+k)%2) block(c,k===2 ? accent : color,46*j,40*k,46,40);
-      flash(c,-20,73,1100,28,ice);
-    } else if (n === 5) {
-      for(let j=0;j<19;j++) {
-        c.beginPath(); c.ellipse(j*62,91,112,41,Math.sin(j*.6),0,tau);
-        c.lineWidth = 10; c.strokeStyle = j%3 ? color : accent; c.stroke();
-      }
-    } else {
-      const foil = c.createLinearGradient(0,0,995,192);
-      for (const [t, tint] of [[0,accent],[.14,color],[.27,ice],[.47,color],[.57,accent],[.79,color],[.91,ice],[1,accent]])
-        foil.addColorStop(t,tint);
-      block(c,foil,-55,0,1150,192);
-      for (let j=0;j<34;j++) flash(c,35*j-40,j%2?10:142,16,41,dark);
-      flash(c,20,64,1050,64,dark);
+    c.arc(x, y, r, 0, tau);
+    c.fillStyle = color;
+    c.fill();
+  }
+  function range(c, y, height, seed, shade, light) {
+    // Deterministic rock facets and snow caps run past the cut edge.
+    for (let i = 0; i < 14; i++) {
+      const x = i * 96 - 76, peak = y - height * (.72 + .28 * Math.sin(i * 4.7 + seed));
+      c.beginPath();
+      c.moveTo(x-144, y); c.lineTo(x+3, peak); c.lineTo(x+110, y);
+      c.fillStyle = shade; c.fill();
+      c.beginPath();
+      c.moveTo(x+3, peak); c.lineTo(x-57, peak + (y-peak)*.41);
+      c.lineTo(x-18, peak + (y-peak)*.25); c.lineTo(x-49,y);
+      c.lineTo(x+8, peak + (y-peak)*.31); c.lineTo(x+29, peak + (y-peak)*.45);
+      c.fillStyle = light; c.fill();
     }
-    c.restore();
-    const contrast = n===6 ? '#ffef87' : ice;
+  }
+  function inserts(c) {
     for (const d of [-1,1]) {
-      const x = 512 + d*362;
-      c.fillStyle = dark; c.beginPath(); c.arc(x,96,82,0,tau); c.fill();
-      if (d === -1 || base) emblem(c,id,x,96,76,color,contrast);
-      else type(c, r.number, contrast, x, 84,163,135,'center');
+      const x = 512 + d * 176;
+      for (const y of [78,114]) for (let j = -2; j <= 2; j++) {
+        disk(c, x+j*16, y, 4.2, '#edf2ffbc');
+        disk(c, x+j*16, y-.6, 2.9, '#080c21');
+      }
+      block(c, ice, x-1, 90, 2, 12);
     }
-    c.save(); c.transform(1,0,-.23,1,23,0);
-    flash(c,318,10,526,172,dark);
-    type(c,(base ? id : title).toUpperCase(), contrast,512,base ? 82 : 78,base ? 181 : 116,base ? 420 : 268,'center');
-    if (!base) type(c, id.toUpperCase() + (n===6 ? '  ★  PRO' : '   /   0'+(n+1)), color,512,150,37,210,'center');
-    else flash(c,355,160,324,9,color);
+  }
+  function foil(c, color) {
+    return gradient(c,[ice, color, '#a4a1fe', ice, color, '#fffbb7', '#f46cbb', color,ice],true);
+  }
+  function basePrint(c, id, n, number, color, dark) {
+    const name = id.toUpperCase();
+    switch (n) {
+      case 0:
+        block(c, color, 0, 0, 1024, 192);
+        for (const x of [155,869]) {
+          disk(c,x,96,71,dark);
+          emblem(c,id,x,96,57,color,dark);
+        }
+        c.transform(1,0,-.25,1,24,0);
+        flash(c,355,0,575,192,dark);
+        type(c,name,ice,512,91,150,351,'center');
+        break;
+      case 1:
+        block(c,gradient(c,['#500626','#ff2e0e','#ffcb1e'],true),0,0,1024,192);
+        for (let i=0; i<9; i++) flash(c,280+96*i,0,78,192,dark);
+        for (let i=0; i<3; i++) emblem(c,id,680+i*70,96,116,i===2?ice:color,dark);
+        flash(c,166,0,420,192,dark);
+        c.transform(1,0,-.38,1,36,0);
+        type(c,name,'#ffce33',283,93,157,270,'center');
+        break;
+      case 2:
+        block(c,gradient(c,[ice,'#45e3ff','#1271cf']),0,0,1024,192);
+        range(c,216,188,3,'#2463b6',ice);
+        range(c,215,150,7,dark,'#6faeff');
+        disk(c,718,96,82,dark);
+        emblem(c,id,718,96,72,ice,dark);
+        break;
+      case 3:
+        block(c,'#ff552a',0,0,1024,192);
+        for (let j=0; j<8; j++) block(c,color,0,16+j*13,1024,12-j);
+        range(c,210,127,1,dark,'#71302b');
+        disk(c,298,96,72,dark);
+        emblem(c,id,298,96,67,color,dark);
+        break;
+      case 4:
+        c.transform(1,0,-.4,1,38,0);
+        for (let j=-1;j<10;j++) for (let k=0;k<4;k++)
+          if ((j+k)%2) block(c,color,j*48,48*k,48,48);
+        type(c,number,ice,535,87,181,203,'center');
+        block(c,color,660,0,456,192);
+        emblem(c,id,797,96,85,dark,color);
+        break;
+      case 5:
+        for (let j=0; j<16; j++) {
+          c.beginPath();
+          c.ellipse(512,96,188+24*j,31+7*j,-.13,0,tau);
+          c.lineWidth = j%3 ? 3 : 7;
+          c.strokeStyle = j%5 ? color : ice;
+          c.stroke();
+        }
+        disk(c,512,96,91,dark);
+        emblem(c,id,512,96,74,ice,dark);
+        break;
+      case 6: {
+        const prism = foil(c,color);
+        block(c,prism,0,0,1024,192);
+        for (let j=0;j<5;j++) flash(c,155+183*j,0,96,192,dark);
+        flash(c,401,0,443,192,dark);
+        emblem(c,id,205,96,70,prism,dark);
+        c.transform(1,0,-.27,1,26,0);
+        type(c,name,prism,521,89,156,314,'center');
+        break;
+      }
+    }
+  }
+  // The underside trades the fine print for a single large graphic that
+  // reads during a fast rotation. Stance inserts appear only on the top.
+  function deck(c, id, gear, base = false) {
+    const n = gear?.board || 0, r = roster.get(id), color = gear?.deck || r.deck;
+    const dark = id === 'riff' ? '#170f20' : '#070f2a';
+    const serial = r.number + '  /  15' + (3+n);
+    const accent = r.color;
+    c.save();
+    c.beginPath(); c.rect(0,0,1024,192); c.clip();
+    block(c, dark, 0,0,1024,192);
+    if (base) {
+      basePrint(c, id, n, r.number, color, dark);
+      c.restore();
+      return;
+    }
+    switch (n) {
+      case 0: {
+        // Screen-printed racing stripes with an oversized team die cut.
+        block(c, color, 0, 0, 1024, 192);
+        for (let i=0; i<11; i++) flash(c,135+i*86,0,44-i*2,192,i%3===2 ? ice : accent);
+        flash(c,343,0,572,192,dark);
+        for (let i=0;i<23;i++) flash(c,299+23*i,18,10,15,accent);
+        type(c,id.toUpperCase(),ice,519,83,114,230,'center');
+        type(c,'S K Y S H R E D   /   ' + serial,color,515,139,21,207,'center');
+        emblem(c,id,146,94,76,dark,ice);
+        disk(c,877,96,63,dark);
+        type(c,r.number,color,877,87,121,107,'center');
+        break;
+      }
+      case 1: {
+        block(c, gradient(c, ['#340526','#eb2410','#ff812f','#ffde47'], true),0,0,1024,192);
+        for (let j=0;j<12;j++) {
+          const x = j*100-150, y = 75 + 59*Math.sin(j*8);
+          c.beginPath(); c.moveTo(x-90, y+152);
+          c.bezierCurveTo(x-19,y+40,x+28,y-52,x+223,y-91);
+          c.bezierCurveTo(x+139,y-63,x+47,y+92,x+253,y-16);
+          c.lineTo(x+81,y+145); c.closePath();
+          c.fillStyle = j%2 ? '#ffbb22' : '#d91826'; c.fill();
+        }
+        flash(c,426,0,338,192,dark);
+        for (let i=0; i<5; i++) emblem(c,id,429+21*i,96,67,i===4 ? ice : i%2 ? '#f60' : '#ec142e',dark);
+        for (let x=80;x<240;x+=18) block(c, dark,x,46,8,100);
+        break;
+      }
+      case 2: {
+        block(c,gradient(c,['#1b3882','#40dae0','#e3feff']),0,0,1024,192);
+        disk(c,695,70,54,ice);
+        range(c,198,157,42,'#497fcc','#f6fbff');
+        range(c,214,116,11,'#1d3983','#8adaff');
+        range(c,201,72,5,dark,'#2160ad');
+        disk(c,181,92,55,dark);
+        emblem(c,id,181,92,44,color,dark);
+        break;
+      }
+      case 3: {
+        // Longitudinal ash veneer with offset walnut stringers.
+        block(c,gradient(c,['#8e4c2c','#f3b865','#ffdf9c','#cd793a','#9d5020']),0,0,1024,192);
+        for (let j=0;j<96;j++) {
+          c.beginPath();
+          for (let x=0;x<=1040;x+=16)
+            c.lineTo(x,2*j+4*Math.sin(x/93+j/4)+1.9*Math.sin(x/39+j));
+          c.strokeStyle = j%5 ? '#490b0e38' : '#ffe29990';
+          c.lineWidth = j%4 ? .9 : 2; c.stroke();
+        }
+        for (const d of [-1,1]) {
+          block(c,dark,0,92+d*42,1024,6);
+          block(c,ice,0,95+d*36,1024,2);
+        }
+        disk(c,766,94,76,'#f33d19');
+        range(c,198,118,1,'#231727','#773725');
+        disk(c,494,91,64,dark); disk(c,494,91,60,color);
+        disk(c,494,91,56,dark); emblem(c,id,494,91,48,color,dark);
+        break;
+      }
+      case 4: {
+        // Checkered tape over rider-specific street graphics.
+        block(c,color,0,0,1024,192);
+        c.save(); c.transform(1,0,-.38,1,36,0);
+        for (let j=-2;j<29;j++) for(let k=0;k<5;k++)
+          if ((j+k)%2) block(c,k===2 ? ice : dark,40*j,40*k,40,40);
+        block(c,dark,241,17,546,158);
+        block(c,accent,242,24,537,13);
+        block(c,color,242,148,537,18);
+        type(c,r.number,ice,508,85,149,225,'center');
+        c.restore();
+        emblem(c,id,850,97,74,ice,dark);
+        break;
+      }
+      case 5: {
+        block(c,gradient(c,[r.trim,'#150831','#332574',color],true),0,0,1024,192);
+        for(let j=0;j<120;j++) disk(c,j*83%1024,j*67%192,j%4===0?2.2:.87,ice);
+        for(let j=0;j<18;j++) {
+          c.beginPath();
+          for(let x=-20;x<1050;x+=9)
+            c.lineTo(x,96+49*Math.sin(.012*x+.16*j)+28*Math.cos(.018*x+.27*j));
+          c.lineWidth=j%4===0 ? 3 : 1.3;
+          c.strokeStyle=j>11 ? ice : color; c.stroke();
+        }
+        disk(c,510,96,71,dark);
+        emblem(c,id,510,96,65,color,dark);
+        for (const d of [-1,1]) for (let j=0; j<3; j++)
+          disk(c,510+d*(292+38*j),96,14-5*j,j===1?ice:color);
+        break;
+      }
+      case 6: {
+        const prism = foil(c,color);
+        block(c,prism,0,0,1024,192);
+        for (let j=0; j<17; j++) {
+          c.beginPath(); c.ellipse(512,96,132+23*j,52+6*j,-.13,0,tau);
+          c.lineWidth = j%5 ? 2 : 7; c.strokeStyle = dark; c.stroke();
+        }
+        for (const d of [-1,1]) {
+          const x = 512 + d*335;
+          disk(c,x,96,57,dark); emblem(c,id,x,96,42,ice,dark);
+        }
+        flash(c,481,3,242,187,dark);
+        emblem(c,id,512,91,64,prism,dark);
+        type(c,'M A S T E R Y',ice,506,152,17,110,'center');
+        break;
+      }
+    }
+    inserts(c);
+    c.save();
+    c.translate(265,95); c.rotate(-Math.PI/2);
+    block(c,dark,-57,-12,114,24);
+    type(c,serial,ice,0,-1,18,97,'center');
     c.restore();
-    for (const y of [0,187]) block(c,color,0,y,1024,5);
+    block(c,gradient(c,['#000a22ad','#ffffff19','#ffffff00','#16142833','#000a22cc']),0,0,1024,192);
     c.restore();
   }
 
+
+  // One sidecut per series. Positive x is the nose. Width and rocker
+  // are in the same board units as the rig. Compute only at kit creation.
+  const outlines = [
+    // waist, taper, tail / nose length, end width, curvature, lift
+    [.160, 0,    .16, .16, .13, 2,    .095], // round twin
+    [.166, 0,    .10, .10, .69, 2,    .072], // blunt park
+    [.157, .063, .14, .26, .09, 1.22, .128], // alpine spear
+    [.174, .102, .09, .24, .42, 1.74, .142], // setback surf
+    [.154, .026, .12, .17, .55, 1,    .083], // beveled race
+    [.163, .05,  .24, .24, .08, 2.6,  .115], // elongated oval
+    [.162, 0,    .14, .14, .24, 1,    .103]  // diamond twin
+  ];
+  function section(board, x) {
+    const [waist, taper, tail, nose, tip, power, lift] = outlines[board] || outlines[0];
+    const u = Math.abs(x), l = x < 0 ? tail : nose;
+    const k = Math.max(0, (u - 1 + l) / l);
+    const w = (waist + .036 * u * u) * (1 + taper * x);
+    const radius = power === 1 ? 1 - k : Math.sqrt(Math.max(0, 1 - k ** power));
+    return { half: w * (tip + (1 - tip) * radius), rise: lift * k * k * (1 + 2 * x * taper) };
+  }
+  const profiles = outlines.map((_, board) =>
+    Array.from({length:49}, (_, i) => section(board, i/24-1)));
+  function outline(c, board) {
+    c.beginPath();
+    for (const sign of [-1, 1]) for (let i = -24; i <= 24; i++) {
+      const x = -sign * i / 24;
+      c.lineTo(512 * (1 + x), 96 + sign * 440 * section(board, x).half);
+    }
+    c.closePath();
+  }
+  const rims = outlines.map((_, board) => {
+    const points = [];
+    for (const side of [-1, 1]) for (const u of [-1, -.97, -.92, -.84, -.7, -.36, 0, .36, .7, .84, .92, .97, 1]) {
+      const x = -side * u, edge = section(board, x);
+      points.push([x, .048 + edge.rise, side * edge.half]);
+    }
+    return points;
+  });
   function canvas(doc, w, h, paint) {
     const surface = doc.createElement('canvas');
     surface.width = w;
@@ -292,6 +491,6 @@ const FieldPrint = (() => {
     }
     return samples.get(key);
   }
-  return { sign, pylon, bib, deck, emblem, team, canvas, sample };
+  return { sign, pylon, bib, deck, emblem, team, canvas, sample, section, outline, rims, profiles };
 })();
 if (typeof module !== 'undefined') module.exports = FieldPrint;

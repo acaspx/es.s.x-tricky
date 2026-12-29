@@ -46,43 +46,17 @@ const Showcase = (() => {
     const face = ca >= 0,
       depth = face ? 0 : 0.048;
     const texture = face ? art.top : art.base;
-    const shape = (u) => {
-      const tip = clamp((abs(u) - 0.79) / 0.21);
-      const half = (0.163 + 0.036 * u * u) * Math.sqrt(1 - 0.965 * tip * tip);
-      const y = 0.067 * tip * tip + 0.009 * (1 - u * u);
+    const profile = FieldPrint.profiles[gear.board] || FieldPrint.profiles[0];
+    const rows = profile.map(({ half, rise: y }, i) => {
+      const u = i/24 - 1;
       return [
         project(u, -half, -y),
         project(u, half, -y),
         project(u, half, 0.048 - y),
         project(u, -half, 0.048 - y)
       ];
-    };
-    function bindings() {
-      const polys = [];
-      function part(x0, x1, z0, z1, h0, h1, color, foot) {
-        const p = (x, z, y) =>
-          project(foot * 0.385 + x * 0.98 - foot * z * 0.2, z * 0.98 + foot * x * 0.2, -y);
-        const a = [p(x0, z0, h0), p(x1, z0, h0), p(x1, z1, h0), p(x0, z1, h0)];
-        const b = [p(x0, z0, h1), p(x1, z0, h1), p(x1, z1, h1), p(x0, z1, h1)];
-        const add = (points, tint) =>
-          polys.push({ points, tint, z: points.reduce((s, v) => s + v[2], 0) / 4 });
-        add(b, color);
-        add(a, ink);
-        for (let i = 0; i < 4; i++)
-          add([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], i % 2 ? '#1e3458' : '#425880');
-      }
-      for (const f of [-1, 1]) {
-        part(-0.096, 0.096, -0.142, 0.142, 0.006, 0.031, ink, f);
-        part(-0.085, 0.085, -0.133, -0.103, 0.026, 0.125, '#e0fbff', f);
-        for (const x of [-0.081, 0.062]) part(x, x + 0.019, -0.125, 0.114, 0.022, 0.07, '#b1cbe5', f);
-        for (const z of [-0.05, 0.078])
-          part(-0.092, 0.092, z, z + 0.036, 0.064, 0.083, z < 0 ? gear.deck : '#ebf5ff', f);
-      }
-      c.lineWidth = 0.003;
-      for (const poly of polys.sort((a, b) => b.z - a.z)) fill(c, poly.points, poly.tint, ink);
-    }
-    if (!face) bindings();
-    const rows = Array.from({ length: 49 }, (_, i) => shape(i / 24 - 1));
+    });
+    for (const i of [0, 48]) fill(c, rows[i], '#243253');
     c.lineWidth = 0.005;
     for (let i = 0; i < 48; i++) {
       const a = rows[i],
@@ -100,10 +74,9 @@ const Showcase = (() => {
       for (let i = 0; i < 48; i++) {
         const u = i / 24 - 1,
           v = u + 1 / 24;
-        const bend = (x) => 0.067 * clamp((abs(x) - 0.79) / 0.21) ** 2 + 0.009 * (1 - x * x);
-        const a = project(u, face ? -0.2 : 0.2, depth - bend(u)),
-          b = project(v, face ? -0.2 : 0.2, depth - bend(v)),
-          d = project(u, face ? 0.2 : -0.2, depth - bend(u));
+        const a = project(u, face ? -.218 : .218, depth - profile[i].rise),
+          b = project(v, face ? -.218 : .218, depth - profile[i+1].rise),
+          d = project(u, face ? .218 : -.218, depth - profile[i].rise);
         c.save();
         c.transform(b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]);
         c.drawImage(
@@ -130,7 +103,6 @@ const Showcase = (() => {
       c.fillRect(-1.1, -0.44, 2.2, 0.88);
       c.restore();
     }
-    if (face) bindings();
     c.restore();
   }
   function turntable(el, vertical, preferences) {
@@ -207,10 +179,14 @@ const Showcase = (() => {
   function clip(ride, id) {
     const s = ride.practice('signature', id);
     s.assist = true;
+    // Carve away from the first padded tree so the tracking camera can
+    // follow the board through the landing without crossing the canopy.
+    const runout = ride.courses[ride.course].trees.find(tree => tree.z >= s.z);
+    const exitTurn = runout?.x > 0 ? -0.39 : 0.39;
     const frames = [], k = ride.empty();
     for (let i = 0; i < 960 && !s.finish; i++) {
       const t = s.time;
-      k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? -0.45 : t < 3 ? 0 : 0.39;
+      k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? -0.45 : t < 3 ? 0 : exitTurn;
       k.special = !!s.air && s.air < 0.025;
       ride.tick(s, k);
       const frame = playback.capture(s);

@@ -53,7 +53,9 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   update(best, Locker.kit('nova'));
   const path = nodes.trackLine.d;
   assert.equal(nodes.moveName.textContent, Ride.signatures.nova);
-  assert.equal(nodes.boardSpin.textContent, '360°');
+  assert.equal(nodes.boardSpin, undefined);
+  assert.equal(nodes.windSpeed.textContent, '12');
+  assert.match(nodes.mountains['aria-label'], /Wind 12 km\/h/);
   assert.equal(nodes.courseLength.textContent, '2.56');
   Ride.setCourse(2);
   best.rider = 'jett';
@@ -66,7 +68,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.riderNo, undefined);
   assert.equal(nodes.pilotName.textContent, 'Jett');
   assert.equal(nodes.pilotRole.textContent, 'Downhill');
-  assert.equal(nodes.boardSpin.textContent, '720°');
+  assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.menu.dataset.selected, 'jett');
   assert.equal(nodes.menu.dataset.rider, undefined);
   assert.equal(nodes.deckName.textContent, 'Glacier');

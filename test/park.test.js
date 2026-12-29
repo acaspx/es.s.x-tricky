@@ -124,3 +124,56 @@ test('every rider can land a signature with wind alone at the apex and music on 
     assert.ok(Soundscape.mix(s, false).music > 0);
   }
 });
+
+test('every settled grind follows the physical rail in world space, including beside shelves', (t) => {
+  t.after(() => Ride.setCourse(0));
+  let samples = 0, rails = 0;
+  for (const i of Ride.courses.keys()) {
+    Ride.setCourse(i);
+    for (const f of Ride.features.filter(f => f.type === 'rail')) {
+      const s = Object.assign(Ride.start('style','nova'), { x:f.x, z:f.z-.04, v:35 });
+      const input = Ride.empty();
+      let settled = 0;
+      for (let j=0; j<650 && s.z<f.end-.5; j++) {
+        Ride.tick(s,input);
+        if (s.rail !== f || s.railTime <= .2) continue;
+        const x = Ride.railX(f,s.z);
+        const error = x + Ride.offset(x,s.z) - s.x - Ride.offset(s.x,s.z);
+        assert.ok(Math.abs(error) < 1e-6, Ride.courses[i].name + ' ' + s.z);
+        assert.ok(Math.abs(s.h - Ride.railHeight(f,s.z)) < 1e-6);
+        settled++;
+      }
+      assert.ok(settled, f.shape + ' at ' + f.z);
+      samples += settled;
+      rails++;
+    }
+  }
+  t.diagnostic(rails + ' rails, ' + samples + ' contact samples');
+});
+
+test('ramp cross sections match the takeoff surface all the way to the shoulders', t => {
+  t.after(() => Ride.setCourse(0));
+  let jumps = 0;
+  for (const i of Ride.courses.keys()) {
+    Ride.setCourse(i);
+    for (const f of Ride.features.filter(f => f.type === 'jump')) {
+      const stops = f.stops.map(u => f.x + f.w * u);
+      const height = x => Ride.rampHeight(f,f.end,x);
+      assert.equal(stops[0], f.x - f.w);
+      assert.equal(stops.at(-1), f.x + f.w);
+      for (let j=1; j<stops.length; j++) {
+        const a = stops[j-1], b = stops[j];
+        assert.ok(a < b);
+        for (let k=1;k<10;k++) {
+          const u = k/10, x = a + u*(b-a);
+          assert.ok(Math.abs(height(x) - (height(a)*(1-u) + height(b)*u)) < 1e-6);
+          assert.ok(Number.isFinite(Ride.lipBank({ x, z:f.end }, f)));
+        }
+      }
+      const slope = f.shape === 'bank' ? .65 * Math.sign(f.x) / f.w : 0;
+      assert.ok(Math.abs(Ride.lipBank({ x:f.x, z:f.end },f) - slope) < 1e-6);
+      jumps++;
+    }
+  }
+  t.diagnostic(jumps + ' lips');
+});

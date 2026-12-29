@@ -220,6 +220,11 @@ test('each reel lands the selected signature and inspecting all six styles never
       const clip = film.clip(Ride, id);
       assert.ok(clip.some((f) => f.bigAir && f.special > 0.4 && f.special < 0.6));
       assert.equal(clip.at(-1).apex, 1);
+      for (const tree of Ride.courses[i].trees) {
+        if (tree.z > clip.at(-1).z + 5) break;
+        for (const f of clip) if (Math.abs(tree.z - f.z) <= 5)
+          assert.ok(Math.abs(tree.x - f.x) > 2.5, id + ' clears the runout camera ' + [i, f.x, f.z, tree.x]);
+      }
       // The menu can share practice state only while the selected rig
       // and its chosen move are the sole differences between riders.
       const path = clip.map(({rider, ...pose}) => pose);
