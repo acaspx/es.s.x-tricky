@@ -713,7 +713,7 @@ body[data-view='run'] #caption {
 #dialog .stand {
   align-self: start;
 }
-#dialog .stand :is(#model, #lockerFilm) {
+#dialog .stand :is(#model, #lockerFilm, .actionRider) {
   height: clamp(147px, 25dvh, 235px);
   object-fit: contain;
 }
@@ -939,3 +939,20 @@ body[data-view='run'] #caption {
 @media (max-width: 435px) {
   #laneChoice svg { display: none; }
 }
+
+.saveAlerts {
+  position: fixed;
+  z-index: 200;
+  inset: auto 0 0;
+  text-align: center;
+  pointer-events: none;
+}
+.saveAlerts span:not([hidden]) {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 6px 6px 0 0;
+  background: #ffdb65;
+  color: #071832;
+  font: 700 15px/1.2 Barlow, sans-serif;
+}
+body[data-view="run"]:has(#overlay[hidden]) .saveAlerts { display: none; }

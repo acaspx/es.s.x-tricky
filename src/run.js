@@ -139,15 +139,17 @@ const Run = (() => {
   }
   // Track real presentation intervals, separate from simulation speed or
   // catch-up caps. Only probe a higher quality after sustained headroom.
+  function distribution() {
+    return { samples: 0, duration: 0, hist: new Uint32Array(4001), stalls: 0 };
+  }
   function meter() {
     return {
-      samples: 0,
-      duration: 0,
-      hist: new Uint32Array(2001),
+      ...distribution(),
+      flight: distribution(),
+      signature: distribution(),
       elapsed: 0,
       frames: 0,
       misses: 0,
-      stalls: 0,
       fps: 0,
       stable: 0,
       cooldown: 0,
@@ -155,17 +157,24 @@ const Run = (() => {
       retries: 0
     };
   }
-  function frame(m, seconds, quality, locked = false) {
-    if (seconds <= 0) return quality;
+  function sample(m, seconds) {
     // A fixed-size histogram keeps the full run's 0.5 ms frame-time
     // distribution without allocating an array or sorting on each frame.
-    m.hist[Math.min(2000, Math.round(seconds * 2000))]++;
+    m.hist[Math.min(m.hist.length - 1, Math.round(seconds * 2000))]++;
     m.duration += seconds;
     m.samples++;
+    if (seconds > 0.025) m.stalls++;
+  }
+  function frame(m, seconds, quality, locked = false, previous) {
+    if (seconds <= 0) return quality;
+    sample(m, seconds);
+    // Attribute the interval to the pose which actually went to the
+    // display. The next simulation step can land or start a new move.
+    if (previous?.air && previous.sky) sample(m.flight, seconds);
+    if (previous?.special > 0 && previous.special < 1) sample(m.signature, seconds);
     m.elapsed += seconds;
     m.frames++;
     if (seconds > 1 / 54) m.misses++;
-    if (seconds > 0.025) m.stalls++;
     if (m.elapsed >= 1) {
       m.fps = Math.round(m.frames / m.elapsed);
       m.stable = m.fps >= 59 && m.misses <= 1 ? m.stable + 1 : 0;
@@ -187,7 +196,7 @@ const Run = (() => {
     if (!m.samples) return { fps: 0, p95: 0 };
     let target = Math.ceil(m.samples * 0.95),
       bin = 0;
-    while (target > m.hist[bin] && bin < 2000) target -= m.hist[bin++];
+    while (target > m.hist[bin] && bin < m.hist.length - 1) target -= m.hist[bin++];
     return { fps: Math.round(m.samples / m.duration), p95: bin * 0.5 };
   }
   // DOM events use the same time origin as animation frames. Replay transitions

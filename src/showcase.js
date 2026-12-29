@@ -211,25 +211,98 @@ const Showcase = (() => {
     for (let i = 0; i < 960 && !s.finish; i++) {
       k.special = !!s.air && s.air < 0.025;
       ride.tick(s, k);
-      if (i % 2 === 0)
-        frames.push({
-          air: s.air,
-          airLength: s.airLength,
-          h: s.h,
-          special: s.special,
-          bigAir: s.bigAir,
-          squat: s.squat,
-          v: s.v,
-          z: s.z,
-          boost: s.boost,
-          apex: s.bigLandings
-        });
+      frames.push({
+        air: s.air,
+        airLength: s.airLength,
+        h: s.h,
+        special: s.special,
+        bigAir: s.bigAir,
+        squat: s.squat,
+        v: s.v,
+        z: s.z,
+        boost: s.boost,
+        apex: s.bigLandings
+      });
     }
     return frames;
   }
-  function film(el) {
+  // This layer belongs to the menu. It never starts a second animation
+  // loop or reads the race framebuffer back to the CPU.
+  function actionCamera(el) {
+    const T = window.THREE;
+    if (!T) return null;
+    const layer = document.createElement('canvas');
+    const gl = layer.getContext('webgl2', { alpha: true, antialias: true });
+    if (!gl) return null;
+    const renderer = new T.WebGLRenderer({ canvas: layer, context: gl, antialias: true, alpha: true });
+    layer.className = 'actionRider';
+    layer.setAttribute('aria-hidden', 'true');
+    const camera = new T.PerspectiveCamera(32, 1, 0.1, 28);
+    const scene = new T.Scene();
+    const key = new T.DirectionalLight(0xfff4e0, 2.5);
+    const rim = new T.DirectionalLight(0x8ceaff, 3.2);
+    key.position.set(3, 5, 4);
+    rim.position.set(-4, 3, -2);
+    scene.add(key, rim, new T.HemisphereLight(0xffffff, 0x91adff, 1.85));
+    const make = riderFactory(T, scene);
+    el.after(layer);
+    let model, update, current;
+    function release() {
+      model?.releasePrints();
+      for (const mesh of [...scene.children]) {
+        if (!mesh.isInstancedMesh) continue;
+        mesh.dispose();
+        mesh.material.dispose();
+        mesh.geometry.dispose();
+        mesh.removeFromParent();
+      }
+    }
+    return {
+      draw(rider, turn, air, opacity) {
+        if (gl.isContextLost()) return false;
+        const { gear, time, rider: id } = rider;
+        const kit = [id, gear.coat, gear.board].join('/');
+        if (kit !== current) {
+          release();
+          model = make(id, gear);
+          update = batchRiders(T, scene, [model]);
+          current = kit;
+        }
+        if (layer.width !== el.width || layer.height !== el.height || camera.aspect !== el.width / el.height) {
+          renderer.setSize(el.width, el.height, false);
+          camera.aspect = el.width / el.height;
+          camera.updateProjectionMatrix();
+        }
+        const apex = sin((rider.special || 0) * PI);
+        const rise = id === 'vesper' ? apex * apex : 0;
+        // Vesper throws the deck past the shoulder. Give it horizontal
+        // clearance on tall cards without shrinking the grounded approach.
+        const span = 1.08 + (id === 'vesper' ? 0.47 * apex : 0);
+        const distance = (4.45 + 0.73 * air + 1.37 * apex + 1.24 * rise) * max(1, span / camera.aspect);
+        camera.position.set(0, 1.58 - 1.25 * air, distance);
+        camera.lookAt(0, 0.68 + 0.51 * rise - 0.14 * air, 0);
+        model.root.position.x = turn * 0.17;
+        model.root.rotation.y = 2.5 + 0.32 * turn + 0.49 * sin(time * 1.7) * air;
+        model.pose(rider, time);
+        update();
+        layer.style.opacity = opacity;
+        renderer.render(scene, camera);
+        return true;
+      },
+      dispose() {
+        release();
+        layer.remove();
+        renderer.dispose();
+        if (!gl.isContextLost()) renderer.forceContextLoss();
+      }
+    };
+  }
+  function film(el, preferences) {
     const c = el.getContext('2d');
     const background = new Image();
+    let camera, poster, pausedAt, pausedFor = 0;
+    const resize = new ResizeObserver(() => { dirty = true; });
+    resize.observe(el);
     let frames,
       gear,
       id,
@@ -247,6 +320,9 @@ const Showcase = (() => {
         course = number;
         night = afterDark;
         frames = clip(Ride, id);
+        poster = frames.findIndex(f => f.special >= (id === 'jett' ? 0.35 : 0.48)) * Ride.dt;
+        pausedAt = undefined;
+        pausedFor = 0;
         background.src = Ride.sky(course, night);
         start = performance.now();
         dirty = true;
@@ -254,12 +330,29 @@ const Showcase = (() => {
       if (!gear || gear.board !== kit.board || gear.coat !== kit.coat) dirty = true;
       gear = kit;
     }
-    function draw(now, still = false) {
-      if (!frames || (!dirty && (still || now - last < 1000 / 30))) return;
+    function draw(now, still = false, paused = false) {
+      if (paused) pausedAt ??= last >= start ? last : now;
+      else if (pausedAt !== undefined) {
+        pausedFor += now - pausedAt;
+        pausedAt = undefined;
+      }
+      if (!frames || (!dirty && (paused || still || now - last < 1000 / 65))) return;
+      const scale = min(2, max(1.5, window.devicePixelRatio || 1), 1536 / max(1, el.clientWidth, el.clientHeight));
+      const w = Math.round(el.clientWidth * scale), h = Math.round(el.clientHeight * scale);
+      if (!w || !h) return;
+      if (el.width !== w || el.height !== h) {
+        el.width = w;
+        el.height = h;
+        c.imageSmoothingQuality = 'high';
+      }
+      const half = 360 * w / h;
+      c.setTransform(h / 720, 0, 0, h / 720, w / 2 - 320 * h / 720, 0);
       last = now;
       dirty = false;
-      const time = still ? 2.78 : (((now - start) / 1000) * 0.77 + 0.38) % (frames.length / 60);
-      const f = frames[Math.min(frames.length - 1, Math.max(0, Math.floor(time * 60)))];
+      const duration = frames.length * Ride.dt;
+      const time = still ? poster : (max(0, (pausedAt ?? now) - start - pausedFor) * 0.00076 + 1.47) % duration;
+      const opacity = still ? 1 : clamp(min(time, duration - time) / 0.14);
+      const f = frames[min(frames.length - 1, Math.floor(time / Ride.dt))];
       const air = f.air ? sin(PI * clamp(f.air / f.airLength)) : 0;
       const turn = sin(time * 2.85 + Roster.ids.indexOf(id) * 0.72) * (1 - air);
       const x = 320 + turn * 42,
@@ -268,23 +361,25 @@ const Showcase = (() => {
       const inkBlue = night || course === 2;
       const slope = 0.11 + turn * 0.06;
       c.fillStyle = inkBlue ? '#241957' : '#148de3';
-      c.fillRect(0, 0, 640, 720);
+      c.fillRect(319 - half, 0, 2 * half + 2, 720);
       c.save();
       c.translate(320, 365);
       c.rotate(slope);
       c.translate(-320, -365);
       const top = 293 + air * 99;
       if (background.complete && background.naturalWidth) {
-        const width = (500 * background.naturalWidth) / background.naturalHeight;
+        const ratio = background.naturalWidth / background.naturalHeight;
+        const width = max(2 * half + 240, ratio * (530 + 0.16 * half));
         const pan = course === 1 ? 0.15 : course === 3 ? 0.79 : course === 0 ? 0.22 : 0.65;
-        c.drawImage(background, -(width - 640) * pan + turn * 10 - 50, top - 414, width, 500);
+        const left = 320 - half - 120 - (width - 2 * half - 240) * pan + turn * 10;
+        c.drawImage(background, left, top - 0.84 * width / ratio, width, width / ratio);
       }
       const snow = c.createLinearGradient(0, top, 0, 670);
       snow.addColorStop(0, inkBlue ? '#a698e2' : '#c2dfff');
       snow.addColorStop(0.56, inkBlue ? '#dad7ff' : '#f7ffff');
       snow.addColorStop(1, '#72a3ec');
       c.fillStyle = snow;
-      c.fillRect(-100, top, 840, 540);
+      c.fillRect(200 - half, top, 2 * half + 240, 720 + half * 0.18);
       // Approach gates, snow grooves and an edge passing through the frame.
       for (let i = 0; i < 27; i++) {
         const p = ((i * 41 + speed * 1.8) % 90) / 90;
@@ -318,7 +413,7 @@ const Showcase = (() => {
       c.restore();
       const opp = Roster.ids[(Roster.ids.indexOf(id) + 1) % 5];
       const progress = clamp((time - 0.18) / 2.2);
-      if (progress < 1)
+      if (progress < 1 && half > 340)
         drawRider(
           c,
           { rider: opp, time, lean: -turn * 0.45, spin: 2.4, boost: true },
@@ -339,22 +434,41 @@ const Showcase = (() => {
         gear,
         time,
         lean: turn * 0.73,
-        spin: 2.28 + 0.29 * turn + 0.44 * air,
+        spin: 0,
         edgeLoad: abs(turn),
         windup: smooth((time - 1.32) / 0.6) * (f.air || f.apex ? 0 : 1),
         tuck: f.air ? 0 : 0.75
       };
-      c.save();
-      c.translate(x, feet);
-      c.rotate(slope * 0.76);
-      drawRider(c, rider, 0, 0, size, gear.color, true);
-      c.restore();
+      if (preferences.graphics === 'classic' && camera) {
+        camera.dispose();
+        camera = undefined;
+      }
+      if (camera === undefined && preferences.graphics !== 'classic') {
+        try { camera = actionCamera(el); }
+        catch { camera = null; }
+      }
+      let rendered = false;
+      try {
+        rendered = camera?.draw(rider, turn, air, opacity);
+      } catch (error) {
+        console.warn('Using the classic rider preview', error);
+        camera?.dispose();
+        camera = null;
+      }
+      if (!rendered) {
+        c.save();
+        c.translate(x, feet);
+        c.rotate(slope * 0.76);
+        rider.spin = 2.28 + 0.29 * turn + 0.44 * air;
+        drawRider(c, rider, 0, 0, size * min(1, half / 260), gear.color, true);
+        c.restore();
+      }
       // Powder travels away from the loaded edge. Whiteout has denser spindrift.
       for (let i = 0; i < (course === 3 ? 144 : 80); i++) {
         const u = (i * 0.618 + time * (i % 3 ? 1.4 : 0.43)) % 1;
         const flakes = i % 3 === 0 || i > 79;
         const drift = (i * 411) % 641;
-        const px = flakes ? drift - 55 * u : x + (i % 2 ? 1 : -1) * (70 + u * 235);
+        const px = flakes ? 320 - half + 2 * half * drift / 640 - 55 * u : x + (i % 2 ? 1 : -1) * (70 + u * 235);
         const py = flakes ? u * 720 : 548 - (30 + drift * 0.18 + 95 * f.squat) * sin(PI * u) + u * 54;
         c.globalAlpha = flakes ? 0.7 : (1 - u) * (1 - air);
         c.fillStyle = '#fff';
@@ -363,18 +477,21 @@ const Showcase = (() => {
         c.fill();
       }
       c.globalAlpha = 1;
-      if (!still) {
-        const d = Math.min(time, frames.length / 60 - time);
-        if (d < 0.16) {
-          c.fillStyle = 'rgba(6,25,57,' + (1 - d / 0.16) + ')';
-          c.fillRect(0, 0, 640, 720);
-        }
+      if (opacity < 1) {
+        c.fillStyle = 'rgba(6,25,57,' + (1 - opacity) + ')';
+        c.fillRect(319 - half, 0, 2 * half + 2, 720);
       }
     }
     return {
       select,
       draw,
+      dispose() {
+        resize.disconnect();
+        camera?.dispose();
+      },
       restart() {
+        pausedAt = undefined;
+        pausedFor = 0;
         start = performance.now();
         dirty = true;
       }

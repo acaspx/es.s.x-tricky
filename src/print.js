@@ -115,7 +115,7 @@ const FieldPrint = (() => {
     block(c, ink, 0, 0, 256, 256);
     block(c, ice, 9, 9, 238, 238);
     block(c, ink, 10, 10, 236, 42);
-    type(c, id.toUpperCase() + '   //   STS', accent, 128, 29, 42, 217, 'center');
+    type(c, id.toUpperCase() + '   //   SSX', accent, 128, 29, 42, 217, 'center');
     type(c, roster.get(id).number, ink, 126, 132, 222, 198, 'center');
     block(c, accent, 10, 213, 236, 33);
     rule(c, ink, 15, 214, 222, 25, 29);
@@ -200,7 +200,7 @@ const FieldPrint = (() => {
     else compass(c, 155, 96, 88, fg, accent);
     c.restore();
     if (base) {
-      type(c, n >= 4 ? gear.boardName.toUpperCase() : 'SHRED THE SKY', fg, 523, 84, 192, 442, 'center');
+      type(c, n >= 4 ? gear.boardName.toUpperCase() : 'SKYSHREDX', fg, 523, 84, 192, 442, 'center');
       rule(c, ice, 302, 164, 440, 40, 19);
     } else {
       block(c, ink, 265, 7, 494, 178);
@@ -217,7 +217,7 @@ const FieldPrint = (() => {
         228,
         'center'
       );
-      type(c, 'STS  //  0' + (n + 1) + '    ' + id.toUpperCase(), ice, 512, 158, 37, 210, 'center');
+      type(c, 'SSX  //  0' + (n + 1) + '    ' + id.toUpperCase(), ice, 512, 158, 37, 210, 'center');
     }
     block(c, accent, 762, 6, 37, 180);
     type(c, roster.get(id).number, fg, 891, 82, 178, 156, 'center');

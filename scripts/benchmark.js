@@ -29,6 +29,7 @@ function inspect(a) {
 }
 function measure(mesh) {
   if (!mesh.geometry) return;
+  inspect(mesh.geometry.index);
   inspect(mesh.instanceMatrix);
   inspect(mesh.instanceColor);
   for (const name in mesh.geometry.attributes) inspect(mesh.geometry.attributes[name]);
@@ -83,10 +84,11 @@ console.log(
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
-  const s = Ride.start('race', 'nova');
-  s.night = true;
+  const flight = process.argv.includes('--stress') && require('./stress.cjs')(Ride, id);
+  const s = flight?.hero || Ride.start('race', 'nova');
+  if (!flight) s.night = true;
   const track = Ghost.begin(s);
-  const draw = alpine(canvas(), { isContextLost: () => true }, [
+  const draw = alpine(canvas(), { isContextLost: () => true }, flight?.lineup || [
     { id: s.rider },
     ...s.rivals.map((a) => ({ id: a.name }))
   ]);
@@ -97,14 +99,16 @@ for (const [id, c] of Ride.courses.entries()) {
     prior = {},
     k = Ride.empty();
   draw(s);
-  while (!s.finish) {
+  while (!s.finish && (!flight || total.length < 324)) {
+    if (s.time > 180) throw Error('Race timed out on ' + c.name);
     const start = performance.now();
     for (let i = 0; i < 2 && !s.finish; i++) {
       k.x = s.air ? 1 : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0;
       k.grab = k.boost = true;
       if (i) Run.capture(s, prior);
-      Ride.tick(s, k);
-      Ghost.record(track, s);
+      if (flight) flight.tick();
+      else Ride.tick(s, k);
+      if (!flight) Ghost.record(track, s);
     }
     s.events.length = 0;
     const view = Run.present(prior, s, 0.5, pose);
@@ -115,6 +119,7 @@ for (const [id, c] of Ride.courses.entries()) {
     updates.push(end - render);
     total.push(end - start);
   }
+  if (flight) flight.verify();
   draw.dispose();
   console.log(c.name, total.length, 'samples');
   if (uploads) {

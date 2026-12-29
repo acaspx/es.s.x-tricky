@@ -278,3 +278,85 @@ test('landing display keeps points and important bail messages in every layout',
   assert.equal(Run.landingDetail('+1300 / ×2', false), '+1300');
   assert.equal(Run.landingDetail(undefined, false), '');
 });
+
+test('all six riders can share the gorge and see the lane and Apex rewards together', () => {
+  const pack = require('../scripts/stress.cjs');
+  const initial = Ride.course;
+  try {
+    for (const [i] of Ride.courses.entries()) {
+      const replay = pack(Ride, i);
+      assert.throws(replay.verify, /Incomplete/);
+      let peak = 0;
+      const landed = new Set();
+      for (let tick = 0; tick < 648; tick++) {
+        replay.tick();
+        for (const s of replay.riders) {
+          peak = Math.max(peak, s.h);
+          if (s.bigLandings && !landed.has(s)) {
+            landed.add(s);
+            assert.match(s.notice, /APEX/);
+            assert.match(Run.landingDetail(s.note, false), /3.2 s free boost · (Speed|Style)/);
+            assert.equal(s.surge, 3.2);
+            assert.ok(s.v >= 40);
+          }
+        }
+      }
+      assert.ok(peak > 25);
+      assert.equal(landed.size, 6);
+      assert.equal(replay.verify(), 6);
+    }
+  } finally {
+    Ride.setCourse(initial);
+  }
+});
+
+test('loading a broken profile cannot partially replace an existing career', () => {
+  const saved = { records: { 0: { time: 54 } }, rider: 'mika', gear: {}, medals: {}, stamps: {} };
+  for (const invalid of [null, [], { gear: null }, { medals: { nova: 2 } }, { stamps: { 0: {} } }, { pace: 0 }]) {
+    const profile = structuredClone(saved);
+    assert.equal(Ride.roster.restoreProfile(profile, invalid), false);
+    assert.deepEqual(profile, saved);
+  }
+  const restored = { records: {}, medals: {}, gear: {}, stamps: {} };
+  assert.equal(Ride.roster.restoreProfile(restored, saved), true);
+  assert.deepEqual(restored, saved);
+});
+
+test('seat changes retain the remaining opponent and stop stale draft effects', async () => {
+  const vm = require('node:vm'), fs = require('node:fs');
+  let now = 1000, poll, guest;
+  const seat = (id, rider) => ({
+    id, rider, z: 20 + id, time: 1, x: 0, h: 4, v: 24,
+    spin: 0, flip: 0, air: true, airTime: 0.5, airLength: 2, special: 0.35
+  });
+  const info = {
+    me: 1, course: 0, startAt: 5000, now,
+    players: [seat(1, 'nova'), seat(2, 'mika'), seat(3, 'rook')]
+  };
+  const make = vm.runInNewContext(
+    fs.readFileSync(require.resolve('../src/online'), 'utf8') + '\nprivateRace',
+    {
+      Ride, Locker, performance: { now: () => now }, AbortSignal,
+      fetch: async () => ({ ok: true, json: async () => structuredClone(info) }),
+      setTimeout(cb) { poll = cb; return 1; },
+      clearTimeout() {}
+    }
+  );
+  const room = make({ onStart(s) { guest = s; }, onError: assert.fail, onConnection() {} });
+  await room.enter('join', {});
+  const field = guest.rivals, remaining = field[1];
+  guest.time = 1;
+  room.interpolate(1 / 60);
+  assert.equal(guest.rivals, field);
+  assert.equal(remaining.fresh, true);
+  now += 600;
+  room.interpolate(1 / 60);
+  assert.equal(remaining.fresh, false);
+  info.players[1].out = true;
+  await poll();
+  room.interpolate(1 / 60);
+  assert.equal(guest.rivals.length, 1);
+  assert.equal(guest.rivals[0], remaining);
+  assert.equal(remaining.fresh, true);
+  room.close();
+});

@@ -11,7 +11,15 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
   let lastReply = performance.now(),
     epoch = 0;
   const gearFor = (p) => Locker.remoteKit(p);
-  const peers = () => info.players.filter((p) => p.id !== info.me && !p.out);
+  // A snapshot is used for several display frames. Reconcile seats on
+  // receipt so we never allocate a new field or scan it per rendered peer.
+  const seats = new Map();
+  function refreshSeats() {
+    seats.clear();
+    for (const p of info.players)
+      if (p.id !== info.me && !p.out) seats.set(p.id, p);
+    if (player) player.rivals = player.rivals.filter(a => seats.has(a.id));
+  }
   const publicState = () => {
     if (!player) return;
     const {
@@ -80,7 +88,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     });
     const data = await result.json().catch(() => null);
     if (!data && result.status >= 500) throw new Error('Server unavailable.');
-    if (!data) throw new Error('This host needs the Shred the Sky room server. Use npm start for local play.');
+    if (!data) throw new Error('This host needs the SkyShredX room server. Use npm start for local play.');
     if (!result.ok) throw Object.assign(new Error(data.error), { status: result.status });
     if (data.token) token = data.token;
     info = data;
@@ -90,6 +98,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     }
     lastReply = performance.now();
     if (!data.startAt) return onLobby(info);
+    refreshSeats();
     if (!player) {
       epoch = (sent + lastReply) / 2 + info.startAt - info.now;
       const me = info.players.find((p) => p.id === info.me);
@@ -100,7 +109,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       player.field = info.players.length;
       const lane = (i) => (i - (info.players.length - 1) / 2) * 2.5;
       player.x = lane(info.players.indexOf(me));
-      player.rivals = peers().map((p) => ({
+      player.rivals = Array.from(seats.values(), (p) => ({
         ...p,
         x: lane(info.players.indexOf(p)),
         gear: gearFor(p),
@@ -163,11 +172,10 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
   }
   function interpolate(dt) {
     const mix = Math.min(1, dt * 13);
-    const others = peers();
-    player.rivals = player.rivals.filter((a) => others.some((p) => a.id === p.id));
+    const connected = performance.now() - lastReply < 480;
     for (const a of player.rivals) {
-      const p = others.find((p) => p.id === a.id);
-      a.fresh = !!p.time && Math.abs(player.time - p.time) < 0.45 && performance.now() - lastReply < 480;
+      const p = seats.get(a.id);
+      a.fresh = !!p.time && Math.abs(player.time - p.time) < 0.45 && connected;
       if (!p.time) continue;
       const extrapolate = Ride.clamp(player.time + dt - p.time, 0, 0.4);
       // Interpolate in a moving frame to avoid a persistent speed-dependent lag.

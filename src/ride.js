@@ -1,4 +1,4 @@
-/* Shred the Sky | Simulation in metres and seconds. The renderer and input layer are separate. */
+/* SkyShredX | Simulation in metres and seconds. The renderer and input layer are separate. */
 'use strict';
 const Ride = (() => {
   const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
@@ -1017,7 +1017,9 @@ const Ride = (() => {
             s.charge = Math.min(100, s.charge + 20);
             s.burst = Math.max(1.8, s.burst);
           }
-          s.note = '+' + s.points.toLocaleString('en-US') + (lane < 0 ? '  /  Speed · +20 boost' : '  /  Style · +1,200');
+          const reward = lane < 0 ? 'Speed · +20 boost' : 'Style · +1,200';
+          const apex = s.signature && s.bigAir ? '3.2 s free boost · ' : '';
+          s.note = '+' + s.points.toLocaleString('en-US') + '  /  ' + apex + reward;
           sound(s, 'passGate');
         }
         if (s.edgeIntent && !transfer) {

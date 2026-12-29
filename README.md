@@ -1,4 +1,4 @@
-# Shred the Sky
+# SkyShredX
 
 Start with Nova or Jett, unlock three more riders and ride one of four 1,920 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
@@ -144,6 +144,8 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 ## Development
 
+The [desktop release review](docs/Desktop-Review.md) covers six-rider stress tests, frame delivery, gameplay balance, multiplayer and save recovery. Use `npm run stress` for the six-rider CPU replay or `npm run stress:browser` to generate the local Full 3D test page.
+
 Run `node scripts/benchmark.js --uploads` for estimated dynamic buffer bytes per frame compared with updating the full allocated buffers. Run `npm run benchmark` separately for CPU timings. Neither measures displayed frame rate. Check the in-game frame counter on the target desktop GPU.
 
 See [browser benchmarks, graphics profiling and replay design](docs/Performance-and-Replay.md).
@@ -185,4 +187,4 @@ See the [course rendering notes](docs/Course-Rendering.md) for browser checks, f
 ## Assets and licenses
 
 The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip** and **First Light**, and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes wind and action cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
-The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). Shred the Sky uses its own game logic, courses, characters and audio. No EA executable or game data is included.
+The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). SkyShredX uses its own game logic, courses, characters and audio. No EA executable or game data is included.

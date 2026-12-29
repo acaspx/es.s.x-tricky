@@ -1,6 +1,6 @@
-# Driftline 2027 release checklist
+# SkyShredX 2027 release checklist
 
-Version 0.9.0 is a playable browser prototype. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
+Version 0.12.0 is a desktop-first browser prototype. See the [current release review](Desktop-Review.md) for measured results and blockers. A 2027 launch is a target. The following are proposed tests for deciding whether to expand beyond a private playtest.
 
 ## What a player can test today
 

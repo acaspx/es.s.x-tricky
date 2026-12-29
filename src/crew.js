@@ -437,7 +437,7 @@ function batchRiders(T, scene, crew) {
     rider.root.traverse((node) => {
       if (!node.isMesh) return;
       const batch = reserve(node.geometry, node);
-      const tiny = node.geometry.type === 'SphereGeometry' && !node.castShadow && !node.material.transparent;
+      const tiny = rider !== crew[0] && node.geometry.type === 'SphereGeometry' && !node.material.transparent;
       rider.parts.push({ node, batch, small: tiny ? reserve(small, node) : null, active: batch });
     });
   }
@@ -471,7 +471,10 @@ function batchRiders(T, scene, crew) {
           const radius = node.matrixWorld.getMaxScaleOnAxis();
           // A small hysteresis band keeps the same mesh through tiny camera shifts.
           const threshold = part.active === small ? 5 : 4.5;
-          part.active = radius * scale < threshold * (-view.z - radius) ? small : batch;
+          // The online field casts into a 512 px, 16 m light volume too.
+          // Keep the denser ring if either projection could resolve it.
+          const distant = radius * scale < threshold * (-view.z - radius);
+          part.active = distant && (!batch.shadow || radius * 32 < threshold) ? small : batch;
         } else part.active = batch;
         const bucket = part.active,
           mesh = bucket.mesh;

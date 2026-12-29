@@ -161,9 +161,24 @@
     announcer: true,
     captions: true
   };
+  // Keep a usable session if the browser refuses storage. A damaged
+  // record must not be silently overwritten by the first menu paint.
+  const recordKey = 'driftline.records.v1';
+  let readable = false;
   try {
-    Object.assign(best, JSON.parse(localStorage.getItem('driftline.records.v1') || '{}'));
+    const saved = JSON.parse(localStorage.getItem(recordKey) ?? '{}');
+    if (Roster.restoreProfile(best, saved)) readable = true;
   } catch {}
+  function saveProgress() {
+    let saved = false;
+    if (readable) {
+      try {
+        localStorage.setItem(recordKey, JSON.stringify(best));
+        saved = true;
+      } catch {}
+    }
+    hide($('saveWarning'), saved);
+  }
 
   Roster.forDistance(best, Ride.length);
   best.keys = { ...defaults, ...best.keys };
@@ -203,6 +218,7 @@
     Object.assign(best, { score: 0, time: 0, splits: [] }, best.records[best.course]);
     ghostKey = 'driftline.ghost.v1.' + Ride.length + (best.course ? '.' + best.course : '');
     replay = null;
+    $('ghostWarning').hidden = true;
     try {
       const saved = JSON.parse(localStorage.getItem(ghostKey));
       if (Ghost.valid(saved) && saved.time === best.time) replay = saved;
@@ -269,7 +285,7 @@
     }
   }
   const updatePlates = Plates.bind(Ride, Locker);
-  const reel = Showcase.film($('actionShot'));
+  const reel = Showcase.film($('actionShot'), best);
   const homeDeck = Showcase.turntable($('boardArt'), true, best);
   const deckVisible = matchMedia('(aspect-ratio > 6/5)');
   let homeKit,
@@ -303,7 +319,7 @@
   }
   function showHome() {
     const kit = outfit();
-    const key = [best.rider, kit.coat, kit.board, best.course, best.light, best.reduced].join('/');
+    const key = [best.rider, kit.coat, kit.board, best.course, best.light, best.reduced, best.graphics].join('/');
     if (key !== homeKit) {
       browsing = undefined;
       pausedFilm = false;
@@ -320,9 +336,7 @@
     document.body.classList.toggle('still', best.reduced);
     markRiders($('homeRiders'), best.rider);
     ratings($('homeStats'), best.rider);
-    try {
-      localStorage.setItem('driftline.records.v1', JSON.stringify(best));
-    } catch {}
+    saveProgress();
     const rounds = best.seasons[seasonKey()].length;
     $('cup').querySelector('strong').textContent = calendar().name;
     $('cup').classList.toggle('shortSeries', best.series !== 'peak');
@@ -715,12 +729,16 @@
   function timing(prefix = '  /  ') {
     if (!meter.samples) return '';
     const report = Run.timing(meter);
+    const interval = (label, samples) => samples.samples
+      ? ' · ' + label + ' p95 ' + Run.timing(samples).p95.toFixed(1) + ' ms (' + samples.samples + ' frames)'
+      : '';
     return (
       prefix +
       report.fps +
       ' FPS · ' +
       (best.showFPS
         ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
+          interval('Big air', meter.flight) + interval('Signature', meter.signature) +
           (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
         : $('world').dataset.graphics)
     );
@@ -866,7 +884,7 @@
       input = node('input', null, 'ghostLink');
     input.type = 'text';
     input.maxLength = 15000;
-    input.placeholder = 'Paste a Shred the Sky link or code';
+    input.placeholder = 'Paste a SkyShredX link or code';
     input.setAttribute('aria-label', input.placeholder);
     input.autocomplete = 'off';
     const message = node('p', 'You can also open a shared link directly in your browser.');
@@ -1359,11 +1377,15 @@
         best.splits = s.splits;
         replay = recording;
         replay.time = s.time;
-        try {
-          localStorage.setItem(ghostKey, JSON.stringify(replay));
-        } catch {}
+        if (readable) {
+          try {
+            localStorage.setItem(ghostKey, JSON.stringify(replay));
+            $('ghostWarning').hidden = true;
+          } catch {
+            $('ghostWarning').hidden = false;
+          }
+        }
       } else best.score = s.score;
-      store();
     }
     const goals = best.medals[s.rider] || [];
     const previousBadges = goals.length;
@@ -1540,6 +1562,10 @@
     style.setProperty('--fill', left < 0.22 ? '#ff9957' : '#67f4fb');
   }
 
+  function hide(node, hidden) {
+    if (node.hidden !== hidden) node.hidden = hidden;
+  }
+
   let displayPose = {};
   function paint() {
     const s = state;
@@ -1550,7 +1576,7 @@
     const dots = $('field').children;
     for (let i = 0; i < dots.length; i++) {
       const r = s.rivals[i];
-      dots[i].hidden = !r;
+      hide(dots[i], !r);
       if (r) dots[i].style.transform = 'translateX(' + Ride.clamp((100 * r.z) / Ride.length, 0, 100) + '%)';
     }
     const race = s.mode === 'race';
@@ -1575,11 +1601,11 @@
                 ? 'land'
                 : 'ride';
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
-    $('keys').hidden = !!line || padActive || !best.tips || focus || scene !== 'count';
-    $('scoreBox').hidden = !s.link || (race && !s.flash);
+    hide($('keys'), !!line || padActive || !best.tips || focus || scene !== 'count');
+    hide($('scoreBox'), !s.link || (race && !s.flash));
 
     $('energy').classList.toggle('boosting', !!s.boost);
-    $('hint').hidden = (!best.tips || focus || s.time > 5) && !s.boost && s.charge > 0;
+    hide($('hint'), (!best.tips || focus || s.time > 5) && !s.boost && s.charge > 0);
     const remaining = tour
       ? (Ride.courses.length - tour.stage) * Ride.length - s.z
       : (line?.end ?? Ride.length) - s.z;
@@ -1615,7 +1641,7 @@
     const nextFork =
       (line?.key != null || !line) && Ride.forks.find((f) => s.z < f.start && s.z >= f.start - 98);
     const fork = $('fork');
-    fork.hidden = !nextFork || !!warning;
+    hide(fork, !nextFork || !!warning);
     if (!fork.hidden) {
       const pick = s.x < 0 ? -1 : 1;
       if (fork.dataset.next !== Ride.course + '-' + nextFork.id) {
@@ -1710,8 +1736,8 @@
         : ''
     );
     $('split').classList.toggle('ahead', delta < 0);
-    $('split').hidden = focus || !!banner || !!nextFork;
-    $('gap').hidden = !!banner || !!nextFork || (!attempt && (focus || !!$('split').textContent));
+    hide($('split'), focus || !!banner || !!nextFork);
+    hide($('gap'), !!banner || !!nextFork || (!attempt && (focus || !!$('split').textContent)));
     const ready = s.stylePower === 100;
     const specialKey = padActive ? 'RB' : touchScreen.matches ? 'Special' : 'Shift + Return';
     $('stylePanel').classList.toggle('charged', ready);
@@ -1737,7 +1763,7 @@
                 ? 'Land tricks to fill'
                 : ''
     );
-    $('specialButton').hidden = !ready;
+    hide($('specialButton'), !ready);
 
     if (s.link) show('mult', '×' + s.chain + '  ·  ' + s.link.toFixed(1) + ' s');
     const progress = tour
@@ -1979,16 +2005,18 @@
     menuReturn = () => {
       lockerFrame = undefined;
       browsing = undefined;
+      raceFilm.dispose();
       stand.dispose();
       menu();
     };
-    dialog('Rider locker', 'Team Shred the Sky', $('garage').content.cloneNode(true), [
+    dialog('Rider locker', 'Team SkyShredX', $('garage').content.cloneNode(true), [
       ['Done', menuReturn],
       [
         'Practice signature',
         () => {
           if (!access(inspecting).open) return;
           lockerFrame = undefined;
+          raceFilm.dispose();
           stand.dispose();
           start('style', false, null, 'signature');
           lastFocus = $('locker');
@@ -1997,8 +2025,8 @@
     ]);
     stand = Locker.preview($('model'), best);
     const inspector = Showcase.turntable($('inspectDeck'), false, best);
-    const raceFilm = Showcase.film($('lockerFilm'));
-    let racing = !access(inspecting).open;
+    const raceFilm = Showcase.film($('lockerFilm'), best);
+    let racing = preview || !access(inspecting).open;
     lockerFrame = (ms) => {
       inspector.draw(ms);
       if (racing) raceFilm.draw(ms, best.reduced);
@@ -2635,7 +2663,7 @@
       return;
     }
     if (!document.hidden && scene === 'menu') {
-      if (!pausedFilm) reel.draw(ms, best.reduced);
+      reel.draw(ms, best.reduced, pausedFilm);
       if (deckVisible.matches) homeDeck.draw(ms);
     } else if (!document.hidden && scene === 'locker') lockerFrame?.(ms);
     if (scene === 'count') {
@@ -2650,7 +2678,7 @@
       } else if (n !== Math.ceil(count / beat)) fx('tick');
       paint();
     } else if (scene === 'ride') {
-      const budget = Run.frame(meter, elapsed, quality, graphics === 'full');
+      const budget = Run.frame(meter, elapsed, quality, graphics === 'full', state);
       if (budget !== quality) {
         quality = budget;
         render.setQuality(quality);

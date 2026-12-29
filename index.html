@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#095bea" />
-    <title>Shred the Sky • Arcade Snowboarding</title>
+    <title>SkyShredX • Arcade Snowboarding</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/riders.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
@@ -16,14 +16,6 @@
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-      <symbol id="carveMark" viewBox="0 0 84 56">
-        <g fill="currentColor" stroke="none">
-          <circle cx="55" cy="8" r="7"/>
-          <path d="M19 12 44 6l4 8 14 4 9-5 1 5-10 8-12-2-8 6 10 4-9 11-9 1 6-8-15-5 3-8 10-10-20 2zM34 25 19 29 7 43l12-4 7-5 9-2z"/>
-          <path d="M0 50Q53 46 83 22C79 34 45 58 10 55Z"/>
-          <path d="m4 23 26-5-4 5-16 3zm-4 8 16-3-5 5z"/>
-        </g>
-      </symbol>
       <symbol id="stat-boost" viewBox="0 0 24 24">
         <path d="M2 7h6m-7 5h4m-2 5h4"/>
         <path fill="currentColor" stroke="none" d="M13 2h9l-7 8h7L8 23l3-9H6Z"/>
@@ -96,12 +88,16 @@
     </svg>
     <div id="panorama" aria-hidden="true" hidden><div></div></div>
     <canvas id="world" aria-label="Kestrel Ridge downhill course"></canvas>
+    <aside class="saveAlerts" role="status">
+      <span id="saveWarning" hidden>Progress is in memory only. Browser save unavailable.</span>
+      <span id="ghostWarning" hidden>Race ghost could not be saved.</span>
+    </aside>
     <main id="menu" data-selected="nova">
       <div class="folio imprint">
-        <svg class="emblem" aria-hidden="true"><use href="#carveMark" /></svg>
-        <h1 aria-label="Shred the Sky">Shred <span>The</span> Sky</h1>
+        <img class="emblem" alt="SSX" src="assets/mark.svg" />
+        <h1 aria-label="SkyShredX">SkyShredX</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.11.0</span><b></b></div>
+        <div class="edition"><span>V. 0.12.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">

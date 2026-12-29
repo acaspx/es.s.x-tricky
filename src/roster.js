@@ -117,6 +117,36 @@ const Roster = (() => {
         return { open: id === 'nova' || id === 'jett', hint: '' };
     }
   }
-  return { get, ids, progress, forDistance };
+  function restoreProfile(defaults, saved) {
+    const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (!record(saved)) return false;
+    // Older profiles sometimes serialized per-course collections as
+    // arrays. Copy their numeric entries before validating current maps.
+    saved = { ...saved };
+    for (const key of ['records', 'stamps', 'routes', 'mastered', 'discoveries', 'daily'])
+      if (Array.isArray(saved[key])) saved[key] = Object.fromEntries(
+        Object.entries(saved[key]).filter(([, value]) => value != null)
+      );
+    for (const key of Object.keys(defaults)) {
+      if (!Object.hasOwn(saved, key)) continue;
+      const value = saved[key];
+      if (record(defaults[key]) && !record(value)) return false;
+    }
+    for (const key of ['routes', 'mastered', 'stamps']) {
+      if (saved[key] && !Object.values(saved[key]).every(Array.isArray)) return false;
+    }
+    if (saved.pace !== undefined && !(Number(saved.pace) > 0 && Number(saved.pace) <= 2)) return false;
+    if (saved.keys && !Object.values(saved.keys).every(v => typeof v === 'string')) return false;
+    for (const id of ids) {
+      const medals = saved.medals?.[id];
+      if (medals !== undefined && !Array.isArray(medals)) return false;
+      if (saved.gear?.[id] !== undefined && !record(saved.gear[id])) return false;
+    }
+    if (saved.archives !== undefined &&
+        (!record(saved.archives) || !Object.values(saved.archives).every(record))) return false;
+    Object.assign(defaults, saved);
+    return true;
+  }
+  return { get, ids, progress, forDistance, restoreProfile };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

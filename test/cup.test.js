@@ -210,3 +210,18 @@ test('full quality records slow frames without triggering adaptive changes', () 
   assert.equal(m.debt, 0);
   assert.equal(Run.timing(m).fps, 24);
 });
+
+test('frame pacing isolates air and signature hitches without changing the quality policy', () => {
+  const m = Run.meter();
+  const base = Run.meter();
+  for (let i = 0; i < 100; i++) {
+    const s = { air: i < 30, sky: i < 20 ? 'gorge' : '', special: i < 4 ? i / 3 : 0 };
+    const dt = i === 2 ? 0.047 : 1 / 60;
+    assert.equal(Run.frame(m, dt, 1, false, s), Run.frame(base, dt, 1));
+  }
+  assert.equal(m.flight.samples, 20);
+  assert.equal(m.signature.samples, 2);
+  assert.equal(m.signature.stalls, 1);
+  assert.equal(Run.timing(m.signature).p95, 47);
+  assert.deepEqual(Run.timing(m), Run.timing(base));
+});

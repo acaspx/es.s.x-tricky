@@ -367,3 +367,127 @@ test('dynamic upload ranges track live instances including regrowth after a hidd
   assert.equal(attr.updateRanges.length, 0, 'full capacity uses standard whole-buffer upload');
   assert.equal(attr.version, version + 2);
 });
+
+test('visible shadow tiles retain the exact snow triangles and resume after big air', () => {
+  const pack = require('../scripts/stress.cjs');
+  let received = 0, skipped = 0;
+  const view = new THREE.Frustum(), matrix = new THREE.Matrix4(), pt = new THREE.Vector3();
+  class Driver {
+    shadowMap = {};
+    capabilities = { getMaxAnisotropy: () => 4 };
+    getPixelRatio() { return 1; }
+    setDrawingBufferSize() {}
+    dispose() {}
+    render(scene, camera) {
+      const sun = scene.children.find(n => n.isDirectionalLight);
+      const light = sun.shadow.getFrustum();
+      view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      let total = 0;
+      scene.traverseVisible(o => {
+        if (o.material?.map?.wrapS !== THREE.RepeatWrapping) return;
+        const snow = o.geometry, pos = snow.attributes.position;
+        const shade = o.parent.children.find(n => n.material?.isShadowMaterial);
+        assert.equal(shade.geometry.attributes.position, pos);
+        const count = shade.visible ? shade.geometry.drawRange.count : 0;
+        total += count;
+        const live = new Set();
+        const index = shade.geometry.index.array;
+        for (let i = 0; i < count; i += 6) {
+          const v = index[i];
+          if (index[i + 1] === v) continue;
+          const original = (Math.floor(v / 29) * 28 + v % 29) * 6;
+          for (let j = 0; j < 6; j++) assert.equal(index[i + j], snow.index.array[original + j]);
+          live.add(v);
+        }
+        // An independent check on every vertex inside both frusta. Test
+        // the actual snow rather than relying on the tile partition.
+        for (let i = 0; i < snow.index.count; i += 6) {
+          const v = snow.index.array[i];
+          if (snow.index.array[i + 1] === v || live.has(v)) continue;
+          for (const j of [v, v + 1, v + 29, v + 30]) {
+            pt.fromBufferAttribute(pos, j);
+            assert.ok(!view.containsPoint(pt) || !light.containsPoint(pt));
+          }
+        }
+      });
+      assert.equal(this.shadowMap.autoUpdate, total > 0);
+      if (total) received++;
+      else skipped++;
+    }
+  }
+  const alpine = vm.runInNewContext(source('alpine') + '\nalpine', {
+    ...env, riderFactory, batchRiders, THREE: { ...THREE, WebGLRenderer: Driver }
+  });
+  const initial = Ride.course;
+  try {
+    const replay = pack(Ride, 3);
+    const draw = alpine(canvas(), { isContextLost: () => true }, replay.lineup, true);
+    for (let i = 0; i < 648; i++) {
+      replay.tick();
+      if (i % 36 === 0 || i === 647) draw(replay.hero);
+    }
+    // The actual gondola-side ridge can still be within the light box at
+    // 31 m. Force an empty light volume as a separate boundary case.
+    assert.ok(received);
+    const empty = skipped;
+    draw({ ...replay.hero, h: 180, cameraH: 180, air: 2 });
+    assert.equal(skipped, empty + 1);
+    const before = received;
+    draw(replay.hero);
+    assert.equal(received, before + 1);
+    draw.dispose();
+  } finally {
+    Ride.setCourse(initial);
+  }
+});
+
+test('all five signatures stay inside both tall and wide rider cards, including Eclipse', () => {
+  const Locker = require('../src/locker');
+  const extent = new THREE.Box3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4();
+  let frames = 0;
+  class Driver {
+    setSize() {}
+    dispose() {}
+    forceContextLoss() {}
+    render(scene, camera) {
+      camera.updateMatrixWorld();
+      const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      for (const mesh of scene.children) {
+        if (!mesh.visible || !mesh.isInstancedMesh) continue;
+        const vertices = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          matrix.premultiply(vp);
+          for (let v = 0; v < vertices.count; v++)
+            extent.expandByPoint(point.fromBufferAttribute(vertices, v).applyMatrix4(matrix));
+        }
+      }
+      frames++;
+    }
+  }
+  const film = vm.runInNewContext(source('showcase') + '\nShowcase.film', {
+    ...env, riderFactory, batchRiders, Roster: Ride.roster, drawRider() {},
+    window: { THREE: { ...THREE, WebGLRenderer: Driver }, devicePixelRatio: 1 },
+    performance: { now: () => 0 },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    document: { createElement: () => ({
+      style: {}, setAttribute() {}, remove() {}, getContext: () => ({ isContextLost: () => false })
+    }) }
+  });
+  // Substitute only the display driver. Project all actual vertices at the
+  // authored times, including the windup and landing rather than a poster.
+  for (const width of [340, 800]) {
+    const target = { ...canvas(), clientWidth: width, clientHeight: 440, after() {} };
+    const reel = film(target, { graphics: 'full' });
+    for (const id of Ride.roster.ids) {
+      extent.makeEmpty();
+      const start = frames;
+      reel.select(id, Locker.kit(id), 0, false);
+      for (let ms = 0; ms < 6600; ms += 60) reel.draw(ms);
+      assert.ok(frames > start + 100, id);
+      assert.ok(Math.max(...extent.max.toArray().slice(0, 2), -extent.min.x, -extent.min.y) < 1,
+        id + ' at ' + width + ' ' + JSON.stringify(extent));
+    }
+    reel.dispose();
+  }
+});

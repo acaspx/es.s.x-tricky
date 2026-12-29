@@ -147,41 +147,43 @@ test('stale seats transfer the lobby and old invites expire', async () => {
   await call({ action: 'join', code: a.code }, 404);
 });
 
-test('six seats at staggered update rates converge on the same complete result', async () => {
-  const { call, setTime } = controlled();
-  const host = await call({ action: 'create', course: 1 });
-  const players = [host];
-  for (let i = 0; i < 5; i++) players.push(await call({ action: 'join', code: host.code }));
-  const { startAt } = await call(as(host, 'start'));
-  Ride.setCourse(1);
-  try {
-    const riders = players.map(() => ({ ...Ride.start(), online: true, rivals: [] }));
-    for (let frame = 0; frame < 120 * 95 && !riders.every((s) => s.finish); frame++) {
-      setTime(startAt + (1000 * (frame + 1)) / 120);
-      const updates = [];
-      for (const [i, s] of riders.entries()) {
-        if (s.finish) continue;
-        Ride.tick(s, { ...Ride.empty(), boost: i % 2 === 1, grab: i >= 2, x: s.air && i >= 4 ? 1 : 0 });
-        if (s.finish || frame % (24 + i * 6) === 0) {
-          const { x, z, h, time, v } = s;
-          updates.push(call(as(players[i], 'sync', { x, z, h, time, v })));
+for (const [course, mountain] of Ride.courses.entries()) {
+  test('six staggered seats converge on the same result at ' + mountain.name, async () => {
+    const { call, setTime } = controlled();
+    const host = await call({ action: 'create', course });
+    const players = [host];
+    for (let i = 0; i < 5; i++) players.push(await call({ action: 'join', code: host.code }));
+    const { startAt } = await call(as(host, 'start'));
+    Ride.setCourse(course);
+    try {
+      const riders = players.map(() => ({ ...Ride.start(), online: true, rivals: [] }));
+      for (let frame = 0; frame < 120 * 95 && !riders.every((s) => s.finish); frame++) {
+        setTime(startAt + (1000 * (frame + 1)) / 120);
+        const updates = [];
+        for (const [i, s] of riders.entries()) {
+          if (s.finish) continue;
+          Ride.tick(s, { ...Ride.empty(), boost: i % 2 === 1, grab: i >= 2, x: s.air && i >= 4 ? 1 : 0 });
+          if (s.finish || frame % (24 + i * 6) === 0) {
+            const { x, z, h, time, v } = s;
+            updates.push(call(as(players[i], 'sync', { x, z, h, time, v })));
+          }
         }
+        await Promise.all(updates);
       }
-      await Promise.all(updates);
+      assert.ok(riders.every((s) => s.finish));
+      const expected = riders.map((s) => s.time);
+      for (const client of players) {
+        const info = await call(as(client));
+        assert.deepEqual(
+          info.players.map((p) => p.done),
+          expected
+        );
+      }
+    } finally {
+      Ride.setCourse(0);
     }
-    assert.ok(riders.every((s) => s.finish));
-    const expected = riders.map((s) => s.time);
-    for (const client of players) {
-      const info = await call(as(client));
-      assert.deepEqual(
-        info.players.map((p) => p.done),
-        expected
-      );
-    }
-  } finally {
-    Ride.setCourse(0);
-  }
-});
+  });
+}
 
 test('room snapshots retain new poses and bound missing or invalid fields', async () => {
   const { setTime, call } = controlled();
