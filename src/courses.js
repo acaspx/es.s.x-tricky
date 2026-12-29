@@ -494,10 +494,29 @@ const Mountains = (() => {
     ['Sunrise Lip', 'Blue Hour'], ['Serac Run', 'Dawn Ridge'],
     ['Sun Crest', 'Palm Vault']
   ];
+  // Approach distance and entry offset vary with the surrounding park.
+  // The destination is one of the existing rail / kicker pairs. Keep the
+  // saved fork keys and the opposite jump lane available on every course.
+  const cutbacks = [
+    ['Fir Switch',    3564, 78, 3.0],
+    ['Copper Hook',   3726, 84, 3.8],
+    ['Neon Cross',    4224, 72, 3.5],
+    ['Frost Hook',    3354, 55, 1.8],
+    ['Blue Traverse', 3564, 73, 4.6],
+    ['Serac Switch',  3726, 76, 4.4],
+    ['Dune Slalom',   4224, 70, 4.7]
+  ];
   const gallery = {start:5080, end:5192};
   const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
     const park = course.park = district(i);
+    const [lineName, at, lead, offset] = cutbacks[i];
+    const railZ = at + park.extension.shift;
+    const side = (at === 3726 ? 1 : -1) * park.side;
+    course.cutback = { name:lineName, railZ, gates: [
+      {z:railZ-lead, x:-side*offset},
+      {z:railZ-14, x:side*5.5}
+    ] };
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;

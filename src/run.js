@@ -130,7 +130,7 @@ const Run = (() => {
       const progress = s && eligible ? Math.min(target, measure(s)) : 0;
       const done = completed.includes(id);
       const earned = !!(
-        s?.finish &&
+        s?.finish && s.activeRide !== false &&
         !s.online &&
         !s.practice &&
         s.round == null &&

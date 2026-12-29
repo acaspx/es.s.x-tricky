@@ -77,6 +77,7 @@ test('60, 90 and 144 Hz frame schedules agree after 1200 fixed ticks', () => {
 });
 test('mountain stamps bank once on a local finish and respect game mode', () => {
   const s = Ride.start('style');
+  s.activeRide = true;
   s.maxCombo = 3;
   s.rushes = 1;
   assert.deepEqual(Run.goals(0, [], s).saved, []);

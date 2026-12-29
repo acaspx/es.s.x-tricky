@@ -2,6 +2,18 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.35.0 · Fir Switch
+
+- **Carving.** Ease off a turn to straighten faster. A full arc carries more speed than a short correction. Change edges through neutral to link turns.
+- **Apex lines.** Steer over the gold stripes in both low gates to carry speed for up to 3.5 seconds. The wider blue gates still give the usual boost.
+- **Seven Cutbacks.** Each mountain has a new optional route in the middle section and a rolling practice start. Cross two violet gates on snow, press, switch on cyan and pop on gold for 1,500 extra base points and a speed burst. The jump opposite the rail stays open.
+- **Transfers.** At the sixth fork, switching before the gold pop raises the transfer from 1,250 to 2,000 base points. You have to catch the second rail.
+- **Scoring.** A free slide lets you ride off a rail safely. Aim your entry, press or pop for credit. Hands-off runs no longer earn mountain stamps.
+- **Finishes.** The clock estimates when each board crosses between simulation steps. The local player wins an exact tie with an AI rival. Sub-metre World Tour gaps display in centimetres.
+- **Saves.** Existing records and gear carry forward. New challenge replays use format 19. Older codes retain their recorded handling.
+
+See the [course-by-course times](Playtest.md) and [rider guide](Rider-Guide.md).
+
 ## 0.34.0 · The rematch
 
 Open Story Mode to see the nine-star tracker for your rider. The Kestrel Ridge event screen now puts a larger gear preview beside a single goal. Inspect a prize before you win it or equip it after your run. Monk and Kai call different lines at the first fork.

@@ -1426,7 +1426,14 @@ body:not(.still) #powerGauge i {
   .forecast span { padding-left: .3em; }
   #mountains .change svg { display: none; }
 }
-@container mountain (max-width: 129px) {
+@container mountain (max-width: 145px) {
+  #mountains #courseName { max-width: calc(100% - 3px); }
+  #mountains .forecast:not(.wind) {
+    box-sizing: border-box;
+    max-width: calc(100% - 3px);
+    flex-wrap: wrap;
+  }
+  #mountains .forecast span { padding-left: 0; }
   .forecast svg { display: none; }
   #mountains .forecast { font-size: 13px; }
   #mountains .change { font-size: 13px; }

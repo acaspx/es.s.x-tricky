@@ -1057,25 +1057,29 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         }
       }
     }
-    for (const { x, z } of f.gates) {
+    gateMarkers(f.gates, false);
+  }
+  const cutback = Ride.courses[Ride.course].cutback;
+  if (cutback.railZ < endZ) gateMarkers(cutback.gates, true);
+  function gateMarkers(gates, technical) {
+    const tint = technical ? violet : cyan;
+    const half = Ride.gateWidth;
+    for (const { x, z } of gates) {
       for (const d of [-1, 1]) {
-        const u = x + 2.05 * d;
+        const u = x + half * d;
         box(u, z, 1.75, 0.13, 3.5, 0.17, navy);
-        box(u, z, 2.63, 0.24, 1.73, 0.24, cyan, 0, solid);
-        box(u + 0.32 * d, z, 2.87, 0.64, 1.2, 0.08, 0x0754ee, 0, solid);
+        box(u, z, 2.63, 0.24, 1.73, 0.24, tint, 0, solid);
+        box(u + 0.32 * d, z, 2.87, 0.64, 1.2, 0.08, technical ? 0x5710b0 : 0x0754ee, 0, solid);
         for (let i = 0; i < 3; i++)
           box(u + 0.33 * d, z - 0.057, 2.5 + i * 0.29, 0.52, 0.12, 0.06, white, -0.44 * d, solid);
       }
       for (let i = 0; i < 2; i++) {
         const a = z - i * 0.65;
-        quad(
-          z,
-          path(x - 2.05, a, 0.09),
-          path(x + 2.05, a, 0.09),
-          path(x + 2.05, a + 0.34, 0.09),
-          path(x - 2.05, a + 0.34, 0.09),
-          cyan
-        );
+        // The narrow gold stripe matches the physics width. Both gate
+        // types retain a full-width threshold for the forgiving line.
+        const w = i && !technical ? Ride.apexWidth : half;
+        quad(z, path(x-w,a,.09), path(x+w,a,.09),
+          path(x+w,a+.34,.09), path(x-w,a+.34,.09), i && !technical ? gold : tint);
       }
     }
   }

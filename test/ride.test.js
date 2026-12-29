@@ -432,7 +432,11 @@ test('landing on a rail transfers once, awards charge and respects line, rotatio
   assert.ok(s.rail && s.transfer);
   assert.equal(s.transfers, 1);
   assert.equal(s.charge, 48);
-  advance(s, 1);
+  const free = structuredClone(s);
+  advance(free, 1);
+  assert.equal(free.freeSlides,1);
+  assert.equal(free.score,0);
+  advance(s, 1, { x: 1 });
   assert.equal(s.grinds, 1);
   assert.equal(s.transfers, 1);
   assert.ok(!s.transfer && s.score > 0);

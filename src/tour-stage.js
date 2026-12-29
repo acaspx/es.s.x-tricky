@@ -131,6 +131,8 @@ const TourStage = (() => {
       success ? 'Jam cleared' : i===2 ? 'Kai wins' : 'Try again';
     const mark=score ? Ride.format(s.score)+' pts' : place+'   /   '+Ride.clock(s.time);
     const detail=score ? (success ? 'Best combo  ×'+s.maxCombo : Ride.format(18000-s.score)+' pts short') :
+      s.chapter.tie ? 'Dead heat · Rider wins the tie' :
+      s.chapter.photo ? 'Photo finish · '+(r.won?'You':'Kai')+' by '+(gap<.01?'<1':Math.floor(100*gap))+' cm' :
       (r.won?'Beat Kai by ':'Kai led by ')+gap+' m';
     const banner=el('div','wtOutcome');
     banner.append(el('span','wtKicker',r.record ? 'New event best' : event.title),

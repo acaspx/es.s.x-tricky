@@ -12,7 +12,9 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   s.assist=scheme==='assist';
   s.pro=scheme==='pro';
   if(data) W.setup(s,data,index);
-  const drive=['drive','guide','gates','high'].includes(policy);
+  const drive=['drive','guide','gates','high','cutback'].includes(policy);
+  const [entry,exit]=R.courses[course].cutback.gates;
+  const rail=R.features.find(f=>f.cutback);
   let lastScore=0, first=0, t=0, rails=0, turns=0;
   while(!s.finish && s.time<360){
     const strike=!!s.air&&(s.air<.03 || R.switchOpen(s));
@@ -22,10 +24,15 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
     keys.boost=drive;
     keys.x=policy==='guide'&&!s.air&&!s.rail ?
       R.clamp(((s.z<190?0:4.5*Math.sign(Math.sin((s.z-40)/94)))-s.x-s.vx*.08)/2,-1,1) : 0;
-    if((policy==='gates'||policy==='high')&&!s.air&&!s.rail){
+    if((policy==='gates'||policy==='high'||policy==='cutback')&&!s.air&&!s.rail){
       const f=R.forks.find(f=>f.end>s.z);
-      const x= !f || s.z<f.start-130 ? 0 : policy==='high' ? 5*f.high : f.gates[s.z<f.gates[0].z?0:1].x;
+      let x= !f || s.z<f.start-130 ? 0 : policy==='high' ? 5*f.high : f.gates[s.z<f.gates[0].z?0:1].x;
+      if(policy==='cutback' && s.z>entry.z-75 && s.z<rail.z+2) x=s.z<entry.z ? entry.x : exit.x;
       keys.x=R.clamp((x-s.x-s.vx*.08)/2,-1,1);
+    }
+    if(policy==='cutback' && s.rail===rail) {
+      keys.x=s.z>rail.switchAt ? -1 : 1;
+      keys.grab=s.z>rail.popStart+2;
     }
     const grinding=!!s.rail;
     R.tick(s,keys);
@@ -39,7 +46,8 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   assert.ok(s.finish);
   const reward=data?W.award(data,s):null;
   const out={scheme,course,id,mode,policy,time:+s.time.toFixed(2),place:s.place,first:+first.toFixed(1),score:s.score,
-    stars:reward?.stars,margin:s.chapter?.margin,bails:s.bails,lastForkGates:s.gates,rails,turns,landed:s.landed,switches:s.switches,pads:s.pads,grinds:s.grinds,wall:s.wallAirs,gaps:s.gaps,mastery:s.mastered.length};
+    stars:reward?.stars,margin:s.chapter?.margin,bails:s.bails,lastForkGates:s.gates,rails,turns,landed:s.landed,switches:s.switches,pads:s.pads,grinds:s.grinds,wall:s.wallAirs,gaps:s.gaps,mastery:s.mastered.length,
+    apexLines:s.racingLines,cutbacks:s.cutbacks,freeSlides:s.freeSlides,pressTransfers:s.switchTransfers};
   shots.push(out);
   return out;
 }
@@ -60,5 +68,15 @@ for(let i=0;i<R.courses.length;i++){
     run(i,'nova','style','coast',null,null,scheme);
     run(i,'nova','race','drive',null,null,scheme);
   }
+}
+// Keep the historical 129 comparisons first and add one technical run per mountain.
+for(let i=0;i<R.courses.length;i++) {
+  const cut=run(i,'nova','race','cutback');
+  const solo=shots.filter(s=>s.course===i && s.stars==null);
+  const time=policy=>solo.find(s=>s.scheme==='assist' && s.mode==='race' && s.policy===policy).time;
+  assert.equal(cut.cutbacks,1, R.courses[i].name);
+  assert.ok(time('gates')<time('drive'), 'Gates must reward steering on '+R.courses[i].name);
+  assert.ok(cut.time<time('gates'), 'Cutback must improve on the gate route on '+R.courses[i].name);
+  for(const s of solo.filter(s=>s.policy==='coast' && s.mode==='style')) assert.equal(s.score,0);
 }
 console.log(JSON.stringify(shots,null,2));

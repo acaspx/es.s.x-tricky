@@ -94,7 +94,7 @@ The start lights count down from red **Ready** to yellow **Set** and green **Go*
 - **Link across snow.** With a live combo and boost off, hold C or LB on snow. A tail press trades speed for up to two seconds off the combo clock. It pays no points. Release before the next feature. A fresh, non-repeated scoring move refills the allowance.
 - **Carve out of a landing.** Complete a trick off a ramp or rail. Release the spin direction and steer afresh as the board comes down. A clean landing carries speed into that turn for up to 0.8 seconds and extends the combo window by 0.42 seconds. Brake or steer the other way to break out.
 - **Find the violet diamonds.** Look to the right on Kestrel Ridge and Whiteout Pass and the left on Ember Canyon, Prism Heights and Talgar Lights near 1,020 m. Take the bank and land a trick off its lip for 1,200 extra base points. Finish the run to save the discovery on the trail map.
-- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has sixteen goals per mountain. The daily card rotates at midnight UTC on each mountain.
+- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has eighteen goals per mountain. The daily card rotates at midnight UTC on each mountain.
 - **Challenge a friend.** Clear a goal within 30 seconds and select **Copy ghost**. Open the link or use **Challenges → Enter a link** in another compatible copy. A link carries inputs and the starting setup. The receiving game replays the ride locally. A link to a private site still requires site access.
 
 Section records are separate from full runs. Choose Assisted, Manual or Pro before starting a challenge. The choice stays fixed for the replay.
@@ -103,7 +103,7 @@ Section records are separate from full runs. Choose Assisted, Manual or Pro befo
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](../assets/mountains.webp)
 
-Choose the mountain name, then **Practice lines**. Each mountain has a cliff line, High wire, five core drills and a practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+Choose the mountain name, then **Practice lines**. Each mountain has a Cutback, a cliff line, High wire, five core drills and a practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
 
 | Line | Try it in Assisted | Scoring |
 | --- | --- | --- |
@@ -121,14 +121,21 @@ In Manual or Pro, hold Grab for the first grip. Release it and tap again in the 
 
 ## Pick a line
 
-At 266 m, 1,198 m, 2,050 m, 4,650 m and 5,016 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
+**Aim for the gold stripe.** Set the edge before the first blue gate. Change edges as you clear it, then aim for the second stripe. You can still get a clean line through the blue flags if you miss the center. Braking or crashing cancels the extra speed.
+
+**Try the Cutback.** The first entry under Practice lines takes you straight to the new route. Pass both violet gates on snow, turning across the slope immediately after the first gate. Hold left or right to press as the board catches the rail. Change sides at the cyan paint and hold until the press switches. On gold, tap Trick in Assisted or release a charged Jump in Manual or Pro. A clean exit adds 1,500 base points and carries speed for up to 2.4 seconds.
+
+**Try a switch transfer.** Take the low tunnel at the final fork. Switch your press on cyan, pop on gold and land on the second rail for 2,000 base points. A regular transfer still pays 1,250. A rail you drift onto is a free slide until you press or pop.
+
+
+At 266 m, 1,198 m, 2,050 m, 4,650 m, 5,016 m and 5,504 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
 
 - **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
 - **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
 
 After 1,920 m, each mountain has one more objective. Skim two pines in Cedar Hollow, hit two pads at 108 km/h in Sunstrike, press two rails in Night Market, land a grab switch from a ramp in Glacier Run or land two tricks in Medeu Bowl. Each pays 1,800 points in Trick Run and adds 12 boost.
 
-Select any of the 70 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
+Select any of the 84 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
 
 ## Championships and gear
 

@@ -63,7 +63,7 @@ test('cliff practice requires the roof and awards points, wire practice catches 
   mountains((park) => {
     for (const id of ['drop','wire']) {
       const s = Ride.practice(id,'nova');
-      while (!s.finish && s.time < 15) Ride.tick(s,Ride.empty());
+      while (!s.finish && s.time < 15) Ride.tick(s,{...Ride.empty(),x:s.rail ? 1 : 0});
       assert.ok(s.finish && s.score > 0);
       assert.equal(s[s.practice.stat],1);
       if (id === 'drop') assert.ok(s.rooftops && s.bestHeight >= park.drops[0].drop && s.bestAir > 3);

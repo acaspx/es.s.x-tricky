@@ -27,6 +27,9 @@ function simulate(data,i,active) {
       keys.grab=!!s.air && (s.air<.03 || Ride.switchOpen(s));
       keys.y=s.air ? 0 : 1;
       keys.boost=true;
+      const f=Ride.forks.find(line=>line.end>s.z);
+      const target=!f || s.z<f.start-130 ? 0 : f.gates[s.z<f.gates[0].z ? 0 : 1].x;
+      keys.x=s.air || s.rail ? 0 : Ride.clamp((target-s.x-s.vx*.08)/2,-1,1);
     }
     Ride.tick(s,keys);
     W.observe(s,Ride.length);

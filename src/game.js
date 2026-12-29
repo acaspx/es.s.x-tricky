@@ -1412,7 +1412,7 @@
     scene = 'practice';
     const choices = document.createElement('div');
     choices.className = 'lines';
-    for (const line of [...Ride.lines(), Ride.practice('super', best.rider).practice]) {
+    for (const line of [Ride.cutbackLine(), ...Ride.lines(), Ride.practice('super', best.rider).practice]) {
       const option = document.createElement('button');
       const title = document.createElement('strong'),
         target = document.createElement('span'),
@@ -1479,6 +1479,9 @@
       store();
     }
     const tips = {
+      cutback: s.cutGates < 2 ? 'Cross both violet gates on snow. Turn toward the opposite flag as soon as you pass the first.' :
+        !s.railSwaps ? 'Hold a press on the rail. Switch sides on cyan and hold until the press changes.' :
+        'Pop on the gold end of the rail. Tap Trick in Assisted or release Jump in Manual and Pro.',
       super: 'Hit Return, RB or Special on the center lip. You need 2.24 s of air to catch the board.',
       signature: 'Press Enter, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
@@ -1501,7 +1504,7 @@
       info.append(node('p', s.bestHeight.toFixed(1) + ' m high  ·  ' + s.bestAir.toFixed(2) + ' s airborne'));
     if (best.showFPS && meter.samples) info.append(node('p', timing(''), 'padGuide'));
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
-    const lines = Ride.lines();
+    const lines = [Ride.cutbackLine(), ...Ride.lines()];
     const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
     dialog(success ? 'Line complete' : 'Try again', mountainName() + ' · ' + line.title, info, [
       ['Retry', restart],
@@ -1689,9 +1692,11 @@
     }));
   }
   function recordFeats(s) {
-    if (s.chapter) Cup.credit(best,s.course,s.mode,s.mode==='race'?s.time:s.score);
-    saveLines(s);
-    saveRoutes(s);
+    if (s.activeRide) {
+      if (s.chapter) Cup.credit(best,s.course,s.mode,s.mode==='race'?s.time:s.score);
+      saveLines(s);
+      saveRoutes(s);
+    }
     // Cup feats are credited only once the player has accepted that result.
     const stamps=Run.goals(s.course,best.stamps[s.course],s.round==null ? s : {...s,round:null});
     best.stamps[s.course]=stamps.saved;
@@ -1701,7 +1706,7 @@
       ['Race win',s.mode==='race' && s.place===1],
       ['Gold',s.mode==='style' && Run.medal(s.score,s.course).gold]
     ];
-    for (const [name,earned] of badges) if (earned && !medals.includes(name)) medals.push(name);
+    for (const [name,earned] of badges) if (s.activeRide && earned && !medals.includes(name)) medals.push(name);
     return {stamps,badges};
   }
   function worldFinish(s) {
@@ -1905,14 +1910,14 @@
     if (s.tour) return tourFinish(s);
     if (s.round != null) return cupFinish(s);
     const before = Locker.rewards(s.rider, best);
-    const openDunes = race && Ride.course === 5 && s.place <= 3 && !best.everestPodium;
+    const openDunes = s.activeRide && race && Ride.course === 5 && s.place <= 3 && !best.everestPodium;
     if (openDunes) best.everestPodium = true;
-    if (race && s.place === 1) Cup.recordWin(best, s.rider);
+    if (s.activeRide && race && s.place === 1) Cup.recordWin(best, s.rider);
     const locked = Roster.ids.filter((id) => !access(id).open);
     const previousBadges = best.medals[s.rider]?.length || 0;
     const {stamps,badges} = recordFeats(s);
     const prior = race ? best.time : best.score;
-    const record = race ? !best.time || s.time < best.time : s.score > best.score;
+    const record = s.activeRide && (race ? !best.time || s.time < best.time : s.score > best.score);
     if (record) {
       if (race) {
         best.time = s.time;
@@ -1957,6 +1962,8 @@
       ['Air rails', s.airRails + ' / 3'],
       ['Gaps cleared', s.gaps + ' / ' + Ride.courses[s.course].gaps.length],
       ['Mountain stamps', stamps.saved.length + ' / 3'],
+      ...(s.racingLines ? [['Apex lines', s.racingLines + ' / ' + Ride.forks.length]] : []),
+      ...(s.cutbacks ? [['Cutback', Ride.courses[s.course].cutback.name]] : []),
       ['Routes mastered', best.mastered[Ride.course].length + ' / ' + Ride.forks.length * 2]
     ];
     const secondary = document.createDocumentFragment();
@@ -2341,10 +2348,11 @@
       : s.onShelf
         ? '◆ ' + shelf.name
         : '';
-    const guidance =
-      s.route && !s.mastered.includes(s.route.key) && best.tips
-        ? s.route.name + ' · ' + (s.route.high ? 'Land a ramp trick' : s.gates + '/2 gates')
-        : '';
+    let guidance = best.tips ? Ride.cutHint(s) : '';
+    if (best.tips && s.route && !s.mastered.includes(s.route.key)) {
+      const gates = s.centered === s.gates ? 'Aim for gold ' + s.gates + '/2' : s.gates + '/2 gates';
+      guidance = s.route.name + ' · ' + (s.route.high ? 'Land a ramp trick' : gates);
+    }
     // Reserve the route channel for one priority cue at a time.
     const section = Ride.objective(s);
     const earned = s.lineFlash && s.lineAward;
@@ -2483,6 +2491,7 @@
         : s.rush
           ? 'Rush  ' + s.rush.toFixed(1) + ' s'
           : s.edgeTier ? (s.edgeTier === 2 ? 'Deep edge' : 'Edge set')
+          : s.lineCarry ? 'Line speed  ' + s.lineCarry.toFixed(1) + ' s'
           : s.driveTime ? s.driveLabel
           : s.ice > .55 ? 'Blue ice'
           : s.draft
@@ -2526,8 +2535,10 @@
     else if (s.rail) {
       const sky = s.rail === Ride.skyline;
       const onGold = Ride.popBand(s.rail,s.z);
-      const launchCue = s.rail.takeoff && s.z <= s.rail.popEnd && s.z >= s.rail.popStart - .74*s.v;
-      const name = launchCue ? (onGold ? 'Pop now' : 'Rail transfer') :
+      const cut = s.rail.cutback && s.cutGates === 2 && s.railBonus;
+      const launchCue = (s.rail.takeoff || cut) && s.z <= s.rail.popEnd && s.z >= s.rail.popStart - .74*s.v;
+      const name = launchCue ? (onGold ? 'Pop now' : cut ? 'Cutback' : 'Rail transfer') :
+        s.rail.receiver && s.switchTransfers ? 'Switch transfer +2,000' :
         s.rail.receiver && s.precisionTransfers ? 'Transfer +1,250' : s.railBonus ? 'Press switch' : s.press
         ? s.press > 0
           ? 'Nose press'
@@ -2550,13 +2561,14 @@
         : s.railBonus ? '+' + s.railBonus + ' · +12 boost on exit'
         : cue && s.earlySwitch ? 'Release · Switch on cyan'
         : cue ? (s.press > 0 ? '← Tail' : 'Nose →') + (s.z < s.rail.switchAt ? ' on cyan' : ' · Hold now')
+        : !points ? 'Hold a press or pop to score'
         : sky ? 'Ride to the end'
         : s.press ? (s.assist ? trick : 'Release ' + jump) + ' · Pop out'
         : 'Hold ' + steer + ' to press';
       say(
         name,
-        (best.showCombo ? format(points) + ' pts' : '') +
-          (best.tips ? (best.showCombo ? '  /  ' : '') + hint : ''),
+        (best.showCombo && points ? format(points) + ' pts' : '') +
+          (best.tips ? (best.showCombo && points ? '  /  ' : '') + hint : ''),
         launchCue ? Ride.clamp((s.rail.popEnd-s.z)/(s.rail.popEnd-s.rail.popStart),0,1) :
         !s.press ? Math.min(1, Math.abs(s.pressHeld) / 0.28) : cue ? s.railSwitch : 0
       );

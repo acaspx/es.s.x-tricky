@@ -26,7 +26,10 @@ const WorldTour = (() => {
       const attempts = accessible && Number.isInteger(row?.stars) && row.stars >= 0 && row.stars <= 3 ? count(row.attempts) : 0;
       const stars = attempts ? row.stars : 0;
       const best = attempts && Number.isFinite(row.best) && row.best >= 0 ? row.best : 0;
-      data.events.push({ stars, best, attempts, last:attempts ? count(row.last) : 0,
+      // Duel margins can be fractional. Jam scores stay whole.
+      const last = !attempts ? 0 : i !== 1 && row.last > 0 && row.last < 1 && Number.isFinite(row.last)
+        ? row.last : count(row.last);
+      data.events.push({ stars, best, attempts, last,
         won:!!attempts && row.won === true, close:!!attempts && row.close === true,
         late:!!attempts && row.late === true, high:!!attempts && row.high === true });
     }
@@ -116,8 +119,19 @@ const WorldTour = (() => {
       c.lastLead = lead;
     }
     if (c.kai.done || s.finish) {
-      const dist = length - (c.kai.done ? s.z : c.kai.z);
-      c.margin = (c.kai.done ? -1 : 1) * Math.max(1,Math.floor(dist));
+      const rival = c.kai;
+      const win = s.finish && (!rival.done || s.time <= rival.done);
+      const both = s.finish && rival.done;
+      c.tie = !!both && s.time === rival.done;
+      // Sample the trailing rider at the winner's crossing, before rounding
+      // down for medal thresholds. A photo finish may be less than a metre.
+      const trailer = win ? rival : s;
+      const at = win ? s.time : rival.done;
+      const fraction = s.stepDuration ? Math.min(1,Math.max(0,(s.stepEnd-at)/s.stepDuration)) : 0;
+      const dist = both ? Math.abs(s.time-rival.done)*trailer.v :
+        length - trailer.z + fraction * (trailer.z - (trailer.stepFrom ?? trailer.z));
+      c.photo = dist < 1;
+      c.margin = (win ? 1 : -1) * (c.photo ? dist : Math.floor(dist));
     }
   }
   function award(data,s) {
@@ -129,7 +143,7 @@ const WorldTour = (() => {
     const before = status(data);
     const row = data.events[i];
     const score = i===1;
-    const won = score ? s.score >= jamTargets[0] : c.margin > 0;
+    const won = score ? s.score >= jamTargets[0] : c.tie || c.margin > 0;
     const stars = score ? jamTargets.filter(min=>s.score>=min).length :
       i===0 ? Math.max(0,4-s.place) : won ? 1 + Number(c.margin>=30) + Number(c.margin>=75) : 0;
     const mark = score ? s.score : s.time;

@@ -170,7 +170,7 @@ test('all fifteen upper objectives can be earned with actual board contacts and 
   earn(approach(533, -5.8), 1, carve);
   earn(approach(765), 2, carve);
   Ride.setCourse(1);
-  earn(approach(110, 5.2), 0, () => ({}));
+  earn(approach(110, 5.2), 0, s => ({x:s.time < .1 ? .35 : 0}));
   const [a, b] = Ride.forks[0].gates;
   earn(approach(243, a.x), 1, (s) => ({
     x: Ride.clamp(((s.z < a.z ? a : b).x - s.x - s.vx * 0.08) / 2, -1, 1)
@@ -194,7 +194,7 @@ test('all fifteen upper objectives can be earned with actual board contacts and 
   }));
   Ride.setCourse(4);
   earn(approach(18), 0, carve);
-  earn(approach(461, 5), 1, () => ({}));
+  earn(approach(461, 5), 1, s => ({x:s.rail ? 1 : 0}));
   earn(approach(765), 2, (s) => ({ grab: early(s) }));
 });
 test('legacy Prism Skyline replay still completes', () => {

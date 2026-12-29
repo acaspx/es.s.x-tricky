@@ -687,17 +687,24 @@ function mountain(canvas, slowDevice=false, preview=false) {
         rect(u-side*3.35*k,v,.22*k,k*3.6,ink);
       }
     }});
-    for(const {x,z} of f.gates) obstacles.push({z,draw:()=>{
+    gateMarkers(f.gates,false);
+    for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
+  }
+  gateMarkers(Ride.courses[Ride.course].cutback.gates,true);
+  function gateMarkers(gates,technical) {
+    const tint=technical?'#b84aff':'#26efff', half=Ride.gateWidth;
+    for(const {x,z} of gates) obstacles.push({z,draw:()=>{
       if(z<ground-1) return;
       for(const d of [-1,1]){
-        const [u,v,k]=point(x+2.05*d,z);
+        const [u,v,k]=point(x+half*d,z);
         rect(u-.1*k,v-3.5*k,.2*k,3.5*k,ink);
-        rect(u-.12*k,v-3.5*k,.24*k,1.75*k,'#26efff');
-        rect(u+(.33*d-.28)*k,v-3.48*k,.56*k,1.2*k,'#0754ee');
+        rect(u-.12*k,v-3.5*k,.24*k,1.75*k,tint);
+        rect(u+(.33*d-.28)*k,v-3.48*k,.56*k,1.2*k,technical?'#5710b0':'#0754ee');
       }
-      strip(z,z+.48,x-2.05,x+2.05,'#26efff',.05);
+      strip(z,z+.48,x-half,x+half,tint,.05);
+      const w=technical?half:Ride.apexWidth;
+      strip(z-.65,z-.24,x-w,x+w,technical?tint:'#ffcb20',.05);
     }});
-    for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
   }
   const tracks = [], particles = [];
   const flight = {};

@@ -22,9 +22,13 @@ npm start
 
 Open [localhost on port 8000](http://127.0.0.1:8000/). No build or package installation is needed. Progress stays in the browser you play in, so come back to the same address to pick up your season.
 
+## Two gates, one rail, no room to coast
+
+Choose **Kestrel Ridge → Practice lines → Fir Switch**. Cross the first violet gate and cut left. Hold a press as the board catches the rail. Switch edges on cyan, then pop on gold. That’s your first Cutback. Now try it against Kai.
+
 ## The first chair challenge
 
-1. **Take the low road.** The board picks up speed on its own. Lean into the first turn and straighten up as you exit. Thread both blue gates.
+1. **Take the low road.** The board picks up speed on its own. Lean into the first turn and straighten up as you exit. Steer through the short gold stripe under each blue gate for an Apex line.
 2. **Leave the ground.** In Assisted, tap **X** as the nose of your board reaches the ramp lip. Change your grip when the switch cue appears.
 3. **Bring home Northstar.** Finish in the top three in the Open Qualifier. Inspect your new board, equip it and take it into Skyline Jam.
 

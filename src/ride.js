@@ -277,6 +277,28 @@ const Ride = (() => {
     }
   }
 
+  const apexWidth = 1.25, gateWidth = 2.05;
+  // Sample the board at the plane of the gate, including on a boosted run.
+  function gateError(s, g, previousX, previousZ) {
+    if (s.down || previousZ >= g.z || s.z < g.z) return Infinity;
+    return Math.abs(previousX + (s.x-previousX) * (g.z-previousZ) / (s.z-previousZ) - g.x);
+  }
+  function cutback(s, previousX, previousZ) {
+    const line = courses[s.course].cutback;
+    const gate = line.gates[s.cutGates];
+    if (!gate || s.z < gate.z || previousZ >= gate.z || s.air || s.rail) return;
+    if (gateError(s,gate,previousX,previousZ) > gateWidth) return;
+    if (s.cutGates && !s.aimTime) return;
+    s.cutGates++;
+    sound(s,s.cutGates === 2 ? 'passGate' : 'pad');
+    announce(s,line.name.toUpperCase(),s.cutGates === 2 ? '2/2 · Hold a press' : '1/2 · Cross to violet',.75);
+  }
+  function cutHint(s) {
+    const line = courses[s.course].cutback;
+    const gate = line.gates[s.cutGates];
+    if (!gate || s.z < gate.z-96 || s.z >= gate.z || s.air || s.rail || s.down) return '';
+    return line.name + ' · ' + (gate.x < 0 ? '← Left' : 'Right →') + ' · Violet ' + (s.cutGates+1) + '/2';
+  }
   function trail(s, previousX, previousZ) {
     const f = forkAt(s.z);
     if (!f) {
@@ -289,31 +311,39 @@ const Ride = (() => {
       s.routes.push(s.route.key);
       if (s.chapter && s.route.high) s.chapter.high++;
       s.gates = 0;
+      s.centered = 0;
+      s.aimedFork = false;
       s.talk = 1.45;
       s.taunt = roster.get(s.rider).name.toUpperCase() + '  /  ' + roster.get(s.rider).calls[Number(!!s.route.high)];
     }
     constrain(s, f, s.route.side);
+    if (s.aimTime > 0) s.aimedFork = true;
     if (!s.route.high)
       for (const g of f.gates) {
-        if (
-          previousZ < g.z &&
-          s.z >= g.z &&
-          !s.down &&
-          Math.abs(previousX + ((s.x - previousX) * (g.z - previousZ)) / (s.z - previousZ) - g.x) <= 2.05
-        ) {
+        const error = gateError(s,g,previousX,previousZ);
+        if (error <= gateWidth) {
+          if (!s.oldLine && error <= apexWidth) s.centered++;
           s.gates++;
           const clean = s.gates === 2;
-          if (clean) { award(s, 'gates'); drive(s, 43, 1.68, 'Clean line'); }
+          const apex = clean && s.centered === 2 && s.aimedFork;
+          if (apex) {
+            s.racingLines++;
+            s.lineCarry = 3.5;
+          }
+          if (clean) {
+            if (s.aimedFork || s.oldLine) award(s, 'gates');
+            drive(s, 43, 1.68, 'Clean line');
+          }
           s.burst = Math.max(s.burst, clean ? 2.4 : 0.91);
           s.charge = Math.min(100, s.charge + (clean ? 25 : 8));
           announce(
             s,
-            clean ? 'CLEAN LINE' : 'GATE ' + s.gates + '/2',
-            clean ? '+25 boost' : '+8 boost',
+            apex ? 'APEX LINE' : clean ? 'CLEAN LINE' : 'GATE ' + s.gates + '/2',
+            apex ? 'Speed carry · +25 boost' : clean ? '+25 boost' : s.centered ? 'Center the next gate' : '+8 boost',
             0.98
           );
           sound(s, clean ? 'passGate' : 'pad');
-          if (clean) s.mastered.push(s.route.key);
+          if (clean && (s.practice || s.aimedFork || s.oldLine)) s.mastered.push(s.route.key);
         }
       }
   }
@@ -619,6 +649,13 @@ const Ride = (() => {
           f.switchAt = f.z + (f.end - f.z) * start;
           f.switchEnd = f.z + (f.end - f.z) * (f.airOnly ? .92 : .80);
         }
+        if (f.z === courses[course].cutback.railZ && !oldPiste) {
+          f.cutback = true;
+          f.popStart = f.end - 14 + course * .6;
+          f.popEnd = f.end;
+          f.switchAt = f.z + (f.end-f.z)*.35;
+          f.switchEnd = f.popStart - 2;
+        }
         if (f.airOnly) continue;
         const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
         f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
@@ -701,6 +738,12 @@ const Ride = (() => {
       mode,
       course,
       rider,
+      oldLine: oldPiste,
+      // Timers are measured by the simulation, including on slow displays.
+      aimTime: 0, railIntent: false, freeSlides: 0, centered: 0, racingLines: 0,
+      lineCarry: 0, arcLength: 0, activeRide: false, finishAt: 0,
+      aimedFork: false, airIntent: false, cutGates: 0, cutbacks: 0,
+      switchedPop: false, switchTransfers: 0,
       route: null,
       routes: [],
       mastered: [],
@@ -949,10 +992,11 @@ const Ride = (() => {
     s.driveLabel = label;
   }
   function release(s) {
-    s.edgeTime = s.edgeTier = s.edgeSide = 0;
+    s.arcLength = s.edgeTime = s.edgeTier = s.edgeSide = 0;
   }
   function loseDrive(s) {
     release(s);
+    s.lineCarry = s.aimTime = 0;
     s.edgeWindow = s.rebound = s.driveTime = s.edgeAxis = 0;
   }
   function edgeCut(s, axis, t, brake, contact) {
@@ -967,7 +1011,10 @@ const Ride = (() => {
         // on keys, without extending or stacking the original drive.
         s.lastEdge = s.edgeSide;
         s.edgeWindow = s.oldTransfer ? 0 : .125;
-        drive(s, deep ? 40 : 35, (deep ? .86 : .49) + (skill(s) === 'surf' ? .22 : 0),
+        const cleanArc = !s.oldLine && s.arcLength >= (deep ? 4 : 2);
+        const peak = cleanArc ? (deep ? 44 : 38) : (deep ? 40 : 35);
+        const hold = cleanArc ? (deep ? 1.18 : .67) : (deep ? .86 : .49);
+        drive(s, peak, hold + (skill(s) === 'surf' ? .22 : 0),
           deep ? 'Deep carve' : 'Carve');
         s.edgeReleases++;
         sound(s, 'cut');
@@ -986,6 +1033,7 @@ const Ride = (() => {
     }
     if (Math.abs(axis) < .46 || s.driveTime || s.vx * axis < 2.7) return;
     s.edgeSide = side;
+    s.arcLength += t*Math.abs(s.vx);
     s.edgeTime += t * (.54 + .46 * Math.abs(axis)) * (skill(s) === 'edge' ? 1.24 : 1);
     s.edgeTier = s.edgeTime >= .56 ? 2 : s.edgeTime >= .27 ? 1 : 0;
   }
@@ -1031,7 +1079,7 @@ const Ride = (() => {
     if (++s.lowerHits === 2) award(s, skill);
   }
   function award(s, skill) {
-    if (s.practice || s.online || s.down) return;
+    if (s.practice || s.online || s.down || (!s.oldLine && !s.activeRide)) return;
     const line = objective(s),
       bit = 1 << line.index;
     if (line.skill !== skill || s.lineMask & bit) return;
@@ -1214,6 +1262,7 @@ const Ride = (() => {
   }
 
   function railPoints(s) {
+    if (!s.oldLine && !s.railIntent && !s.press && !s.buffer) return 0;
     const rate = s.rail.end - s.rail.z >= 50 ? 680 : 500;
     return Math.floor(s.railTime * rate) + (s.press ? 360 : 0) + s.railBonus;
   }
@@ -1239,32 +1288,51 @@ const Ride = (() => {
     sound(s, 'switchRail');
   }
   function popBand(f,z) {
-    return !!f?.takeoff && z >= f.popStart && z <= f.popEnd;
+    return !!(f?.takeoff || f?.cutback) && z >= f.popStart && z <= f.popEnd;
   }
   function leaveRail(s, previousZ) {
     const f = s.rail;
     // Include the paint crossed during this input tick, even at boost speed.
-    const pop = s.buffer && f.takeoff && previousZ <= f.popEnd && s.z >= f.popStart;
+    const timed = s.buffer > 0 && (f.cutback || f.takeoff) && previousZ <= f.popEnd && s.z >= f.popStart;
+    const pop = timed && f.takeoff;
+    const switched = !s.oldLine && s.railBonus > 0;
+    const cut = timed && f.cutback && switched && s.cutGates === 2;
+    if (cut) {
+      s.cutbacks++;
+      s.railBonus += 1500;
+      s.lineCarry = 2.4;
+    }
     // Sample the rail tangent before clearing the contact. Preserve
     // lateral velocity through the flight, then test an actual crossing.
     // Early or late attempts still receive a regular, safe pop.
     const tangent = pop ? (railX(f,s.z+1)-railX(f,s.z-1))*.5 : 0;
     const force = s.buffer ? 10 + s.load * 2 : 5.7;
-    offRail(s);
+    offRail(s, cut);
     launch(s,force,'rail');
+    if (cut) sound(s,'precision');
     if (!pop) return;
     s.transferTarget = f.targetId;
+    s.switchedPop = switched;
     const traverse = 1 + width(s.z)/21;
     const speed = clamp(Math.abs(tangent)*s.v,1.6,1.88);
     s.transferSpeed = s.vx = -Math.sign(f.x)*speed*traverse;
     sound(s,'releaseRail');
   }
-  function offRail(s) {
+  function offRail(s, cut = false) {
     if (!s.rail) return;
     const high = s.rail.end - s.rail.z >= 50;
     const sky = s.rail === skyline && s.z >= skyline.end - 1;
+    // The shortcut is a physical route. Only a controlled grind earns points.
     if (sky) s.shortcuts++;
     const points = railPoints(s);
+    if (!points && !s.oldLine) {
+      s.freeSlides++;
+      s.rail = null;
+      s.transfer = s.earlySwitch = s.railLink = false;
+      s.pressHeld = s.railSwitch = s.railTime = 0;
+      announce(s,'FREE SLIDE','Hold an edge or pop to score',.75);
+      return;
+    }
     if (s.railBonus) {
       s.charge = Math.min(100,s.charge+12);
       drive(s,40,1.12,'Press switch');
@@ -1274,7 +1342,7 @@ const Ride = (() => {
     s.grinds++;
     bank(
       s,
-      s.railBonus ? 'PRESS SWITCH' : s.press
+      cut ? 'CUTBACK' : s.railBonus ? 'PRESS SWITCH' : s.press
         ? (s.press > 0 ? 'NOSE' : 'TAIL') + ' PRESS'
         : sky
           ? 'SKYLINE EXPRESS'
@@ -1398,6 +1466,7 @@ const Ride = (() => {
       !s.roll && !s.pitch && s.airLength - s.air >= corkTime + 0.15);
   }
   function launch(s, force, source = 'flat', perfect = false, gap = null, sky = '', lift = 0, cliff = null) {
+    s.switchedPop = false;
     s.transferTarget = -1;
     s.transferSpeed = s.followAxis = s.followSpin = 0;
     s.cliff = cliff;
@@ -1424,6 +1493,7 @@ const Ride = (() => {
     if (source === 'flat') s.flatCooldown = 4.8;
     s.perfect = perfect;
     s.grabType = 'INDY';
+    s.airIntent = !!(s.buffer || s.press || s.railLink || s.wallSide || s.signatureQueue || s.aimTime);
     s.launchFrom = source;
     s.wallSide = s.wallRise = 0;
     s.deck = null;
@@ -1586,7 +1656,7 @@ const Ride = (() => {
     const roofDrill = s.practice?.id === 'drop';
     if (cliffClear && (!roofDrill || s.rooftops)) {
       s.dropLandings++;
-      award(s, 'drop');
+      if (s.airIntent || s.oldLine) award(s, 'drop');
       s.burst = Math.max(s.burst, .95);
     }
     s.cliff = null;
@@ -2101,14 +2171,16 @@ const Ride = (() => {
       );
       if (rail) {
         const precision = rail.receiver && rail.id === s.transferTarget;
+        const switched = precision && s.switchedPop;
         land(s, true);
         if (!s.down) {
           catchRail(s, rail, true);
           s.transfers++;
           if (precision) {
             s.precisionTransfers++;
-            bank(s,'RAIL TRANSFER',1250,'rail-transfer');
-            drive(s,42,1.32,'Rail transfer');
+            if (switched) s.switchTransfers++;
+            bank(s,switched ? 'SWITCH TRANSFER' : 'RAIL TRANSFER',switched ? 2000 : 1250,'rail-transfer');
+            drive(s,switched ? 46 : 42,switched ? 1.84 : 1.32,'Rail transfer');
             sound(s,'precision');
           }
           s.charge = clamp(s.charge + 10, 0, 100);
@@ -2138,6 +2210,8 @@ const Ride = (() => {
     s.used.add(f.id);
     s.deck = null;
     s.rail = f;
+    s.railIntent = s.oldLine || s.aimTime > 0 || (transfer && s.airIntent) ||
+      (f === skyline && !!s.boost);
     s.earlySwitch = false;
     s.press = s.pressHeld = s.railSwitch = s.railBonus = 0;
     if (s.oldFlow) s.balance = 0;
@@ -2327,6 +2401,16 @@ const Ride = (() => {
     }
   }
 
+  // Use the swept segment for both riders. Never rank a whole tick of
+  // finishers by update order. At equal times the local rider keeps the place.
+  function crossingTime(from, to, end, t) {
+    if (to <= from) return end;
+    return end - t * clamp((to-length) / (to-from), 0, 1);
+  }
+  function aheadOfPlayer(s, rival) {
+    if (s.finishAt) return rival.done && rival.done < s.finishAt;
+    return rival.done || rival.z > s.z;
+  }
   function runAI(s, t) {
     for (const a of s.rivals) {
       if (a.done) continue;
@@ -2428,6 +2512,7 @@ const Ride = (() => {
         1.15 *
         t;
       const lastZ = a.z;
+      if (s.chapter) a.stepFrom = lastZ;
       a.z += a.v * t;
       shelfTick(a, lastZ, false);
       const active = forkAt(a.z);
@@ -2483,10 +2568,12 @@ const Ride = (() => {
       }
       if (!s.oldPark) treeContact(a, lastX, lastZ, false);
       parkContact(s, a, lastX, lastZ);
-      if (a.z >= length) a.done = s.time;
+      if (a.z >= length) a.done = crossingTime(lastZ, a.z, s.time, t);
     }
     s.place = 1;
-    for (const r of s.rivals) if (r.done || r.z > s.z) s.place++;
+    for (const r of s.rivals) {
+      if (aheadOfPlayer(s,r)) s.place++;
+    }
   }
 
   function tick(s, k, t = dt) {
@@ -2505,6 +2592,8 @@ const Ride = (() => {
     // should never break a live chain purely because the drop is deep.
     if (s.oldLayout || !s.air || s.launchFrom === 'flat') s.link = Math.max(0, s.link - (t - held));
     for (const key of [
+      'aimTime',
+      'lineCarry',
       'wallDelay',
       'rebound',
       'edgeWindow',
@@ -2617,6 +2706,11 @@ const Ride = (() => {
     const carving = flow && !oldPiste;
     const input = s.down || winding ? 0 : s.air || s.rail || s.oldPark ? k.x : k.x * (0.76 + 0.24 * Math.abs(k.x));
     if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
+    // Entering a rail on a chosen line counts. Coasting into it does not.
+    // Keep the approach window across takeoff. On the rail use a press or pop.
+    if (!s.down && !s.rail && !winding && Math.abs(k.x) >= .23) s.aimTime = 1.2;
+    if (!s.down && (Math.abs(k.x) >= .23 || k.jump || k.grab || k.special || brake || boost))
+      s.activeRide = true;
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
     const grounded = !s.air && !s.rail && !s.down;
@@ -2628,7 +2722,10 @@ const Ride = (() => {
       const unload = !steer || s.edgeAxis * steer < 0;
       const rate = s.oldCarve ? (unload ? 38 : 24) :
         (flow ? (unload ? 40 : 23) : (unload ? 31 : 20)) * (1 - .18 * s.ice + .08 * s.braking);
-      s.edgeAxis += (steer - s.edgeAxis) * (1 - Math.exp(-t * rate));
+      // Smooth pressure with an exponential response. Unload faster when
+      // crossing through neutral, without changing the maximum turn speed.
+      const grip = carving && !s.oldLine ? 1 + (unload ? .33 : .18)*(1-s.ice) : 1;
+      s.edgeAxis += (steer - s.edgeAxis) * (1 - Math.exp(-t * rate * grip));
       if (Math.abs(s.edgeAxis - steer) < .001) s.edgeAxis = steer;
       if (!grounded || winding) s.edgeAxis = 0;
       else if (!s.oldCarve) {
@@ -2651,7 +2748,8 @@ const Ride = (() => {
     if (carving && grounded && !winding) {
       const angle = Math.abs(input);
       const fresh = clamp(1-Math.abs(s.edgeAxis),0,1);
-      steer = clamp(steer - .17*input*fresh + .095*s.edgeAxis*(1-angle),-1,1);
+      const ease = s.oldLine ? .17 : .12;
+      steer = clamp(steer - ease*input*fresh + .095*s.edgeAxis*(1-angle),-1,1);
       if (input*s.vx < 0) steer += (input-steer)*.16*(1-fresh);
       if (input*s.vx >= 15.19) steer=input;
     }
@@ -2718,6 +2816,11 @@ const Ride = (() => {
     if (s.driveTime && !brake && !s.down) {
       const mix = Math.min(1, s.driveTime / .18);
       target += Math.max(0, s.drivePeak + (s.boost ? 2.4 : 0) - target) * mix;
+    }
+    if (brake || s.down || s.butter) s.lineCarry = 0;
+    if (s.lineCarry) {
+      const floor = 46.5 + (s.boost ? 1.5 : 0);
+      target += Math.max(0, floor-target) * smooth(s.lineCarry/.48);
     }
     // Keep downhill acceleration inside the online movement envelope.
     target = Math.min(48, target);
@@ -2821,7 +2924,18 @@ const Ride = (() => {
         response *= 1 - .16*(1-Math.abs(input)) - .1*smooth((s.v-26)/19)
           + reverse*(.24*rollover-.22*(1-rollover));
       }
-      s.vx += (drift - s.vx) * Math.min(1, response * t);
+      if (carving && contact && !s.oldLine) {
+        // Quick small corrections and predictable coast. Ease the last few
+        // degrees of a reversal rather than snapping vx to the new heading.
+        const precision = 1 - Math.abs(input);
+        const reverse = clamp(-input*s.vx/9,0,1);
+        response *= 1 + (.25*precision + .13*reverse + .06)*(1-s.ice);
+        const delta = (drift-s.vx)*(1-Math.exp(-response*t));
+        // Roll across the binding before loading a full counter-edge. Limit
+        // lateral acceleration, never the maximum range of a held turn.
+        const limit = (s.lastAxis*input < 0 ? 304 : 452)*t;
+        s.vx += clamp(delta,-limit,limit);
+      } else s.vx += (drift - s.vx) * Math.min(1, response * t);
 
       // A small outward pull in corners keeps straight-line runs steerable.
       let force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
@@ -2866,6 +2980,7 @@ const Ride = (() => {
     }
     shelfTick(s, previousZ, true);
     trail(s, previousX, previousZ);
+    if (!s.oldLine) cutback(s, previousX, previousZ);
     const gap = s.oldSkyline ? null : gapAt(s.z);
     if (gap && !s.air && !s.rail && insideGap(gap, s.x) && s.missedGap !== gap) {
       // The bypass has a continuous guard on either side. A short landing
@@ -2884,6 +2999,7 @@ const Ride = (() => {
       s.crossedGap = Math.max(a, b) > flight.x - flight.w && Math.min(a, b) < flight.x + flight.w;
     }
     const wasAirborne = !!s.air;
+    if (wasAirborne && (k.grab || k.special || Math.abs(k.x) >= .23 || Math.abs(k.y) >= .5)) s.airIntent = true;
     if (wasAirborne) aerial(s, k, t, previousX, previousZ);
     if (!oldPiste && s.down && !s.air) {
       const f=deckAt(s);
@@ -2929,7 +3045,7 @@ const Ride = (() => {
           s.used.add(f.id);
           s.pads++;
           if (s.v >= 30) lowerHit(s, 'rocket');
-          award(s, 'pad');
+          if (s.oldLine || s.aimTime || s.boost) award(s, 'pad');
           const center = !s.oldEdge && Math.abs(s.x - f.x) <= f.w * .42 && Math.abs(s.vx) < 7.8;
           const linked = center && !!(s.driveTime || s.boost || s.carry);
           const amount = linked ? 23 : center ? 19 : 15;
@@ -3005,10 +3121,17 @@ const Ride = (() => {
     if (k.grab && !s.prevGrab) s.lastGrip = s.time;
     s.prevGrab = k.grab;
     s.inWake = false;
+    if (s.chapter) {
+      s.stepFrom = previousZ;
+      s.stepEnd = s.time;
+      s.stepDuration = t;
+    }
+    if (!s.practice && s.z >= length)
+      s.finishAt = crossingTime(previousZ, s.z, s.time, t);
     if (s.online) {
       s.place = 1;
       for (const a of s.rivals) {
-        if (a.done || a.z > s.z) s.place++;
+        if (aheadOfPlayer(s,a)) s.place++;
         if (a.done || !a.fresh) {
           a.wake = 0;
           continue;
@@ -3022,6 +3145,7 @@ const Ride = (() => {
     if (s.z >= (s.practice?.end ?? length)) {
       s.z = s.practice?.end ?? length;
       s.finish = true;
+      if (s.finishAt) s.time = s.finishAt;
       if (s.tour) {
         const cleared = s[s.tour.stat] > 0;
         s.tour.legs.push({
@@ -3165,8 +3289,17 @@ const Ride = (() => {
       }
     ];
   }
+  function cutbackLine() {
+    const line = courses[course].cutback;
+    const rail = features.find(f => f.type === 'rail' && f.z === line.railZ);
+    return {
+      id:'cutback', title:line.name, stat:'cutbacks',
+      goal:'Violet gates · Press, switch on cyan, pop on gold',
+      start:line.gates[0].z-35, x:line.gates[0].x, v:28, end:rail.end+54
+    };
+  }
   function practice(id, rider) {
-    const line = id === 'super'
+    const line = id === 'cutback' ? cutbackLine() : id === 'super'
       ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Hit Special at the lip, allow 2.24 s' }
       : /^fork(?:[0-9]|1[01])$/.test(id)
       ? branchLine(Number(id.slice(4)))
@@ -3237,6 +3370,7 @@ const Ride = (() => {
     courses,
     tourLength: objectives.length,
     available: mountains.available,
+    cutHint, cutbackLine, gateWidth, apexWidth,
     vault: z => mountains.vault(course,z),
     galleryAt: (z,fade) => mountains.galleryAt(course,z,fade),
     vaultPoint, gust: mountains.gust, cover: mountains.shelter, gallery:mountains.gallery, galleryPoint, railPoints, switchTime,
