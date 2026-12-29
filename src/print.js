@@ -402,6 +402,20 @@ const FieldPrint = (() => {
     }
   }
   function deck(c, id, gear, base = false) {
+    artwork(c,id,gear,base);
+    // A translucent laminate over the cached art. Preserve the flat ink in
+    // the centre and sharpen the side cuts on the actual mesh.
+    c.save();
+    block(c,gradient(c,['#060e2c42','#d2f4ff32','#ffffff00','#ffffff00','#09143438']),0,0,1024,192);
+    for (const y of [8,181]) {
+      block(c,'#dcfcff99',106,y,812,2);
+      block(c,'#09224a80',106,y+2,812,2);
+    }
+    if (!base) for(const x of [336,688]) for(const y of [17,161])
+      for(let i=-3;i<=3;i++) block(c,'#f2ffffb0',x+13*i,y,3,i ? 8 : 14);
+    c.restore();
+  }
+  function artwork(c,id,gear,base) {
     const n = gear?.board || 0, r = roster.get(id), color = gear?.deck || r.deck;
     const dark = id === 'riff' ? '#170f20' : '#070f2a';
     const serial = r.number + '  /  ' + lengthCM(id,n) + ' CM';

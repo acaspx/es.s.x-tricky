@@ -445,25 +445,28 @@
   riderMic.preload = 'auto';
   riderMic.onended = () => { if (scene === 'ride' && state) prepareLine(state.rider); };
   function riderLine(id) {
-    booth.stop();
     const line = prepareLine(id);
+    const [lead,duration,trim] = booth.riderTiming(id + ((takes[id] || 0) % cheers[id].length));
     takes[id] = (takes[id] || 0) + 1;
     if (!best.mute && best.voiceLevel && best.riderVoices) {
-      riderMic.currentTime = 0;
-      riderMic.volume = Math.min(1, best.voiceLevel * .01);
+      booth.stop();
+      riderMic.currentTime = lead/1000;
+      riderMic.volume = Math.min(1, best.voiceLevel * .01 * trim);
       riderMic.play().catch(() => {});
     }
-    return line;
+    return {line,duration};
   }
   function celebrate() {
     slopes?.release();
     superCue.pause();
     if (best.announcer && state.events.includes('iceRank')) return;
-    spoken = riderLine(state.rider);
+    if (!best.riderVoices) return;
+    const shout = riderLine(state.rider);
+    spoken = shout.line;
     spokeAt = state.time;
-    voiceUntil = spokeAt + 2.35;
+    voiceUntil = spokeAt + Math.max(1.2, shout.duration/1000+.18);
     if (!riderMic.paused) {
-      radio.level(best.musicLevel*.0019);
+      radio.level(best.musicLevel*.0019,true);
       crowd.volume *= .33;
     }
   }
@@ -477,7 +480,7 @@
       ctx.resume().catch(() => {});
       return;
     }
-    ctx = new AudioContext();
+    ctx = new AudioContext({latencyHint:'interactive'});
     // Keep file:// playback native where an origin-restricted source can be silent.
     if (location.protocol !== 'file:' && ctx.createMediaElementSource) {
       musicFilter = ctx.createBiquadFilter();
@@ -576,7 +579,8 @@
   document.addEventListener('visibilitychange', syncMenuMusic);
   function syncAudio() {
     syncMenuMusic();
-    if (best.mute || !best.announcer) booth.stop();
+    if (best.mute || !best.announcer || document.hidden || !best.voiceLevel) booth.stop();
+    if (!best.riderVoices || !best.voiceLevel) riderMic.pause();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute && !document.hidden;
     const track = 'assets/' + Soundscape.track(best.track, preview ? best.course : (state?.course ?? best.course), playIndex) + '.mp3';
     if (scene !== 'ride' || best.mute || document.hidden) {
@@ -783,7 +787,10 @@
       lastFocus=$('race');
       WorldTour.setup(state,tourData(),worldIndex);
     }
-    if (!best.mute && best.announcer && best.voiceLevel) booth.warmRanks();
+    if (!best.mute && best.announcer && best.voiceLevel) {
+      setupAudio();
+      booth.warmRanks(location.protocol === 'file:' ? null : ctx,state.course);
+    }
     finishShot = null;
     state.outing = !live && !line ? outing++ % 4 : 0;
     state.round = round;
@@ -1010,7 +1017,10 @@
       syncAudio();
       update();
       if (rider) riderLine(paused ? state.rider : best.rider);
-      else booth.preview(paused ? state.course : best.course);
+      else {
+        riderMic.pause();
+        booth.preview(paused ? state.course : best.course);
+      }
     }
     $('testVoice').onclick = () => previewLine(false);
     $('testRider').onclick = () => previewLine(true);
@@ -1502,6 +1512,11 @@
     view('result');
     const info = document.createElement('div');
     const summary = document.createElement('p');
+    const missedLane = !success && line.id === 'flight' && s.landed > 0;
+    if (missedLane) {
+      info.append(node('p',format(s.score)+' pts  ·  Trick landed outside the lane'));
+      tips.flight = 'Near the peak, release steering. When the arrows appear, tap left for speed or right for style.';
+    }
     summary.textContent = success
       ? format(s.score) + ' pts  ·  ' + (previous >= s.score ? 'Best ' + format(previous) : 'New line best')
       : tips[line.id] || tips[line.stat];
@@ -1512,7 +1527,7 @@
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
     const lines = [Ride.cutbackLine(), Ride.practice('airpair', best.rider).practice, ...Ride.lines()];
     const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
-    dialog(success ? 'Line complete' : 'Try again', mountainName() + ' · ' + line.title, info, [
+    dialog(success ? 'Line complete' : missedLane ? 'Lane missed' : 'Try again', mountainName() + ' · ' + line.title, info, [
       ['Retry', restart],
       ['Next line', () => start('style', false, null, next.id)],
       ['Trick Run', () => start('style')],
@@ -3530,7 +3545,7 @@
         // The height envelope is already smooth. Applying an additional
         // filter here would leave audible drums playing through the apex.
         const goal = mix.music * best.musicLevel * .01 * (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31);
-        radio.level(goal);
+        radio.level(goal,booth.active() || !riderMic.paused);
         const air = Math.min(1, mix.air * fxLevel);
         airBed.volume += (air - airBed.volume) * Math.min(1, dt * 12);
         crowd.volume = fxLevel * (riderMic.paused ? .27 : .09) * mix.effects;

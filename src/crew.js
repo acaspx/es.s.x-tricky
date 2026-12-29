@@ -10,7 +10,10 @@ function snowLight(shader) {
     outgoingLight += vec3(0.18, 0.36, 0.57) * rim * rim * (0.2 + 0.8 * sky);
     // Satin weave and an ice-blue return along the shadow side of the shell.
     if (shininess <= 10.0) {
-      float fold = smoothstep(.56, .84, rim);
+      float fold = smoothstep(.49, .88, rim);
+      // Broad grazing sheen on the cloth, kept below the specular goggles.
+      float nap = clamp(dot(normal, normalize(vec3(-.66,.7,.24))),0.,1.);
+      outgoingLight += (.032 + .09*diffuseColor.rgb) * nap*nap*rim;
       outgoingLight += (vec3(.029,.043,.068) + diffuseColor.rgb * .12) * fold;
       outgoingLight *= .9 + .1 * smoothstep(-.42, .04, normal.y);
     }
@@ -20,7 +23,9 @@ function snowLight(shader) {
       // A dark treeline below a cool sky band travels across the visor.
       float peaks = abs(fract(reflected.x * 2.4 + reflected.z * .8) - .5) * .32;
       float ridge = smoothstep(-.035, .035, horizon - peaks + .07);
-      outgoingLight *= .66 + .34 * ridge;
+      outgoingLight *= .62 + .38 * ridge;
+      outgoingLight += vec3(.085,.165,.19) * smoothstep(.08,.72,-horizon);
+      outgoingLight += vec3(.24,.17,.11) * (1.-smoothstep(.015,.084,abs(horizon-peaks+.055)));
       outgoingLight += vec3(.11, .18, .28) * ridge * (1.0 - smoothstep(.1, .9, horizon));
       outgoingLight += vec3(0.40, 0.66, 0.83) * (1.0 - smoothstep(0.01, 0.14, abs(horizon + 0.14)));
     }
@@ -144,7 +149,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
         }
         // A dark underarm / inseam reads even with a pale jacket.
         const seam = j === sides/2 || j === (limb<2 ? 4 : sides-4);
-        const shade = (seam ? .72 : 1) * (i === 10 || i === 17 ? .87 : 1);
+        const shade = (seam ? .69 : 1) * (i === 10 || i === 17 ? .8 : i===11 || i===18 ? 1.12 : 1);
         tint.setXYZ(a, paint.r*shade, paint.g*shade, paint.b*shade);
         if (i) indices.push(a-sides,b-sides,a, a,b-sides,b);
       }
@@ -309,12 +314,20 @@ function riderFactory(T, scene, gpu = false) {
     rows.push([.294,.336],[.282,.372],[.241,.41],[.17,.432],[0,.437]);
     const shape = new T.LatheGeometry(rows.map(([x,y])=>new T.Vector2(x,y)),32);
     const pos = shape.attributes.position;
+    // Baked fabric occlusion follows the original cut and deforms with it.
+    const tones = new T.Float32BufferAttribute(pos.count*3,3);
+    shape.setAttribute('color',tones);
     for (let i=0;i<pos.count;i++) {
       const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
       const a=Math.max(0,Math.min(1,(y+.04)/.152));
       const b=Math.max(0,Math.min(1,(y-.112)/.192));
       const fit=hem+(waist-hem)*a+(chest-waist)*b;
       const drape = .016*Math.sin(9*x+6*z)*a*(1-b);
+      const panel = Math.abs(x) > .18 && Math.abs(z) < .19;
+      const under = y < -.06 ? .67 : y > .38 ? .82 : panel ? .84 : 1;
+      const stitch = y>.028 && y<.33 && i%rows.length%4 === 0;
+      const tone = under*(stitch ? .81 : 1);
+      tones.setXYZ(i,tone,tone,tone + .035*(1-tone));
       pos.setXYZ(i,x*fit,y+drape,z*(.78+.22*fit));
     }
     shape.computeVertexNormals();
@@ -328,12 +341,13 @@ function riderFactory(T, scene, gpu = false) {
     return g;
   }
   function mesh(parent, geometry, tint, shiny = false) {
-    const key = tint + (shiny ? 's' : 'm') + (geometry.userData.deck ? 'd' : '');
+    const key = tint + (geometry.attributes.color ? 'v' : '') + (shiny ? 's' : 'm') + (geometry.userData.deck ? 'd' : '');
     if (!paints.has(key)) {
       paints.set(
         key,
         new T.MeshPhongMaterial({
           color: tint,
+          vertexColors: !!geometry.attributes.color,
           shininess: shiny ? 42 : 4,
           specular: shiny ? 0xb8eafa : 0x080a16,
           side: geometry.userData.deck ? T.DoubleSide : T.FrontSide
@@ -679,6 +693,42 @@ function riderFactory(T, scene, gpu = false) {
         box(head, white, d*.087, .044, .192, .043, .011, .012).rotation.y = .48 * d;
       }
     }
+    // A personal keepsake at the hip, visible from the chase camera.
+    // Use the same batched primitives as the goggles and jacket trim.
+    const clip = tailored ? group(torso) : null;
+    if (clip) {
+      clip.position.set(.232,.015,.202);
+      box(clip, ink,0,-.014,0,.053,.082,.03);
+      box(clip, white,0,-.04,.015,.065,.018,.024);
+      if (zen) {
+        for (let i=0;i<5;i++) oval(clip, [accent,white,trim,accent,white][i],
+          .011*Math.sin(i),-.066-.033*i,.01,.021,.021,.021,true);
+      } else if (cosmo) {
+        for (const [r,c] of [[.071,ink],[.055,0xffbf35],[.031,trim],[.011,white]])
+          oval(clip,c,0,-.118,.043-.4*r,r,r,.013,true);
+      } else if (rook || id==='jett') {
+        box(clip,ink,0,-.117,0,.116,.142,.073);
+        box(clip,trim,0,-.093,.032,.114,.066,.023);
+        if (rook) box(clip,slate,.042,.007,0,.015,.135,.024);
+        for (let j=0;j<3;j++)
+          box(clip,j ? white : accent,0,-.086-.023*j,.047,.069,.011,.012);
+      } else if (vesper) {
+        for (const [i,c] of [white,accent].entries())
+          box(clip,c,0,-.09-.076*i,.017,.062,.062,.031).rotation.z=.785;
+      } else if (riff) {
+        for(let j=0;j<8;j++)
+          box(clip, [ink,accent,white,ink][j%4],.042*(j%2-.5),-.073-.042*(j>>1),0,.044,.044,.03);
+      } else {
+        // Ribbon pair on Yuna, a striped race pass on Nova.
+        for(const d of [-1,1]) {
+          const tag = group(clip);
+          tag.position.set(.018*d,-.05,0);
+          tag.rotation.z = d*(nova ? .04 : .31);
+          box(tag,d>0 ? accent : trim,0,-.085,0,.047,.17,.022);
+          for(const y of [-.116,-.144]) box(tag,white,0,y,.013,.046,.013,.01).rotation.z=.36;
+        }
+      }
+    }
     // Locs swing as small groups so the cuffs stay attached at every
     // speed. Their meshes share the same accessory batches as the hat.
     const locks = [];
@@ -842,6 +892,10 @@ function riderFactory(T, scene, gpu = false) {
       }
     }
     const lower = gear?.coat === 8 ? 0x18122f : gear?.coat === 7 ? 0x2f3561 : gear?.coat === 5 ? trim : riff ? 0x140f1f : mika ? 0x153560 : vesper ? 0x241846 : slate;
+    // Keep the printable deck isolated for the locker. The hardware follows
+    // the deck transform even when one or both boots leave their bindings.
+    const hardware = tailored ? group(body) : null;
+    if (hardware) hardware.name = 'Bindings';
     const suit = tailored && ridingSuit(T, body, fit, id, {
       coat, trim, accent, ink, lower, shoe: gear?.shoe, style: gear?.coat, upper: gear?.coat === 5 || riff ? trim : coat,
       shin: gear?.coat === 6 ? trim : ink, tape: gear?.coat === 6 ? 0xffd344 : accent,
@@ -870,12 +924,21 @@ function riderFactory(T, scene, gpu = false) {
       box(boot, slate, 0, -.06, -.029, .186, .06, .302);
       box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
       if (hero && !ghost) {
-        // Binding highback, edge guards and two ratchet straps.
-        oval(boot, trim, 0, .086, .108, .118, .15, .036).rotation.x = -.21;
-        box(boot, white, d*.098, .041, .043, .025, .031, .12).rotation.x = -.3;
+        const mount = group(hardware);
+        mount.position.set(d*fit.stance,.138,0);
+        mount.rotation.y = -d*.16;
+        oval(mount,trim,0,.086,.128,.118,.15,.036).rotation.x=-.21;
+        box(mount,ink,0,-.079,0,.232,.034,.296);
+        box(mount,white,d*.109,.041,.043,.025,.031,.12).rotation.x=-.3;
+        box(mount,ink,0,.121,.158,.136,.07,.026).rotation.x=-.21;
+        for (const side of [-1,1])
+          box(mount,accent,side*.036,.119,.174,.082,.021,.015).rotation.z=side*.38;
+        box(boot,shoe?.accent || trim,0,.096,.079,.184,.044,.057);
+        for (const z of [-.133,-.055,.023,.101])
+          box(boot,ink,d*.089,-.074,z,.041,.026,.039);
         box(boot, accent, 0, -.078, -.04, .192, .018, .284);
-        box(boot, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
-        box(boot, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
+        box(mount, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
+        box(mount, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
       }
       const hand = [0, 0, 0];
       const first = d<0 ? 0 : 2;
@@ -1068,6 +1131,10 @@ function riderFactory(T, scene, gpu = false) {
       deck.position.set(move.x, move.y, move.z);
       // Power Chord swings in the frontal plane after rolling the base out.
       deck.rotation.set(move.rx, move.ry, move.rz, riff && !p.contact ? 'ZXY' : 'XYZ');
+      if (hardware) {
+        hardware.position.copy(deck.position);
+        hardware.quaternion.copy(deck.quaternion);
+      }
       torso.position.set(p.hips, top, p.shift);
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
       // Look through the turn. Counter the shell roll and lead the
@@ -1078,6 +1145,10 @@ function riderFactory(T, scene, gpu = false) {
       if (suit) suit.commit();
       let previous;
       const clock = s.reduced ? 0 : t;
+      if (clip) {
+        const flutter = s.reduced ? 0 : p.speed*(.12*Math.sin(clock*9)+.055*Math.sin(clock*16));
+        clip.rotation.set(-.22-.56*p.speed+flutter, .48-.2*p.lean, .12-.36*p.lean+flutter);
+      }
       for (const { lock, j } of locks) {
         const ripple = s.reduced ? 0 : .11 * Math.sin(clock*7 + j*1.72);
         lock.rotation.set(-.64 - p.speed*.51 + ripple, j*.13, .17*j - p.lean*.3 + ripple);

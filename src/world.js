@@ -6,6 +6,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
   const c = context(canvas,false), sky = new Image();
   const dunes=Ride.course===6,canyon=dunes||Ride.course===1,city=Ride.course===2,everest=Ride.course===5,storm=everest||Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
+  const lightKey=Festival.lighting[Ride.course];
+  const shadeInk='#'+lightKey.shade.toString(16).padStart(6,'0');
   sky.src = Ride.sky(Ride.course, false);
   const aurora=new Image();
   aurora.src=Ride.sky(Ride.course, true);
@@ -235,6 +237,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
+    }
+    if (quality && z-ground<68) {
+      const cover=Festival.shelter(Ride.course,0,(a+b)*.5);
+      if (cover>.045) {
+        c.globalAlpha=.135*cover;
+        strip(a,b,-10.9,10.9,shadeInk);
+        c.globalAlpha=1;
+      }
     }
     if (!dunes && quality && z - ground < 30) {
       const u = (shade - .5)*18;
@@ -575,7 +585,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (!pad) {
       for (const s of[-1, 1]) for(let d=end;d>near;d-=2) {
         const b=Math.max(near,d-2);
-        poly([pr(s,b),pr(s,d),point(x+s*w,d),point(x+s*w,b)],'#1a4980');
+        poly([pr(s,b),pr(s,d),point(x+s*w,d),point(x+s*w,b)],'#13234a');
+        if (quality || b-ground<28) stroke(point(x+s*w,b),pr(s,d),Math.max(1,pr(s,d)[2]*.1),'#6485ae');
       }
     }
     if (!pad) {
@@ -585,7 +596,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
       }
     } else poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
     for (const s of[-1, 1]) {
-      poly([pr(s, near), pr(0.88 * s, near), pr(0.88 * s, end), pr(s, end)], pad ? '#64ecff' : ink);
+      for(let j=end;j>near;j-=2) {
+        const back=Math.max(near,j-2);
+        poly([pr(s,back),pr(.85*s,back),pr(.85*s,j),pr(s,j)],pad?'#64ecff':ink);
+        if(!pad) {
+          stroke(pr(.835*s,back),pr(.835*s,j),Math.max(1,pr(s,j)[2]*.046),white);
+          poly([pr(.65*s,back),pr(.815*s,back),pr(.815*s,j),pr(.65*s,j)],'#22477538');
+        }
+      }
       for (let j = z; j < end; j += 2) {
         if (j < near) continue;
         const u=s*((j-z)%4?.92:.81);
@@ -597,6 +615,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
       if (q < near) continue;
       const p = [pr(-0.59, q), pr(0, q + d * 1.3), pr(0.59, q), pr(0.59, q + d), pr(0, q + 2.3 * d), pr(-0.59, q + d)];
       poly(p, pad ? white : ink);
+      if(!pad) for(const side of [-1,1])
+        stroke(pr(.59*side,q+d),pr(0,q+2.3*d),Math.max(1,pr(0,q)[2]*.064),col);
     }
     if (!pad) {
       for(let j=1;j<f.stops.length;j++) {
@@ -606,7 +626,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       for (const s of[-1, 1]) {
         const [a, b, k] = pr(s, end);
         rect(a - 0.067 * k, b - 1.3 * k, 0.134 * k, 1.35 * k, ink);
-        rect(a - 0.1 * k, b - 1.51 * k, 0.2 * k, 0.64 * k, lime);
+        rect(a - 0.1 * k, b - 1.51 * k, 0.2 * k, 0.64 * k, col);
       }
     }
   }
@@ -780,7 +800,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const portrait = W < H;
     const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
-    const distance = F / (portrait ? Math.min(H * 0.122, W * 0.25) : H * 0.144) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24;
+    const distance = F / (portrait ? Math.min(H * 0.122, W * 0.25) : H * 0.144) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24 - .36*flight.frame;
     horizon = H * (0.38 - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;

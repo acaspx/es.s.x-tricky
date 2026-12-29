@@ -95,12 +95,12 @@
 }
 #menu .pilotName strong {
   letter-spacing:-.033em;transform:skew(-10deg);
-  font-size:min(17cqw,10.7cqh);line-height:1;
+  font-size:min(14cqw,8.1cqh);line-height:1;
   -webkit-text-stroke:.065em var(--ink);paint-order:stroke fill;
   text-shadow:.029em .048em var(--ink),.06em .083em color-mix(in srgb,var(--team),#0d327f 35%);
 }
-#menu #watchMove {padding-block:.24em; color:var(--cyan);font-style:italic;}
-#menu #watchMove .pose {color:var(--flash)}
+#menu #watchMove {font-size:clamp(13px,min(5.5cqw,3.06cqh),36px);padding-block:.28em; color:var(--cyan);font-style:italic;}
+#menu #watchMove .pose {width:1.85em;height:1.54em;color:var(--flash)}
 #menu .playMove {background:var(--key);box-shadow:var(--lip);border-radius:6px 2px;transform:skew(-8deg);padding:.43em .74em;gap:.42em}
 #menu #watchMove:is(:hover,:focus-visible) .playMove {background:var(--foam);color:var(--ink)}
 #menu #homeRiders {gap:1.05%}
@@ -193,7 +193,10 @@
   #menu .eventCard span {font-size:min(7.3cqw,14cqh)}
 }
 @container rider (max-width:430px) {
-  #menu .pilotName strong {font-size:min(15cqw,9.6cqh)}
+  #menu .pilotName strong {font-size:min(13cqw,8.1cqh)}
+}
+@container rider (max-height:375px) {
+  #menu .pilotName strong {font-size:min(13cqw,9.3cqh)}
 }
 @container mountain (max-width:215px) {
   #mountains .change::after {display:none}

@@ -918,6 +918,25 @@ const Festival = (() => {
     for (const kind of kinds) build(kind);
     if (seat) for (const side of spots) side.forEach(seat);
   }
-  return { saltFlat, startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
+  // Shared art direction for the two projections. Keep functional trim
+  // colours (cyan switch, gold pop, pink Super) independent of the light.
+  const lighting = [
+    //                       skylight   shade      reflected light  powder
+    { name:'timber',    sky:0xc9edff, shade:0x3967aa, bounce:0xffefd5, dust:0xb4e2ff },
+    { name:'alpenglow', sky:0xffdfd8, shade:0x725593, bounce:0xffbd79, dust:0xffcaad },
+    { name:'neon',      sky:0xd7cffd, shade:0x403f95, bounce:0xf895ff, dust:0xe4c2ff },
+    { name:'squall',    sky:0xbbe6ef, shade:0x346783, bounce:0x94fff4, dust:0xb1eceb },
+    { name:'moon',      sky:0xa3c7ff, shade:0x1f3377, bounce:0xffd18a, dust:0x9acaff },
+    { name:'icefall',   sky:0xe3f4ff, shade:0x354e99, bounce:0x67eaff, dust:0xa6caff },
+    { name:'sirocco',   sky:0xffcea0, shade:0x853344, bounce:0xffae52, dust:0xe78643 }
+  ];
+  // A long, soft pool of shade follows the topography. No time or random
+  // input, so the crew, snow and Classic bands cross the same light breaks.
+  function shelter(id,x,z) {
+    const wave = .5 + .34*sin(.039*z + .094*x + 1.42*id) + .16*cos(.077*z - .23*x);
+    const t = Math.max(0,Math.min(1,(wave-.45)*2.22));
+    return t*t*(3-2*t);
+  }
+  return { lighting, shelter, saltFlat, startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

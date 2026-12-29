@@ -247,6 +247,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const boot = transform(foot);
     layer(boot[2] - 0.13, () => {
       seg(push(boot, -0.055, -0.045), push(boot, 0.045, -0.027), '#f0f3f6', 0.028);
+      if (hero) {
+        seg(push(boot,-.07,-.005),push(boot,.069,.008),neon,.027);
+        seg(push(boot,-.07,.067),push(boot,.064,.074),ink,.024);
+      }
       seg(push(boot, -0.072, 0.036), push(boot, 0.07, 0.043), mid, 0.04);
     });
     const arm = spine([motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch],.36,sign*.22);

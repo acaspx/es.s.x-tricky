@@ -13,6 +13,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     storm = Ride.course === 3 || everest,
     talgar = Ride.course === 4,
     trail = Ride.courses[Ride.course];
+  const lightKey = Festival.lighting[Ride.course];
   const upload = batchRiders.upload;
   const flight = {};
   const T = THREE,
@@ -168,7 +169,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           float strand = sand.y*9.7+2.8*sand.x+2.4*sin(sand.x*1.4+1.2*sand.y);
           float ripples = sin(strand)+.32*sin(2.*strand+.39);
           float detail = (1.-smoothstep(.4,2.8,fwidth(strand)))*(1.-smoothstep(6.,32.,vFogDepth));
-          outgoingLight *= 1.+detail*ripples*.126;
+          // Cross wind on the lee side breaks up long parallel dunes.
+          float crossWind = sin(2.6*sand.y-5.2*sand.x+1.9*sin(.51*sand.y));
+          outgoingLight *= 1.+detail*(ripples*.126+.045*crossWind);
+          outgoingLight += vec3(.089,.041,.009)*detail*max(0.,ripples-.45);
         ` : `
           vec2 groundUv = vMapUv * vec2(8.,9.);
           vec2 comb = groundUv * vec2(7.6,.61);
@@ -181,7 +185,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           float seed = fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
           vec2 grainUV = fract(fleck)-.5;
           float grainMask = 1.-smoothstep(.008,.077,dot(grainUV,grainUV));
-          float glint = smoothstep(.976,1.,seed)*grainMask*fine;
+          float resolved = 1. - smoothstep(.38,1.35,max(fwidth(fleck.x),fwidth(fleck.y)));
+          float glint = smoothstep(.964,1.,seed)*grainMask*fine*resolved;
           outgoingLight += glint*vec3(.40,.53,.62)*(.65+.35*glaze);
         `;
         const varyings='varying vec3 vWorldPositionIce; varying float glaze;\n';
@@ -193,6 +198,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
             vec3 worldN = normalize(cross(dFdx(vWorldPositionIce), dFdy(vWorldPositionIce)));
             float footprint = fwidth(vMapUv.x*8. + vMapUv.y*1.71);
             ${relief}
+            // Wrap light across the banks and use a broad sheen on packed
+            // snow. Work in linear light, attenuating before the fog blend.
+            vec3 viewSnow = normalize(cameraPosition-vWorldPositionIce);
+            float rimSnow = 1.0-abs(dot(worldN,viewSnow));
+            float grainRoll = .5+.5*sin(vMapUv.y*3.14+1.2*sin(vMapUv.x*4.));
+            float reflection = rimSnow*rimSnow*(.3+.7*grainRoll) *
+              (1.-smoothstep(8.,44.,vFogDepth))*(1.-glaze);
+            outgoingLight += outgoingLight * reflection * ${dunes ? 'vec3(.16,.103,.036)' : 'vec3(.05,.095,.12)'};
             if (glaze > .01) {
               vec2 sheet = vMapUv * vec2(8.,9.);
               float line = sheet.x + .19*sheet.y;
@@ -281,7 +294,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (branches.getY(i) > 0) continue;
     const x = branches.getX(i),
       z = branches.getZ(i);
-    const branch = Math.cos(6 * Math.atan2(x, z));
+    const azimuth = Math.atan2(x,z);
+    const branch = .62*Math.cos(6*azimuth) + .26*Math.sin(3*azimuth) + .12*Math.cos(5*azimuth);
     branches.setXYZ(i, x * (1 + 0.16 * branch), -0.5 - 0.086 * branch, z * (1 + 0.16 * branch));
   }
   const point = new V(),
@@ -295,7 +309,16 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     transform.compose(center, rotation, scale.set(w, h, d));
     const base = data.positions.length / 3;
     for (const i of geometry.index.array) data.indices.push(base + i);
-    for (let i = 0; i < a.count; i++) vert(data, point.fromBufferAttribute(a, i).applyMatrix4(transform), tint);
+    // Occlusion at the roots of rocks, trees, towers and pylons. Store
+    // it in existing packed vertex colours. No per-object shadow draws.
+    const relief = mat===lit && h>1.15 ? Math.min(.46,.16+h*.024) : 0;
+    const ink = color(tint);
+    for (let i=0;i<a.count;i++) {
+      const shade = 1-relief*clamp(.48-a.getY(i),0,1);
+      point.fromBufferAttribute(a,i).applyMatrix4(transform);
+      data.positions.push(point.x,point.y,point.z);
+      data.colors.push(ink.r*shade,ink.g*shade,ink.b*(.83*shade+.17));
+    }
   }
   function box(x, z, y, w, h, d, c, rz = 0, mat = lit) {
     prop(z, cube, path(x, z, y), w, h, d, c, quaternion.setFromEuler(angles.set(0, 0, rz)), mat);
@@ -339,6 +362,30 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   // Precompute sky occlusion, tree shadows, bank highlights and tunnel light pools.
   const spill = new T.Color();
+  // Project short, soft shadows from real obstacles down the key light.
+  // Bin once along the piste so each terrain vertex only visits nearby props.
+  const occluders = new Map();
+  for (const tree of trail.trees) {
+    if (tree.z>endZ) continue;
+    const start = Math.floor((tree.z-3)/8), end = Math.floor((tree.z+tree.h*.375+3)/8);
+    for(let i=start;i<=end;i++) {
+      if (!occluders.has(i)) occluders.set(i,[]);
+      occluders.get(i).push(tree);
+    }
+  }
+  function castShade(x,z) {
+    const near = occluders.get(Math.floor(z/8));
+    if (!near) return 0;
+    let dark = 0;
+    for (const tree of near) {
+      const dx = x-tree.x, dz = z-tree.z;
+      const t = clamp((9*dx+6*dz)*16/(117*tree.h),0,1);
+      const width = 1.78+.44*Math.sin(Math.PI*t);
+      const radial = ((dx-t*tree.h*.5625)**2+(dz-t*tree.h*.375)**2)/(width*width);
+      dark = Math.max(dark,(1-radial)*(.35-.19*t));
+    }
+    return dark;
+  }
   function snow(p, x, z) {
     const off = Math.max(0, Math.abs(x) - 10.8);
     const bank =
@@ -431,6 +478,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (fork && Math.abs(x)<1.1)
         p.tint.lerp(color(x === 0 ? 0xffebbe : 0x7f3740), Ride.profile(fork,z)*.82);
     }
+    // Balance the sunlit and shaded faces of a roller before painting
+    // the tunnel. Keep edges readable against the far mountain silhouette.
+    const shelter = Festival.shelter(Ride.course,x,z);
+    const flank = clamp(ridge*.68,-1,1);
+    const lee = .16*shelter + .21*Math.max(0,flank) + castShade(x,z);
+    p.tint.lerp(color(lightKey.shade),lee*(1-.76*pool)*(1-.63*cover));
+    p.tint.lerp(color(lightKey.bounce),.155*Math.max(0,-flank)*(1-shelter));
     const tunnel = Ride.cavernLight(z,x);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
@@ -598,10 +652,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const b = padded ? 1.24 : Math.max(0, Math.abs(x) - 11) * 0.15;
     box(x, z, b, 0.41, 5, 0.43, 0x1b2d4b);
     const sway = Math.sin(x*3.7 + z*.71);
-    const lean = padded ? .013 : .047;
+    const lean = padded ? .013 : .055;
+    const crown = 1 + .15*Math.sin(x*2.1+z*.57);
+    const drift = .5+.5*Math.cos(z*.351-x);
     const base = path(x,z,b);
     for (let i = 0; i < 4; i++) {
-      const r = h * (0.186 - i * 0.024),
+      const r = h * (0.186 - i * 0.024)*crown*(1+.058*Math.sin(z+i*2.4)),
         y = b + h * (0.23 + i * 0.184),
         ht = h * (0.51 - i * 0.039);
       const q = quaternion.setFromEuler(angles.set(.034*sway, i*.42+sway, -lean*sway));
@@ -610,9 +666,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       trunk.y += y-b;
       const tip = i===3, needle = talgar ? 0x143a66 : i%2 ? 0x0e4553 : 0x133651;
       prop(z, cone, trunk, r, ht, r, needle, q);
-      trunk.y += h * (.056+.013*sway);
+      trunk.y += h * (.046+.013*sway+.016*drift);
       trunk.x += r * .051 * sway;
-      const ice = tip ? 0xf7ffff : i ? 0xc6e4ff : 0x93bde9;
+      const ice = tip ? 0xf7ffff : i ? (drift>.5 ? 0xc6e4ff : 0xa6d2fc) : 0x93bde9;
       prop(z, cone, trunk, r*.92, ht*.94, r*.87, ice, q);
       // Around the piste, snow sits in irregular fans on the upper faces.
       // Beyond the fences keep just the silhouette, with no extra draws.
@@ -620,8 +676,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const count=padded ? 9-i : Math.abs(x)<17 ? 5 : 3;
         for (let j=0;j<count;j++) {
           const a = i*1.83 + sway*3 + j*2*pi/count, u = Math.cos(a), v = Math.sin(a);
-          const length=1.09+.18*Math.sin(j*2.37+z-2*i);
-          const droop=-.39+.1*Math.sin(j*1.73-z);
+          const length=1.19+.24*Math.sin(j*2.37+z-2*i);
+          const droop=-.43+.095*Math.sin(j*1.73-z);
           const point = (along, out, up) => new V(trunk.x+r*(along*u-out*v),
             trunk.y+ht*up, trunk.z+r*(along*v+out*u));
           const root=point(.28,0,.12), end=point(length,0,droop);
@@ -648,6 +704,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     } else pine(x, z, (h - 1.24) / 1.04, true);
     box(x, z, 0.68, 0.76, 1.36, 0.76, orange, 0, solid);
     for (const band of [0.38, 1.07]) box(x, z, band, 0.79, 0.11, 0.79, white, 0, solid);
+    // Protective pad with a stitched centre seam and two cinch buckles.
+    box(x,z,.71,.048,1.27,.785,0xb33925,0,solid);
+    for (const y of [.38,1.07]) {
+      box(x,z,y,.18,.153,.814,navy);
+      box(x,z,y,.091,.076,.826,0xbdedff,0,solid);
+    }
     // Taper the projected canopy and follow the bank under each tree.
     const base = (u, w) => path(x + u * 0.39 + w, z + u - w * .39, 0.055);
     for (let j = 0; j < 3; j++) {
@@ -1168,6 +1230,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           const a = top(i, dx), b = top(next, dx);
           beam(i, a, b, width, 0.25, navy);
           beam(i, a.add(new V(0, 0.09, 0)), b.add(new V(0, 0.09, 0)), width * (swap ? 1.1 : .91), 0.13, pop || f.receiver ? gold : mark ? white : swap ? cyan : trim, solid);
+          // Polished edge runs continuously along each bank and kink.
+          // Welds sit at support intervals, outside the painted pop zone.
+          if (!wide) {
+            const edge = -.28*width;
+            const u = top(i,dx+edge), v = top(next,dx+edge);
+            u.y+=.164; v.y+=.164;
+            beam(i,u,v,width*.136,.017,mark ? navy : 0xe0f8ff,solid);
+          }
           if (pop && (i-z)%4===0) {
             const tip = top(next,dx);
             tip.y += .21;
@@ -1188,8 +1258,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           beam(i,path(mast,i,-.7),anchor,.29,.29,navy);
           beam(i,anchor,top(i),.135,.135,cyan,solid);
           box(mast,i,height-.6,.41,.82,.41,gold,0,solid);
-        } else if (!f.airOnly && (i - z) % 4 === 0)
-          box(Ride.railX(f, i), i, Ride.railHeight(f, i) / 2, 0.22, Ride.railHeight(f, i), 0.22, navy);
+        } else if (!f.airOnly && (i - z) % 4 === 0) {
+          const post=Ride.railX(f,i), height=Ride.railHeight(f,i);
+          box(post,i,height/2,.22,height,.22,navy);
+          box(post,i,.066,.63,.135,.54,0x2e456d);
+          box(post,i,.17,.28,.096,.28,swap ? cyan : trim,0,solid);
+        }
       }
       if (express) {
         sign('EXPRESS', x, z + 6, 4.3, 5.3, 1.13, '#ffcc00');
@@ -1202,16 +1276,21 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
+    const deckInk = color(pad ? 0x0062ff : f.sky ? 0xffb2d9 : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xbad9fe);
+    const skin = (u,d) => {
+      const v = p(u,d), rise = d/(end-z);
+      // Bank and lip shading follows the exact same samples as collision.
+      const inset = .26*Math.abs(u)**3+.14*(1-rise)+.055*(1+u);
+      v.tint = deckInk.clone().lerp(color(pad ? navy : lightKey.shade),inset);
+      if (!pad) v.tint.lerp(color(white),.24*rise**3);
+      return v;
+    };
     for (let i = 0; i < end - z; i += 2) {
       for (let j = 1; j < stops.length; j++) {
         const left = stops[j-1], right = stops[j];
         quad(
           z,
-          p(left, i),
-          p(right, i),
-          p(right, i + 2),
-          p(left, i + 2),
-          pad ? 0x0062ff : f.sky ? 0xffb2d9 : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
+          skin(left,i), skin(right,i), skin(right,i+2), skin(left,i+2), deckInk
         );
       }
       for (const d of [-1, 1]) {
@@ -1231,8 +1310,22 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           p(d, i + 0.61, 0.022),
           pad ? white : trim
         );
-        if (!pad)
-          quad(z, p(d, i), p(d, i + 2), path(x + w * d, z + i + 2, -0.04), path(x + w * d, z + i, -0.04), navy);
+        if (!pad) {
+          const foot = j => path(x+w*d,z+j,-.04);
+          quad(z,p(d,i),p(d,i+2),foot(i+2),foot(i),navy);
+          // A lit leading edge, paired panel seams and triangular braces
+          // make the rising shoulder legible even from the adjacent lane.
+          quad(z,p(d*.826,i,.019),p(d*.85,i,.019),p(d*.85,i+2,.019),p(d*.826,i+2,.019),white);
+          if (i>=2) {
+            const low=foot(i), high=p(d,i+2);
+            beam(z+i,low,high,.105,.116,0x5978a6);
+            beam(z+i,foot(i+2),high,.13,.119,0x304a73);
+          }
+          if (i%4===0) {
+            quad(z,p(d*.688,i,.021),p(d*.752,i,.021),p(d*.752,i+.38,.021),p(d*.688,i+.38,.021),navy);
+            quad(z,p(d*.705,i+.05,.023),p(d*.738,i+.05,.023),p(d*.738,i+.22,.023),p(d*.705,i+.22,.023),trim);
+          }
+        }
       }
     }
     for (const d of [-1, 1]) {
@@ -1253,6 +1346,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           const a = q + 1.21*(1 - outer/.61), b = q + 1.21*(1 - inner/.61);
           quad(z, p(d*outer, a, .04), p(d*inner, b, .04),
             p(d*inner, b+.85, .04), p(d*outer, a+.85, .04), pad ? white : navy);
+          if (!pad) quad(z,p(d*outer,a+.72,.05),p(d*inner,b+.72,.05),
+            p(d*inner,b+.83,.05),p(d*outer,a+.83,.05),trim);
           outer = inner;
         }
       }
@@ -2013,10 +2108,16 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const strength = burst ? impact * 1.52 : Math.min(1.35, edge) * (1 - age);
       const radius = (0.36 + age * 1.78 + seed * 0.23) * strength;
       place(spark.position, x, at, (burst ? 0 : s.h) + 0.08 + age * (1 - age) * (0.7 + seed * 2.4) * strength);
-      spark.scale.set(radius * 1.67, radius, 1);
+      // Thin ballistic spray outside the heavier, slower cloud.
+      const spray = !burst && i%3===1 && !s.braking;
+      if (spray) {
+        spark.position.y += age*(1-age)*2.6*strength;
+        spark.position.x -= s.lean*age*.57;
+      }
+      spark.scale.set(radius*(spray ? .57 : 1.67), radius*(spray ? .26 : 1), 1);
       spark.matrix.compose(spark.position, camera.quaternion, spark.scale);
       mist.setMatrixAt(mist.count, spark.matrix);
-      mist.setColorAt(mist.count++, color(burst && s.celebration && i % 5 === 1 ? style.deck : tint));
+      mist.setColorAt(mist.count++, color(burst && s.celebration && i % 5 === 1 ? style.deck : spray ? lightKey.dust : tint));
     }
     const hit=s.branchSnow, age=hit && s.time-hit.time;
     if (hit && age>=0 && age<.67) {
@@ -2091,7 +2192,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
             spark.position.z += Math.cos(a)*span;
           }
           r = power*(i ? landing ? 1.42 : active ? .94 : .47 :
-            active ? (s.superMove ? 4.6 : 3.42) : 2.6);
+            active ? (s.superMove ? 3.7 : 2.85) : 2.15);
+          // Keep the jacket legible in the middle of the pulse. Alternating
+          // satellites trace the motion and fade outward on impact.
+          if (i) r *= .82+.18*Math.cos(3*a-5*s.time);
+          else spark.position.z -= .62;
           tint = s.rider==='cosmo' && i ? spectrum[i-1] : i%2 ? style.color : style.deck;
           if (burst && i%2) tint = s.iceStamp === 3 ? 0xffdc4a : s.iceStamp === 2 ? 0xdf88ff : 0x77faff;
           if (hold && i) spark.position.y += .46*hold*Math.sin(a+s.stunt*3.6);
@@ -2322,6 +2427,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       .lerp(color(bounce), pool * .8);
     sun.intensity = (talgar ? 1.42 : 2.15) * (1 - cover * .77 - ambient * .85) + pool * 1.31;
     sky.intensity = (talgar ? 1.76 : 1.95) * (1 - cover * .38) + pool * .39;
+    const cloud = Festival.shelter(Ride.course,s.x,z)*(1-tunnel)*(1-cover);
+    sky.color.lerp(color(lightKey.sky),.30*(1-tunnel));
+    sky.groundColor.lerp(color(lightKey.shade),.24*cloud);
+    sun.intensity *= (1-.24*cloud) * (1-.35*tunnel);
+    sun.color.lerp(color(lightKey.bounce),.11*(1-cloud)*(1-cover));
+    scene.fog.color.lerp(color(lightKey.sky),.12*cloud*(s.night ? .25 : 1));
     scene.fog.color.lerp(color(0x202c60), cover * 0.61);
     if (panorama) {
       // Fade on the composited sky layer. The photo masks into this same
@@ -2343,7 +2454,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
     const highlight = moving && s.signature ? Math.sin(pi * s.special) ** 2 : 0;
     const settle = moving ? s.squat * (1 - s.squat) * 4 * s.powder : 0;
-    const sideView = (0.93 * highlight + 2.05 * flight.sweep) *
+    const sideView = (0.93 * highlight + 2.05 * flight.sweep + .43*flight.frame) *
       (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
     let orbit;
     if (shot) {
@@ -2364,7 +2475,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
       const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-      const dist = (w < h ? 6.42 : 6.18) + wide * 5.4 + .46 * plunge - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
+      const dist = (w < h ? 6.42 : 6.18) + wide * 5.4 + .46 * plunge - 1.34 * flight.close - .36*flight.frame + (moving ? 0.45 * airborne + 0.23 * power : 0);
       const eye = place(point, s.x * (1 - wide) + (moving ? 0.17 * (s.carveLean || 0) : 0), z, 3.25 + (moving ? Ride.chaseHeight(s) : s.h) + wide * 1.95);
       // Look along the actual chord of the run. Following the slope directly
       // under the board would pitch the view through a drop or sharp roller.

@@ -694,6 +694,10 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
     checkClosed(g);
     const pose = state => {
       m.pose({ rider, ...state },poses/60);
+      const hardware = m.root.getObjectByName('Bindings');
+      assert.equal(hardware.children.length,2);
+      assert.ok(hardware.position.equals(m.deck.position));
+      assert.ok(hardware.quaternion.equals(m.deck.quaternion));
       assert.equal(g.attributes.position,position);
       assert.equal(g.attributes.normal,normal);
       assert.equal(color.version,0);
@@ -704,6 +708,9 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
     };
     for (let j=0;j<=30;j++) {
       const f = j/30;
+      pose({air:.1+1.8*f,airLength:2,stunt:f});
+      pose({air:.1+1.8*f,airLength:2,stunt:-f});
+      pose({showBoard:true,deckSpan:1,salute:.74*f});
       for (const variation of [0,1])
         pose({ variation, air:.1+2*f, airLength:2.2, special:f, bigAir:true });
       pose({ air:.1+2*f, airLength:2.3, special:f, bigAir:true, superMove:true });

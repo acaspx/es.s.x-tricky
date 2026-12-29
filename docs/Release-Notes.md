@@ -2,6 +2,15 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.37.0 · Catch the light
+
+- All seven courses get their own light and shadow colors. Snow and sand pick up grazing light. Ramp supports, rail highlights, protective pads and uneven snow on the pines make the line easier to read.
+- Knees load into carves and flex on rail entry. Shoulders and hands follow a change of edge. Medium jumps get a closer view that opens before landing. Reduced motion skips the added camera movement.
+- Bindings stay with the deck on Kickout. Check out eight new jacket details, reflective hardware, shaded folds and laminated board graphics.
+- The rider name, move and icon take up less room. Big Air recognizes a landed trick even when you miss both lanes. You still need a lane for the practice award.
+- Announcer and rider calls start closer to the first word. Music dips quickly under speech and comes back gradually. The two music players crossfade on the audio clock.
+- Replay timing, scores, collision shapes, save data and unlock requirements are unchanged.
+
 ## 0.36.0 · Air links
 
 - Hold Grab in flight, reach behind with Jump + Grab, or extend a boot with Jump + Boost. Link the last two in either order. Practice on every mountain.

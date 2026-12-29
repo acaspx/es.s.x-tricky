@@ -22,6 +22,12 @@ npm start
 
 Open [localhost on port 8000](http://127.0.0.1:8000/). No build or package installation is needed. Progress stays in the browser you play in, so come back to the same address to pick up your season.
 
+## Catch the light 🌄
+
+Try **Big Air** at Kestrel Ridge. Let the center ramp launch you. Hold a grab and watch for the arrows near the peak. Tap left for speed or right for style. The camera pulls back in time to pick your landing.
+
+Switch to Talgar Lights to see the same board under floodlights. Look for the heel buckles, the reflection on the goggles and the little keepsake on each rider’s jacket. In **Settings → Sound**, try **Test Radio** and **Test Rider** to set the voice level before a run.
+
 ## One jump, two grabs 🧊
 
 Pick **Choose Course → Kestrel Ridge → Practice Lines → Air link**. Let the ramp do the work. Once you leave the lip, hold **Space + X** until you see **Backdraft**. Keep Space down and swap X for Shift. When the second boot swings out, you’ve got **Kickout**. Touch down clean for **3,620 points** and listen for **FROSTY**.

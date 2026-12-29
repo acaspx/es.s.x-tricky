@@ -390,8 +390,16 @@ const Rhythm = (() => {
     // The edge unweights first, followed by extension of the legs.
     // Compress into a linked rotation then open before the landing.
     const rebound = flow * Math.sin(PI*clamp((s.rebound || 0)/.26))**2;
+    // The board sets first. Load the outside knee and let the shoulders
+    // settle later. All pulses use simulation time so a hitch cannot prolong them.
+    const bite = flow * edge * (s.carveLean ?? lean);
+    const release = Math.min(1,Math.abs(change));
+    const impactAge = s.landingTime >= 0 ? s.time - s.landingTime : -1;
+    const settleHit = impactAge > 0 ? flow*(s.powder||0)*sin(PI*clamp(impactAge/.32))**2 : 0;
+    const catchRail = s.reduced ? 0 : rail*sin(PI*clamp((s.railTime||0)/.22))**2;
     const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
+      .041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
       .093*wallFlex + .086*spinLoad - .082*rebound +
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -415,11 +423,11 @@ const Rhythm = (() => {
     const height = .88 - dip + .014 * wave - .024 * settle - .026 * flex;
     const restHeight = .46 + .5 * (height - .46 + Math.hypot(height - .46, .048));
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
-    const hips = -.046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = .037*bite - .046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
-      .11*change - .15*weight + .10*settle + stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
+      .17*change - .065*bite - .15*weight + .10*settle + stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
@@ -433,7 +441,7 @@ const Rhythm = (() => {
       0.32 * rail +
       0.47 * side * reach;
     const roll =
-      accent.dip*hold - .12*shiftEdge - .084 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
+      accent.dip*hold - .074*bite + .046*change - .12*shiftEdge - .084 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
       (nova ? -0.41 : -0.28) * lean * fit.lean -
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
@@ -455,7 +463,7 @@ const Rhythm = (() => {
       0.29 * kick +
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
-    const head = -.105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
+    const head = -.14*change + .083*bite - .105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     // Each rig owns one output, so an entire pack can change edges or
     // land together without creating a new object for every pose.
     out.id = id;
@@ -471,6 +479,8 @@ const Rhythm = (() => {
     out.change = change;
     out.flex = flex;
     out.settle = settle;
+    out.follow = .11*bite - .12*change;
+    out.absorb = .095*settleHit + .088*catchRail;
     out.reachBias = pressure * stance.reach;
     out.lotus = lotus;
     out.meditation = id === 'zen' ? s.meditation || dance : 0;
@@ -703,6 +713,11 @@ const Rhythm = (() => {
       hand[1] += (nova ? 0.68 : 0.41) * reach + 0.20 * extension - 0.38 * p.coil;
       hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
     }
+    // Relax the trailing wrist on release. Never perturb a contact target.
+    if (!p.contact && !dance && !p.showBoard && !p.kick) {
+      hand[1] += d*p.follow - p.absorb;
+      hand[2] += p.follow*.68;
+    }
     // A compact set of recognisable hand shapes. Victory holds the pose
     // across beats, while in-run emotes ease in and out of the same target.
     if (dance>0 || p.celebrate!=null) {
@@ -879,6 +894,8 @@ const Rhythm = (() => {
     const rail = !s.reduced && s.rail?.airOnly ? smooth((s.h - 2) / 11) : 0;
     const high = rail || smooth((s.h - 2) / 11) * smooth(phase / 0.28) * smooth((1 - phase) / 0.21);
     const down = rail ? 1 : smooth((phase - 0.41) / 0.37);
+    out.frame = smooth(phase/.36)*smooth((1-phase)/.42)*
+      smooth(((s.airLength||0)-1)/.63)*(1-high);
     out.high = high;
     out.close = high * (1 - down);
     out.dive = high * down;

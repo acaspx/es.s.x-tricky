@@ -113,7 +113,8 @@ function radioDeck(primary, advance) {
       gains.push(gain.gain);
     }
   }
-  function ramp(param, target, seconds) {
+  function ramp(param, target, seconds, overlap=false) {
+    const initial = param.value;
     const now=ctx.currentTime;
     if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
     else {
@@ -121,14 +122,25 @@ function radioDeck(primary, advance) {
       param.cancelScheduledValues(now);
       param.setValueAtTime(start,now);
     }
+    // Equal power across two unrelated tracks. Short linear segments can
+    // be interrupted cleanly by a retry or mute partway through the fade.
+    if (overlap) for (let i=1;i<12;i++) {
+      const t=i/12;
+      const weight=target ? Math.sin(t*Math.PI/2) : 1-Math.cos(t*Math.PI/2);
+      param.linearRampToValueAtTime(initial+(target-initial)*weight,now+seconds*t);
+    }
     param.linearRampToValueAtTime(target,now+seconds);
   }
-  function level(value) {
+  let returnUntil = -1;
+  function level(value, talking=false) {
     const next=Math.min(1,Math.max(0,value));
+    const now = ctx?.currentTime ?? 0;
+    if (talking) returnUntil = now+.24;
+    const tau = talking ? .012 : now<returnUntil && next>goal ? .11 : .032;
     if (goal===next) return;
     goal=next;
     if (!active) return;
-    if (ctx) bus.gain.setTargetAtTime(goal,ctx.currentTime,.032);
+    if (ctx) bus.gain.setTargetAtTime(goal,ctx.currentTime,tau);
     else decks[index].volume=goal;
   }
   function play(url, rotate, reset=false) {
@@ -153,8 +165,8 @@ function radioDeck(primary, advance) {
       const duration=overlap ? Math.min(1.25,Math.max(.08,prev.duration-prev.currentTime || .5)) : .38;
       // Trim the brighter masters to within half a LU of the lead track.
       const trim = url.endsWith('/sugar.mp3') ? .89 : url.endsWith('/sundog.mp3') ? .95 : 1;
-      ramp(gains[index],trim,duration);
-      ramp(gains[1-index],0,duration);
+      ramp(gains[index],trim,duration,overlap);
+      ramp(gains[1-index],0,duration,overlap);
       bus.gain.setTargetAtTime(goal,ctx.currentTime,.05);
       timer=setTimeout(()=>prev.pause(),duration*1000+40);
     }).catch(()=>{

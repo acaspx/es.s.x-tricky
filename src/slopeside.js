@@ -75,7 +75,7 @@ function slopeside(ctx, destination) {
     transient.source.playbackRate.value = rate;
     const current = transient;
     current.source.onended = () => { if (transient === current) transient = null; };
-    current.source.start();
+    current.source.start(0,kind==='cut' ? .034 : 0);
   }
   // Score accents have a separate voice. A carve or the simultaneous
   // landing sample must not steal the attack or truncate its tail.
@@ -87,7 +87,7 @@ function slopeside(ctx, destination) {
     node.gain.value = level;
     node.source.playbackRate.value = rate;
     node.source.onended = () => { if (accent === node) accent = null; };
-    node.source.start();
+    node.source.start(0,kind==='shard' ? .01 : 0);
   }
   // Only the active mountain needs a decoded ambience and a live voice.
   // A late fetch after a restart, mute or course change must stay silent.

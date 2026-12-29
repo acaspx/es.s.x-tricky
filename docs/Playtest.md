@@ -1,6 +1,39 @@
-# Playtest log · 0.36.0
+# Playtest log · 0.37.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Catch the light · 0.37.0
+
+The goal was to read the next move from the rider and terrain. [FoamPunch’s discussion of Shredders](https://premortem.games/2026/12/02/shredders-shows-that-indie-developers-can-do-realistic-sports-games/) informed the relationship between edge angle, board contact and body lean. [EA’s Season 4 lighting breakdown for skate.](https://www.ea.com/games/skate/skate/news/skate-season-4) showed how changes to sun and shadow can refresh familiar runs. We use fixed light direction for shadow stability, course-specific bounce light and baked shade near obstacles. This is a design target for 2027 based on work available in December 2026.
+
+| Finding | Change and evidence |
+| --- | --- |
+| A boot carried its binding away on Kickout. | Follow the deck with a separate binding assembly. Check its transform, suit closure and face winding across 2,480 poses on eight riders. |
+| Hard cuts between edges and a stiff landing hid the rider’s effort. | Drive hips, wrists and knees from edge load, rail time and impact. Open the camera before touchdown. The 136 scripted runs on seven courses matched the 0.36.0 output byte for byte. |
+| The main rider heading competed with the action. | Match the mountain heading scale and reduce the signature label and pose icon. Checked the main menu and Big Air in a browser at Full quality. |
+| A 6,200-point Comet Kick earned ICY but the practice goal gave a generic retry. | Recognize the landed trick and tell the player how to reach the alternate lane. Verified feedback with a 2,550-point Indy and checked an empty jump separately. |
+| Snow detail could shimmer and a bright aura hid the jacket. | Filter fine relief using the pixel footprint. Move the central pulse behind the rider and stagger the satellites. Both renderers exercised all courses, day and night, tunnels, crowds and landings. |
+| The radio could lag a play. | Calibrate every voiced clip. Warm three rank calls, four common reactions and the current course greetings. A late decode populates the cache without starting playback. |
+| The middle of a music change lost energy. | Test the sum of squared gains at every step of the equal-power fade for matching source levels. Preserve the previous deck until the incoming track starts. |
+
+### Audio check
+
+We inspected the 63 announcer calls and 13 rider lines. To reproduce the cue tables with FFmpeg and NumPy installed, run `python3 scripts/qa/measure-voices.py`. The script prints values for `src/booth.js` and leaves all media intact. It preserves 24 ms before the first quiet onset and 90 ms after the last one where available. Use [interactive audio scheduling](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/AudioContext) for the running context. Keep the media fallback available for local files and pending loads.
+
+We also measured the first clear signal in 5 ms mono windows at 16 kHz above the greater of 0.00316 or 3.3% of the loudest window’s RMS. Subtracting each safe seek from that onset gives these medians.
+
+| Voice | Original lead | Lead after seek |
+| --- | ---: | ---: |
+| Announcer | 175 ms | 34 ms |
+| Rider | 105 ms | 37 ms |
+
+This measures the source material. A physical device test still needs to include scheduling, output hardware, Bluetooth and cold downloads. The browser check covered Test Radio, Test Rider, captions and a ranked landing. Automated tests exercise interruption, late decodes and gain envelopes.
+
+### Next checks
+
+1. Capture input to speaker time on wired and Bluetooth outputs, both cold and after a restart. Compare the first and second ICY call.
+2. Run the new art on an integrated GPU and a phone. Track 95th percentile frame time on a crowded start and at an ice tunnel exit.
+3. Ask first-time players to describe what earned a lane and to point out a landing target before touchdown.
 
 ## Air links · 0.36.0
 
