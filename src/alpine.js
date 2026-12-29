@@ -676,7 +676,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (canyon || city || storm) {
         if (!clearing && z > 0 && z % 16 === 0) landmark(d * (19.8 + random() * 5), z, 6 + random() * 17);
         if (!clearing && z > 0 && z % 24 === 0) landmark(d * (30 + random() * 10), z + 7, 16 + random() * 26);
-        if (city && z > 140 && !clearing && !Ride.forkAt(z) && z % 192 === 0 && z !== 384 && z !== 1344) {
+        if (city && z > 140 && z < trail.park.start && !clearing && !Ride.forkAt(z) && z % 192 === 0 && z !== 384 && z !== 1344) {
           box(d * 11.3, z, 6, 0.6, 12, 0.6, navy);
           box(d * 11.3, z - 0.33, 6, 0.26, 12, 0.11, pink, 0, solid);
           box(d * 5.65, z, 12, 11.9, 0.8, 1.4, navy);
@@ -820,14 +820,47 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       for (let i = 0; i < 3; i++)
         box(d * (8.39 + 0.84 * i), z - 0.6, 9.9 + 0.23 * i, 0.34, 2.28 - 0.46 * i, 0.1, accent, 0, solid);
   }
+  // Receding ridge silhouettes below each lip. The changing spacing,
+  // scale and snow caps give the landing a depth reference from above.
+  if (endZ > trail.park.start) for (const drop of trail.park.drops) {
+    for (let i=0; i<6; i++) for (const side of [-1,1]) {
+      const at = drop.start + 24 + i*17;
+      const x = side*(37 + 8*Math.sin(i*2.1+side)), height = .6*drop.drop + 10 + i*1.3;
+      if (city || canyon || storm) landmark(x,at,height);
+      else {
+        const q = quaternion.setFromEuler(angles.set(.08, i*1.39, side*.1));
+        const p = path(x,at,height*.25);
+        prop(at,cliff,p,12,height,11,talgar ? 0x394775 : 0x516387,q);
+        p.y += height*.36;
+        prop(at,cliff,p,10,height*.31,9.5,white,q);
+      }
+    }
+  }
+  // Build each roof into the same culled strips as the snow. A horizontal
+  // roof references one sill, even where the piles straddle a steep drop.
+  for (const o of trail.park.objects) {
+    if (o.kind !== 'roof' || o.z > endZ) continue;
+    const base = path(o.x, o.z).y;
+    const vertex = ([x,z,y]) => new V(mid(z)+x, base+y-.072*(z-o.z), -z);
+    Festival.facade(Ride.course, o, (tint,a,b,c,d) => {
+      quad(o.z, vertex(a), vertex(b), vertex(c), vertex(d), tint);
+    });
+  }
+  if (endZ > trail.park.start) {
+    sign(trail.park.name.toUpperCase(), 8, trail.park.start-12, 2.7, 6.3, 1.25);
+    for (const d of trail.park.drops) {
+      if (d.start > endZ) continue;
+      sign(d.drop + ' M DROP', Math.sign(d.x)*9, d.start-16, 3.5, 4.8, 1.22, '#fe6c43');
+    }
+  }
   for (const f of Ride.features) {
     const { x, z, end, w } = f;
     if (z > endZ) continue;
     if (f.type === 'rail') {
       const express = f === Ride.skyline;
       const twin = f.shape === 'twin', wide = f.shape === 'box';
-      const width = express ? 1.39 : wide ? 1.24 : twin ? 0.29 : 0.54;
-      const trim = express ? gold : f.shape === 'snake' ? violet : f.shape === 'kink' ? orange : pink;
+      const width = f.airOnly ? .9 : express ? 1.39 : wide ? 1.24 : twin ? 0.29 : 0.54;
+      const trim = f.airOnly || express ? gold : f.shape === 'snake' ? violet : f.shape === 'kink' ? orange : pink;
       const top = (d, dx = 0) => path(Ride.railX(f, d) + dx, d, Ride.railHeight(f, d) - 0.12);
       for (let i = z; i < end; i += 2) {
         const next = Math.min(i + 2, end);
@@ -840,7 +873,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         }
         if (twin && (i - z) % 4 === 0)
           box(Ride.railX(f, i), i, Ride.railHeight(f, i) - 0.26, 1.02, 0.13, 0.17, navy);
-        if ((i - z) % 4 === 0)
+        if (f.airOnly && (i-z)%16 === 0) {
+          const mast = Math.sign(x) * 11.8, height = Ride.railHeight(f,i);
+          const anchor = path(mast,i,height-.52);
+          beam(i,path(mast,i,-.7),anchor,.29,.29,navy);
+          beam(i,anchor,top(i),.135,.135,cyan,solid);
+          box(mast,i,height-.6,.41,.82,.41,gold,0,solid);
+        } else if (!f.airOnly && (i - z) % 4 === 0)
           box(Ride.railX(f, i), i, Ride.railHeight(f, i) / 2, 0.22, Ride.railHeight(f, i), 0.22, navy);
       }
       if (express) {
@@ -850,7 +889,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       continue;
     }
     const pad = f.type === 'pad';
-    const trim = f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? pink : f.shape === 'kicker' ? cyan : lime;
+    const trim = f.wire ? gold : f.drop || f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? pink : f.shape === 'kicker' ? cyan : lime;
     const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
@@ -863,7 +902,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           p(right, i),
           p(right, i + 2),
           p(left, i + 2),
-          pad ? 0x0062ff : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
+          pad ? 0x0062ff : f.drop ? 0xffe1bf : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
         );
       }
       for (const d of [-1, 1]) {
@@ -911,7 +950,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     if (!pad) for (let j = 1; j < stops.length; j++) {
       const left = stops[j-1], right = stops[j];
-      quad(z, p(left, 11.32, .04), p(right, 11.32, .04), p(right, 12, .04), p(left, 12, .04), trim);
+      const lip = end-z;
+      quad(z, p(left, lip-.68, .04), p(right, lip-.68, .04), p(right, lip, .04), p(left, lip, .04), trim);
     }
   }
   // These inlaid landing marks are baked into the existing scenery strips.
@@ -1332,11 +1372,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     return mesh;
   }
   buildProp('beacon');
+  if (!shot) for (const kind of ['crate','sapling','bumper','shard']) buildProp(kind);
   Festival.visit(Ride.course, { z: 0, time: 0, reduced: true }, 176, buildProp);
   if (!shot) Festival.visit(Ride.course, { z: trail.bowl.start, time: 0, reduced: true }, 176, buildProp);
   function scenery(kind, x, z, y, turn = 0, size = 1) {
     const mesh = props.get(kind) ?? buildProp(kind);
-    if (kind === 'beacon' || kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
+    if (kind === 'crate' || kind === 'sapling' || kind === 'bumper' || kind === 'shard' ||
+        kind === 'beacon' || kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
         kind === 'lantern' || kind === 'lookout' || kind === 'derrick') place(placement.position, x, z, y);
     else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
     if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
@@ -1724,6 +1766,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (storm) scene.fog.color.set(s.night ? 0x2c5070 : 0xb0d5e2).lerp(color(0x385596), tunnel * .8);
     scene.fog.near = storm ? 39 - weather * 20 : 52;
     scene.fog.far = storm ? 134 + quality * 22 - weather * 54 : 124 + quality * 52 - weather * 29;
+    const altitude = clamp((s.h-12)/38,0,1);
+    scene.fog.far += altitude * (204 - scene.fog.far);
+    scene.fog.near += 14 * altitude;
     paint.color.set(s.night ? 0xdbdeff : white);
     flurries.count = moving ? Math.round((storm ? 210 + quality * 330 : 58 + quality * 122) * weather) : 0;
     flurries.visible = flurries.count > 0;
@@ -1785,11 +1830,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // The grade already drives edge acceleration. Widen through a
       // descent, tighten in shade and keep the horizon steady in the air.
       const vista = moving ? (clamp(-(s.grade || 0) * 12, -1, 2.6) - cover * 1.8) * (1 - airborne) : 0;
-      camera.fov = (w < h ? 65 : 57) + vista + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
+      const plunge = Rhythm.plunge(s, flight);
+      camera.fov = (w < h ? 65 : 57) + vista + 7 * plunge + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
       const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-      const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
+      const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 + .46 * plunge - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
       const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
       // Look along the actual chord of the run. Following the slope directly
       // under the board would pitch the view through a drop or sharp roller.
@@ -1802,10 +1848,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       orbit = bearing + sideView + Rhythm.lookAhead(s);
       camera.position.set(
         eye.x - Math.sin(orbit) * dist,
-        eye.y + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
+        eye.y + 2.72 * plunge + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
         eye.z + Math.cos(orbit) * dist
       );
-      const pitch = 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
+      const pitch = .315 * plunge + 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
         - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
       camera.rotation.set(
         -0.198 - (moving ? pitch : 0),
@@ -1889,7 +1935,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // Fit the board to the actual lip, including banked kickers.
       // Transfer attitude from the takeoff into free flight, then align
       // with the landing face before contact instead of snapping upright.
-      const onLip = a.h > 0 && !a.rail && !a.air && a.h < 3.12;
+      const onLip = a.h > 0 && !a.rail && !a.air && a.h < 4.65;
       const ramp = onLip ? Ride.lipPitch(a) : 0;
       const crossSlope = onLip ? Ride.lipBank(a) : a.air && a.air < .23 ? a.takeoffBank || 0 : 0;
       const touch = a.air && a.airLength ? clamp(1 - Math.min(a.air, a.airLength - a.air) / .23, 0, 1) : Number(!a.air);
@@ -1903,7 +1949,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         'YXZ'
       );
       if (root.visible) pose(a, s.time);
-      const heightAtFeet = !a.air && !a.rail && a.h < 3.12 ? a.h : 0;
+      const heightAtFeet = !a.air && !a.rail && a.h < 4.65 ? a.h : 0;
       place(point, a.x, a.z, heightAtFeet + 0.084);
       quaternion.setFromEuler(angles.set(-pi / 2 + slope + ramp, 0, 0.73 - yaw, 'XYZ'));
       if (!a.air || !Ride.gapAt(a.z)) contacts.add(point, quaternion, 2.78, 1.67, 0, a.h > 2 ? 0.42 : 1);

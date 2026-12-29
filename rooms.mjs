@@ -2,7 +2,7 @@
 // only to join. Each client gets a separate, private seat token.
 // The standalone relay cannot import browser scripts. Keep in sync with
 // Mountains.length. The room test rides to the actual simulation finish.
-const finishDistance = 2560;
+const finishDistance = 3328;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => alphabet[b % 32]).join('');
 const lifetime = 15 * 60 * 1000,
@@ -43,7 +43,7 @@ function move(player, s, elapsed) {
   player.z = Math.min(s.z, finishDistance);
   player.x = number(s.x, -10.25, 10.25);
   player.v = number(s.v, 0, 49);
-  player.h = number(s.h, 0, 36);
+  player.h = number(s.h, 0, 96);
   for (const k of ['spin', 'flip']) player[k] = number(s[k], -6.29, 6.29);
   for (const k of ['lean', 'balance']) player[k] = number(s[k], -1, 1);
   for (const k of ['hand', 'special', 'cork', 'tweak', 'grindPose', 'tuck', 'squat', 'salute']) player[k] = number(s[k], 0, 1);
@@ -52,9 +52,9 @@ function move(player, s, elapsed) {
   player.boost = !!s.boost;
   player.corkDir = s.corkDir === -1 ? -1 : 1;
   player.air = !!s.air;
-  player.airLength = player.air ? number(s.airLength, 0, 5) : 0;
+  player.airLength = player.air ? number(s.airLength, 0, 6) : 0;
   player.airTime = number(s.airTime, 0, player.airLength);
-  player.vy = player.air ? number(s.vy, -40, 40) : 0;
+  player.vy = player.air ? number(s.vy, -85, 85) : 0;
   player.superMove = !!(player.air && player.special && s.bigAir && s.superMove);
   player.moveDuration = player.air ? number(s.moveDuration, 1, player.superMove ? 2.12 : 1.76) : 0;
   player.bigAir = player.air && !!s.bigAir;

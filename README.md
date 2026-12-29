@@ -1,6 +1,6 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock five more riders and ride one of five 2,560 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova or Jett, unlock five more riders and ride one of five 3,328 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
@@ -93,7 +93,7 @@ Section records are separate from full runs. Choose Assisted, Manual or Pro befo
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](assets/mountains.webp)
 
-Choose the mountain name, then **Practice lines**. Each mountain has five core drills and a separate practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+Choose the mountain name, then **Practice lines**. Each mountain has a cliff line, High wire, five core drills and a practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
 
 | Line | Try it in Assisted | Scoring |
 | --- | --- | --- |
@@ -101,11 +101,13 @@ Choose the mountain name, then **Practice lines**. Each mountain has five core d
 | Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
 | Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
+| Cliff jump | Ride the orange ramp straight over the roof and land below the cliff. | Earn 500 base points for a clean clearance in practice. Check your height and airtime at the finish. |
+| High wire | Line up with the gold jump and ride off without boosting. | Land on the suspended cable for a boost refill and hold the grind to score. |
 | Gap jumps | Choose a named gap. Boost straight onto the orange ramp and tap Trick in the air. Land beyond the flags. | A clean trick adds 25 base points per metre of gap. A short landing ends the chain and the rescue net gets you back on course. |
 
 In Manual or Pro, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
 
-**Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights, Whiteout Pass and Talgar Lights for a 12.80 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism, land a gap trick on Whiteout and land a signature on Talgar for 5,000 bonus points each. Restarting resets the whole tour. The five-mountain tour has its own record. Earlier tour records remain in your save. Practice and tours leave career stamps, race ghosts and solo records untouched.
+**Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights, Whiteout Pass and Talgar Lights for a 16.64 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism, land a gap trick on Whiteout and land a signature on Talgar for 5,000 bonus points each. Restarting resets the whole tour. The five-mountain tour has its own record. Earlier tour records remain in your save. Practice and tours leave career stamps, race ghosts and solo records untouched.
 
 ## Pick a line
 
@@ -192,7 +194,11 @@ Set a new personal best in Race to record your line. The next race shows a trans
 - **Drafting** works against computer rivals and other players in an online room. Follow the same line within 8 m for about half a second for a burst and 12 boost, once per opponent. Overtake within 2.2 seconds for a draft pass. Computer rivals can counterattack.
 - **Big Air** starts a practice run with a full signature meter. Press **Shift + Enter** at the orange lip. At the peak, tap left for the blue speed landing (+20 boost) or right for the yellow style landing (+1,200 base points). You have to land a trick in the marked lane to earn either.
 - **Tweak** a switch grab on a tall jump by holding the second **X** press for about 0.35 seconds (+400 base points). Release and tap **X** again when **Cork** appears to add an off-axis spin (+950). A fall costs the whole sequence. A fresh first grab just after takeoff earns a separate +480.
-- **Upper runout** begins at 1,680 m. Grind into the Timber Bowl jump, take the early lip at Redline Falls, link rails at Neon Transfer or choose a sheltered rail or exposed kicker at Wind Shear. Previous short-course records are archived in the existing save. Personal bests and ghosts start fresh at 2,560 m. Career progress carries over.
+- **Upper runout** begins at 1,680 m. Grind into the Timber Bowl jump, take the early lip at Redline Falls, link rails at Neon Transfer or choose a sheltered rail or exposed kicker at Wind Shear. Previous short-course records are archived in the existing save. Personal bests and ghosts start fresh at 3,328 m. Career progress carries over.
+- **Cliffs** start after the lower bowl. Line up with the orange jump to fly over the building. Take the blue pad to carve down the steep bypass. Timberline starts with a 28 m drop. Talgar ends with a 56 m drop. Both have a long runout for landing.
+- **Suspended rails** only connect on descent. Start left on the opening jump at cruising speed, take the gold ramp between the cliffs or ride the center of the second cliff ramp. Boost can carry you beyond the catch zone. Finish rotations before board contact.
+- **Trail hazards** include wood crates, blue-banded saplings and fixed yellow pads. All crates break. Trees with blue bands break while boosting or at 32 m/s. A CPU opponent can clear a path. In online races each rider has an independent set of obstacles to keep the course identical regardless of network latency.
+- **Race tactics** matter in the extended course. Rivals launch hard, target pads and pick different routes at the headwalls. Carry a paid boost through a pad or a trick burst for extra speed. Cup race pace and trick targets are higher.
 - **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeating a flat jump within 4.8 seconds pays 5% of base points rounded to tens and breaks the chain. Ramps and rails still score normally.
 - **Close cut** gives you 8 boost for carving just past a padded pine. A clip costs up to 28% of your speed. Watch for wider slalom turns in the last stretch.
 - **Banked jumps** give more lift on the high side. Follow each rail’s curve or pop off early to set up the next feature. Your rider’s trails grow as the signature meter fills. Reduce motion switches them off.
@@ -201,6 +207,24 @@ Set a new personal best in Race to record your line. The next race shows a trans
 - **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A standard signature pays 2,200 base points on landing and gives a 2.6 s burst. Start early on a ramp with at least 1.78 s of airtime remaining for **Apex**. A clean landing earns 4,000 base points and 3.2 s of free boost. Brake to cancel. Holding one command across successive jumps keeps a reduced base score. Tap on takeoff, switch grips or set a landing edge to link moves. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
 
 ## Development
+
+### 0.21.0 course and performance checks
+
+The five new sectors each have two headwalls. Take the first cliff from Practice lines, choose Next line for High wire, then use a full run for the second cliff. To catch the descending rail, approach the middle of the second orange ramp at cruising speed. For a longer free fall, take a fast line off its shoulder.
+
+| Mountain | Sector | Two drops | Full race CPU p95 | Samples over 16.67 ms | Six-rider stress p95 |
+| --- | --- | --- | ---: | ---: | ---: |
+| Kestrel Ridge | Timberline | 28 m / 34 m | 1.93 ms | 10 / 6,016 | 4.86 ms |
+| Ember Canyon | Copper Works | 33 m / 39 m | 1.80 ms | 7 / 6,256 | 4.78 ms |
+| Prism Heights | Neon Junction | 38 m / 45 m | 1.80 ms | 3 / 6,526 | 4.89 ms |
+| Whiteout Pass | Ice Observatory | 42 m / 50 m | 1.43 ms | 3 / 6,283 | 3.65 ms |
+| Talgar Lights | Alatau Basin | 46 m / 56 m | 1.70 ms | 2 / 6,067 | 4.41 ms |
+
+One run of **npm run benchmark** measured 25 overruns in 31,148 samples. The maximum was 140.56 ms on Kestrel. With **node scripts/benchmark.js --stress --prizes --supers**, two of 1,620 samples went over budget. Both scripts measure two physics ticks and a scene update with a stand-in renderer. They exclude the GPU, HUD, audio and frame delivery. Expect variation between runs.
+
+**Browser playback remains a release risk.** In the remote Chrome preview, Nova cleared Gold Tram with 53.3 m peak height and 4.08 s of air. High wire paid 1,610 points twice. On a Classic retry at 800 × 549, the reported rate was 2 FPS across 67 frames. Frame interval p95 was 633 ms, game update p95 was 3 ms and scene plus HUD p95 was 19.5 ms. The latter two measure synchronous work only and cannot explain the long intervals by themselves. Repeat on a physical desktop using Settings → Show frame rate, first in Auto and then Classic, with the same mountain, line and rider. Capture a browser performance trace to check scheduling, rasterization and presentation before attributing the stalls.
+
+**npm run check** passed 189 tests. The suite covers rooftop clearances for all seven riders, the opening bypass for CPU rivals, suspended rails, collision resets, older challenge links, the Cup, online bounds and 44 camera samples per mountain in each renderer. The scene tests validate geometry and transforms without a live GPU.
 
 The [0.18 gameplay and performance review](docs/Night-Descent.md) covers the night descent, sound, rider reactions and six-rider desktop tests.
 
@@ -246,7 +270,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 **Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** keeps adaptive 3D. **3D · Full quality** requests hardware antialiasing and renders up to 3.69 million pixels (2560 × 1440 at 16∶9) without adaptive downscaling. Auto and Prefer 3D cap at 1.58 million pixels to protect frame time. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
 
-Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. The histogram records 0.5 ms increments up to 1,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
+Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
 Run `npm run benchmark` to time two simulation steps and one scene update per sample across all five courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 

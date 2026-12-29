@@ -30,7 +30,8 @@ test('all five mountains keep continuous rollers and changing weather off the ph
     for (let n = 0; n < Ride.length * 4; n++) {
       const z = n / 4;
       assert.ok(Math.abs(Ride.bend(z + .25) - Ride.bend(z)) < .28, c.name);
-      assert.ok(Math.abs(Ride.rise(z + .25) - Ride.rise(z)) < .10, c.name);
+      const headwall = c.park.drops.some(d => z >= d.start && z < d.start + d.span);
+      assert.ok(Math.abs(Ride.rise(z + .25) - Ride.rise(z)) < (headwall ? .26 : .10), c.name);
       maxTurn = Math.max(maxTurn, Math.abs(c.classicBend(z) - Ride.bend(z)));
       maxDip = Math.max(maxDip, c.classicRise(z) - Ride.rise(z));
     }

@@ -593,13 +593,23 @@ const Rhythm = (() => {
   // then open the view toward the snow before the player has to steer.
   function flight(s, out) {
     const phase = !s.reduced && s.air && s.airLength ? s.air / s.airLength : 0;
-    const high = smooth((s.h - 2) / 11) * smooth(phase / 0.28) * smooth((1 - phase) / 0.21);
-    const down = smooth((phase - 0.41) / 0.37);
+    // Keep the landing in sight as an airborne board catches a high wire.
+    // Fade with height on the cable, without a hard cut on the transfer tick.
+    const rail = !s.reduced && s.rail?.airOnly ? smooth((s.h - 2) / 11) : 0;
+    const high = rail || smooth((s.h - 2) / 11) * smooth(phase / 0.28) * smooth((1 - phase) / 0.21);
+    const down = rail ? 1 : smooth((phase - 0.41) / 0.37);
     out.high = high;
     out.close = high * (1 - down);
     out.dive = high * down;
     out.sweep = out.close * smooth((phase - 0.11) / 0.34);
   }
-  return { build, pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
+  function plunge(s, flight) {
+    if (s.reduced) return 0;
+    const cliff = smooth((s.h-10)/27) * (.48 * flight.high + .52 * flight.dive);
+    // Ease into a steeper chase angle on the snow bypass too.
+    const slope = smooth((-(s.grade || 0)-.24)/.68) * (1-smooth(s.h/6));
+    return Math.max(cliff, slope);
+  }
+  return { plunge, build, pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

@@ -208,9 +208,9 @@ test('room snapshots retain new poses and bound missing or invalid fields', asyn
   assert.equal(next.grabType, 'INDY');
   assert.equal(next.tuck, 0);
   setTime(startAt + 3000);
-  const jump = (await call(as(b, 'sync', { time: 3, z: 68, air: true, moveDuration: 3, vy: 56 }))).players[1];
+  const jump = (await call(as(b, 'sync', { time: 3, z: 68, air: true, moveDuration: 3, vy: 110 }))).players[1];
   assert.equal(jump.moveDuration, 1.76);
-  assert.equal(jump.vy, 40);
+  assert.equal(jump.vy, 85);
   setTime(startAt + 4000);
   const superPose = (await call(as(b, 'sync', { time: 4, z: 96, air: true, special: .3,
     bigAir: true, superMove: true, moveDuration: 4 }))).players[1];

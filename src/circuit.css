@@ -96,18 +96,11 @@
 #menu #pilotArt::after {
   background:linear-gradient(#03113ab3,transparent 18%,transparent 57%,#05183c82 73%,#07193bf5 95%,#07193b);
 }
-#menu .pilotName {gap:.6em}
 #menu .pilotName strong {
   letter-spacing:-.033em;transform:skew(-10deg);
   font-size:min(17cqw,10.7cqh);line-height:1;
   -webkit-text-stroke:.065em var(--ink);paint-order:stroke fill;
   text-shadow:.029em .048em var(--ink),.06em .083em color-mix(in srgb,var(--team),#0d327f 35%);
-}
-#raceNumber {
-  color:var(--ink);font:italic 700 min(7.5cqw,5.2cqh)/1 var(--type);padding:.14em .26em .19em;
-  background:var(--flash);background:linear-gradient(165deg,white -35%,var(--flash) 80%);
-  border-radius:.22em .04em; transform:skew(-9deg) rotate(-5deg);letter-spacing:-.02em;
-  text-shadow:none;box-shadow:0 .1em var(--ink),0 .16em #0003;
 }
 #menu #watchMove {padding-block:.24em; color:var(--cyan);font-style:italic;}
 #menu #watchMove .pose {color:var(--flash)}
@@ -207,7 +200,6 @@
 }
 @container rider (max-width:430px) {
   #menu .pilotName strong {font-size:min(15cqw,9.6cqh)}
-  #menu .pilotName {gap:.32em}
 }
 @container mountain (max-width:215px) {
   #mountains .change::after,#mountains .stageIndex {display:none}
@@ -216,7 +208,7 @@
   #mountains #courseName {font-size:min(16cqw,9.3cqh)}
 }
 @media(max-width:600px),(max-height:470px) {
-  #raceNumber,.change::after {display:none}
+  .change::after {display:none}
   #menu .playMove {padding:.35em}
   #menu .eventCard span {font-size:clamp(11px,7cqw,15px)}
   #menu #watchMove .playMove {font-size:11px}

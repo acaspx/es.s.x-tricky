@@ -269,7 +269,7 @@ test('deliberate switches beat a steady tap rhythm and automatic grabs across ev
     const run = (interval, swap = false) => {
       const s = Ride.start('style', 'nova');
       s.assist = true;
-      for (let i = 0; !s.finish && i < 15000; i++)
+      for (let i = 0; !s.finish && i < Ride.length * 120 / 18; i++)
         step(s, { grab: interval ? i % interval === 0 : !!s.air && (s.air < 0.03 || (swap && Ride.switchOpen(s))) });
       assert.ok(s.finish);
       return s;

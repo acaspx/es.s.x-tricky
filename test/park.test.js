@@ -20,7 +20,12 @@ test('all mountains leave the park entrances clear and return rails to snow leve
     }
     for (const f of Ride.features.filter((f) => f.type === 'rail')) {
       shapes.add(f.shape);
-      for (const z of [f.z, f.end]) {
+      if (f.airOnly) {
+        assert.equal(Ride.railX(f, f.z), f.x);
+        assert.ok(Ride.railHeight(f, f.z) >= 5);
+        assert.ok(Math.abs(Ride.railHeight(f, f.end) - .65) < 1e-6);
+        assert.ok(Math.abs(Ride.railX(f, f.end)) < Ride.edge);
+      } else for (const z of [f.z, f.end]) {
         assert.ok(Math.abs(Ride.railX(f, z) - f.x) < 1e-6);
         assert.ok(Math.abs(Ride.railHeight(f, z) - 0.65) < 1e-6);
       }
@@ -29,7 +34,7 @@ test('all mountains leave the park entrances clear and return rails to snow leve
       if (['rainbow', 'kink'].includes(f.shape)) assert.ok(Ride.railHeight(f, z) > 2);
     }
   }
-  assert.deepEqual([...shapes].sort(), ['box', 'express', 'kink', 'rainbow', 'snake', 'twin']);
+  assert.deepEqual([...shapes].sort(), ['box', 'cable', 'express', 'helix', 'kink', 'perch', 'rainbow', 'snake', 'twin']);
 });
 
 test('pine sweep charges a close cut once, penalizes clips and respects older replays', () => {
@@ -132,9 +137,14 @@ test('every settled grind follows the physical rail in world space, including be
     Ride.setCourse(i);
     for (const f of Ride.features.filter(f => f.type === 'rail')) {
       const s = Object.assign(Ride.start('style','nova'), { x:f.x, z:f.z-.04, v:35 });
+      if (f.airOnly) {
+        const ramp = Ride.features.find(a => a.type === 'jump' && (f.shape === 'perch' ? a.z === 60 :
+          f.shape === 'cable' ? a.wire : a.drop === Ride.courses[i].park.drops[1]));
+        Object.assign(s, { z:ramp.end - .2, v:26 });
+      }
       const input = Ride.empty();
       let settled = 0;
-      for (let j=0; j<650 && s.z<f.end-.5; j++) {
+      for (let j=0; j<1250 && s.z<f.end-.5; j++) {
         Ride.tick(s,input);
         if (s.rail !== f || s.railTime <= .2) continue;
         const x = Ride.railX(f,s.z);

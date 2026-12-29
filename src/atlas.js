@@ -58,6 +58,12 @@ const Atlas = (() => {
       const pos = point(gap.start + gap.span / 2);
       pins.push({ kind: 'gap', label: gap.name + ' · ' + gap.span + ' m', pos, side: pos[0] < 200 ? 1 : -1 });
     }
+    for (const drop of mountain.park.drops) {
+      const pos = point(drop.start);
+      pins.push({ kind:'drop', label:drop.name, pos, side:pos[0] < 200 ? 1 : -1 });
+    }
+    const wire = mountain.park.wire;
+    pins.push({ kind:'wire', label:'High wire', pos:point(wire.start), side:-mountain.park.side });
     pins.push({ kind: 'finish', label: 'Finish', side: -1, pos: point(ride.length) });
     return { paths, pins };
   }

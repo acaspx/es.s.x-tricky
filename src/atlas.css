@@ -99,6 +99,8 @@
 .descent .secret {
   --marker: #ec99ff;
 }
+.descent .wire { --marker: #ffcd27; }
+.descent .drop,
 .descent .gap {
   --marker: #ff9452;
 }

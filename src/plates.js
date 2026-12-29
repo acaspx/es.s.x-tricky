@@ -89,7 +89,6 @@ const Plates = (() => {
       el('watchMove').title = move.move;
       el('moveGlyph').setAttribute('href', glyph(profile.id, gear.variation));
       el('watchMove').setAttribute('aria-description', move.move);
-      el('raceNumber').textContent = profile.number;
       menu.style.setProperty('--team', profile.color);
       menu.style.setProperty('--flash', profile.deck);
       el('pilotName').textContent = profile.name;

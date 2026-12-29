@@ -30,7 +30,9 @@ const Soundscape = (() => {
     out.music = (talking ? 0.74 : 1) * (s.down ? 0.21 : flying ? 0.52 * (1 - solo) :
       drive * (1 - 0.17 * shade));
     out.cutoff = s.down ? 620 : flying ? 6300 - 5400 * solo : 18500 - 14400 * shade;
-    out.air = (.15 + (flying ? 0 : .07 * pitch) + solo * .73 + (flying ? 0.24 : 0) + (s.course === 3 ? 0.12 : 0)) * speed;
+    // Keep the early float subdued. Let the wind surge on re-entry.
+    const freefall = s.cliff ? solo * smooth((-s.vy - 8) / 35) : 0;
+    out.air = (.15 + .16 * freefall + (flying ? 0 : .07 * pitch) + solo * .73 + (flying ? 0.24 : 0) + (s.course === 3 ? 0.12 : 0)) * speed;
     out.edge = flying ? 0.016 * (1 - solo) : (s.rail ? 0.038 :
       0.035 + .046 * pressure + .11 * pressureHit + .018 * (s.compression || 0)) * speed;
     out.brightness = 320 + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -

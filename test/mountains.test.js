@@ -99,7 +99,7 @@ test('a short landing costs one fall, the net recovers the rider, and the bypass
     assert.ok(s.z >= exit && !s.down);
     assert.equal(s.gaps + s.score + s.stylePower, 0);
     assert.equal(s.bails, bypass ? 0 : 1);
-    for (let i = 0; i < 5000 && !s.finish; i++) Ride.tick(s, Ride.empty());
+    for (let i = 0; i < 10000 && !s.finish; i++) Ride.tick(s, Ride.empty());
     assert.ok(s.finish && !s.down);
   }
 });

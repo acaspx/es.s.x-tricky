@@ -530,7 +530,10 @@ const FieldPrint = (() => {
     const surface = doc.createElement('canvas');
     surface.width = w;
     surface.height = h;
-    paint(surface.getContext('2d'), w, h);
+    // These immutable prints feed both the software fallback and GL uploads.
+    // Keep their source pixels CPU-backed to avoid reading back a GPU canvas
+    // on every board, bib or flag drawn by Classic.
+    paint(surface.getContext('2d', { willReadFrequently:true }), w, h);
     return surface;
   }
   // A single monochrome print lets the five rival boards share one material.

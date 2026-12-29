@@ -135,14 +135,20 @@ test('eight-event career can be won by each rider with regular play and survives
       const s = Ride.start(e.mode, rider);
       s.round = round;
       assert.throws(() => Cup.accept(history, s), RangeError);
-      while (!s.finish)
+      // The new field contests the boost lanes. Take a pad line in races
+      // and a rotating grab line in score events.
+      const pads = Ride.features.filter(f => f.type === 'pad').sort((a,b) => a.z-b.z);
+      while (!s.finish) {
+        const next = pads.find(p => p.z >= s.z);
+        const line = next && next.z - s.z < 80 ? next.x : 0;
         Ride.tick(s, {
           ...Ride.empty(),
-          x: s.air ? 1 : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0,
+          x: s.air ? 1 : e.mode === 'race' ? steer(s,line) : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0,
           y: s.air && s.airLength - s.air > 1 ? 1 : 0,
           grab: true,
           boost: true
         });
+      }
       const draft = Cup.accept(history, s);
       assert.equal(history.length, round);
       assert.deepEqual(Cup.accept(history, s), draft);
@@ -172,9 +178,9 @@ test('recent finish breaks a points tie and trick targets are stable across retr
   assert.equal(order[0].name, 'AZUL');
   Ride.setCourse(0);
   const s = Ride.start('style', 'nova');
-  Object.assign(s, { finish: true, round: 1, score: 36500 });
+  Object.assign(s, { finish: true, round: 1, score: Math.max(...Cup.events[1].scores) });
   assert.equal(Cup.classify(s).order[0], 'nova');
-  s.score = 36499;
+  s.score--;
   assert.equal(Cup.classify(s).order[1], 'nova');
   s.online = true;
   assert.throws(() => Cup.classify(s));

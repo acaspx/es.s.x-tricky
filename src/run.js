@@ -136,7 +136,7 @@ const Run = (() => {
   // Bronze and the associated rider unlock reachable on every course.
   const targets = [
     { gold: 25000, platinum: 70000 },
-    { gold: 20000, platinum: 42000 },
+    { gold: 24000, platinum: 42000 },
     { gold: 32000, platinum: 78000 },
     { gold: 23000, platinum: 46000 },
     { gold: 25000, platinum: 50000 }
@@ -173,6 +173,8 @@ const Run = (() => {
   function meter() {
     return {
       ...distribution(),
+      update: distribution(),
+      draw: distribution(),
       flight: distribution(),
       signature: distribution(),
       elapsed: 0,
@@ -192,6 +194,10 @@ const Run = (() => {
     m.duration += seconds;
     m.samples++;
     if (seconds > 0.025) m.stalls++;
+  }
+  function work(m, updateMs, drawMs) {
+    sample(m.update, updateMs / 1000);
+    sample(m.draw, drawMs / 1000);
   }
   function frame(m, seconds, quality, locked = false, previous) {
     if (seconds <= 0) return quality;
@@ -357,9 +363,9 @@ const Run = (() => {
       const t = frame.reduced ? .48 : (time % 2) / 2;
       frame.flyover = second ? 2 : 1;
       frame.rivals = frame.empty;
-      frame.z = second ? course.gaps[0].start - 36 + 33*t : 12 + 43*t;
+      frame.z = second ? course.park.drops[0].start - 24 + 32*t : 12 + 43*t;
       frame.x = (second ? 1 : -1) * (3.8 - 4.5*t);
-      frame.lookHeight = second ? 10 - 3*t : 6 + 3*t;
+      frame.lookHeight = second ? 9 + 4*t : 6 + 3*t;
       return frame;
     }
     const home = frame.startLanes[0];
@@ -404,6 +410,7 @@ const Run = (() => {
     schedule,
     load,
     meter,
+    work,
     frame,
     timing,
     inputClock,

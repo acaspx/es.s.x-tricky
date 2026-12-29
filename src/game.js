@@ -865,6 +865,7 @@
       ' FPS · ' +
       (best.showFPS
         ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
+          interval('Game update', meter.update) + interval('Scene + HUD', meter.draw) +
           interval('Big air', meter.flight) + interval('Signature', meter.signature) +
           (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
         : $('world').dataset.graphics)
@@ -1235,7 +1236,7 @@
       success = s[line.stat] > 0;
     const key = Ride.course + '-' + line.id;
     const previous = best.lines[key];
-    if (success && (!previous || s.score > previous)) {
+    if (success && (previous == null || s.score > previous)) {
       best.lines[key] = s.score;
       store();
     }
@@ -1247,6 +1248,8 @@
         'Stay straight until the grind starts. Hold left or right until the press locks, then jump and grab.',
       flight: 'Take the center ramp. Grab, then tap left for speed or right for points near the peak.',
       gapTricks: 'Boost onto the orange ramp. Grab in the air and land beyond the flags.',
+      wire: 'Line up with the gold ramp and ride straight. Catch the suspended rail on the way down.',
+      drop: 'Keep the ramp centered. Let the cliff launch you, then finish your rotation before touchdown.',
       sky: 'Aim left for the gold rail. Boost past 98 km/h and stay on until the end.'
     };
     view('result');
@@ -1256,8 +1259,9 @@
       ? format(s.score) + ' pts  ·  ' + (previous >= s.score ? 'Best ' + format(previous) : 'New line best')
       : tips[line.id] || tips[line.stat];
     info.append(summary);
-    if (line.id === 'flight' && s.bestHeight)
+    if ((line.id === 'flight' || line.id === 'drop') && s.bestHeight)
       info.append(node('p', s.bestHeight.toFixed(1) + ' m high  ·  ' + s.bestAir.toFixed(2) + ' s airborne'));
+    if (best.showFPS && meter.samples) info.append(node('p', timing(''), 'padGuide'));
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
     const lines = Ride.lines();
     const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
@@ -1559,6 +1563,9 @@
       ...(prior ? [['vs previous best', comparison]] : []),
       [race ? 'Draft passes' : 'Top chain', race ? s.passes : '×' + s.maxCombo],
       [s.rider + ' · Badges', goals.length + ' / ' + badges.length],
+      ['Cliff landings', s.dropLandings + ' / 2'],
+      ['Rooftops cleared', s.rooftops + ' / 3'],
+      ['Air rails', s.airRails + ' / 3'],
       ['Gaps cleared', s.gaps + ' / ' + Ride.courses[s.course].gaps.length],
       ['Mountain stamps', stamps.saved.length + ' / 3'],
       ['Routes mastered', best.mastered[Ride.course].length + ' / ' + Ride.forks.length * 2]
@@ -1748,7 +1755,7 @@
   $('skipFlyover').onclick = skipFlyover;
 
   function showGrid(s) {
-    const course = Ride.courses[s.course], gap = course.gaps[0];
+    const course = Ride.courses[s.course], drop = course.park.drops[0];
     const scout = gridPose.flyover;
     render(gridPose);
     signal(Run.signal(s, count));
@@ -1756,10 +1763,10 @@
     hide($('stance'), !!scout);
     hide($('skipFlyover'), !!s.online);
     if (scout) {
-      show('scoutTag', scout === 1 ? course.sector : course.name + '  /  Gap jump');
-      show('scoutName', scout === 1 ? course.name : gap.name);
+      show('scoutTag', scout === 1 ? course.sector : course.park.name + '  /  Cliff jump');
+      show('scoutName', scout === 1 ? course.name : drop.name);
       show('scoutNote', scout === 1 ? course.conditions + '  ·  ' + course.temperature + '°C' :
-        'Build speed for the jump');
+        'Clear the roof  ·  ' + drop.drop + ' m drop');
       show('skipFlyover', padActive ? 'A  ·  Skip' : touchScreen.matches ? 'Skip' : 'Enter  ·  Skip');
       $('scoutTime').style.transform = 'scaleX(' + Math.min(1, Math.max(0, (Run.introSeconds - count) / 4)) + ')';
     } else {
@@ -1838,6 +1845,10 @@
     hud.classList.toggle('atSpeed', !focus && !s.reduced && !s.air && !!s.boost && kmh >= 100);
     hud.classList.toggle('superFlight', !focus && !s.reduced && !!s.superMove && !!s.special);
     const gapAhead = Ride.warning(s);
+    const park = Ride.courses[s.course].park;
+    const feature = s.z < park.start ? null : park.drops.find(d => s.z > d.start-93 && s.z < d.start) ||
+      (line?.id !== 'drop' && s.z > park.wire.start-82 && s.z < park.wire.start ? park.wire : null);
+    const cue = gapAhead || feature;
     const warning =
       gapAhead && scene === 'ride' && !s.down && !s.air && line?.id !== 'flight'
         ? (gapAhead.x < 0 ? '← Left' : gapAhead.x > 0 ? 'Right →' : 'Center') +
@@ -1847,6 +1858,9 @@
           gapAhead.span +
           ' m gap' +
           (gapAhead.span >= 52 ? ' · Boost!' : '')
+        : feature && scene === 'ride' && !s.down && !s.air
+        ? (feature.x < 0 ? '← Left' : 'Right →') + ' · ' + (feature === park.wire ?
+          'Gold jump to high wire' : feature.name + ' · ' + feature.drop + ' m drop')
         : '';
     const nextFork =
       (line?.key != null || !line) && Ride.forks.find((f) => s.z < f.start && s.z >= f.start - 98);
@@ -1920,9 +1934,9 @@
       guidance,
       taunt: s.talk && !s.air && !s.flash ? s.taunt : ''
     });
-    if (warning && s.warned !== gapAhead) {
+    if (warning && s.warned !== cue) {
       $('status').textContent = warning;
-      s.warned = gapAhead;
+      s.warned = cue;
     }
     show('banter', banner);
     $('banter').classList.toggle('diamond', !!secretTip && !warning);
@@ -2080,7 +2094,9 @@
           : 'Tail press'
         : s.transfer && s.railTime < 0.6
           ? 'Rail transfer'
-          : sky
+          : s.rail.airOnly
+            ? 'Aerial grind'
+            : sky
             ? 'Skyline Express'
             : s.rail.end - s.rail.z >= 50
               ? 'Sky grind'
@@ -2903,6 +2919,8 @@
       } else if (previousBeat !== Math.ceil(count) && count <= 3) fx(count <= 1 ? 'set' : 'tick');
       paint();
     } else if (scene === 'ride') {
+      const measure = best.showFPS;
+      const updateStart = measure ? performance.now() : 0;
       const budget = Run.frame(meter, elapsed, quality, graphics === 'full', state);
       if (budget !== quality) {
         quality = budget;
@@ -2993,7 +3011,13 @@
       if (!state.practice) booth.observe(state, mix.voice);
       for (const event of state.events) fx(event);
       state.events.length = 0;
+      const drawStart = measure ? performance.now() : 0;
       paint();
+      if (measure) {
+        // Wall time on the JS thread including any synchronous graphics waits.
+        // The display interval remains the source of adaptive quality decisions.
+        Run.work(meter, drawStart - updateStart, performance.now() - drawStart);
+      }
       if (state.finish) {
         if (Run.signal(state, count) === 'Finish' && !state.reduced) {
           say('');

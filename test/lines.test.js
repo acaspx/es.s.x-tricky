@@ -8,7 +8,7 @@ const Festival = require('../src/festival.js');
 const Rhythm = require('../src/rhythm.js');
 
 function rideUntil(s, condition, input = () => ({})) {
-  for (let i = 0; i < 12000 && !condition(s); i++) Ride.tick(s, { ...Ride.empty(), ...input(s) });
+  for (let i = 0; i < Ride.length * 120 / 18 && !condition(s); i++) Ride.tick(s, { ...Ride.empty(), ...input(s) });
   assert.ok(condition(s), 'condition reached');
 }
 function single(s, control = {}) {

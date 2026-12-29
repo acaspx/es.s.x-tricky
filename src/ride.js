@@ -216,7 +216,9 @@ const Ride = (() => {
 
   function add(type, z, x, w, d = 0) {
     const end = z + (d || { jump: 12, pad: 8, rail: 39 }[type]);
-    features.push({ type, z, x, w, end, id: features.length });
+    const feature = { type, z, x, w, end, id: features.length };
+    features.push(feature);
+    return feature;
   }
 
   // The opening jump covers the center. In between, blue and yellow lines compete.
@@ -249,6 +251,13 @@ const Ride = (() => {
     if (f === skyline) return f.x - 4.6 * Math.sin(Math.PI * t) ** 2;
     if (legacy) return f.x;
     const side = Math.sign(f.x);
+    if (f.airOnly) {
+      // Straight catch zone before the rail peels across the fall line.
+      const u = clamp((t - .38) / .62, 0, 1);
+      if (f.shape === 'cable') return f.x - side * 4 * Math.sin(Math.PI * u) ** 2;
+      if (f.shape === 'helix') return f.x - side * 7 * u * u * (3 - 2 * u);
+      return f.x + side * 1.9 * u * u;
+    }
     if (f.shape === 'snake') return f.x - side * (f.sweep ?? 2.1) * Math.sin(Math.PI * 2 * t) ** 3;
     if (f.shape === 'twin') return f.x - side * 1.65 * Math.sin(Math.PI * t) ** 2;
     return f.x;
@@ -271,6 +280,11 @@ const Ride = (() => {
 
   function railHeight(f, z, legacy = false) {
     const t = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    if (f.airOnly) {
+      const u = clamp((t - .6) / .4, 0, 1);
+      const wave = f.shape === 'cable' ? 1.55 * Math.sin(2 * Math.PI * t) ** 2 : 0;
+      return .65 + (f.airOnly - .65 + wave) * (1 - u * u * (3 - 2 * u));
+    }
     if (!legacy && f !== skyline) {
       if (f.shape === 'kink') return 0.65 + 2.15 * clamp(Math.min(t, 1 - t) * 3.5, 0, 1);
       if (f.shape === 'rainbow') return 0.65 + 3.9 * Math.sin(Math.PI * t) ** 2;
@@ -299,6 +313,7 @@ const Ride = (() => {
       // of the last physics step for swept collisions across cell edges.
       cells[i] = {
         entries,
+        objects: courses[course].park.objects.filter(o => o.end >= start - 1 && o.z <= end + 40),
         jumps: entries.filter(f => f.type === 'jump'),
         rails: entries.filter(f => f.type === 'rail'),
         pads: features.filter(f => f.type === 'pad' && f.end >= start && f.z <= end + 44),
@@ -390,6 +405,23 @@ const Ride = (() => {
       add(...feature);
       if (feature[0] === 'jump' && forkAt(feature[1])) features.at(-1).sky = 'ridge';
     }
+    const { drops, wire, side } = courses[course].park;
+    // Append after the original features to preserve saved challenge IDs.
+    function highRail(shape, z, x, span, clearance) {
+      Object.assign(add('rail', z, x, 1.5, span), { shape, airOnly:clearance });
+    }
+    highRail('perch', 94, -3.8, 32, 5.1);
+    for (const drop of drops) {
+      Object.assign(add('jump', drop.start - 18, drop.x, drop.w, 18), { drop, sky:'drop' });
+      add('pad', drop.start - 15, -Math.sign(drop.x) * 7.2, 2.3);
+    }
+    add('jump', wire.start - 14, wire.x, 3, 14).wire = true;
+    highRail('cable', wire.start + 25, wire.x, 100, 5.35);
+    add('pad', wire.start - 10, -side * 4.8, 3);
+    add('rail', wire.start + 10, -side * 6, 1.8, 52);
+    highRail('helix', drops[1].start + 80, drops[1].x, 117, 20);
+    add('pad', 3224, -side * 8.2, 1.7);
+    add('rail', 3234, side * 7.1, 1.65, 61);
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
@@ -403,6 +435,7 @@ const Ride = (() => {
     let rail = course, jump = course;
     for (const f of features) {
       if (f.type === 'rail') {
+        if (f.airOnly) continue;
         const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
         f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
         if (f.shape === 'snake' && (Math.abs(f.x) > 6.4 || forkAt(f.z))) f.shape = 'twin';
@@ -427,7 +460,7 @@ const Ride = (() => {
           z: f.end + 26,
           sky: f.sky,
           oldY: f.gap ? 8.3 + descent(f.gap, f.end + 26) : 7.3,
-          y: f.gap ? (f.sky ? 16.6 : 8.3) + descent(f.gap, f.end + 26) : f.sky ? 12.6 : 7.3
+          y: f.drop ? 15.8 + descent(f.drop, f.end + 26) : f.gap ? (f.sky ? 16.6 : 8.3) + descent(f.gap, f.end + 26) : f.sky ? 12.6 : 7.3
         });
       }
     indexContacts();
@@ -459,6 +492,7 @@ const Ride = (() => {
       flip: 0,
       hand: 0,
       done: 0,
+      impacts: new Set(),
       challenge: 0,
       salute: 0,
       expression: 0
@@ -478,6 +512,13 @@ const Ride = (() => {
       routes: [],
       mastered: [],
       treeHits: 0,
+      broken: new Set(),
+      impacts: new Set(),
+      wreckage: [],
+      airRails: 0,
+      dropLandings: 0,
+      rooftops: 0,
+      cliff: null,
       skims: 0,
       carveLean: 0,
       gates: 0,
@@ -704,7 +745,7 @@ const Ride = (() => {
 
   function objective(s) {
     const lines = courses[s.course].lines;
-    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : s.z < lines[3].start ? 2 : 3];
+    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : s.z < lines[3].start ? 2 : s.z < lines[4].start ? 3 : 4];
   }
 
   function warning(s) {
@@ -719,7 +760,7 @@ const Ride = (() => {
   // never stamps already earned higher up or during a practice start.
   function lowerHit(s, skill) {
     const bowl = courses[course].bowl;
-    if (s.z < bowl.start || s.practice || s.online || s.down || skill !== bowl.skill) return;
+    if (s.z < bowl.start || s.z >= courses[course].park.start || s.practice || s.online || s.down || skill !== bowl.skill) return;
     if (++s.lowerHits === 2) award(s, skill);
   }
   function award(s, skill) {
@@ -940,6 +981,7 @@ const Ride = (() => {
   }
   function rampHeight(f, z, x = f.x, classic = false, legacy = false) {
     const u = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    if (f.drop) return 4.6 * u * (.3 + .7 * u);
     if (!legacy && !classic) {
       if (f.shape === 'table') return 1.6 * Math.min(u * 1.38, 1);
       if (f.shape === 'kicker') return 1.6 * u * (0.24 + 0.76 * u);
@@ -1001,7 +1043,8 @@ const Ride = (() => {
     return !!(s.air && s.sky && s.swapFrom && s.swapAge >= 0.18 && !s.cork &&
       !s.roll && !s.pitch && s.airLength - s.air >= corkTime + 0.15);
   }
-  function launch(s, force, source = 'flat', perfect = false, gap = null, sky = '', lift = 0) {
+  function launch(s, force, source = 'flat', perfect = false, gap = null, sky = '', lift = 0, cliff = null) {
+    s.cliff = cliff;
     s.sky = sky;
     s.peak = s.cork = s.lane = s.tweak = 0;
     s.spinBuffer = s.flipBuffer = 0;
@@ -1034,6 +1077,10 @@ const Ride = (() => {
     }
     if (source === 'ramp') force *= tuning(s).air;
     if (sky) force = Math.min(gap ? 26.5 : 24, force);
+    if (cliff) {
+      force = clamp(force + 4.3, 20, 25);
+      s.v = Math.max(24, s.v);
+    }
     if (source !== 'rail') s.railLink = false;
     s.swapFrom = '';
     s.switchBuffer = s.swapAge = s.salute = 0;
@@ -1048,12 +1095,12 @@ const Ride = (() => {
     s.air = 0.0001;
     s.autoGrab = false;
     s.buffer = 0;
-    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * (s.h + (gap?.drop || 0)))) / gravity;
+    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * (s.h + (cliff?.drop || gap?.drop || 0)))) / gravity;
     // Bridge rollers in world space instead of carrying every undulation
     // into the flight. Retain the promised landing time for the trick window.
     s.takeoffLevel = level(s.x, s.z);
     const predicted = s.z + s.v * s.airLength;
-    s.landingLevel = level(s.x, predicted) + (gap ? descent(gap, predicted) : 0);
+    s.landingLevel = level(s.x, predicted) + (cliff || gap ? descent(cliff || gap, predicted) : 0);
     s.spins = s.flips = s.spin = s.flip = s.roll = s.pitch = s.held = s.hand = 0;
     s.signature = false;
     s.special = 0;
@@ -1149,6 +1196,14 @@ const Ride = (() => {
     const bail = short || wouldBail(s);
     const cleared = g && s.crossedGap && s.z >= g.end && !transfer && !bail;
     if (cleared) s.gaps++;
+    const cliffClear = s.cliff && !bail && s.z > s.cliff.start + s.cliff.span * .78;
+    const roofDrill = s.practice?.id === 'drop';
+    if (cliffClear && (!roofDrill || s.rooftops)) {
+      s.dropLandings++;
+      award(s, 'drop');
+      s.burst = Math.max(s.burst, .95);
+    }
+    s.cliff = null;
     if (!bail && !transfer) {
       s.bestHeight = Math.max(s.bestHeight, s.peak);
       s.bestAir = Math.max(s.bestAir, s.air);
@@ -1169,6 +1224,7 @@ const Ride = (() => {
       if (s.roll >= spinCatch) s.spins++;
       if (s.pitch >= flipCatch) s.flips++;
       const title = names(s);
+      const drillBonus = cliffClear && roofDrill && s.rooftops ? 500 : 0;
       if (title) {
         const pts =
           s.spins * 420 +
@@ -1183,7 +1239,7 @@ const Ride = (() => {
         if (cleared) s.gapTricks++;
         lowerHit(s, 'twin');
         const bonus =
-          (cleared ? g.bonus : 0) +
+          drillBonus + (cleared ? g.bonus : 0) +
           (s.shelfLaunch ? 1200 : 0) +
           (summitBonus ? 700 : 0) +
           (quickGrab ? 480 : 0) +
@@ -1288,6 +1344,7 @@ const Ride = (() => {
           else s.note = '+' + format(s.points) + '  /  ' + reward + ' · ×' + s.chain;
         }
       } else {
+        if (drillBonus) bank(s, 'ROOF CLEAR', drillBonus, 'roof');
         if (cleared)
           announce(s, g.name, g.span + ' m clear · Land a trick for +' + format(g.bonus));
         sound(s, 'land');
@@ -1371,13 +1428,14 @@ const Ride = (() => {
     // Stretch the apex of big jumps, then accelerate the descent. The mapping
     // is monotone and preserves takeoff speed, total airtime and touchdown.
     const u = clamp(s.air / s.airLength, 0, 1);
-    const weight = clamp((s.airLength - 1.26) / 0.55, 0, 1);
+    const weight = s.cliff ? 0 : clamp((s.airLength - 1.26) / 0.55, 0, 1);
     const tau = s.airLength * (u + weight * 3.8 * u * u * (1 - u) * (1 - u) * (0.46 - u));
     const lastHeight = s.h;
     const arc = s.launchHeight + s.launchSpeed * tau - 0.5 * gravity * tau * tau;
     let correction = 0;
     if (s.takeoffLevel !== undefined) {
-      const fall = s.gapLaunch ? descent(s.gapLaunch, s.z) : 0;
+      const cut = s.cliff || s.gapLaunch;
+      const fall = cut ? descent(cut, s.z) : 0;
       const chord = s.takeoffLevel + u * (s.landingLevel - s.takeoffLevel);
       // Allow for a boost, a changing line or a crest under the touchdown.
       const envelope = Math.min(1, 6 * u * (1 - u));
@@ -1559,12 +1617,12 @@ const Ride = (() => {
       const rail = nearby(s.z).rails.find(
         (f) =>
           !s.onShelf &&
-          f !== skyline &&
+          f !== skyline && !(s.oldSummit && f.airOnly) &&
           !(f.alternate && s.classicRoute) &&
           !s.used.has(f.id) &&
           s.z >= f.z &&
           s.z <= f.end - 8 &&
-          Math.abs(s.x - railX(f, s.z, s.oldPark)) <= (s.assist ? 1.22 : 0.86) &&
+          Math.abs(s.x - railX(f, s.z, s.oldPark)) <= (f.airOnly ? f.w : s.assist ? 1.22 : 0.86) &&
           lastHeight >= railHeight(f, s.z - s.v * t, s.oldPark) &&
           s.h <= railHeight(f, s.z, s.oldPark)
       );
@@ -1586,6 +1644,11 @@ const Ride = (() => {
     s.rail = f;
     s.press = s.pressHeld = s.balance = 0;
     s.transfer = transfer;
+    if (f.airOnly) {
+      s.airRails++;
+      s.charge = Math.min(100, s.charge + 8);
+      announce(s, 'AIR TRANSFER', '+18 boost', .95);
+    }
     s.railTime = 0;
     s.entryX = s.x - railX(f, s.z, s.oldPark);
     s.entryHeight = s.h;
@@ -1659,7 +1722,8 @@ const Ride = (() => {
     const [start, end] = courses[course].shadow;
     const [enter, exit] = courses[course].bowl.shade;
     const [a, b] = courses[course].valley;
-    const depth = Math.max(Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
+    const [p, q] = courses[course].park.shade;
+    const depth = Math.max(Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
       Math.min(z - enter, exit - z) / 34, Math.min(z - a, b - z) / 29);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
@@ -1701,6 +1765,55 @@ const Ride = (() => {
     }
   }
 
+  // Sweep the whole board step, including side entries into a roof.
+  // Keep breakage per run. Rivals can open a route for the player.
+  function parkContact(s, a, lastX, lastZ) {
+    if (s.oldSummit || a.onShelf || a.rail || a.z <= lastZ) return;
+    const player = a === s;
+    for (const o of nearby(a.z).objects) {
+      if (a.z < o.z || lastZ > o.end || s.broken.has(o.id)) continue;
+      const dx = a.x - lastX, dz = a.z - lastZ;
+      const enter = lastX + dx * Math.max(0, (o.z - lastZ) / dz) - o.x;
+      const exit = lastX + dx * Math.min(1, (o.end - lastZ) / dz) - o.x;
+      const radius = o.w + .24;
+      if (Math.min(enter, exit) > radius || Math.max(enter, exit) < -radius) continue;
+      const top = o.kind === 'roof' ? o.h + level(o.x, o.z) - level(a.x, a.z) : o.h;
+      if (a.h >= top) {
+        if (player && o.kind === 'roof' && lastZ < o.end && a.z >= o.end &&
+            !s.impacts.has(o.id) && Math.abs(exit) <= o.w) {
+          s.rooftops++;
+          s.charge = Math.min(100, s.charge + 6);
+          sound(s, 'passGate');
+          announce(s, 'Roof clear', '+6 boost', .78);
+        }
+        continue;
+      }
+      const side = Math.sign(enter) || Math.sign(dx) || 1;
+      const breaks = o.kind === 'crate' || (o.kind === 'sapling' && (a.v >= 32 || a.boost));
+      if (breaks) {
+        s.broken.add(o.id);
+        if (!s.reduced) s.wreckage.push({ object:o, time:s.time, side });
+        a.v *= o.kind === 'crate' ? .94 : .88;
+      } else {
+        // Push the board around solid pads without a second penalty on exit.
+        a.x = o.x + side * (radius + .03);
+        if (player) a.vx = side * 6;
+        if (a.impacts.has(o.id)) continue;
+        a.impacts.add(o.id);
+        a.v = Math.max(10, a.v * .64);
+        a.challenge = a.surge = 0;
+        if (player) s.burst = 0;
+      }
+      if (!player) continue;
+      if (!s.air) s.squat = .85;
+      sound(s, 'tree');
+      if (breaks) {
+        s.charge = Math.min(100, s.charge + 5);
+        announce(s, o.kind === 'crate' ? 'Crate smash' : 'Timber!', '+5 boost', .72);
+      } else announce(s, o.kind === 'sapling' ? 'Boost to break' : 'Clipped!', 'Speed lost', .7);
+    }
+  }
+
   function runAI(s, t) {
     for (const a of s.rivals) {
       if (a.done) continue;
@@ -1732,7 +1845,9 @@ const Ride = (() => {
       }
       a.challenge = Math.max(0, a.challenge - t);
       let target = clamp(a.lane * 0.65 + 4.25 * Math.sin(phase * 1.8) + 1.4 * Math.cos(phase * 2.9), -8, 8);
-      if (a.name === 'SOL') {
+      const cup = s.round != null;
+      if (a.name === 'SOL' || (a.name === 'KAI' && (course >= 1 || cup)) ||
+          (a.name === 'AZUL' && (cup || a.z >= courses[course].park.start))) {
         const pad = nearby(a.z).pads.find((f) => f.end > a.z && f.z < a.z + 44);
         if (pad) {
           target = pad.x;
@@ -1761,6 +1876,25 @@ const Ride = (() => {
           target = tree.x + (a.x < tree.x ? -2.2 : 2.2);
         break;
       }
+      if (!a.takeoff) {
+        for (const o of nearby(a.z).objects) {
+          if (o.end <= a.z || o.z > a.z + 35 || s.broken.has(o.id)) continue;
+          if (o.kind === 'roof') {
+            // After taking the blue pad, don't cut across the building
+            // before clearing its back wall. Hold the chosen shoulder.
+            if (a.z > o.z - 18) target = sideOf(a.x - o.x) * (o.w + 2.6) + o.x;
+            continue;
+          }
+          if (o.z <= a.z) continue;
+          if (o.kind === 'bumper' || (o.kind === 'sapling' && a.v < 32)) {
+            if (Math.abs(target - o.x) < 2 || (a.x - o.x) * (target - o.x) < 0)
+              target = o.x + sideOf(a.x - o.x) * 2.4;
+          }
+        }
+        for (const d of courses[course].park.drops)
+          if (a.z >= d.start - 54 && a.z < d.start)
+            target = a.name === 'SOL' || a.name === 'KAI' ? -Math.sign(d.x) * 7 : d.x;
+      } else if (a.takeoff.drop) target = a.takeoff.x;
       const lastX = a.x;
       a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
@@ -1769,9 +1903,11 @@ const Ride = (() => {
       // catch-up, then charge the same speed cost for leaning into turns.
       const final = clamp((a.z - courses[course].finale.start) / 240, 0, 1);
       a.v +=
-        (a.pace +
+        (a.pace + .12 + .18 * course + (cup ? .42 : 0) +
+          (s.time < 3 ? 12 : 0) +
+          (a.takeoff?.drop ? 4 : 0) + (a.z > length - 260 ? 1.8 : 0) +
           (a.surge ? 6 : a.challenge ? 4.1 : 0) +
-          clamp(gap * 0.046, -2, 3 * (1 - final)) - 1.4 * Math.abs(a.lean) * final +
+          clamp(gap * 0.046, -2 + final * .8, 3 * (1 - final)) - 1.4 * Math.abs(a.lean) * final +
           Math.sin(phase) * 2.5 +
           Math.sin(phase * 2.6) * 1.8 -
           a.v) *
@@ -1799,7 +1935,7 @@ const Ride = (() => {
         for (const f of nearby(a.z).jumps)
           if (!!a.onShelf === !!f.secret && a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
             a.takeoff = f;
-            a.flightSpan = f.sky ? (f.gap ? 91 : 68) : f.gap ? f.gap.span + 12 : 42;
+            a.flightSpan = f.drop ? 116 + .65 * f.drop.drop : f.sky ? (f.gap ? 91 : 68) : f.gap ? f.gap.span + 12 : 42;
             break;
           }
       const ditch = gapAt(a.z);
@@ -1812,8 +1948,12 @@ const Ride = (() => {
           a.takeoffPitch = lipPitch(a, f);
           a.takeoffBank = lipBank(a, f);
         }
-        const arc = f.sky ? (f.gap ? 82 : 52) : f.gap ? 38 : 14;
+        const arc = f.sky ? (f.gap ? 82 : 52) : f.gap ? 38 : f.shape === 'intro' ? 22 : 14;
         a.h = rampHeight(f, a.z, a.x) * (1 - p) + arc * p * (1 - p);
+        if (f.drop) {
+          const fall = descent(f.drop, a.z);
+          a.h = rampHeight(f, a.z, a.x) * (1 - p) + (106 + f.drop.drop) * p * (1 - p) + fall - p * f.drop.drop;
+        }
         a.airLength = a.flightSpan / Math.max(18, a.v);
         a.air = p * a.airLength;
         a.grabType = a.name === 'KAI' ? 'TAIL' : a.name === 'BEA' ? 'MELON' : 'NOSE';
@@ -1828,6 +1968,7 @@ const Ride = (() => {
         } else a.hand = Math.sin(Math.PI * p) ** 2;
       }
       if (!s.oldPark) treeContact(a, lastX, lastZ, false);
+      parkContact(s, a, lastX, lastZ);
       if (a.z >= length) a.done = s.time;
     }
     s.place = 1;
@@ -1984,7 +2125,7 @@ const Ride = (() => {
             ? 37
             : 26 - 1.4 * Math.abs(steer) + 4.6 * straight * s.tuck;
     if (!s.air && !s.rail && brake && !s.down) target = 14;
-    if (s.rail) target = Math.max(s.rail === skyline ? 48 : 31, target);
+    if (s.rail) target = Math.max(s.rail === skyline ? 48 : s.rail.airOnly ? 39 : 31, target);
     const previousX = s.x,
       previousZ = s.z;
     // Follow the fall line. The boots absorb a concave transition, with
@@ -2005,6 +2146,14 @@ const Ride = (() => {
     if (contact && !brake) {
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
     }
+    // Reward chaining a paid boost into a pad or a clean trick landing.
+    if (s.boost && s.burst && !s.surge && !s.oldSummit && !s.practice)
+      target = Math.min(46, target + 4.2);
+    if (s.cliff) target = Math.max(target, 27 + 16 * (s.air / s.airLength) ** 2);
+    if (contact && !brake && s.z > courses[course].park.start)
+      target += clamp(-slope - .24, 0, .8) * 11;
+    // Keep downhill acceleration inside the online movement envelope.
+    target = Math.min(48, target);
     if (s.butter) target = Math.min(target, 20);
     const load = contact ? clamp((slope - s.grade) * 14, 0, 1) : 0;
     s.compression += (load - s.compression) * Math.min(1, t * 9);
@@ -2052,7 +2201,9 @@ const Ride = (() => {
 
       // A small outward pull in corners keeps straight-line runs steerable.
       const force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
-      s.x += (s.vx - force) * t;
+      const park = courses[course].park;
+      const linedUp = s.z >= park.wire.start - 34 && s.z <= park.wire.start;
+      s.x += (s.vx - (linedUp || (s.air && s.z > park.start) ? 0 : force)) * t;
       if (Math.abs(s.x) > edge) {
         s.x = Math.sign(s.x) * edge;
         s.vx *= -0.2;
@@ -2084,13 +2235,13 @@ const Ride = (() => {
       s.h = 0;
       let onRamp = false;
       for (const f of nearby(s.z).entries) {
-        if (s.onShelf !== !!f.secret) continue;
+        if (f.airOnly || s.onShelf !== !!f.secret) continue;
         if (f.alternate && s.practice && s.classicRoute) continue;
         if (f.z > s.z || f.end + 1 < s.z || s.used.has(f.id) || Math.abs(s.x - (f.type === 'rail' ? railX(f, s.z, s.oldPark) : f.x)) > f.w) continue;
         if (f.type === 'jump') {
           onRamp = true;
           s.h = rampHeight(f, s.z, s.x, s.oldAir, s.oldPark);
-          if (s.z >= f.end || (s.buffer && s.z > f.z + (f.gap ? 10 : 6))) {
+          if (s.z >= f.end || (s.buffer && s.z > (f.drop || f.wire ? f.end - 2.5 : f.z + (f.gap ? 10 : 6)))) {
             s.used.add(f.id);
             const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7;
             const lift = s.oldAir ? 0 : skyLip(f, s.x);
@@ -2103,7 +2254,8 @@ const Ride = (() => {
               perfect,
               f.gap,
               lift ? f.sky : '',
-              lift
+              lift,
+              f.drop
             );
             if (perfect) sound(s, 'ready');
           }
@@ -2116,7 +2268,7 @@ const Ride = (() => {
           s.charge = Math.min(100, s.charge + 15);
           sound(s, 'pad');
           announce(s, 'SLIPSTREAM', '+15 boost', 0.83);
-        } else if (s.z < f.z + 9) {
+        } else if (!f.airOnly && s.z < f.z + 9) {
           if (f === skyline && s.v * 3.6 < 98) {
             s.used.add(f.id);
             announce(s, 'Skyline missed', 'Boost onto the gold rail at 98 km/h');
@@ -2157,6 +2309,8 @@ const Ride = (() => {
       s.h = 0;
     }
     if (!s.oldPark) treeContact(s, previousX, previousZ, true);
+    parkContact(s, s, previousX, previousZ);
+    while (s.wreckage.length && s.time - s.wreckage[0].time > .72) s.wreckage.shift();
     const cut = s.rail || s.air || s.down ? 0 : clamp(s.vx / 15.2, -1, 1);
     s.carveLean += (cut - s.carveLean) * (1 - Math.exp(-t * 12));
     // Fixed-clock damping keeps the camera consistent at different refresh
@@ -2204,6 +2358,7 @@ const Ride = (() => {
   // Each line uses the real course, collisions, boosts and input scheme.
   // The rolling starts leave enough room for the player to adjust their line.
   function lines() {
+    const { drops, wire } = courses[course].park;
     const rail = features.find((f) => f.type === 'rail' && f.z >= 140 && f.z < 185);
     return [
       {
@@ -2265,7 +2420,15 @@ const Ride = (() => {
         x: g.x,
         v: 26,
         stat: 'gapTricks'
-      }))
+      })),
+      {
+        id: 'drop', title: drops[0].name, goal: 'Clear the roof and land the cliff jump',
+        start: drops[0].start - 37, end: drops[0].start + 196, x: drops[0].x, v: 28, stat: 'dropLandings'
+      },
+      {
+        id: 'wire', title: 'High wire', goal: 'Ride straight off the lip onto the gold rail',
+        start: wire.start - 33, end: wire.start + 146, x: wire.x, v: 26, stat: 'airRails'
+      }
     ];
   }
   function branchLine(key) {

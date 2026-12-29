@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const { courses } = require('../src/courses');
 
 async function verifyMenu(page) {
-  assert.equal(await page.locator('#lighting, #courseNo, #riderNo, #lightName').count(), 0);
+  assert.equal(await page.locator('#lighting, #courseNo, #riderNo, #raceNumber, #lightName').count(), 0);
   for (const [i, course] of courses.entries()) {
     await page.click('#mountains');
     const saved = await page.textContent('#courseName');
@@ -16,6 +16,8 @@ async function verifyMenu(page) {
     assert.equal(await strip.nth(i).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.faceMap').count(), 1);
     assert.equal(await page.locator('.descent g.gap').count(), course.gaps.length);
+    assert.equal(await page.locator('.descent g.drop').count(), 2);
+    assert.equal(await page.locator('.descent g.wire').count(), 1);
     assert.equal(await page.locator('.descent .linesDown .high').count(), 3);
     await page.click('#actions button:first-child');
     assert.equal(await page.textContent('#courseName'), course.name);

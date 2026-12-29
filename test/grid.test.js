@@ -24,7 +24,8 @@ test('scouting both shots never moves the field or clock, and the launch positio
       Run.stage(frame, count, -1, .1, course);
       assert.equal(frame.flyover, count >= 7 ? 1 : 2);
       assert.equal(frame.rivals.length, 0);
-      assert.ok(frame.z > 0 && frame.z < course.gaps[0].start);
+      if (frame.flyover === 2) assert.ok(Math.abs(frame.z - course.park.drops[0].start) <= 24);
+      else assert.ok(frame.z > 0 && frame.z < 60);
       Festival.startingGate(frame, () => assert.fail('gate in flyover'));
     }
     for (const dir of [-1, 1]) {

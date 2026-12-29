@@ -3,7 +3,7 @@
 'use strict';
 const Mountains = (() => {
   const { sin, cos } = Math;
-  const runout = 1680, lower = runout + 240, length = lower + 640;
+  const runout = 1680, lower = runout + 240, valley = lower + 640, length = valley + 768;
   const courses = [
     {
       name: 'Kestrel Ridge',
@@ -290,8 +290,63 @@ const Mountains = (() => {
   }
   const phase = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
   const ease = (u) => u * u * (3 - 2 * u);
+  // End each bowl with a pair of headwalls. Control points describe
+  // lateral displacement between the two lips, the wire and the finish.
+  const districts = [
+    ['Timberline', 'Saw Mill', 'Cedar Bluff', 1, 28, 34, 0, [18, -22, 26, -24, 17]],
+    ['Copper Works', 'Ore Chute', 'Mesa Dive', -1, 33, 39, 16, [-32, 24, -18, 36, -15]],
+    ['Neon Junction', 'Sky Station', 'Metro Drop', 1, 38, 45, -12, [30, -37, 18, 39, -30]],
+    ['Ice Observatory', 'Ice Shelf', 'Polar Rift', -1, 42, 50, 10, [-34, -16, 41, -42, 25]],
+    ['Alatau Basin', 'Gold Tram', 'Talgar Dive', 1, 46, 56, -6, [45, -39, 36, -47, 48]]
+  ];
+  function district(i) {
+    const [name, first, last, side, upper, lower, shift, arcs] = districts[i];
+    const drops = [
+      { name:first, start:2640 + shift, span:96, drop:upper, x:side * (1 + i * .5), w:5.7 - .34 * i },
+      { name:last, start:3036 - shift, span:104, drop:lower, x:-side * (2 + i * .72), w:5.3 - .34 * i }
+    ];
+    const wire = { x:side * 5, start:2860 + shift };
+    const objects = [];
+    function place(kind, z, x, w, h, depth) {
+      objects.push({ id:objects.length, kind, z, x, w, h, end:z + depth });
+    }
+    place('roof', 90, 0, 2.15, 4.1, 8);
+    for (const d of drops) {
+      // Keep the facade below the short-launch envelope. Both shoulders
+      // stay open for riders deliberately choosing the steep snow bypass.
+      place('roof', d.start + 29, d.x, d.w - 1.2, 12 + i * .88, 12);
+      place('crate', d.start - 41, d === drops[0] ? -side * 4 : -side * 6, 1, 1.35, 1.7);
+    }
+    // Put targets on the outside of earlier turns, clear of the main
+    // teaching line, gap nets and fork gates.
+    for (const [z,x] of [[186, i === 2 ? -8.3 : side * 8.25], [565, i === 1 || i === 4 ? -8 : 8], [1148, i === 2 ? -6 : 7.7], [1918, -7.5], [2536, 6.8]]) {
+      place('crate', z, side*x, 1, 1.35, 1.7);
+    }
+    for (const [z,x] of [[253, -7.6], [532, i===3 ? 2.8 : 8.35], [952, side*7], [1382, -8.35], [2010, i===2 ? -7.5 : 8.35], [2278,-7.25]])
+      place('sapling', z, side*x, .78, 3.4, .8);
+    const props = [
+      ['sapling', 2776, -5], ['bumper', 2804, 1], ['crate', 2830, -6],
+      ['sapling', 2900, -.55], ['sapling', 2950, -7], ['bumper', 2980, 8],
+      ['crate', 3238, -1.8], ['sapling', 3264, -3], ['bumper', 3294, 3]
+    ];
+    if (i >= 1) props.push(['crate', 2776, -7.3], ['sapling', 3216, 7]);
+    if (i >= 2) props.push(['bumper', 2918, 1], ['crate', 3264, -.6]);
+    if (i >= 3) props.push(['sapling', 2814, -1.8], ['bumper', 3280, -6.5]);
+    if (i === 4) props.push(['crate', 2950, -4.7], ['sapling', 3251, 1]);
+    for (const [kind, z, x] of props) {
+      const size = kind === 'sapling' ? [.78, 3.4, .8] : kind === 'crate' ? [1, 1.35, 1.7] : [.84, 2.5, 1.3];
+      place(kind, z + shift * .5, side * x, ...size);
+    }
+    return { name, start:valley, arcs:[0,...arcs,0], side, drops, wire, objects,
+      shade:[2780 + shift, 2990 - shift] };
+  }
+  function slalom(park, z) {
+    const t = phase(z, valley, length) * 6, k = Math.min(5, Math.floor(t));
+    return park.arcs[k] + (park.arcs[k + 1] - park.arcs[k]) * ease(t - k);
+  }
   const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
+    const park = course.park = district(i);
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;
@@ -306,12 +361,14 @@ const Mountains = (() => {
     course.finale = { name, start: runout, features };
     course.bend = (z) => {
       if (z <= lower) return bend(z) + turn * sin(Math.PI * finishPhase(z)) ** 2;
-      const a = Math.PI * phase(z, lower, length);
+      if (z > valley) return bend(z) * (1 - ease(phase(z, valley, valley + 100))) + slalom(park, z);
+      const a = Math.PI * phase(z, lower, valley);
       return bend(z) + bowl.turn * sin(a) ** 2 * sin(2 * a + i);
     };
     course.rise = (z) => {
       const u = finishPhase(z);
-      return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit));
+      return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit))
+        - descent(park.drops[0], z) - descent(park.drops[1], z);
     };
     course.classicBend = course.bend;
     course.classicRise = course.rise;
@@ -323,12 +380,13 @@ const Mountains = (() => {
     for (let z = 20; z < length; z += 40) {
       const inside = ([a, b]) => z > a && z < b;
       if (z > 558 && z < 770) continue;
-      if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade))
+      if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade) || inside(park.shade))
         course.lamps.add(z);
     }
     course.extras = extras[i];
     lines[i].at(-1)[1] = lower;
-    lines[i].push([lower, length, bowl.name, bowl.goal, bowl.skill]);
+    lines[i].push([lower, valley, bowl.name, bowl.goal, bowl.skill],
+      [valley, length, park.name, 'Land a cliff jump', 'drop']);
     course.lines = lines[i].map(([start, end, name, goal, skill], index) => ({
       start,
       end,
@@ -336,7 +394,7 @@ const Mountains = (() => {
       goal,
       skill,
       index,
-      points: [350, 700, 1400, 1800][index]
+      points: [350, 700, 1400, 1800, 2300][index]
     }));
   }
   function gap(name, start, x, span, drop) {

@@ -216,7 +216,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       // or boost from a missing packet.
       const lead = p.air ? Math.min(extrapolate, 0.18, Math.max(0, (p.airLength || 0) - (p.airTime || 0))) : 0;
       const height = p.air && Number.isFinite(p.vy)
-        ? Ride.clamp(p.h + lead * (p.vy - 8 * lead), 0, 36)
+        ? Ride.clamp(p.h + lead * (p.vy - 8 * lead), 0, 96)
         : p.h;
       a.h = !p.air && a.air ? height : a.h + (height - a.h) * mix;
       const phase = p.special && p.air ? Math.min(1, p.special + extrapolate / (p.moveDuration || 1.38)) : 0;
