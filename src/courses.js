@@ -475,6 +475,18 @@ const Mountains = (() => {
     [[576,752],[2272,2376],[3680,3808]],
     [[576,752],[1656,1888],[2280,2376],[3704,3824],[4192,4320]]
   ];
+  // Approach lengths are measured back from each takeoff. The signed
+  // offsets set the hand and radius of the turns in each sector.
+  //                 gorge / four headwalls        short arch    deep cut    turns
+  const routes = [
+    [[134,142, 91,105, 84], [472,520], [3200,3328], [ 16,-18, 20,-17, 18,-19, 15,-17]], // Kestrel
+    [[150,164,108,122, 92], [464,528], [3184,3312], [-22, 17,-25, 20,-21, 16,-24, 19]], // Ember
+    [[122,128, 97, 96, 82], [480,528], [3208,3320], [ 20, 24,-18,-22, 17, 23,-18,-25]], // Prism
+    [[148,154,103,117, 96], [472,536], [3192,3328], [-24,-18, 24,-19, 26,-22, 19, 20]], // Whiteout
+    [[140,130,115,102, 88], [480,520], [3200,3336], [ 23,-24, 19, 25,-20, 24,-23, 21]], // Talgar
+    [[158,162,109,112, 92], [464,536], [3200,3320], [-26, 23,-26, 22, 24,-25, 20,-24]], // Everest
+    [[144,148,114,104, 86], [472,520], [3200,3328], [ 24, 26,-23, 25,-22,-26, 24,-20]]  // Liwa
+  ];
   // The view and the mixer sample the same moving fronts. Fall is m/s,
   // tilt is in radians and echo is the first tunnel reflection in seconds.
   const climates = [
@@ -503,7 +515,7 @@ const Mountains = (() => {
     ['Neon Cross',    4224, 72, 3.5],
     ['Frost Hook',    3354, 55, 1.8],
     ['Blue Traverse', 3564, 73, 4.6],
-    ['Serac Switch',  3726, 76, 4.4],
+    ['Serac Switch',  3726, 68, 4.4],
     ['Dune Slalom',   4224, 70, 4.7]
   ];
   const gallery = {start:5080, end:5192};
@@ -517,6 +529,8 @@ const Mountains = (() => {
       {z:railZ-lead, x:-side*offset},
       {z:railZ-14, x:side*5.5}
     ] };
+    // Leave room to set the first edge after the preceding kicker.
+    if (i===5) course.cutback.legacyEntry={...course.cutback.gates[0],z:railZ-76};
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;
@@ -531,7 +545,9 @@ const Mountains = (() => {
     ];
     course.art = 'assets/peaks/' + (i === 6 ? 'liwa' : 'view-'+i) + '.webp';
     course.climate = climates[i];
-    course.passages = course.caverns || passages[i];
+    const [approaches, arch, cut, turnsBySector] = routes[i];
+    course.linePlan = { approaches, arch, cut, turns:turnsBySector };
+    course.passages = [...(course.caverns || passages[i]), arch, cut].sort((a,b)=>a[0]-b[0]);
     course.sweep = [.94, 1.04, .98, 1.05, 1.03, 1.08, 1.09][i];
     course.gaps.push(park.extension.gap);
     if (course.ice) course.ice.push([3362,3518,5],[3582,3740,-4],[3820,3850,4],

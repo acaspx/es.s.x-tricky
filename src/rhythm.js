@@ -394,12 +394,16 @@ const Rhythm = (() => {
     // settle later. All pulses use simulation time so a hitch cannot prolong them.
     const bite = flow * edge * (s.carveLean ?? lean);
     const release = Math.min(1,Math.abs(change));
+    // A planted turn compresses the legs and trails the inside glove.
+    // Release the hand before crossing flat or reaching for a grab.
+    const edgeHold=flow*(s.sidecut || 0)*(1-release)*smooth(Math.abs(arc));
+    const tuckIn=flow*(s.approach || 0);
     const impactAge = s.landingTime >= 0 ? s.time - s.landingTime : -1;
     const settleHit = impactAge > 0 ? flow*(s.powder||0)*sin(PI*clamp(impactAge/.32))**2 : 0;
     const catchRail = s.reduced ? 0 : rail*sin(PI*clamp((s.railTime||0)/.22))**2;
     const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
-      .041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
+      .074*Math.abs(edgeHold)+.048*tuckIn+.041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
       .093*wallFlex + .086*spinLoad - .082*rebound +
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -423,7 +427,7 @@ const Rhythm = (() => {
     const height = .88 - dip + .014 * wave - .024 * settle - .026 * flex;
     const restHeight = .46 + .5 * (height - .46 + Math.hypot(height - .46, .048));
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
-    const hips = .037*bite - .046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = .048*edgeHold+.037*bite - .046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
@@ -441,14 +445,14 @@ const Rhythm = (() => {
       0.32 * rail +
       0.47 * side * reach;
     const roll =
-      accent.dip*hold - .074*bite + .046*change - .12*shiftEdge - .084 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
+      -.093*edgeHold + accent.dip*hold - .074*bite + .046*change - .12*shiftEdge - .084 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
       (nova ? -0.41 : -0.28) * lean * fit.lean -
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
     const shift = .043 + .08 * speed + .085 * folded + .075 * set + .038*flex - .05*weight;
     const boardYaw =
-      .76 - contact*(.06*lean+.034*(s.edgeAxis||0)) + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
+      .76 + .14*tuckIn - .075*edgeHold - contact*(.06*lean+.034*(s.edgeAxis||0)) + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
       (0.31 + 0.095 * edge) * lean -
       0.72 * rail -
@@ -457,7 +461,7 @@ const Rhythm = (() => {
       0.19 * folded;
     const bank =
       -1.05 * offAxis - 0.32 * counter - (s.sky && s.lane ? 0.19 * s.lane * clamp(Math.abs(s.vx || 0) / 10) : 0) +
-      .082*skid - (.24 + .108 * edge + .068*edge*edge) * lean -
+      -.135*edgeHold+.082*skid - (.24 + .108 * edge + .068*edge*edge) * lean -
       0.24 * tilt -
       0.51 * side * reach +
       0.29 * kick +
@@ -472,6 +476,7 @@ const Rhythm = (() => {
     out.variation = variation;
     out.fit = fit;
     out.arc = arc;
+    out.edgeHold=edgeHold;
     out.accent = accent;
     out.extension = extension;
     out.shiftEdge = shiftEdge;
@@ -687,8 +692,7 @@ const Rhythm = (() => {
     // grab or signature target. A short rider can still reach the same tip.
     hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);
     hand[1] += .28*(p.fit.height-1) - d*.16*turn*p.fit.lean;
-    // Balance with a relaxed leading forearm. Keep both hands off the
-    // snow as pressure loads the inside knee. No additive offsets on grabs.
+    // Balance with a relaxed leading forearm as the inside knee loads.
     const follow = p.weight - .34 * p.change;
     hand[0] -= d * (.112 * p.settle + .038 * p.flex) + .065 * follow;
     hand[1] += (.072 - .083 * swing) * p.settle + d * (.17 * follow + .1 * p.change);
@@ -701,6 +705,10 @@ const Rhythm = (() => {
       top+.012+.048*swing-d*(.137*p.arc+.055*turn)+.185*floating+
         .085*p.spring-.076*p.load+.066*open-.07*speed-.061*folded,
       p.shift-.071-.167*swing+.238*speed+.065*d*p.arc+.07*p.settle);
+    const reachDown=Math.max(0,d*p.edgeHold)*quiet;
+    hand[0]+=d*.092*reachDown;
+    hand[1]-=.235*reachDown;
+    hand[2]+=.185*reachDown;
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';
@@ -883,7 +891,7 @@ const Rhythm = (() => {
   // existing fixed-step carve damper so the lead coasts to zero in flight.
   function lookAhead(s) {
     if (s.reduced || s.flyover) return 0;
-    return .058 * (s.carveLean || 0) * (1-.38*(s.wallLoad||0)) * smooth(((s.v || 0) - 8) / 25);
+    return (.064 * (s.carveLean || 0) + .026*(s.sidecut || 0)) * (1-.38*(s.wallLoad||0)) * smooth(((s.v || 0) - 8) / 25);
   }
   // One phase clock for both cameras. Zoom into the pose on the way up,
   // then open the view toward the snow before the player has to steer.

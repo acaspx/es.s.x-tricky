@@ -127,7 +127,7 @@ test('both graphics paths use the same binding and edge positions. The podium re
   }
 });
 
-test('challenge v20 plays both signed grips. v19 interprets the original keys',()=>{
+test('challenge v21 plays both signed grips. v19 interprets the original keys',()=>{
   Ride.setCourse(0);
   const s=Ride.practice('sprint','cosmo'), log=Challenges.begin(s);
   const k=Ride.empty();
@@ -149,6 +149,7 @@ test('challenge v20 plays both signed grips. v19 interprets the original keys',(
   }
   assert.equal(Ghost.valid({...track,grips:track.grips.slice(1)}),false);
   assert.equal(Ghost.valid({...track,grips:track.grips.map(()=>101)}),false);
+  Ride.setCourse(0,'v20');
   const legacy=Ride.practice('sprint','cosmo');
   legacy.oldGrips=true;
   const old=Challenges.begin(legacy);

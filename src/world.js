@@ -265,17 +265,23 @@ function mountain(canvas, slowDevice=false, preview=false) {
         poly([point(side*11,a),point(side*11,b),crest(b),crest(a)],side===1?'#b9502966':'#ffc26f78');
       }
     }
-    if (everest || trail.glaze.some(p=>p.start<b && p.end>a)) {
+    if (everest || Ride.lineAt((a+b)/2) || trail.glaze.some(p=>p.start<b && p.end>a)) {
       const stride = quality || z-ground<22 ? 2 : 4;
       for (let x=-10+stride*.5; x<10; x+=stride) {
         const ice = Ride.iceAt(x,(a+b)*.5);
         if (!ice) continue;
         c.globalAlpha = .65*ice;
-        band(x-stride*.5,x+stride*.5,night ? '#277abc' : '#46a4ee');
+        band(x-stride*.5,x+stride*.5,dunes ? '#fff0c7' : night ? '#277abc' : '#46a4ee');
         if (!quality && z-ground>32) continue;
         c.globalAlpha = .32*ice;
         const streak = x + .62*Math.sin(x*7+a*.19);
         band(streak,streak+.09,'#ecffff');
+      }
+      const run=Ride.lineAt((a+b)/2);
+      if (run && b<=run.foot) {
+        const x=Ride.fastLineX(run,a), y=Ride.fastLineX(run,b);
+        c.globalAlpha=.38*Ride.glaze(x,a);
+        poly([point(x-.33,a),point(x+.33,a),point(y+.33,b),point(y-.33,b)],dunes?'#fffce4':'#beffff');
       }
       c.globalAlpha = 1;
     }
@@ -487,7 +493,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
     const accent = city?(z % 24 === 0 ? '#f447ad' : '#24e5ff'):canyon?'#ffb75b':'#7deaff';
-    const ice=!canyon && !city && (gallery || z>=1600);
+    const ice=!dunes && !canyon && !city && (gallery || z<550 || z>=1600);
     const stone=ice ? (talgar ? ['#412d85','#5354ad','#8c95ef','#44368d'] :
       ['#1a507f','#3883a8','#559cbe','#367597','#24639b']) : dunes ? ['#773638','#974433','#a8513a','#84372c'] :
       canyon ? ['#59273a','#682f42','#753747'] : ['#122243','#1e3960','#253763','#193159'];
@@ -503,6 +509,15 @@ function mountain(canvas, slowDevice=false, preview=false) {
         if(gallery && (i===1 || i===10 || (i+z/8)%3===0)) {
           const shine = ice ? '#a2faff38' : canyon ? '#ffc1842b' : '#709cff33';
           poly((z/8+i)%2 ? [front,rear,f] : [f,rear,r],shine);
+        }
+        if(!gallery && !Ride.vault(z-1) && a===z && z>camZ+2) {
+          const rim=(k,outer)=>{
+            const [x,y,depth]=Ride.portalPoint(side,k,z,outer);
+            return point(x,z+depth,y);
+          };
+          const inner=rim(i-1,false), outer=rim(i,false);
+          poly([inner,outer,rim(i,true),rim(i-1,true)],stone[i%stone.length]);
+          poly([front,f,outer,inner],ice?'#a9edff':dunes?'#ffd098':accent);
         }
         if(ice && (z/8+i+side)%7===0) stroke(front,r,r[2]*.08,'#bbfaff');
         if((!ice && z%24===0) || (gallery ? z+8===gallery.end : !Ride.vault(z+8)))
@@ -592,7 +607,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (!pad) {
       for(let d=end; d>near; d-=2) for(let j=1;j<f.stops.length;j++) {
         const b=Math.max(near,d-2), left=f.stops[j-1], right=f.stops[j];
-        poly([pr(left,b),pr(right,b),pr(right,d),pr(left,d)],f.sky?'#ffb2d9':f.wire?'#ffcf62':f.gap?'#ffb880':'#b1d6ff');
+        poly([pr(left,b),pr(right,b),pr(right,d),pr(left,d)],f.run?(dunes?'#ffe4be':'#77ceff'):f.sky?'#ffb2d9':f.wire?'#ffcf62':f.gap?'#ffb880':'#b1d6ff');
       }
     } else poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
     for (const s of[-1, 1]) {
@@ -621,6 +636,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (!pad) {
       for(let j=1;j<f.stops.length;j++) {
         const left=f.stops[j-1], right=f.stops[j];
+        if (f.run && end-2.7>near)
+          poly([pr(left,end-2.7),pr(right,end-2.7),pr(right,end-2.38),pr(left,end-2.38)],white);
         poly([pr(left,end-.6),pr(right,end-.6),pr(right,end),pr(left,end)],col);
       }
       for (const s of[-1, 1]) {
@@ -795,18 +812,19 @@ function mountain(canvas, slowDevice=false, preview=false) {
     lastT = now;
     Rhythm.flight(s, flight);
     const plunge = Rhythm.plunge(s, flight);
+    const chute = preview ? 0 : Ride.chuteView(s);
     const fly = clamp(s.h / 5, 0, 1);
-    F = Math.min(H * 0.948, W * 1.03) * (1 - plunge*.1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
+    F = Math.min(H * 0.948, W * 1.03) * (1 - .045*chute - plunge*.1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
     const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
     const distance = F / (portrait ? Math.min(H * 0.122, W * 0.25) : H * 0.144) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24 - .36*flight.frame;
-    horizon = H * (0.38 - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
+    horizon = H * (0.38 - .085*chute - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
     angle = Ride.sightline(s, trail.sweep) + Rhythm.lookAhead(s);
     camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
-    eye = rise(ground) + Ride.surface(s.x,ground) + 2.94 + 2.12*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + Ride.chaseHeight(s);
+    eye = rise(ground) + Ride.surface(s.x,ground) + 2.94 - .42*chute + 2.12*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + Ride.chaseHeight(s);
     if (s.flyover) {
       camZ = ground;
       eye = rise(ground) + s.lookHeight;
@@ -826,7 +844,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
     if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
       c.translate(W * 0.5, H * 0.5);
-      c.rotate(s.lean * 0.039 + wobble);
+      c.rotate(s.lean * 0.039 + .019*(s.sidecut || 0) + wobble);
       c.scale(1.04, 1.04);
       c.translate(-W * 0.5, -H * 0.5);
     }
@@ -865,6 +883,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     for (let z=near+depth;z>=near;z-=4) {
       if (z+4<=camZ+1 || Ride.wallAt(z+2)<3.1) continue;
       const a=Math.max(z-.07,camZ+1), b=z+4.07;
+      if(z%8===4 && z>=camZ+1) {
+        const d=Ride.outsideBank(z);
+        if (d && Ride.wallAt(z+6)>2.7) {
+          const band=(u,t)=>point(d*(7.5+u),z+u*1.24+t,.12);
+          for(let i=0;i<3;i++) poly([band(i,0),band(i+1,0),band(i+1,3.25),band(i,3.25)],
+            dunes?'#11788f':city||talgar?'#f9268c':'#ff384b');
+        }
+      }
       for (const side of [-1,1]) {
         strip(a,b,side*9.68,side*10,ink);
         strip(a,b,side*9.74,side*9.88,dunes?'#ffda55':'#47f8ff');

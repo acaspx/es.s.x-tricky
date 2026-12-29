@@ -31,14 +31,18 @@ const Soundscape = (() => {
     const drive = s.rush || s.burst > 1.55 ? .96 :
       (s.mode === 'race' && s.place === 1 ? .81 : .71) + .055 * pitch + .06 * power;
     out.solo = solo;
-    out.bass = flying ? 65 + 640 * solo : 24 + shade * 68;
+    // The camera can isolate a trick without isolating the wind channel.
+    // Ease from the actual ground mix at both ends, even on short hops.
+    const float = flying ? smooth(s.air/.36) * smooth((s.airLength-s.air)/.42) : 0;
+    out.float = float;
+    out.bass = 24 + shade * 68 + 12 * float;
     out.voice = !long;
-    out.music = (talking ? 0.4 : 1) * (s.down ? 0.21 : flying ? 0.52 * (1 - solo) :
-      drive * (1 - 0.17 * shade));
-    out.cutoff = s.down ? 620 : flying ? 6300 - 5400 * solo : 18500 - 14400 * shade;
-    // Keep the early float subdued. Let the wind surge on re-entry.
+    out.music = (talking ? 0.4 : 1) * (s.down ? 0.21 :
+      drive * (1 - .17 * shade) * (1 - .04 * float - .055 * solo));
+    out.cutoff = s.down ? 620 : (18500 - 14400 * shade) * (1 - .16 * float - .09 * solo);
     const freefall = s.cliff ? solo * smooth((-s.vy - 8) / 35) : 0;
-    out.air = (.15 + .16 * freefall + (flying ? 0 : .07 * pitch) + solo * .73 + (flying ? 0.24 : 0) + (s.course === 3 ? 0.12 : 0)) * speed;
+    out.air = (.15 + .065 * freefall + .07 * pitch * (1-float) +
+      .13 * float + .16 * solo + (s.course === 3 ? .12 : 0)) * speed;
     // Cap sustained hiss and let a passing gust fill the gaps between
     // speech and music. Keep speed and freefall legible under shelter.
     const id = s.course || 0;

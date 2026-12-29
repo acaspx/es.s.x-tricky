@@ -453,9 +453,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     // Use the handling field itself, sampled once when the strip is built.
     {
       const ice = p.frost = Ride.iceAt(x,z);
-      if (ice) {
+      if (ice && !dunes) {
         const glint = Math.pow(.5 + .5 * Math.sin(x * 2.3 + z * .44 + Math.sin(z*.2)), 8);
-        p.tint.lerp(color(0x258fdb), ice * (.69 - .26*glint));
+        p.tint.lerp(color(0x258fdb), ice * (.76 - .26*glint));
+        const run=Ride.lineAt(z);
+        if (run) {
+          const vein=.5+.5*Math.cos(x*3.7+.25*Math.sin(z*.32+x));
+          const centre=clamp(1-Math.abs(x-Ride.fastLineX(run,z))/1.95,0,1);
+          p.tint.lerp(color(0xbaf8ff), (.26*vein*vein+.36*centre)*ice);
+        }
       }
     }
     // Striations from the passing canopy are baked once into the snow.
@@ -473,6 +479,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const ridge= Math.sin(1.66*z+.66*x+.63*ripple);
       p.tint.copy(color(0xffcd7d)).lerp(color(0xb24832),clamp(.15+.16*ripple+edge*.25+.036*ridge,0,.9));
       p.tint.lerp(color(0xffeabc),salt*clamp(.76+.2*ripple+.08*ridge-edge*.5,0,.95));
+      const run=Ride.lineAt(z);
+      if (run && p.frost) {
+        const centre=clamp(1-Math.abs(x-Ride.fastLineX(run,z))/2,0,1);
+        p.tint.lerp(color(0xfff6da),p.frost*(.82+.5*centre));
+      }
       p.tint.lerp(color(0x6a3743),cover*.67);
       p.tint.lerp(color(0x82382e),shadow*.72);
       if (fork && Math.abs(x)<1.1)
@@ -573,6 +584,18 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           quad(z,p(8.48,1+d,.235),p(8.64,1+d,.235),p(9.38,1,.235),p(9.22,1,.235),white);
         }
       }
+    }
+  }
+  // Broad slashes slope up the outer bank. Use the actual wall samples
+  // at each metre across the board to avoid slicing through a curved face.
+  const raceInk=[0xf22c52,0xff6228,0xdc146a,0xf73b24,0xf029b6,0xff4820,0x14748b][Ride.course];
+  for (let z=4;z<endZ-8;z+=8) {
+    const d=Ride.outsideBank(z);
+    if (!d || Ride.wallAt(z+6)<2.7) continue;
+    const paint=(u,t)=>path(d*(7.5+u),z+u*1.24+t,.12);
+    for (let i=0;i<3;i++) {
+      quad(z,paint(i,0),paint(i+1,0),paint(i+1,3.25),paint(i,3.25),raceInk);
+      quad(z,paint(i,3.25),paint(i+1,3.25),paint(i+1,3.57),paint(i,3.57),white);
     }
   }
   const orange = 0xff652c;
@@ -890,7 +913,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const face = (j,at) => {
       const p = vertex(j,at);
       const wash = .48 + .31*Math.sin(at*.113 + side*j*.83) + .2*Math.cos(at*.31+j);
-      p.tint = crystal[Math.floor(5*wash)];
+      p.tint = crystal[clamp(Math.floor(5*wash),0,4)];
       return p;
     };
     quad(z,face(k,z),face(k+1,z),face(k+1,z+8),face(k,z+8),crystal[1]);
@@ -977,13 +1000,46 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         // Broad arc with recessed ribs. Bake into the existing 64 m strips
         // so a cave adds no transparent surfaces or per-frame mesh work.
         const accent = dunes ? 0x66fff1 : city ? (d<0 ? cyan : 0xff4cf9) : canyon ? 0xffb963 : 0x90faff;
-        const frozen = !canyon && !city && z>=1600;
+        const frozen = !dunes && !canyon && !city && (z<550 || z>=1600);
         const stone = dunes ? [0x65303b,0x874331,0xb95d39,0x643033,0x532831]
           : canyon ? [0x42263d,0x653243,0x8a4645] : [0x142446,0x243d65,0x203258,0x283f68];
         const vertex=(k,at,inset=0)=>{
           const [u,v]=Ride.vaultPoint(d,k,at,inset);
           return path(u,at,v);
         };
+        // Seal the mouth into a ridged cornice. These faces share the
+        // opaque terrain batch and leave the launch envelope untouched.
+        if (!Ride.vault(z-1)) {
+          const rim=(i,outer)=>{
+            const [u,v,depth]=Ride.portalPoint(d,i,z,outer);
+            const p=path(u,z,v);
+            p.z-=depth;
+            return p;
+          };
+          for (let k=0;k<9;k++) {
+            const a=rim(k,false), b=rim(k+1,false);
+            const c=rim(k+1,true), e=rim(k,true);
+            const pale=frozen ? crystal[4] : dunes ? 0xffb568 : canyon ? 0xe89868 : 0x7eaccb;
+            const dark=frozen ? crystal[1] : stone[1];
+            c.tint=e.tint=k>5 ? pale : dark;
+            a.tint=b.tint=frozen ? crystal[2+(k%2)] : stone[k%stone.length];
+            quad(z,a,b,c,e,dark);
+            a.tint=b.tint=pale;
+            quad(z,vertex(k,z),vertex(k+1,z),b,a,dark);
+          }
+        }
+        const throat=z<550 || (z>=trail.linePlan.cut[0] && z<trail.linePlan.cut[1]);
+        if (throat) {
+          // Recessed luminous seams pace the run from darkness to daylight.
+          for (const k of [2,6]) {
+            beam(z,vertex(k,z,.41),vertex(k,z+8,.41),.38,.24,navy,solid);
+            beam(z,vertex(k,z,.59),vertex(k,z+8,.59),.102,.13,accent,solid);
+          }
+          if (z%16===0) for(const sign of [-1,1]) {
+            const foot=path(11.74*d,z+2,2.35+sign*.88);
+            beam(z,foot,path(11.74*d,z+4,2.35),.27,.24,accent,solid);
+          }
+        }
         for(let k=0;k<9;k++){
           if(frozen) {
             iceFacet(z,k,d,vertex);
@@ -1273,16 +1329,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     const pad = f.type === 'pad';
     const trim = f.sky ? pink : f.wire ? gold : f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? gold : f.shape === 'kicker' ? cyan : lime;
-    const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
+    const arrows = f.run ? 2 : pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
-    const deckInk = color(pad ? 0x0062ff : f.sky ? 0xffb2d9 : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xbad9fe);
+    const deckInk = color(pad ? 0x0062ff : f.run ? (dunes ? 0xffdfa4 : 0x68caff) : f.sky ? 0xffb2d9 : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xbad9fe);
     const skin = (u,d) => {
       const v = p(u,d), rise = d/(end-z);
       // Bank and lip shading follows the exact same samples as collision.
       const inset = .26*Math.abs(u)**3+.14*(1-rise)+.055*(1+u);
       v.tint = deckInk.clone().lerp(color(pad ? navy : lightKey.shade),inset);
       if (!pad) v.tint.lerp(color(white),.24*rise**3);
+      if (f.run) {
+        const gleam=.5+.5*Math.sin(u*18+rise*3);
+        v.tint.lerp(color(white),.12*gleam+.24*rise);
+      }
       return v;
     };
     for (let i = 0; i < end - z; i += 2) {
@@ -1330,6 +1390,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     for (const d of [-1, 1]) {
       if (!pad) {
+        if (f.run) {
+          const lip=end-z;
+          // The last coloured band marks the actual release window.
+          for (let j=1;j<stops.length && d===1;j++) {
+            const a=stops[j-1], b=stops[j];
+            quad(z,p(a,lip-2.7,.088),p(b,lip-2.7,.088),p(b,lip-2.38,.088),p(a,lip-2.38,.088),white);
+            quad(z,p(a,lip-.48,.09),p(b,lip-.48,.09),p(b,lip,.09),p(a,lip,.09),raceInk);
+          }
+        }
         const height = Ride.rampHeight(f, end, x + d * w) + (f.sky ? 2.25 : 1.24);
         box(x + w * d, end, height / 2, 0.13, height, 0.13, navy);
         box(x + w * d, end, height, 0.21, 0.76, 0.21, trim, 0, solid);
@@ -1767,8 +1836,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
             (a.looseSnow || 0) * 0.055 +
             (a.powder || 0) * (a.squat || 0) * 0.12;
           q.w *= 1.44 + .28*(a.edgeLoad || 0);
-          q.bias = clamp((a.lean || 0)*1.7 - .26, -1, 1);
-          q.depth = 1 - .57*(a.ice || 0);
+          q.bias = clamp((a.lean || 0)*1.15 + .78*(a.sidecut || 0), -1, 1);
+          q.depth = 1 + .19*Math.abs(a.sidecut || 0) - .48*(a.ice || 0);
           // Sample the surface across the board, but keep track width in
           // world units even where a split expands the control space.
           const shift = q.bias * q.w * .4;
@@ -2368,6 +2437,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       angle = shot ? aim(s) : Math.atan(Ride.sightline(s, trail.sweep)),
       moving = !s.reduced;
     const tunnel = Ride.cavernLight(z,s.x);
+    const chute = shot ? 0 : Ride.chuteView(s);
     if (s.night) {
       place(spot.position, s.x, z + 1.2, s.h + 1.35);
       spot.position.x += 1.4;
@@ -2407,6 +2477,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     scene.fog.far -= dust*19;
     scene.fog.far += altitude * (204 - scene.fog.far);
     scene.fog.near += 14 * altitude;
+    // Let the crest and painted shoulders fill the frame. Restore full
+    // draw distance before the lip so the landing comes into view in air.
+    scene.fog.far -= Math.max(0,scene.fog.far-112)*.64*chute;
+    scene.fog.near -= 6*chute;
     paint.color.set(s.night ? 0xdbdeff : white);
     const exposure = clamp(weather,0,1);
     field.instanceCount = moving ? Math.round((storm ? 210 + quality * 330 : 58 + quality * 122)*exposure) : 0;
@@ -2471,12 +2545,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // descent, tighten in shade and keep the horizon steady in the air.
       const vista = moving ? (clamp(-(s.grade || 0) * 12, -1, 2.6) - cover * 1.8) * (1 - airborne) : 0;
       const plunge = Rhythm.plunge(s, flight);
-      camera.fov = (w < h ? 68 : 62) + vista + 7 * plunge + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
+      camera.fov = (w < h ? 68 : 62) + vista + 3.2*chute + 7 * plunge + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
       const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-      const dist = (w < h ? 6.42 : 6.18) + wide * 5.4 + .46 * plunge - 1.34 * flight.close - .36*flight.frame + (moving ? 0.45 * airborne + 0.23 * power : 0);
-      const eye = place(point, s.x * (1 - wide) + (moving ? 0.17 * (s.carveLean || 0) : 0), z, 3.25 + (moving ? Ride.chaseHeight(s) : s.h) + wide * 1.95);
+      const dist = (w < h ? 6.42 : 6.18) + wide * 5.4 - .46*chute + .46 * plunge - 1.34 * flight.close - .36*flight.frame + (moving ? 0.45 * airborne + 0.23 * power : 0);
+      const eye = place(point, s.x * (1 - wide) + (moving ? 0.17 * (s.carveLean || 0) : 0), z, 3.25 - .53*chute + (moving ? Ride.chaseHeight(s) : s.h) + wide * 1.95);
       // Look along the actual chord of the run. Following the slope directly
       // under the board would pitch the view through a drop or sharp roller.
       let bearing = angle;
@@ -2492,11 +2566,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         eye.z + Math.cos(orbit) * dist
       );
       const pitch = .315 * plunge + 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
-        - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
+        - .036*chute - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
       camera.rotation.set(
         -0.198 - (moving ? pitch : 0),
         -orbit,
-        moving ? -.013 * s.lean - .014 * (s.carveLean || 0) - sideView * 0.15 : 0,
+        moving ? -.014 * s.lean - .022 * (s.carveLean || 0) - .026*(s.sidecut || 0) - sideView * 0.15 : 0,
         'YXZ'
       );
     }
@@ -2576,7 +2650,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // Fit the board to the actual lip, including banked kickers.
       // Transfer attitude from the takeoff into free flight, then align
       // with the landing face before contact instead of snapping upright.
-      const onLip = a.h > 0 && !a.rail && !a.air && a.h < 4.65;
+      const onLip = a.h > 0 && !a.rail && !a.air && a.h < 6.1;
       const ramp = onLip ? Ride.lipPitch(a) : 0;
       const crossSlope = (onLip ? Ride.lipBank(a) : !wallExit && a.air && a.air < .23 ? a.takeoffBank || 0 : 0)
         / (1+Ride.width(a.z)/11);

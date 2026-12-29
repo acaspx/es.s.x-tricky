@@ -125,6 +125,9 @@
   }
   const music = $('music'), airBed = $('airBed');
   const mix = { solo: 0, effects: 1 };
+  // Keep a signature flourish from double-ducking a long jump, including
+  // when resuming mid-flight. User volume and mute remain authoritative.
+  const scoreDuck = level => Math.max(slopes?.duck() ?? 1, .84 * (level?.float || 0));
   const keys = Run.keyHolds(),
     fingers = new Map(),
     taps = new Set(),
@@ -601,7 +604,7 @@
     const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z,state.x)) : null;
     if (!level) mix.solo = 0;
     radio.level(best.musicLevel * 0.01 * (level?.music ?? 0.75) *
-      (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31));
+      scoreDuck(level) * (riderMic.paused ? 1 : .31));
     crowd.volume = best.effects * 0.003 * (level?.effects ?? 1);
     booth.level(level?.effects ?? 1);
     if (active && level && best.effects) {
@@ -1669,7 +1672,7 @@
     const ready=locked ? status.next : i;
     const cue=locked ? 'Play '+WorldTour.events[ready].title : data.events[i].stars
       ? i===2 ? 'Rematch Kai' : 'Replay event' : 'Start '+event.title;
-    dialog('Kestrel Ridge',status.complete ? 'World Tour  /  First Tracks complete' : 'World Tour  /  01  First Tracks',
+    dialog('Kestrel Ridge','Stage 1',
       panel,[[cue,()=>launchWorld(ready)],['Riders',openStory],['Back',menu]]);
     if (focusTab) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   }
@@ -3547,9 +3550,7 @@
       if (mix.solo === 1 && lastSolo < 1) booth.stop();
       if (!best.mute) {
         const fxLevel = best.effects * 0.01 * (riderMic.paused ? 1 : .63);
-        // The height envelope is already smooth. Applying an additional
-        // filter here would leave audible drums playing through the apex.
-        const goal = mix.music * best.musicLevel * .01 * (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31);
+        const goal = mix.music * best.musicLevel * .01 * scoreDuck(mix) * (riderMic.paused ? 1 : .31);
         radio.level(goal,booth.active() || !riderMic.paused);
         const air = Math.min(1, mix.air * fxLevel);
         airBed.volume += (air - airBed.volume) * Math.min(1, dt * 12);

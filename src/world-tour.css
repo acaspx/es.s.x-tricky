@@ -93,13 +93,11 @@
 .wtTrack:after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 9 - 3px),#0a1941 0 calc(100% / 9))}
 .wtFill {height:100%;background:linear-gradient(90deg,#177bff,#3bfffc 52%,var(--lime));box-shadow:0 0 .7em #00fffe66}
 .wtTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.52em;margin:0 var(--space)}
-.wtTabs button {display:grid;align-items:center;grid-template-columns:auto 1fr;gap:.16em .55em;text-align:left;border-radius:10px 3px;
+.wtTabs button {display:grid;align-items:center;grid-template-columns:1fr;justify-items:center;gap:.16em;text-align:center;border-radius:10px 3px;
   padding:.48em .7em;box-shadow:var(--machined);background:var(--gunmetal);color:#f1f6ff}
 .wtTabs button:first-child {isolation:isolate}
-.wtTabs button i {font-size:1.85em;grid-row:1/3;opacity:.68;letter-spacing:-.05em}
 .wtTabs button strong {font-style:italic;font-size:1.14em}
 .wtTabs button[aria-pressed=true] {background:linear-gradient(156deg,#226af6,#034bc3 58%,#092e75);box-shadow:inset 0 0 0 2px var(--cyan),0 3px #030b20}
-.wtTabs button[aria-pressed=true] i {color:var(--lime);opacity:1}
 .wtTabs button:hover,.wtPrize:hover {filter:brightness(1.24)}
 .wtStars {display:flex;gap:.25em;color:#6c8ab7;font-family:Arial,sans-serif;line-height:1.12;letter-spacing:0}
 .wtStars .lit {color:#ffdf37;text-shadow:0 2px #bc5600,0 0 .55em #ffad236b}
@@ -176,7 +174,6 @@
   .wtOutcome strong {font-size:clamp(31px,8.7vw,62px)}
   .wtOutcome b {font-size:1.3em}
   .wtTabs button {grid-template-columns:1fr;text-align:center;justify-items:center;gap:.28em;padding:.65em .1em}
-  .wtTabs button i {display:none}
   .wtTabs button strong {font-size:clamp(14px,3.75vw,22px)}
   .wtTabs .wtStars {font-size:.9em}
   .wtInfo strong {font-size:1.35em}
@@ -222,7 +219,6 @@
   .wtPanel .wtQuote {grid-area:3/1/4/2;align-self:stretch;font-size:14px}
   .wtTabs {grid-area:2/2;gap:.28em}
   .wtTabs button {grid-template-columns:1fr;font-size:12px;text-align:center;padding:.6em .1em;justify-items:center}
-  .wtTabs button i {display:none}
   .wtLevel {grid-area:1/2;padding:.35em 0}
   .wtBrief {grid-area:3/2;margin-top:0;font-size:14px}
   .wtResults .wtHero {grid-area:1/1/4/2;min-height:46dvh}
@@ -546,7 +542,6 @@
 }
 @media(max-width:720px) {
   .wtHub .wtTabs button {grid-template-columns:1fr;text-align:center;justify-items:center;padding:.52em .15em;gap:.27em}
-  .wtHub .wtTabs i {display:none}
   .wtHub .wtTabs button strong {font-size:1em}
   .wtHub .wtBrief {grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
   .wtHub .wtPrize {grid-template-columns:1fr;grid-template-rows:1fr auto;padding:.22em .42em .55em}

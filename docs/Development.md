@@ -31,7 +31,7 @@ One run of **npm run benchmark** measured 25 overruns in 31,148 samples. The max
 
 **Browser playback remains a release risk.** In the remote Chrome preview, Nova cleared Gold Tram with 53.3 m peak height and 4.08 s of air. High wire paid 1,610 points twice. On a Classic retry at 800 × 549, the reported rate was 2 FPS across 67 frames. Frame interval p95 was 633 ms, game update p95 was 3 ms and scene plus HUD p95 was 19.5 ms. The latter two measure synchronous work only and cannot explain the long intervals by themselves. Repeat on a physical desktop using Settings → Show frame rate, first in Auto and then Classic, with the same mountain, line and rider. Capture a browser performance trace to check scheduling, rasterization and presentation before attributing the stalls.
 
-Run **npm run check** for the full regression suite. The suite covers rooftop clearances for all eight riders, the opening bypass for CPU rivals, suspended rails, collision resets, older challenge links, the Cup, online bounds and 44 camera samples per mountain in each renderer. The scene tests validate geometry and transforms without a live GPU.
+Run **npm run check** for the full regression suite. The suite covers rooftop clearances for all eight riders, the opening bypass for CPU rivals, suspended rails, collision resets, older challenge links, the Cup, online bounds and 71 camera samples per mountain in each renderer. The scene tests validate geometry and transforms without a live GPU.
 
 The [0.18 gameplay and performance review](Night-Descent.md) covers the night descent, sound, rider reactions and six-rider desktop tests.
 

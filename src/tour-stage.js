@@ -71,7 +71,7 @@ const TourStage = (() => {
       const tab=el('button');
       tab.setAttribute('aria-pressed', i===j);
       const disabled=j>status.next;
-      tab.append(el('i','', '0'+(j+1)),el('strong','',e.title),
+      tab.append(el('strong','',e.title),
         disabled ? el('span','wtLock','Locked') : stars(data.events[j].stars));
       tab.onclick=()=>choose(j);
       strip.append(tab);

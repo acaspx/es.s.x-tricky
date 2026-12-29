@@ -22,6 +22,12 @@ npm start
 
 Open [localhost on port 8000](http://127.0.0.1:8000/). No build or package installation is needed. Progress stays in the browser you play in, so come back to the same address to pick up your season.
 
+## Race the white stripe 🏔️
+
+Start **Kestrel Ridge → Trick Run**. At the tunnel exit, look down the icy chute for the pink flags. Finish your turn on the grippy shoulder, then tuck down the middle. In **Manual** or **Pro**, hold Space and release just as the board crosses the white stripe. In **Assisted**, tap Jump at the lip. The music rides over the gap with you.
+
+Try it again on **Saffron Rift**. The fast line there is polished salt.
+
 ## Catch the light 🌄
 
 Try **Big Air** at Kestrel Ridge. Let the center ramp launch you. Hold a grab and watch for the arrows near the peak. Tap left for speed or right for style. The camera pulls back in time to pick your landing.

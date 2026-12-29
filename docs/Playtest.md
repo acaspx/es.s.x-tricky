@@ -1,6 +1,38 @@
-# Playtest log · 0.37.0
+# Playtest log · 0.38.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Over the lip · 0.38.0
+
+The [SSX 3 controls](https://gamegear.net/media/canonical/console/ps2/manual/ssx-3-usa__19677.pdf#page=8) and the [SSX Tricky course guide](https://gamefaqs.gamespot.com/gamecube/529307-ssx-tricky/faqs/14936) informed two decisions. Give the rider a reason to prepare the jump early, and frame the next choice with terrain. The reference shots showed how a striped bank reads from below and how a crest can hide the landing until takeoff.
+
+| Finding | Decision and check |
+| --- | --- |
+| Direction changes looked stiff. | Track edge load separately from speed, carry it into the knees and inside hand, and smooth the camera independently of the board. Test both wall directions with and without a speed check. |
+| A buffered jump could get full credit before the stripe. | Record the actual release distance. Compare releases 7 m and 1.3 m before each lip. All 35 timed jumps gained height and flight time, with no falls. Preserve the automatic preload for a queued signature. |
+| The new trajectory landed beyond the last fork on Prism. | Keep a level bypass beside Tower District. Limit the pull onto the gold rail at racing speed. Check the branch from both the start and practice. |
+| The first violet gate on Everest came too soon after landing. | Move it 8 m downhill. The new line leaves 54 m to cross to the other gate. |
+| Music vanished at the apex. | The old mixer deliberately muted the track. Keep at least 90% of the same ground mix in the jump envelope. Check takeoff and landing with and without shade, separate from speech and user volume. |
+
+### Route checks
+
+Run `node scripts/qa/line-review.cjs` to repeat the 136 scripted runs. These times use the same rider and assisted controls. They compare routes and do not predict a human finish time.
+
+| Mountain | Tuck and boost (s) | Gates (s) | Gates plus Cutback (s) |
+| --- | ---: | ---: | ---: |
+| Kestrel Ridge | 172.90 | 164.03 | 160.23 |
+| Ember Canyon | 176.44 | 163.52 | 160.82 |
+| Prism Heights | 167.05 | 164.66 | 161.63 |
+| Whiteout Pass | 172.43 | 165.29 | 162.61 |
+| Talgar Lights | 172.59 | 166.21 | 162.04 |
+| Everest Icefall | 169.82 | 161.73 | 159.50 |
+| Saffron Rift | 170.91 | 165.77 | 161.87 |
+
+All seven Cutbacks completed without a fall. All 21 hands-off Trick Runs scored zero across Assisted, Manual and Pro.
+
+### Next checks
+
+Compare the first two bends on keyboard, stick and touch at 30 and 60 fps. Check whether new riders find the white stripe without help. Listen for the wind and music balance on phone speakers and headphones. The browser preview ran at 2 fps in 3D, so it was useful for inspecting framing but could not establish smooth playback on player hardware.
 
 ## Catch the light · 0.37.0
 

@@ -2,6 +2,16 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.38.0 · Over the lip
+
+- Carving now depends on edge pressure, speed and surface grip. The rider drops the inside hand and flexes into a turn. Let the board roll through flat before switching edges.
+- Seven updated courses each have two more tunnels, taller banks and five downhill approaches. Follow the painted outside wall or line up early on the ice. On Saffron Rift, aim for the pale salt.
+- The chase camera lowers into the chute and opens over the crest. Reduced Motion keeps the steadier camera.
+- In Manual and Pro, release a charged jump in the final 2.7 m marked by the white stripe. Assisted riders can tap Jump. A queued signature keeps its automatic preload.
+- Wind swells behind the music in flight. Music and effects levels are still independent.
+- Kestrel Ridge’s event screen now says **Stage 1**. The three cards keep their titles, stars and lock status without numbers.
+- Challenge links use input version 21. Older links replay with their recorded handling.
+
 ## 0.37.1 · World Tour rider guide
 
 - Open Story Mode to compare the equipped signature and Super for each rider. Choose a different signature in the Locker to change the name, icon, rotation and description. The Super stays with the rider.

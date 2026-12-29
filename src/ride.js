@@ -21,15 +21,50 @@ const Ride = (() => {
   const { courses } = mountains;
   const descent = (g,z) => mountains.descent(g,z,!!classicTerrain);
   const dropHeight = g => (classicTerrain && g?.v13Drop) || g?.drop || 0;
-  const iceAt = (x,z) => mountains.iceAt(course,x,z,!!classicTerrain);
+  // Previous challenge links need the exact approach, edge and lip they
+  // recorded. v18–20 had the wider piste but no additional downhill cuts.
+  let oldDescent = false;
+  const cuts = new Array(length);
+  const lineAt = z => cuts[Math.floor(z)];
+  // Route the brightest facet around the entry rail, then return to
+  // the lip. It is a visual guide only. The rider steers the entire way.
+  function fastLineX(run,z) {
+    if (run.feeder) {
+      const rail=run.feeder;
+      return -Math.sign(rail.x)*1.85*(1-smooth((z-rail.z-12)/(run.foot-rail.z-26)));
+    }
+    return run.x*(.48+.52*smooth((z-run.foot+46)/46));
+  }
+  function glaze(x,z) {
+    const run = lineAt(z);
+    if (!run) return 0;
+    // Leave one matte shoulder through an existing cross-piste ice patch.
+    const approachX=run.feeder ? run.x : fastLineX(run,z);
+    const across = Math.abs(x-approachX)/run.w;
+    const ice=smooth((z-run.start)/16) * (1-smooth((across-.48)/.49));
+    if (run.dry) {
+      const dry=run.dry;
+      const taper=smooth(Math.abs(z-dry.apex)/22);
+      const pass=smooth(Math.abs(x+dry.side*4.35)/1.36);
+      return ice*(taper+(1-taper)*pass);
+    }
+    return ice;
+  }
+  const iceAt = (x,z) => Math.max(mountains.iceAt(course,x,z,!!classicTerrain),
+    glaze(x,z)*(course===6 ? .69 : .94));
   let course = 0;
   let classicTerrain = false;
   // Pre-18 challenges replay on the recorded course, including its narrower
   // shoulders. Room packets and stored ghosts still use the same lane units.
   let oldPiste = false;
-  const bend = (z) => classicTerrain==='v13' ? courses[course].v13Bend(z) : classicTerrain ? courses[course].classicBend(z) : courses[course].bend(z);
+  const trackX = new Float64Array(length+256), trackY = new Float64Array(length+256);
+  function readTrack(track,z) {
+    const i=Math.floor(z);
+    return track[i]+(track[i+1]-track[i])*(z-i);
+  }
+  const bend = (z) => !oldDescent && z>=0 && z<trackX.length-1 ? readTrack(trackX,z) : classicTerrain==='v13' ? courses[course].v13Bend(z) : classicTerrain ? courses[course].classicBend(z) : courses[course].bend(z);
   const heading = (z) => (bend(z + 3) - bend(z - 3)) / 6;
-  const rise = (z) => classicTerrain==='v13' ? courses[course].v13Rise(z) : classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
+  const rise = (z) => !oldDescent && z>=0 && z<trackY.length-1 ? readTrack(trackY,z) : classicTerrain==='v13' ? courses[course].v13Rise(z) : classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
   // Keep x in board-control space for ghosts and rooms. Project each side onto
   // its own corridor. The centre strip widens into a spine of unrideable snow.
   // Map normalized race lanes onto a variable-width piste. Compress
@@ -46,6 +81,53 @@ const Ride = (() => {
     [4906,5010], [5446,5550]
   ];
   const smooth = v => { const t=clamp(v,0,1); return t*t*(3-2*t); };
+  // Carve the centreline once. Integrate headings instead of clamping the
+  // position at a bend, so an apex cannot introduce a step in the road.
+  // Each pulse returns through neutral before the next entry.
+  const sectors = [[148,302],[455,692],[1190,1440],[1660,2020],
+    [2290,2570],[2750,2990],[3140,3410],[3990,4350]];
+  function bakeDescent() {
+    cuts.fill(undefined);
+    const trail=courses[course], plan=trail.linePlan;
+    for (const f of ramps) {
+      f.run = null;
+      if (oldDescent || !(f.drop || f.sky==='gorge')) continue;
+      const stage=f.drop ? trail.park.drops.indexOf(f.drop)+1 : 0;
+      const start=f.end-plan.approaches[stage];
+      // Keep the fast line narrower than the forgiving jump surface.
+      f.run={start, end:f.end, foot:f.z, x:f.x, w:f.w, stage};
+      if (!stage) f.run.feeder=features.find(g=>g.type==='rail' && g.z>=start && g.z<f.z-26 && Math.abs(g.x)<3);
+      f.run.dry=trail.glaze.find(g=>g.apex>=start && g.apex<f.z && g.side*f.x<0);
+      cuts.fill(f.run,start,f.end+1);
+    }
+    if (oldDescent) return;
+    const arc = new Float64Array(trackX.length);
+    for(const [i,[start,end]] of sectors.entries()) {
+      for(let z=start;z<end;z++) {
+        const t=(z-start)/(end-start);
+        arc[z]=plan.turns[i]*Math.sin(Math.PI*t)**2*Math.sin(2*Math.PI*t);
+      }
+    }
+    let height=trail.rise(0), lateral=trail.bend(0);
+    trackX[0]=lateral;
+    trackY[0]=height;
+    for(let z=1;z<trackX.length;z++) {
+      const dx=trail.bend(z)-trail.bend(z-1);
+      const dy=trail.rise(z)-trail.rise(z-1);
+      const run=cuts[z];
+      // Roll over a blind crest, fall into the chute, then ease back to
+      // the deck's tangent. Preserve each landing's original vertical span.
+      const entry=run ? smooth((z-run.start)/24)*smooth((run.foot-z)/22) : 0;
+      const tight=run ? smooth((z-run.start)/28)*smooth((run.end-z)/22) : 0;
+      const turn=dx*1.58 + arc[z]-arc[z-1];
+      const limit=1.085;
+      const aim=limit*Math.tanh(turn/limit)*(1-.44*tight);
+      lateral+=dx+(aim-dx)*smooth((z-146)/62);
+      height+=dy+entry*(-.246-.012*course-.76*dy);
+      trackX[z]=lateral;
+      trackY[z]=height;
+    }
+  }
   for (let z=0; z<=length; z++) {
     const ease = (a,b) => {
       const t = clamp((z-a)/(b-a),0,1);
@@ -63,7 +145,7 @@ const Ride = (() => {
     for (const [start,end] of bowls) {
       for (let z=start; z<end; z++) {
         const strength=smooth(Math.min(z-start,end-z)/38);
-        walls[z]=strength*(4.45+.54*Math.sin(z*.039+course*1.7)+.12*course);
+        walls[z]=strength*(oldDescent ? 1 : 1.46)*(4.45+.54*Math.sin(z*.039+course*1.7)+.12*course);
       }
     }
     // Keep any feature crossing the shoulder on its authored slope. Taper
@@ -78,6 +160,20 @@ const Ride = (() => {
     if (z<=0 || z>=length) return 0;
     const i=Math.floor(z);
     return walls[i]+(z-i)*(walls[i+1]-walls[i]);
+  }
+  // Painted bands follow the outside of the actual bend. A quiet rim
+  // on the opposite wall still marks its pop zone.
+  function outsideBank(z) {
+    if (wallAt(z)<3.1) return 0;
+    const turn=heading(z-14)-heading(z+14);
+    return Math.abs(turn)>.14 ? Math.sign(turn) : 0;
+  }
+  function chuteView(s) {
+    if (s.reduced || s.flyover) return 0;
+    const run=lineAt(s.z);
+    if (!run) return 0;
+    return smooth((s.z-run.start)/30)*smooth((run.end-s.z)/19)*
+      smooth((s.v-12)/16)*(1-smooth((s.h-1)/5));
   }
   function wallHeight(x,z) {
     const u=clamp((Math.abs(x)-7.25)/3.25,0,1);
@@ -94,12 +190,32 @@ const Ride = (() => {
   // identical edges, including the entry slice shared with open terrain.
   function vaultPoint(side, i, z, inset = 0) {
     const a = Math.max(0,i-1)*Math.PI/16;
+    const {arch,cut}=courses[course].linePlan;
+    const small = z>=arch[0] && z<=arch[1];
+    if (small || (z>=cut[0] && z<=cut[1])) {
+      // Flare the long entrance above the second headwall's flight
+      // envelope. The two halves meet exactly at the keystone.
+      const flare=small ? 0 : 1-smooth((z-cut[0])/80);
+      const ribs=Math.sin(z*.115+i*1.72+course)*Math.cos(a);
+      const width=(small ? 13.4 : 16.2)+.52*ribs+4*flare-inset;
+      const y=(small ? 15 : 17)+flare*54+((small ? 10 : 14)+ribs-inset)*Math.sin(a);
+      return [side*width*Math.cos(a),i===0 ? -2 : y];
+    }
     const frozen = course!==1 && course!==2 && course!==6 && z>=1600;
     const rock = frozen && i!==9 ? Math.sin(z*.134 + i*3.18 + side)*1.82 : course===6 && i!==9 ? Math.sin(i*2.76 + z*.087 + side)*1.38 : 0;
     const r = 21 + rock + Math.sin(z*.038)*1.7 - inset;
     const x = side*r*Math.cos(a);
     const y = i === 0 ? -2 : 20 + (25 + rock - inset)*Math.sin(a);
     return [x,y];
+  }
+  // Two steps of solid rock or ice around the opening. Build the outer
+  // contour from the same cross-section, always away from the rider.
+  function portalPoint(side,i,z,outer) {
+    const angle=Math.max(0,i-1)*Math.PI/16;
+    const relief=1.5*Math.sin(z*.071+i*1.53+side*Math.cos(angle));
+    const rim=outer ? 6+relief+4*Math.cos(angle) : 1.25;
+    const [x,y]=vaultPoint(side,i,z,-rim);
+    return [x,y,outer ? 1.75+.7*relief : -.55];
   }
   // Stay on the low side of the divider, including at the inner wall.
   function galleryPoint(i, z, side = mountains.galleryAt(course,z,1)?.side ?? -courses[course].park.side) {
@@ -150,6 +266,41 @@ const Ride = (() => {
   };
   const insideGap = (g, x) => Math.abs(x - g.x) < g.w;
 
+  // Measure the board heading in the plane of travel. A light edge
+  // trims the line, a sustained edge tightens the arc. The board rolls
+  // through flat on a reversal before biting in the opposite direction.
+  function carveTurn(s, drift, input, response, brake, t) {
+    const speed=Math.max(24,s.v);
+    const turn=Math.atan2(s.vx,speed);
+    const changing=input*s.sidecut<0;
+    const rate=changing ? 23 : input ? 9.6 : 16;
+    const load=s.edgeAxis*(1-.38*s.ice)*(1-.22*s.looseSnow);
+    s.sidecut+=(load-s.sidecut)*(1-Math.exp(-rate*t));
+    const bite=Math.min(1,Math.abs(s.sidecut));
+    const trim=1-Math.abs(input);
+    const radius=brake ? 1 : 1-.205*trim*(1-bite);
+    const goal=Math.atan2(drift*radius,speed);
+    const reverse=clamp(-input*s.vx/9,0,1);
+    const biteRate=1+(.24*trim+.18*bite+.34*reverse)*(1-s.ice);
+    const step=(goal-turn)*(1-Math.exp(-response*t*biteRate));
+    // Cap angular sweep, not travel. A speed check allows a tighter turn.
+    // Crossing through flat takes longer at speed and on polished ice.
+    const limit=(brake ? 18 : (16.6-5.2*smooth((speed-28)/16))*(1-.31*s.ice))*t;
+    const projected=speed*Math.tan(turn+clamp(step,-limit,limit));
+    const impulse=(s.lastAxis*input<0 ? 274 : 456)*t;
+    s.vx=drift===s.vx && !trim ? drift : clamp(s.vx+clamp(projected-s.vx,-impulse,impulse),-15.2,15.2);
+  }
+
+  // Build energy by carrying a straight, fast line down the polished
+  // centre. A late dive across the last metre cannot claim a full pop.
+  function loadApproach(s,run,t,brake) {
+    const clean=run && !brake && !s.rail && !s.air && !s.down &&
+      (s.tuckHeld || s.boost || s.windup || s.load);
+    const aim=clean ? glaze(s.x,s.z) * smooth((s.v-24)/11) *
+      (1-smooth(Math.abs(s.vx)/9)) : 0;
+    s.approach+=(aim-s.approach)*(1-Math.exp(-t*(aim>s.approach ? 1.65 : 4.2)));
+  }
+
   function shelfWeight(x, z) {
     const r = shelves[course];
     if (z <= r.start || z >= r.end || x * r.side <= 7) return 0;
@@ -197,8 +348,8 @@ const Ride = (() => {
       legacyBase[z] = terrain[z * 3];
       for (const g of courses[course].gaps) terrain[z * 3] -= descent(g, z);
       const bank=classicTerrain ? 0 : clamp((z-300)/120,0,1);
-      const cap=.115+.049*bank;
-      terrain[z * 3 + 1] = strength * clamp((heading(z - 13) - heading(z + 13)) * (.33+.107*bank), -cap, cap);
+      const cap=oldDescent ? .115+.049*bank : .115+.095*smooth((z-144)/80);
+      terrain[z * 3 + 1] = strength * clamp((heading(z - 13) - heading(z + 13)) * (oldDescent ? .33+.107*bank : .33+.30*smooth((z-144)/80)), -cap, cap);
       terrain[z * 3 + 2] = (0.42 + 0.25 * Math.sin(phase * 0.75) + 0.14 * Math.cos(z * 0.137)) * strength;
     }
   }
@@ -285,7 +436,7 @@ const Ride = (() => {
   }
   function cutback(s, previousX, previousZ) {
     const line = courses[s.course].cutback;
-    const gate = line.gates[s.cutGates];
+    const gate = oldDescent && !s.cutGates && line.legacyEntry ? line.legacyEntry : line.gates[s.cutGates];
     if (!gate || s.z < gate.z || previousZ >= gate.z || s.air || s.rail) return;
     if (gateError(s,gate,previousX,previousZ) > gateWidth) return;
     if (s.cutGates && !s.aimTime) return;
@@ -295,7 +446,7 @@ const Ride = (() => {
   }
   function cutHint(s) {
     const line = courses[s.course].cutback;
-    const gate = line.gates[s.cutGates];
+    const gate = oldDescent && !s.cutGates && line.legacyEntry ? line.legacyEntry : line.gates[s.cutGates];
     if (!gate || s.z < gate.z-96 || s.z >= gate.z || s.air || s.rail || s.down) return '';
     return line.name + ' · ' + (gate.x < 0 ? '← Left' : 'Right →') + ' · Violet ' + (s.cutGates+1) + '/2';
   }
@@ -476,10 +627,10 @@ const Ride = (() => {
     }
   }
   function setCourse(id, originalTerrain = false) {
-    oldPiste = !!originalTerrain;
+    oldDescent = !!originalTerrain;
+    oldPiste = oldDescent && originalTerrain!=='v20';
     classicTerrain = originalTerrain==='v13' ? originalTerrain : originalTerrain===true;
     course = Number.isInteger(id) && courses[id] ? id : 0;
-    bake();
     for (const f of forks) {
       f.gates = gates(f);
       f.high = highSide(f);
@@ -573,7 +724,10 @@ const Ride = (() => {
     }
     highRail('perch', 94, -3.8, 32, 5.1);
     function headwall(drop) {
-      Object.assign(add('jump', drop.start - 18, drop.x, drop.w, 18), { drop, sky:'drop' });
+      // Tower District lands beyond the fork. Leave a flat centre line
+      // for riders who want to choose their branch on the snow.
+      const halfWidth = !oldDescent && course===2 && drop===drops[3] ? 3.4 : drop.w;
+      Object.assign(add('jump', drop.start - 18, drop.x, halfWidth, 18), { drop, sky:'drop' });
       add('pad', drop.start - 15, -Math.sign(drop.x) * 7.2, 2.3);
     }
     headwall(drops[0]);
@@ -678,6 +832,9 @@ const Ride = (() => {
     }
     for (const f of features)
       if (f.type === 'jump') {
+        // The opening tunnel bends away from its left jump. Extend the
+        // snow shoulder to join the natural Kestrel exit line.
+        if (!oldDescent && !course && f.z===602) f.w=5.35;
         f.gap = courses[course].gaps.find((g) => g.start >= f.end && g.start <= f.end + 3) || null;
         f.stops = rampStops(f);
         const i = ramps.length;
@@ -692,6 +849,8 @@ const Ride = (() => {
           y: f.drop ? 15.8 + descent(f.drop, f.end + 26) : f.gap ? (f.sky ? 16.6 : 8.3) + descent(f.gap, f.end + 26) : f.sky ? 12.6 : 7.3
         });
       }
+    bakeDescent();
+    bake();
     bakeWalls();
     indexContacts();
     return course;
@@ -770,6 +929,7 @@ const Ride = (() => {
       cliff: null,
       skims: 0,
       carveLean: 0, curveSlip: 0, wallLoad: 0,
+      sidecut: 0, approach: 0, cleanTakeoff: 0,
       wallSide: 0, wallRise: 0, wallDelay: 0, wallAirs: 0, wallLands: 0,
       deck: null,
       edgeAxis: 0, edgeTime: 0, edgeSide: 0, edgeTier: 0, edgeReleases: 0,
@@ -894,7 +1054,7 @@ const Ride = (() => {
       applause: 0,
       powder: 0,
       charge: 38,
-      windup: 0,
+      windup: 0, releaseZ: -Infinity,
       load: 0,
       lockJump: false,
       special: 0,
@@ -1402,6 +1562,12 @@ const Ride = (() => {
   }
   function rampHeight(f, z, x = f.x, classic = false, legacy = false) {
     const u = clamp((z - f.z) / (f.end - f.z), 0, 1);
+    // A rolled transition is tangent at the foot. The centre of the
+    // glacier jump curls higher while the bypass shoulders stay low.
+    if (f.run && !classic && !legacy) {
+      const lip=f.drop ? 5.85 : 1.6+3.05*skyLip(f,x);
+      return lip*u*u*(.64+.36*u);
+    }
     if (f.drop) return 4.6 * u * (.3 + .7 * u);
     if (!legacy && !classic) {
       if (f.shape === 'table') return 1.6 * Math.min(u * 1.38, 1);
@@ -1440,7 +1606,7 @@ const Ride = (() => {
   // surface under the rendered board and clear the painted launch strip.
   function boardHeight(a) {
     const h=a.h || 0;
-    if (a.rail || h>4.8 || oldPiste) return h;
+    if (a.rail || h>6.1 || oldPiste) return h;
     const f=deckAt(a);
     if (!f) return h;
     const y=rampHeight(f,a.z,a.x,a.oldAir,a.oldPark);
@@ -1515,6 +1681,7 @@ const Ride = (() => {
     s.moveDuration = 1.01;
     s.committed = s.time - s.lastChoice <= 0.8 || perfect || !!s.buffer || !!s.railLink;
     if (gap) force += 0.65 + 0.06 * gap.drop;
+    if (!oldDescent && gap?.span >= 64 && !sky) force += .32*smooth((s.v-19)/6);
     s.stale = source === 'flat' && s.flatCooldown > 0;
     // Terrain always pays in full. It cannot reset the flat jump cooldown.
     if (source === 'flat') s.flatCooldown = 4.8;
@@ -1537,7 +1704,7 @@ const Ride = (() => {
     if (cliff) {
       // Carry the last two, longer headwalls beyond their steepest point.
       const lower = cliff.start > courses[course].park.extension.start;
-      force = clamp(force + (lower ? 6.9 : 4.3), lower ? 23 : 20, 25);
+      force = clamp(force + (lower ? 6.9 : 4.3), lower ? 23 : 20, oldDescent ? 25 : 24.75);
       // A built lip carries the slow line beyond the new secondary shelf.
       // The upper bound and landing control window stay unchanged.
       if(!classicTerrain) force=Math.max(force,23.4);
@@ -1551,6 +1718,12 @@ const Ride = (() => {
     s.lockJump = s.prevJump;
     s.takeoffPitch = source === 'ramp' ? lipPitch(s) : 0;
     s.takeoffBank = source === 'ramp' ? lipBank(s) : 0;
+    const release=perfect ? 1 : s.assist && s.buffer ? .82 : .36;
+    s.cleanTakeoff=(cliff || sky==='gorge') && !oldDescent ?
+      release*s.approach*(1-smooth(Math.abs(s.vx)/8)) : 0;
+    force+= (cliff ? 2.35 : 1.65)*s.cleanTakeoff;
+    if (sky==='gorge' && !oldDescent) force=Math.min(force,25.8+.7*smooth((s.cleanTakeoff-.36)/.56));
+    s.approach=0;
     s.launchHeight = s.h;
     s.launchSpeed = force;
     s.vy = force;
@@ -1708,6 +1881,7 @@ const Ride = (() => {
       s.burst = Math.max(s.burst, .95);
     }
     s.cliff = null;
+    s.cleanTakeoff=0;
     if (!bail && !transfer) {
       s.bestHeight = Math.max(s.bestHeight, s.peak);
       s.bestAir = Math.max(s.bestAir, s.air);
@@ -1934,7 +2108,7 @@ const Ride = (() => {
     // the catch. Shorter jumps still give the emote its full beat.
     const comboRoom = s.sky && left >= 3.2 ? 1.5 : .16;
     s.moveDuration = superMove ? (s.oldLayout ? Math.min(left - comboRoom, superDuration) : superDuration) :
-      s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : 1.01;
+      s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : (!oldDescent && s.launchFrom==='flat' ? .98 : 1.01);
     s.special = .001;
     sound(s, superMove ? 'super' : 'orbit');
   }
@@ -2251,7 +2425,7 @@ const Ride = (() => {
     }
     // A landing can meet a rising ramp well before the flight timer ends.
     // Do not recapture the same takeoff on the way up.
-    if (!oldPiste && s.h <= 4.7) {
+    if (!oldPiste && s.h <= 6.1) {
       const f=deckAt(s,previousX,previousZ);
       if (f && !s.used.has(f.id)) {
         const floor=rampHeight(f,s.z,s.x,s.oldAir,s.oldPark);
@@ -2765,6 +2939,7 @@ const Ride = (() => {
       if (s.prevJump && !s.lockJump) {
         s.buffer = !s.oldControls && s.air && s.airLength - s.air < 0.105 ? 0.29 : 0.17;
         s.load = s.windup;
+        s.releaseZ = s.z;
         // Latch the chosen rotation to this charge when a nearby ramp
         // defers the pop. Turning the other way in flight overrides it.
         if (s.windTime && s.load && !s.air) s.windTime = 0.52;
@@ -2789,6 +2964,8 @@ const Ride = (() => {
     // the threshold for a spin, a rail press or a charged jump.
     const flow = !s.oldFlow && !s.oldControls && !s.oldPark && !s.oldEdge && !s.oldCarve;
     const carving = flow && !oldPiste;
+    const edgeRide = carving && !s.oldLine && !oldDescent;
+    const run = edgeRide && lineAt(s.z);
     const input = s.down || winding ? 0 : s.air || s.rail || s.oldPark ? k.x : k.x * (0.76 + 0.24 * Math.abs(k.x));
     if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
     // Entering a rail on a chosen line counts. Coasting into it does not.
@@ -2799,6 +2976,10 @@ const Ride = (() => {
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
     const grounded = !s.air && !s.rail && !s.down;
+    if (edgeRide) {
+      loadApproach(s,run,t,brake);
+      if (!grounded || winding) s.sidecut*=Math.exp(-18*t);
+    }
     s.ice = grounded && !s.onShelf && s.h < .05 ? iceAt(s.x,s.z) : 0;
     let steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
     if (!s.oldEdge && !s.oldControls && !s.oldPark) {
@@ -2897,6 +3078,11 @@ const Ride = (() => {
     if (s.cliff) target = Math.max(target, 27 + 16 * (s.air / s.airLength) ** 2);
     if (contact && !brake && s.z > courses[course].park.start)
       target += clamp(-slope - .24, 0, .8) * 11;
+    if (run && contact && !brake) {
+      // Carry the descent through the compression at the foot of the ramp.
+      target += 4.1*glaze(s.x,s.z)*smooth((run.foot+13-s.z)/14)*
+        (1-.75*Math.abs(steer)) + 2.2*s.approach;
+    }
     if (s.ice && !brake) target += s.ice * (2.8 - 1.5 * Math.abs(steer));
     if (s.driveTime && !brake && !s.down) {
       const mix = Math.min(1, s.driveTime / .18);
@@ -2925,7 +3111,7 @@ const Ride = (() => {
       // On the wider approaches, accelerate over the first two frames,
       // coast, then settle onto the iron with zero lateral velocity.
       const eased = u*u*(3-2*u);
-      const ramp = .09;
+      const ramp = oldDescent ? .09 : .055;
       const e = Math.min(u,1-u);
       const progress = (e<ramp ? e*e/(2*ramp) : e-.5*ramp)/(1-ramp);
       const coast = u<.5 ? progress : 1-progress;
@@ -3009,7 +3195,9 @@ const Ride = (() => {
         response *= 1 - .16*(1-Math.abs(input)) - .1*smooth((s.v-26)/19)
           + reverse*(.24*rollover-.22*(1-rollover));
       }
-      if (carving && contact && !s.oldLine) {
+      if (edgeRide && contact && !winding) {
+        carveTurn(s,drift,input,response,brake,t);
+      } else if (carving && contact && !s.oldLine) {
         // Quick small corrections and predictable coast. Ease the last few
         // degrees of a reversal rather than snapping vx to the new heading.
         const precision = 1 - Math.abs(input);
@@ -3024,13 +3212,24 @@ const Ride = (() => {
 
       // A small outward pull in corners keeps straight-line runs steerable.
       let force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
+      if(edgeRide) {
+        // The banks support the turn. Smooth the angular acceleration
+        // over a board-length arc before applying residual washout.
+        const support=smooth((s.z-136)/78);
+        const turn=(heading(s.z+12)-heading(s.z-12))*1.85;
+        force+=support*(turn-force);
+      }
       if (carving) {
         // Curvature, not the absolute heading, pushes the board outside.
         // Use a filtered fall line so rollers cannot deliver a one-tick jerk.
         const speed = clamp((s.v/28)**2,.45,2.1);
         const open = 1-smooth((s.z-680)/74)+smooth((s.z-960)/94);
         const load = contact && !winding ? open*smooth((s.z-125)/100) : 0;
-        const push = clamp(force*(.73*speed-.42),-1.9,1.9)*load*(brake?.25:1);
+        // A board pointed into the bend holds the inside. A flat base
+        // washes up the outer bank, particularly on a fast burst.
+        const hold=edgeRide ? clamp(s.sidecut*Math.sign(force),0,1) : 0;
+        const lateral=edgeRide ? (.96*speed-.45)*(1-.68*hold) : .73*speed-.42;
+        const push = clamp(force*lateral,-1.9,1.9)*load*(brake?.25:1);
         s.curveSlip += (push-s.curveSlip)*(1-Math.exp(-t*8));
         force += s.curveSlip;
       }
@@ -3110,7 +3309,10 @@ const Ride = (() => {
           s.h = rampHeight(f, s.z, s.x, s.oldAir, s.oldPark);
           if (s.z >= f.end || (s.buffer && s.z > (f.drop || f.wire ? f.end - 2.5 : f.z + (f.gap ? 10 : 6)))) {
             s.used.add(f.id);
-            const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7;
+            const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7 &&
+              // A queued signature preloads its own jump. Only an actual
+              // manual release needs to cross the painted stripe.
+              (!f.run || s.releaseZ >= f.end - 2.7 || (s.signatureQueue>0 && s.releaseZ<f.z));
             const lift = s.oldAir ? 0 : skyLip(f, s.x);
             // Ride the high edge of a bank for a little extra pop.
             const pop = !s.oldPark && f.shape === 'bank' ? 1.35 * clamp((s.x - f.x) * Math.sign(f.x) / f.w, 0, 1) : 0;
@@ -3143,6 +3345,9 @@ const Ride = (() => {
           sound(s, 'pad');
           announce(s, label.toUpperCase(), '+' + amount + ' boost', .83);
         } else if (!f.airOnly && s.z < f.z + 9) {
+          // At racing speed wait for the board to enter the rail's capture
+          // corridor. Pulling across the full width in .2s causes a snap.
+          if (!oldDescent && f.takeoff && Math.abs(s.x-railX(f,s.z)) > f.w-.34*smooth((s.v-39)/6)) continue;
           if (f === skyline && s.v * 3.6 < 98) {
             s.used.add(f.id);
             announce(s, 'Skyline missed', 'Boost onto the gold rail at 98 km/h');
@@ -3192,7 +3397,7 @@ const Ride = (() => {
     if (!s.oldPark) treeContact(s, previousX, previousZ, true);
     parkContact(s, s, previousX, previousZ);
     while (s.wreckage.length && s.time - s.wreckage[0].time > .72) s.wreckage.shift();
-    const cut = s.rail || s.air || s.down ? 0 : clamp(s.vx / 15.2, -1, 1);
+    const cut = s.rail || s.air || s.down ? 0 : clamp(edgeRide ? .68*s.vx/15.2+.32*s.sidecut : s.vx/15.2, -1, 1);
     s.carveLean += (cut - s.carveLean) * (1 - Math.exp(-t * 12));
     // Fixed-clock damping keeps the camera consistent at different refresh
     // rates. Bound the lag so the landing and takeoff remain in frame.
@@ -3459,11 +3664,11 @@ const Ride = (() => {
     cutHint, cutbackLine, gateWidth, apexWidth, stuntNames,
     vault: z => mountains.vault(course,z),
     galleryAt: (z,fade) => mountains.galleryAt(course,z,fade),
-    vaultPoint, gust: mountains.gust, cover: mountains.shelter, gallery:mountains.gallery, galleryPoint, railPoints, switchTime,
+    vaultPoint, portalPoint, gust: mountains.gust, cover: mountains.shelter, gallery:mountains.gallery, galleryPoint, railPoints, switchTime,
     shelter: (x,z) => mountains.shelter(course,x,z),
     cavernLight,
     chaseHeight,
-    iceAt,
+    iceAt, lineAt, fastLineX, glaze, outsideBank, chuteView,
     format,
     sky: mountains.sky,
     lighting: mountains.lighting,

@@ -154,8 +154,8 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     const draw = alpine(canvas(), { isContextLost: () => true }, [{ id: 'nova' }]);
     const classic = mountain(canvas());
     for (const z of [
-      0, 64, 110, 265, 301, 362, 431, 590, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
-      1654, 1752, 1944, 2010, 2050, 2116, 2162, 2248, 2316, 2390, 2478, 2594, 2640, 2673, 2802, 2858, 2924, 3030, 3118, 3192, 3264,
+      0, 64, 110, 265, 301, 362, 431, 480, 512, 590, 702, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
+      1654, 1752, 1944, 2010, 2050, 2116, 2162, 2248, 2316, 2390, 2478, 2594, 2640, 2673, 2802, 2858, 2924, 3030, 3118, 3192, 3224, 3264, 3312,
       3340, 3540, 3832, 3888, 4090, 4412, 4442, 4610, 4710, 4800, 4900, 5079, 5120, 5121, 5192, 5350, 5500, 5560, 5688, Ride.length - 16,
       5101, 1760, 81
     ]) {
@@ -192,7 +192,7 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     for (const count of snow.values()) assert.equal(count, 1);
     snow.clear();
   }
-  assert.equal(frames, 66 * Ride.courses.length);
+  assert.equal(frames, 71 * Ride.courses.length);
 });
 
 test('tiny rival details switch batches without swapping colours or simplifying the player', () => {

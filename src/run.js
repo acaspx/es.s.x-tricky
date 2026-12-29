@@ -8,6 +8,8 @@ const Run = (() => {
     'lean',
     'carveLean',
     'wallLoad',
+    'sidecut',
+    'approach',
     'hand',
     'squat',
     'special',

@@ -107,7 +107,7 @@ test('the music follows the same shadow curve as the mountain', () => {
   }
 });
 
-test('every rider can land a signature with wind alone at the apex and music on landing', () => {
+test('every rider can land a signature with background wind and uninterrupted music through the apex', () => {
   Ride.setCourse(0);
   for (const rider of Ride.roster.ids) {
     const s = Ride.practice('flight', rider), k = Ride.empty();
@@ -121,7 +121,8 @@ test('every rider can land a signature with wind alone at the apex and music on 
       if (m.solo === 1) {
         quiet += Ride.dt;
         assert.ok(m.air > 0 && !m.voice);
-        assert.equal(m.music + m.effects + m.edge, 0);
+        assert.equal(m.effects + m.edge, 0);
+        assert.ok(m.music > .6 && m.music > m.air && m.bass < 60 && m.cutoff > 12000);
       }
     }
     assert.ok(quiet > 1.5, rider);

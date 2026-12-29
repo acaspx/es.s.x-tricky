@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7', 'fork8', 'fork9', 'fork10', 'fork11'];
   const maxTicks = 30 * 120;
-  const version = 20;
+  const version = 21;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -144,10 +144,10 @@ const Challenges = ((ride, ghosts) => {
   }
   function resolve(code) {
     const header = inspect(code);
-    if (header.b[0] >= 18 || header.course !== ride.course) return replay(code, header);
+    if (header.b[0] >= 21 || header.course !== ride.course) return replay(code, header);
     // The new compressions change edge speed. Simulate older challenge codes
     // on the original terrain, restoring the active course even on bad input.
-    ride.setCourse(header.course, header.b[0]<8 ? true : header.b[0]<14 ? 'v13' : 'v17');
+    ride.setCourse(header.course, header.b[0]<8 ? true : header.b[0]<14 ? 'v13' : header.b[0]<18 ? 'v17' : 'v20');
     try {
       return legacyReplay(code, header);
     } finally {
