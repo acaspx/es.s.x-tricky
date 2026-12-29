@@ -23,7 +23,8 @@ function seat(input, racers, now) {
     seen: now,
     rider: ['nova', 'jett', 'mika', 'rook', 'vesper'].includes(input.rider) ? input.rider : 'nova',
     coat: option(input.coat, 6),
-    board: option(input.board, 5),
+    board: option(input.board, 6),
+    variation: option(input.variation, 1),
     z: 0,
     v: 8,
     x: 0,
@@ -53,6 +54,8 @@ function move(player, s, elapsed) {
   player.air = !!s.air;
   player.airLength = player.air ? number(s.airLength, 0, 5) : 0;
   player.airTime = number(s.airTime, 0, player.airLength);
+  player.vy = player.air ? number(s.vy, -40, 40) : 0;
+  player.moveDuration = player.air ? number(s.moveDuration, 1, 1.76) : 0;
   player.bigAir = player.air && !!s.bigAir;
   player.onShelf = !!s.onShelf;
   if (player.z === finishDistance) player.done = s.time;

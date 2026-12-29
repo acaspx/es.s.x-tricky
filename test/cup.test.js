@@ -172,9 +172,9 @@ test('recent finish breaks a points tie and trick targets are stable across retr
   assert.equal(order[0].name, 'AZUL');
   Ride.setCourse(0);
   const s = Ride.start('style', 'nova');
-  Object.assign(s, { finish: true, round: 1, score: 23000 });
+  Object.assign(s, { finish: true, round: 1, score: 36500 });
   assert.equal(Cup.classify(s).order[0], 'nova');
-  s.score = 22999;
+  s.score = 36499;
   assert.equal(Cup.classify(s).order[1], 'nova');
   s.online = true;
   assert.throws(() => Cup.classify(s));

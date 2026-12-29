@@ -1,5 +1,19 @@
 // Articulated riders. Each avatar shares geometry across poses and runs.
 'use strict';
+// View-space snow bounce separates dark sleeves from the valley. Only
+// glossy surfaces pick up a narrow reflection of the bright snow line.
+function snowLight(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 eye = normalize(vViewPosition);
+    float rim = 1.0 - clamp(dot(normal, eye), 0.0, 1.0);
+    float sky = smoothstep(-0.6, 0.8, normal.y + normal.x * 0.3);
+    outgoingLight += vec3(0.18, 0.36, 0.57) * rim * rim * (0.2 + 0.8 * sky);
+    if (shininess > 10.0) {
+      float horizon = reflect(-eye, normal).y;
+      outgoingLight += vec3(0.40, 0.66, 0.83) * (1.0 - smoothstep(0.01, 0.14, abs(horizon + 0.14)));
+    }
+    #include <opaque_fragment>`);
+}
 function riderFactory(T, scene) {
   const V = T.Vector3,
     up = new V(0, 1, 0),
@@ -19,7 +33,7 @@ function riderFactory(T, scene) {
   }
   function mesh(parent, geometry, tint, shiny = false) {
     const key = tint + (shiny ? 's' : 'm');
-    if (!paints.has(key))
+    if (!paints.has(key)) {
       paints.set(
         key,
         new T.MeshPhongMaterial({
@@ -29,6 +43,8 @@ function riderFactory(T, scene) {
           side: geometry === boardGeo ? T.DoubleSide : T.FrontSide
         })
       );
+      paints.get(key).onBeforeCompile = snowLight;
+    }
     const m = new T.Mesh(geometry, paints.get(key));
     m.castShadow = true;
     parent.add(m);
@@ -260,6 +276,31 @@ function riderFactory(T, scene) {
         oval(head, white, d * 0.166, -0.047, -0.123, 0.043, 0.222, 0.055).rotation.z = d * 0.22;
       }
     }
+    // Rider-specific details share the existing rigid part batches.
+    const tails = [];
+    if (hero && !ghost) for (const d of [-1, 1]) {
+      if (nova || vesper) {
+        const tail = group(torso);
+        tail.position.set(d * (nova ? 0.19 : 0.21), nova ? 0.38 : 0.02, 0.15);
+        const length = (nova ? 0.36 : 0.46) + d * 0.04;
+        const width = nova ? 0.054 : 0.116;
+        box(tail, nova ? accent : trim, 0, 0, length / 2, width, 0.022, length);
+        box(tail, nova ? white : accent, 0, 0, length - 0.06, width, 0.025, 0.035);
+        tails.push({ tail, d });
+      } else if (rook) {
+        box(head, ink, d * 0.226, -0.125, 0.035, 0.046, 0.125, 0.05);
+        box(head, accent, d * 0.226, -0.153, 0.035, 0.055, 0.028, 0.06);
+        box(torso, ink, d * 0.312, 0.298, 0.165, 0.112, 0.06, 0.046).rotation.z = d * 0.35;
+      } else if (mika) {
+        for (let j = 0; j < 2; j++)
+          box(torso, j ? white : ink, d * 0.142, 0.432 + j * 0.045, 0.376, 0.194, 0.028, 0.029)
+            .rotation.set(0, d * 0.35, d * 0.27);
+      } else {
+        for (let j = 0; j < 3; j++)
+          box(head, j ? ink : white, d * 0.099, 0.188, 0.075 - j * 0.057, 0.055, 0.042, 0.022)
+            .rotation.z = -d * 0.41;
+      }
+    }
     const limbs = [],
       plaits = [];
     for (const d of [-1, 1]) {
@@ -384,6 +425,11 @@ function riderFactory(T, scene) {
       for (const limb of limbs) limb(p);
       let previous;
       const clock = s.reduced ? 0 : t;
+      for (const { tail, d } of tails) {
+        const flutter = s.reduced ? 0 : 0.094 * Math.sin(clock * 11 + d * 1.4) * p.speed;
+        tail.rotation.set(0.82 - 0.62 * p.speed + flutter + 0.19 * p.coil,
+          d * 0.38 - 0.32 * p.lean, d * 0.18 + flutter);
+      }
       for (const { d, i, hair } of plaits) {
         hair.position.set(
           d * ((vesper ? 0.164 : 0.105) + 0.02 * i) +
@@ -417,6 +463,8 @@ function batchRiders(T, scene, crew) {
   // ring stays within a quarter pixel. Keep near details at full density.
   const small = new T.SphereGeometry(1, 10, 8);
   small.setIndex(MeshLayout.small.indices);
+  const medium = new T.SphereGeometry(1, 12, 10);
+  medium.setIndex(MeshLayout.medium.indices);
   const view = new T.Vector3();
   function reserve(geometry, node) {
     const key = [geometry.id, node.material.shininess > 10, node.castShadow, node.material.map?.id].join(':');
@@ -438,14 +486,28 @@ function batchRiders(T, scene, crew) {
       if (!node.isMesh) return;
       const batch = reserve(node.geometry, node);
       const tiny = rider !== crew[0] && node.geometry.type === 'SphereGeometry' && !node.material.transparent;
-      rider.parts.push({ node, batch, small: tiny ? reserve(small, node) : null, active: batch });
+      rider.parts.push({
+        node, batch, active: batch,
+        small: tiny ? reserve(small, node) : null,
+        medium: tiny ? reserve(medium, node) : null
+      });
     });
   }
   for (const batch of batches.values()) {
     const material = batch.material.clone();
+    if (material.isMeshPhongMaterial) material.onBeforeCompile = snowLight;
     material.color.set(0xffffff);
     const mesh = new T.InstancedMesh(batch.geometry, material, batch.capacity);
     mesh.castShadow = batch.shadow;
+    // The pack is ordered by seat. Shadow only the prefix ending at
+    // the last possible caster. Keep the full colour pass intact.
+    if (batch.shadow) {
+      mesh.onBeforeShadow = () => {
+        batch.visibleCount = mesh.count;
+        mesh.count = batch.casterEnd;
+      };
+      mesh.onAfterShadow = () => { mesh.count = batch.visibleCount; };
+    }
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batch.mesh = mesh;
@@ -457,7 +519,7 @@ function batchRiders(T, scene, crew) {
   return function update(camera, pixels) {
     const scale = camera ? pixels * 0.5 * camera.projectionMatrix.elements[5] : 0;
     for (const batch of batches.values()) {
-      batch.mesh.count = 0;
+      batch.mesh.count = batch.casterEnd = 0;
       batch.repaint = false;
       batch.owners ||= [];
     }
@@ -465,16 +527,17 @@ function batchRiders(T, scene, crew) {
       if (!rider.root.visible) continue;
       rider.root.updateMatrixWorld(true);
       for (const part of rider.parts) {
-        const { node, batch, small } = part;
+        const { node, batch, small, medium } = part;
         if (small && scale) {
           view.setFromMatrixPosition(node.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
           const radius = node.matrixWorld.getMaxScaleOnAxis();
           // A small hysteresis band keeps the same mesh through tiny camera shifts.
-          const threshold = part.active === small ? 5 : 4.5;
-          // The online field casts into a 512 px, 16 m light volume too.
-          // Keep the denser ring if either projection could resolve it.
-          const distant = radius * scale < threshold * (-view.z - radius);
-          part.active = distant && (!batch.shadow || radius * 32 < threshold) ? small : batch;
+          const near = -view.z - radius;
+          const pixels = near <= 0 ? Infinity : Math.max(radius * scale / near, batch.shadow ? radius * 32 : 0);
+          // At seven pixels the twelve-sided ring has <0.24 px radial
+          // error, with the same bound in the 512 px, 16 m shadow map.
+          part.active = pixels < (part.active === small ? 5 : 4.5) ? small :
+            pixels < (part.active === medium ? 7 : 6.5) ? medium : batch;
         } else part.active = batch;
         const bucket = part.active,
           mesh = bucket.mesh;
@@ -484,6 +547,7 @@ function batchRiders(T, scene, crew) {
           bucket.repaint = true;
         }
         mesh.setMatrixAt(mesh.count++, node.matrixWorld);
+        if (rider.casting !== false) bucket.casterEnd = mesh.count;
       }
     }
     for (const { mesh, repaint } of batches.values()) {

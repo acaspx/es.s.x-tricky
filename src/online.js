@@ -7,7 +7,8 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     timer,
     closed = false,
     player,
-    starting = false;
+    starting = false,
+    failures = 0;
   let lastReply = performance.now(),
     epoch = 0;
   const gearFor = (p) => Locker.remoteKit(p);
@@ -18,7 +19,11 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     seats.clear();
     for (const p of info.players)
       if (p.id !== info.me && !p.out) seats.set(p.id, p);
-    if (player) player.rivals = player.rivals.filter(a => seats.has(a.id));
+    if (player && player.rivals.length !== seats.size) {
+      player.rivals = player.rivals.filter(a => seats.has(a.id));
+      player.field = player.rivals.length + 1;
+      player.place = Math.min(player.field, player.place);
+    }
   }
   const publicState = () => {
     if (!player) return;
@@ -33,6 +38,8 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       flip,
       hand,
       special,
+      moveDuration,
+      vy,
       bigAir,
       onShelf,
       tweak,
@@ -60,6 +67,8 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       flip,
       hand,
       special,
+      moveDuration,
+      vy,
       bigAir,
       onShelf,
       tweak,
@@ -106,7 +115,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       player = Ride.start('race', me.rider);
       player.gear = gearFor(me);
       player.online = true;
-      player.field = info.players.length;
+      player.field = seats.size + 1;
       const lane = (i) => (i - (info.players.length - 1) / 2) * 2.5;
       player.x = lane(info.players.indexOf(me));
       player.rivals = Array.from(seats.values(), (p) => ({
@@ -125,28 +134,39 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
   }
   async function update() {
     if (closed) return;
+    const sent = performance.now();
     const action = starting ? 'start' : 'sync';
     starting = false;
     try {
       await send(action, { state: publicState() });
       if (closed) return;
+      failures = 0;
       onConnection('');
       if (info.startAt && info.players.every((p) => p.out || p.done)) return;
     } catch (e) {
       if (closed) return;
       if (e.status === 409 && !player) {
         onConnection(e.message);
-      } else if ((e.status && e.status < 500) || performance.now() - lastReply > 14000) {
+      } else if ((e.status && e.status < 500) || performance.now() - lastReply > 18000) {
         closed = true;
         return onError(e.message || 'Connection lost.');
-      } else onConnection('Reconnecting…');
+      } else {
+        // Start is idempotent on the server even if its reply was lost.
+        if (action === 'start' && !player) starting = true;
+        failures++;
+        onConnection('Reconnecting…');
+      }
     }
-    timer = setTimeout(update, player && !player.finish ? 145 : 550);
+    // Pace sends, not replies. One outstanding request at a time, even
+    // when round trips exceed a whole update period.
+    const period = player && !player.finish ? 145 : 550;
+    const delay = failures ? Math.min(1000, 200 * 2 ** (failures - 1)) : Math.max(20, period - (performance.now() - sent));
+    timer = setTimeout(update, delay);
   }
   async function enter(action, options) {
     try {
       await send(action, options);
-      if (!closed) timer = setTimeout(update, 400);
+      if (!closed) timer = setTimeout(update, player ? 145 : 400);
     } catch (e) {
       if (!closed) onError(e.message);
     }
@@ -171,7 +191,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     leave();
   }
   function interpolate(dt) {
-    const mix = Math.min(1, dt * 13);
+    const mix = 1 - Math.exp(-dt * 14);
     const connected = performance.now() - lastReply < 480;
     for (const a of player.rivals) {
       const p = seats.get(a.id);
@@ -180,19 +200,28 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       const extrapolate = Ride.clamp(player.time + dt - p.time, 0, 0.4);
       // Interpolate in a moving frame to avoid a persistent speed-dependent lag.
       const goal = p.z + p.v * extrapolate;
-      const predicted = a.z + p.v * dt;
+      const predicted = Math.min(goal, a.z + p.v * dt);
       a.z = p.done
         ? Ride.length
         : Math.min(
             Ride.length - 0.01,
             Math.max(
               a.z,
-              Math.abs(goal - predicted) > 4 ? goal : Math.min(goal + 1, predicted + mix * (goal - predicted))
+              goal - predicted > 16 ? goal : predicted + mix * (goal - predicted)
             )
           );
-      for (const key of ['x', 'h', 'hand', 'lean', 'special', 'cork', 'tweak', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
+      // Only predict a known arc. Never infer a new trick, landing,
+      // or boost from a missing packet.
+      const lead = p.air ? Math.min(extrapolate, 0.18, Math.max(0, (p.airLength || 0) - (p.airTime || 0))) : 0;
+      const height = p.air && Number.isFinite(p.vy)
+        ? Ride.clamp(p.h + lead * (p.vy - 8 * lead), 0, 36)
+        : p.h;
+      a.h = !p.air && a.air ? height : a.h + (height - a.h) * mix;
+      const phase = p.special && p.air ? Math.min(1, p.special + extrapolate / (p.moveDuration || 1.38)) : 0;
+      a.special = phase ? Math.max(a.special || 0, phase) : 0;
+      for (const key of ['x', 'hand', 'lean', 'cork', 'tweak', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
         const last = a[key] ?? 0;
-        a[key] = (key === 'special' || key === 'cork') && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
+        a[key] = key === 'cork' && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
       }
       a.grabType = p.grabType;
       a.rail = p.rail;

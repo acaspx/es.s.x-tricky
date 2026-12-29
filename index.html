@@ -97,7 +97,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1 aria-label="SkyShredX">SkyShredX</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.12.0</span><b></b></div>
+        <div class="edition"><span>V. 0.13.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -364,10 +364,15 @@
         </div>
         <div class="equipment">
           <div class="ratings" id="lockerStats"></div>
+          <div class="kitTitle">Signature <span id="variationState"></span></div>
+          <div id="variations" role="group" aria-label="Signature move">
+            <button type="button"></button><button type="button"></button>
+          </div>
           <div class="kitTitle">Jacket <span id="coatName"></span></div>
           <div id="coats" class="choices"></div>
           <div class="kitTitle">Board <span id="badgeCount"></span></div>
           <div id="boards"></div>
+          <div id="mastery" role="status"></div>
         </div>
       </div>
       <p id="bio"></p>
@@ -398,8 +403,8 @@
     </template>
     <template id="guide">
       <p>
-        Beat five rivals in <b>Race</b> or aim for <b>20,000 points</b> for gold in Trick Run. Platinum starts at
-        45,000. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
+        Beat five rivals in <b>Race</b> or chase the Trick Run targets for this mountain.
+        <b id="medalTargets"></b>. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
         run. For <b>Summit Tour</b>, choose the mountain name and ride all four in sequence. Each goal adds 5,000
         points to your tour score.
       </p>
@@ -411,7 +416,7 @@
       <div class="guide">
         <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
         <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
-        <div><b data-bind="flip"></b><span>Flip in the air. Down brakes on snow.</span></div>
+        <div><b data-bind="flip"></b><span id="flipGuide">Flip in the air. Down brakes on snow.</span></div>
         <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
         <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
         <div><b>Shift + Return</b><span>Signature · full cyan meter</span></div>
@@ -450,6 +455,17 @@
         from the mountain menu or pause screen to try a short section.
       </p>
       <p>
+        Repeating a basic grab gives fewer points. Switch grips, add a tweak and finish with a cork
+        for a three-part combo. More parts earn a longer burst and bonus points on a clean landing.
+        To earn your rider’s mastery board, master two routes, land a three-part combo and switch
+        grabs after an Apex in full runs or saved Cup rounds. Choose a signature in the Locker.
+      </p>
+      <p>
+        In <b>Manual</b>, steer while charging a jump. In <b>Pro</b>, line up first.
+        Hold Jump to lock steering. Aim left or right to spin, up or down to flip, or diagonally for both.
+        Release Jump near the lip and center the stick for one rotation. Hold the direction to keep turning.
+      </p>
+      <p>
         Link three different moves within a chain for <b>Rush</b> and four seconds of free boost. Each landing buys
         5.4 seconds to extend the chain. Land tricks or finish grinds to fill the cyan signature meter. Once full,
         press <b>Shift + Return</b> (or Return), tap <b>Special</b> or press <b>RB</b> to launch <b id="move"></b>.
@@ -462,7 +478,7 @@
         <p>
           Try a forward flip with a grab for a <b>Nose</b>, or spin left and grab for a <b>Tail</b>. Repeated jumps
           on flat snow within 4.8 seconds break your chain and pay less. Ramps and rails still pay in full. In
-          Manual, release a charged jump on the last 2.7 metres of a ramp for a <b>35% bonus</b>.
+          Manual or Pro, release a charged jump on the last 2.7 metres of a ramp for a <b>35% bonus</b>.
         </p>
         <p>
           Land on a pink rail to transfer into a grind and earn 10 boost. Draft close behind rivals for a speed
@@ -482,6 +498,7 @@
           >Controls<select id="scheme">
             <option value="assist">Assisted</option>
             <option value="manual">Manual</option>
+            <option value="pro">Pro</option>
           </select></label
         >
         <p id="schemeInfo"></p>

@@ -421,6 +421,25 @@ const Ride = (() => {
       lineFlash: 0,
       lineAward: null,
       committed: false,
+      directed: false,
+      windX: 0,
+      windY: 0,
+      windTime: 0,
+      coilX: 0,
+      coilY: 0,
+      pro: false,
+      gripMiss: false,
+      gripAtLip: false,
+      aimedSwitch: false,
+      spinBuffer: 0,
+      flipBuffer: 0,
+      nextSpin: 0,
+      nextFlip: 0,
+      lastAirMove: '',
+      comboLandings: 0,
+      bestLayers: 0,
+      linkedApex: 0,
+      comboBonus: 0,
       lastGrip: -1,
       lastChoice: -10,
       previousY: 0,
@@ -578,6 +597,7 @@ const Ride = (() => {
     s.signature = s.bigAir = false;
     s.special = 0;
     s.ring = false;
+    if (!s.oldControls) s.buffer = s.load = s.windTime = 0;
     s.down = 0.82;
     s.v = Math.max(10, s.v * 0.46);
     s.bails++;
@@ -618,7 +638,32 @@ const Ride = (() => {
     sound(s, 'passGate');
   }
 
-  function bank(s, title, base, key, passive = false) {
+  // Only player decisions create variety. Assist cycles the animation on
+  // every takeoff. Those changing directions do not constitute new inputs.
+  // Keep this separate from the rail chain, which may expire between ramps.
+  function landing(s, key, link, lane, chosen) {
+    if (s.practice || s.legacy || !chosen || s.stale) return { key, layers: 0 };
+    const mixed = !!(s.spins && s.flips);
+    // A blind rhythm can hit a second-grab window by chance. Only
+    // multiply a neutral assisted switch if the first grip met the lip,
+    // the player aimed it, or they committed to an extended grip.
+    const timed = !s.assist || s.directed || s.signature || s.lipGrab ||
+      s.gripAtLip || s.aimedSwitch || s.tweaked || link || lane || s.edgeIntent;
+    const cleanSwitch = !!s.swapFrom && !s.gripMiss && timed;
+    const layers = Number(cleanSwitch) + Number(s.tweaked) + Number(s.cork >= 1 && cleanSwitch) +
+      Number(mixed) + Number(!!link) + Number(!!(s.signature && cleanSwitch)) +
+      Number(!!(lane || s.edgeIntent));
+    if (!s.directed && !s.signature) key = 'grab' + (cleanSwitch ? '>' + s.grabType : '') +
+      (s.tweaked ? '|tweak' : '') + (s.cork && cleanSwitch ? '|cork' : '');
+    if (link) key += '|press';
+    if (lane || s.edgeIntent) key += lane ? '|lane' + lane : '|carve' + s.edgeIntent;
+    const offBeat = s.assist && !timed && key === 'grab' && (s.gripMiss || !!s.swapFrom);
+    const repeated = key === s.lastAirMove || !!offBeat;
+    s.lastAirMove = key;
+    return { key, layers, repeated, basicRepeat: repeated && key === 'grab' };
+  }
+
+  function bank(s, title, base, key, passive = false, combo = null) {
     if (!base) return;
     if (s.stale && !key.startsWith('rail') && !key.startsWith('sky')) {
       s.chain = s.link = 0;
@@ -630,6 +675,23 @@ const Ride = (() => {
       s.points = small;
       s.score += small;
       announce(s, title, '+' + small + '  /  Chain ended · try a ramp or rail');
+      sound(s, 'land');
+      return;
+    }
+    // Repeating a one-button grab cannot relight a chain, refill Rush,
+    // or turn a free animation change into an automatic sprint.
+    if (combo?.basicRepeat) {
+      const pts = Math.max(10, Math.round(base * (s.ring ? 2 : 1) * (s.gripMiss ? 0.018 : 0.05)) * 10);
+      if (s.ring) s.stars++;
+      s.points = pts;
+      s.score += pts;
+      s.charge = Math.min(100, s.charge + 12);
+      s.styleGain = Math.min(20, 100 - s.stylePower);
+      s.stylePower += s.styleGain;
+      if (s.styleGain) s.styleFlash = 1;
+      s.burst = Math.max(s.burst, 0.35);
+      const tip = s.gripMiss ? 'Wait for Switch' : s.swapFrom ? 'Grab closer to takeoff' : 'Repeat · switch grabs or add a flip';
+      announce(s, title, '+' + pts + '  /  ' + tip);
       sound(s, 'land');
       return;
     }
@@ -652,12 +714,23 @@ const Ride = (() => {
       title = 'PERFECT · ' + title;
       base *= 1.35;
     }
-    const repeat = s.lastTrick === key && s.link > 0;
+    const repeat = (s.lastTrick === key || combo?.repeated) && s.link > 0;
     s.chain = s.link > 0 ? Math.min(4, s.chain + (repeat ? 0 : 1)) : 1;
     s.lastTrick = key;
     s.link = 5.4;
     s.maxCombo = Math.max(s.chain, s.maxCombo);
-    const pts = Math.round((base * (s.ring ? 2 : 1) * s.chain * (repeat ? 0.65 : 1)) / 10) * 10;
+    const layers = combo?.layers || 0;
+    // Flat additions after multipliers keep a single large ring from
+    // deciding the run. Harder sequences earn a longer burst on landing.
+    const bonus = layers ? (combo.repeated ? 200 : 400) * layers * (layers + 1) / 2 : 0;
+    if (layers) {
+      s.comboLandings++;
+      s.comboBonus += bonus;
+      s.bestLayers = Math.max(layers, s.bestLayers);
+      if (s.swapFrom && !s.gripMiss && s.bigAir) s.linkedApex++;
+      s.burst = Math.max(s.burst, Math.min(2.4, 0.98 + 0.34 * layers));
+    }
+    const pts = Math.round((base * (s.ring ? 2 : 1) * s.chain * (repeat ? 0.65 : 1)) / 10) * 10 + bonus;
     if (s.ring) {
       s.stars++;
       title = '2× ' + title;
@@ -781,9 +854,14 @@ const Ride = (() => {
   function launch(s, force, source = 'flat', perfect = false, gap = null, sky = '', lift = 0) {
     s.sky = sky;
     s.peak = s.cork = s.lane = s.tweak = 0;
+    s.spinBuffer = s.flipBuffer = 0;
     s.tweaked = false;
     s.corkDir = 0;
+    s.directed = s.gripMiss = false;
+    if (source === 'rail' || !(s.load || s.windup)) s.windTime = 0;
     s.lipGrab = false;
+    s.aimedSwitch = false;
+    s.gripAtLip = source === 'ramp' && s.queueTrick > 0 && s.time - s.lastGrip < 0.18;
     s.gapLaunch = gap;
     s.crossedGap = false;
     s.bigAir = false;
@@ -851,6 +929,7 @@ const Ride = (() => {
   function switchGrab(s, k) {
     const from = s.signature ? 'SPECIAL' : s.grabType;
     const requested = k.x < 0 ? 'TAIL' : k.x > 0 ? 'NOSE' : k.y > 0 ? 'INDY' : k.y < 0 ? 'MELON' : '';
+    s.aimedSwitch = !!requested && requested !== from;
     s.grabType = requested && requested !== from ? requested : from === 'MELON' ? 'NOSE' : 'MELON';
     s.swapFrom = from;
     s.swapAge = 0;
@@ -864,7 +943,7 @@ const Ride = (() => {
     return s.cork ? base + ' → CORK' : base;
   }
   function trickName(s) {
-    if (s.signature) return signatures[s.rider] + (s.swapFrom ? ' → ' + s.grabType : '');
+    if (s.signature) return roster.moveFor(s.rider, s.gear?.variation).signature.toUpperCase() + (s.swapFrom ? ' → ' + s.grabType : '');
     return [
       s.flips ? (s.flipDir > 0 ? 'FRONT' : 'BACK') + 'FLIP' + (s.flips > 1 ? ' ×' + s.flips : '') : '',
       s.spins ? (s.spinDir === 1 ? 'FS ' : 'BS ') + 360 * s.spins + '°' : '',
@@ -874,8 +953,19 @@ const Ride = (() => {
       .join(' + ');
   }
 
+  const spinCatch = 0.83, flipCatch = 0.87;
+  // A legal catch used to snap the last 60 degrees at touchdown.
+  // Ease the visible pose into level over the remaining approach. The
+  // underlying clocks still judge completion, failure and rail contact.
+  function rotation(phase, duration, limit, left) {
+    if (!phase || left > 0.22) return phase;
+    const finish = phase + Math.max(0, left) / duration;
+    if (finish < limit || finish >= 1) return phase;
+    const u = clamp(1 - left / 0.22, 0, 1);
+    return phase + (1 - finish) * u * u * (3 - 2 * u);
+  }
   function wouldBail(s) {
-    return (s.roll > 0 && s.roll < 0.83) || (s.pitch > 0 && s.pitch < 0.87);
+    return (s.roll > 0 && s.roll < spinCatch) || (s.pitch > 0 && s.pitch < flipCatch);
   }
 
   function canCarve(s) {
@@ -923,8 +1013,8 @@ const Ride = (() => {
     if (short) missGap(s, hole);
     else if (bail) impact(s);
     else {
-      if (s.roll >= 0.83) s.spins++;
-      if (s.pitch >= 0.87) s.flips++;
+      if (s.roll >= spinCatch) s.spins++;
+      if (s.pitch >= flipCatch) s.flips++;
       const title = names(s);
       if (title) {
         const pts =
@@ -959,8 +1049,11 @@ const Ride = (() => {
         const priorRushes = s.rushes;
         const chosen =
           !s.launchFrom || s.committed || s.signature || s.swapFrom || lane || s.edgeIntent || link || s.perfect;
-        bank(s, title, pts + (s.signature ? (s.bigAir ? 4000 : 2200) : 0) + bonus, identity, !chosen);
-        if (bonus && (chosen || s.practice) && s.rushes === priorRushes)
+        const combo = landing(s, identity, link, lane, chosen);
+        const credited = !combo.basicRepeat && (chosen || s.practice);
+        const previousBonus = s.comboBonus;
+        bank(s, title, pts + (s.signature ? (s.bigAir ? 4000 : 2200) : 0) + bonus, combo.key, !chosen, combo);
+        if (bonus && credited && s.rushes === priorRushes)
           s.note =
             '+' +
             s.points.toLocaleString('en-US') +
@@ -976,7 +1069,7 @@ const Ride = (() => {
                     : 'Grab switch') +
             '  /  ×' +
             s.chain;
-        if (bonus && (chosen || s.practice)) s.burst = Math.max(s.burst, 0.94);
+        if (bonus && credited) s.burst = Math.max(s.burst, 0.94);
         if (chosen) {
           if (s.launchFrom === 'ramp') award(s, 'air');
           if (s.swapFrom) award(s, 'switch');
@@ -1003,7 +1096,7 @@ const Ride = (() => {
           if (s.legacy) s.charge = 42;
           sound(s, 'signature');
         }
-        if (quickGrab) {
+        if (quickGrab && credited) {
           s.v = Math.max(31, s.v);
           if (!lane && !s.swapFrom && !cleared && !summitBonus && !link && !s.shelfLaunch)
             s.note = '+' + s.points.toLocaleString('en-US') + '  /  Quick grab +480';
@@ -1031,6 +1124,12 @@ const Ride = (() => {
           s.link += 0.42;
           s.note += ' · ' + (s.carveSide < 0 ? '← Carve' : 'Carve →');
           sound(s, 'passGate');
+        }
+        if (s.comboBonus > previousBonus) {
+          const reward = 'Combo +' + (s.comboBonus - previousBonus).toLocaleString('en-US');
+          if ((s.signature && s.bigAir) || lane || s.rushes > priorRushes)
+            s.note = s.note.replace('  /  ', '  /  ' + reward + ' · ');
+          else s.note = '+' + s.points.toLocaleString('en-US') + '  /  ' + reward + ' · ×' + s.chain;
         }
       } else {
         if (cleared)
@@ -1078,7 +1177,7 @@ const Ride = (() => {
       )
     )
       return styleTip(s, 'Find a ramp or wait');
-    // A press on snow provides its own jump, in either control scheme.
+    // A press on snow provides its own jump, in all control schemes.
     // Keep the input through the lip, then spend only once flight is safe.
     s.signatureQueue = 0.82;
     s.styleTipTime = 0;
@@ -1147,6 +1246,8 @@ const Ride = (() => {
     } else {
       // Sample the direction on the tap, even if it is released before the
       // hands can let go. Buffered input never authorizes a late landing.
+      if (!s.practice && !s.legacy && k.grab && !s.prevGrab && (s.autoGrab || s.held > 0.12) &&
+          !s.switchBuffer && !switchOpen(s, 0.1)) s.gripMiss = true;
       if (k.grab && !s.prevGrab && switchOpen(s, 0.1)) {
         s.switchBuffer = 0.11;
         s.switchX = k.x;
@@ -1172,10 +1273,29 @@ const Ride = (() => {
       s.lane = axis;
       sound(s, 'ready');
     }
+    // A pre-wound jump keeps the last deliberate direction through a
+    // brief neutral interval at the lip. Live stick input takes priority.
+    const wound = !s.oldControls && s.windTime > 0 && !k.x && !k.y && !selecting && !s.signature;
+    // An intentional second tap in the last 90 ms of a rotation
+    // survives the seam. A held direction still uses ordinary repeat
+    // timing. A grip choice or landing command never queues a spin.
+    if (!s.oldControls && !selecting && !s.signature && !s.edgeIntent && !s.lane) {
+      if (s.roll && axis && axis !== s.lastAxis && (1 - s.roll) * spinTime <= 0.09) {
+        s.spinBuffer = 0.11;
+        s.nextSpin = axis;
+      }
+      if (s.pitch && k.y && k.y !== s.previousY && (1 - s.pitch) * flipTime <= 0.09) {
+        s.flipBuffer = 0.11;
+        s.nextFlip = k.y;
+      }
+    } else s.spinBuffer = s.flipBuffer = 0;
+    const aimX = k.x || (wound ? s.windX : s.spinBuffer ? s.nextSpin : 0);
+    const aimY = k.y || (wound ? s.windY : s.flipBuffer ? s.nextFlip : 0);
+    s.windTime = 0;
     const spin = s.edgeIntent || s.lane
       ? 0
-      : k.x || (trickTap && !k.y && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
-    const flip = k.y || (trickTap && !k.x && s.landed % 2 === 1 ? (s.landed % 4 === 1 ? -1 : 1) : 0);
+      : aimX || (trickTap && !aimY && s.landed % 2 === 0 ? (s.landed % 4 === 0 ? 1 : -1) : 0);
+    const flip = aimY || (trickTap && !aimX && s.landed % 2 === 1 ? (s.landed % 4 === 1 ? -1 : 1) : 0);
 
     // Replay v1 used a fresh grab and a shared boost meter.
     const requested = s.legacy
@@ -1205,6 +1325,8 @@ const Ride = (() => {
       spin &&
       (s.assist ? left >= spinTime : !s.spins || left > spinTime * 0.87)
     ) {
+      if (aimX) s.directed = true;
+      s.spinBuffer = 0;
       s.spinDir = Math.sign(spin);
       s.roll = 0.0001;
     }
@@ -1215,6 +1337,8 @@ const Ride = (() => {
       flip &&
       (s.assist ? left >= flipTime : !s.flips || left > flipTime * 0.9)
     ) {
+      if (aimY) s.directed = true;
+      s.flipBuffer = 0;
       s.flipDir = Math.sign(flip);
       s.pitch = 0.0001;
     }
@@ -1232,8 +1356,10 @@ const Ride = (() => {
         s.flips++;
       }
     }
-    s.spin = s.roll * Math.PI * 2 * s.spinDir;
-    s.flip = s.pitch * Math.PI * 2 * s.flipDir;
+    const roll = s.oldControls ? s.roll : rotation(s.roll, spinTime, spinCatch, left);
+    const pitch = s.oldControls ? s.pitch : rotation(s.pitch, flipTime, flipCatch, left);
+    s.spin = roll * Math.PI * 2 * s.spinDir;
+    s.flip = pitch * Math.PI * 2 * s.flipDir;
     if (s.cork && s.cork < 1) {
       s.cork = Math.min(1, s.cork + t / corkTime);
       const turn = s.cork * s.cork * (3 - 2 * s.cork);
@@ -1468,6 +1594,9 @@ const Ride = (() => {
     if (s.finish) return;
     s.time += t;
     for (const key of [
+      'windTime',
+      'spinBuffer',
+      'flipBuffer',
       'carry',
       'lineFlash',
       'surge',
@@ -1508,10 +1637,20 @@ const Ride = (() => {
       s.lastChoice = s.time;
       if (s.air) s.committed = true;
     }
-    s.previousY = k.y;
     const specialTap = k.special && !s.prevSpecial;
     s.prevSpecial = !!k.special;
     const boost = k.boost && !k.special;
+    // With Pro, commit to the line before loading a jump. The same input
+    // can now wind either flip without braking or sliding off a narrow lip.
+    const winding = s.pro && !s.assist && !s.air && !s.rail && !s.down &&
+      !s.lockJump && (k.jump || s.prevJump || (s.buffer && s.load));
+    const brake = k.y < 0 && !winding;
+    if (!s.oldControls && !s.assist && !s.air && !s.rail && !s.down && !s.lockJump &&
+        (k.jump || s.prevJump) && (direction || k.y > 0 || (winding && k.y < 0))) {
+      s.windX = direction;
+      s.windY = winding ? Math.sign(k.y) : Math.max(0, k.y);
+      s.windTime = 0.12;
+    }
     if (s.assist) {
       if (boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
       const trick = k.grab && !s.prevGrab;
@@ -1522,8 +1661,11 @@ const Ride = (() => {
       }
     } else if (!k.jump) {
       if (s.prevJump && !s.lockJump) {
-        s.buffer = 0.17;
+        s.buffer = !s.oldControls && s.air && s.airLength - s.air < 0.105 ? 0.29 : 0.17;
         s.load = s.windup;
+        // Latch the chosen rotation to this charge when a nearby ramp
+        // defers the pop. Turning the other way in flight overrides it.
+        if (s.windTime && s.load && !s.air) s.windTime = 0.52;
       }
       s.lockJump = false;
       s.windup = 0;
@@ -1531,11 +1673,18 @@ const Ride = (() => {
       s.windup = Math.min(1, s.windup + t * 1.75);
     }
     if (specialTap && !s.legacy) queueSignature(s);
-    if (!s.buffer) s.load = 0;
+    if (!s.buffer) {
+      if (!s.air && !k.jump) s.windTime = 0;
+      s.load = 0;
+    }
     s.prevBoost = k.boost;
     s.prevJump = k.jump;
-    const input = s.down ? 0 : k.x;
-    if (s.carry && (s.down || s.rail || k.y < 0 || input * s.carveSide < 0)) s.carry = 0;
+    const preload = !s.air && !s.rail && !s.down && s.windTime ? Math.max(s.load, s.windup) : 0;
+    const spring = Math.min(1, t * (s.air ? 20 : 13));
+    s.coilX += (preload * s.windX - s.coilX) * spring;
+    s.coilY += (preload * s.windY - s.coilY) * spring;
+    const input = s.down || winding ? 0 : k.x;
+    if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
     const steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
@@ -1543,7 +1692,7 @@ const Ride = (() => {
     const prepare =
       s.air && s.edgeIntent ? s.edgeIntent * clamp((0.35 - s.airLength + s.air) * 0.78, 0, 0.26) : 0;
     s.lean += (steer + prepare - s.lean) * Math.min(1, 10 * t);
-    if (s.surge && !s.air && !s.rail && k.y < 0) s.surge = s.burst = 0;
+    if (s.surge && !s.air && !s.rail && brake) s.surge = s.burst = 0;
     s.boost = !s.down && (s.surge > 0 || s.rush > 0 || ((s.assist ? s.boostLatch : boost) && s.charge > 0));
     s.tuck += (Number(s.boost && !s.air && !s.rail) - s.tuck) * Math.min(1, 8 * t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
@@ -1559,7 +1708,7 @@ const Ride = (() => {
           : s.burst
             ? 37
             : 26 - 1.4 * Math.abs(steer);
-    if (!s.air && !s.rail && k.y < 0 && !s.down) target = 14;
+    if (!s.air && !s.rail && brake && !s.down) target = 14;
     if (s.rail) target = Math.max(s.rail === skyline ? 48 : 31, target);
     const previousX = s.x,
       previousZ = s.z;
@@ -1577,8 +1726,8 @@ const Ride = (() => {
       : 0;
     s.edgeLoad += (pressure - s.edgeLoad) * Math.min(1, t * 14);
     s.looseSnow += ((contact ? powder : 0) - s.looseSnow) * Math.min(1, t * 11);
-    s.braking += (Number(contact && k.y < 0) - s.braking) * Math.min(1, t * 10);
-    if (contact && k.y >= 0) {
+    s.braking += (Number(contact && brake) - s.braking) * Math.min(1, t * 10);
+    if (contact && !brake) {
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
     }
     const load = contact ? clamp((slope - s.grade) * 14, 0, 1) : 0;
@@ -1613,7 +1762,14 @@ const Ride = (() => {
       }
     } else {
       const drift = s.air && s.lane ? clamp((laneX * s.lane - s.x) * 5, -11, 11) : steer * 15.2;
-      s.vx += (drift - s.vx) * Math.min(1, (s.lane ? 10 : s.air ? 5.2 : tuning(s).turn) * t);
+      // Faster edge-to-edge response, same maximum carve speed. Neutral
+      // sheds leftover slide, including on the first frames after landing.
+      let response = s.lane ? 10 : s.air ? 5.2 : tuning(s).turn;
+      if (!s.air && !s.oldControls && !s.down) {
+        if (steer * s.vx < 0) response *= 1.65;
+        else if (!steer) response *= 1.33;
+      }
+      s.vx += (drift - s.vx) * Math.min(1, response * t);
 
       // A small outward pull in corners keeps straight-line runs steerable.
       const force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
@@ -1688,7 +1844,7 @@ const Ride = (() => {
         }
         break;
       }
-      if ((s.assist || s.signatureQueue) && s.buffer && !s.air && !s.rail) {
+      if ((s.assist || s.signatureQueue || (!s.oldControls && s.load > 0)) && s.buffer && !s.air && !s.rail) {
         // Preserve a tap made just before the ramp. At braking speeds the
         // approach alone can consume most of the normal jump buffer.
         const approach =
@@ -1725,6 +1881,7 @@ const Ride = (() => {
       s.h - 0.67,
       s.h + 0.56
     );
+    s.previousY = k.y;
     s.lastAxis = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
     if (k.grab && !s.prevGrab) s.lastGrip = s.time;
     s.prevGrab = k.grab;
@@ -1919,6 +2076,7 @@ const Ride = (() => {
       next.surge = previous.surge;
       next.boostLatch = previous.boostLatch;
       next.assist = previous.assist;
+      next.pro = previous.pro;
       next.night = previous.night;
       next.reduced = previous.reduced;
       next.gear = previous.gear;

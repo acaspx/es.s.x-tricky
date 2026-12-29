@@ -10,7 +10,7 @@ const RidePad = (() => {
   const unit = (n) => Math.min(1, Math.max(0, n || 0));
   // Rescale the live travel so a small correction never causes a 20% step.
   const stick = (n) => (n ? Math.sign(n) * unit((Math.abs(n) - 0.2) / 0.8) : 0);
-  function read(pads) {
+  function read(pads, previous) {
     const device = Array.from(pads || []).find((p) => p && p.connected !== false && p.mapping === 'standard');
     if (!device) return null;
     const down = (i) => !!device.buttons[i]?.pressed;
@@ -18,10 +18,15 @@ const RidePad = (() => {
     const x = Number(down(15)) - Number(down(14)) || stick(device.axes[0]);
     const y = Number(down(12)) - Number(down(13)) || stick(-device.axes[1]);
     const right = trigger(7);
+    // Let a trigger settle against its threshold without toggling boost.
+    const same = previous && previous.device.index === device.index && previous.device.id === device.id;
     const pad = {
       device,
       x,
       y,
+      // Use a separate release threshold for the digital brake/flip input.
+      // Keep the full analog axis for menu navigation.
+      vertical: Math.abs(y) >= (same && previous.vertical * y > 0 ? 0.27 : 0.35) ? Math.sign(y) : 0,
       a: down(0),
       b: down(1),
       trick: down(2),
@@ -29,7 +34,7 @@ const RidePad = (() => {
       retry: down(3),
       start: down(9),
       back: down(8),
-      boost: right > 0.32
+      boost: right > (same && previous.boost ? 0.24 : 0.32)
     };
     const axis = Math.abs(x) > Math.abs(y) ? x : -y;
     pad.nav =

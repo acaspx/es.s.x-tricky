@@ -20,52 +20,82 @@ const Locker = (() => {
       ['Stardust', '#c0ebff', '#af2364'],
       ['Supernova', '#ff288e', '#341052'],
       ['Meteor', '#ff8661'],
-      ['Pulsar', '#fc72ea']
+      ['Pulsar', '#fc72ea'],
+      ['Daybreak', '#fbff59']
     ],
     jett: [
       ['Jetstream', '#205aff', '#03234c'],
       ['Redline', '#ff313b', '#2e1531'],
       ['Afterburn', '#fafd60', '#fa3917'],
       ['Mach', '#90ecff'],
-      ['Vortex', '#ff6b27']
+      ['Vortex', '#ff6b27'],
+      ['Overdrive', '#60ffd7']
     ],
     mika: [
       ['Lotus', '#ff87cb', '#531c61'],
       ['Mint', '#92ffc4', '#164278'],
       ['Wildcat', '#16e6c3', '#182654'],
       ['Whisker', '#34ffc8'],
-      ['Koi', '#fbb2bb']
+      ['Koi', '#fbb2bb'],
+      ['Bamboo', '#c5fe4f']
     ],
     rook: [
       ['Basalt', '#7c83a4', '#151930'],
       ['Kiln', '#f45821', '#591c15'],
       ['Titan', '#fff1aa', '#612335'],
       ['Anvil', '#f0b647'],
-      ['Quake', '#ff824c']
+      ['Quake', '#ff824c'],
+      ['Obsidian', '#f7e0a4']
     ],
     vesper: [
       ['Dusk', '#633aff', '#120c50'],
       ['Solstice', '#4ec7fe', '#462471'],
       ['Nocturne', '#39257e', '#ff67dd'],
       ['Umbra', '#9586ff'],
-      ['Halo', '#f89dff']
+      ['Halo', '#f89dff'],
+      ['Zenith', '#a3fbff']
     ]
   };
+  // A set of completed objectives per rider prevents retries and repeated
+  // trips through the same gate from inflating progress.
+  function recordMastery(best, s) {
+    if (!s.finish || s.online || s.practice || s.tour) return;
+    best.mastery ||= {};
+    const done = new Set(best.mastery[s.rider]);
+    for (const key of s.mastered) done.add(s.course + '/' + key);
+    if (s.bestLayers >= 3) done.add('combo');
+    if (s.linkedApex) done.add('apex');
+    best.mastery[s.rider] = [...done];
+  }
+  function mastery(id, best) {
+    const done = new Set(best.mastery?.[id]);
+    const routes = [...done].filter(k => /^[0-3]\/[0-3]$/.test(k)).length;
+    const tasks = [
+      [routes >= 2, 'Master ' + Math.min(2, routes) + '/2 routes'],
+      [done.has('combo'), 'Land a 3-part combo'],
+      [done.has('apex'), 'Switch grab after an Apex']
+    ];
+    const progress = tasks.filter(([ok]) => ok).length;
+    return { progress, goal: tasks.find(([ok]) => !ok)?.[1] || 'Mastery complete' };
+  }
   function rewards(id, best) {
+    const { progress, goal } = mastery(id, best);
     const wins = Math.max(best.raceWins?.[id] || 0, Number(!!best.medals?.[id]?.includes('Race win')));
     const open = [
       wins >= 1,
       wins >= 3,
       !!best.titles[id],
       !!best.titles[id + ':speed'],
-      !!best.titles[id + ':style']
+      !!best.titles[id + ':style'],
+      progress === 3
     ];
     const goals = [
       'Win a race',
       Math.min(3, wins) + '/3 race wins',
       'Win Peak Cup',
       'Win Downhill Cup',
-      'Win Freestyle Cup'
+      'Win Freestyle Cup',
+      goal
     ];
     return collection[id].map(([name, color], i) => ({
       name,
@@ -87,6 +117,7 @@ const Locker = (() => {
     return {
       coat,
       board,
+      variation: choices.variation === 1 ? 1 : 0,
       coatName: jacket[0],
       boardName: base[0],
       color: jacket[1] || profile.color,
@@ -211,9 +242,9 @@ const Locker = (() => {
     return boards.map((item) => ({
       ...item,
       equipped: item.value === worn.board,
-      kit: remoteKit({ rider: id, coat: worn.coat, board: item.value })
+      kit: remoteKit({ rider: id, coat: worn.coat, board: item.value, variation: worn.variation })
     }));
   }
-  return { kit, coats, decks, rewards, preview, remoteKit, catalogue };
+  return { mastery, recordMastery, kit, coats, decks, rewards, preview, remoteKit, catalogue };
 })();
 if (typeof module !== 'undefined') module.exports = Locker;

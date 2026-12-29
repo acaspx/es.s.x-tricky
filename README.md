@@ -29,7 +29,7 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 | Pause or resume | P or Esc | Start |
 | Restart, mute, full screen | R, M, F | Y to restart offline, menus for sound and screen |
 
-In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. The two schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
+In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
 
 From **Settings** on the menu or pause screen, change the seven riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and music or effect levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
@@ -40,7 +40,7 @@ From **Settings** on the menu or pause screen, change the seven riding keys, gam
 - **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has ten goals per mountain. The daily card rotates at midnight UTC on each mountain.
 - **Challenge a friend.** Clear a goal within 30 seconds and select **Copy ghost**. Open the link or use **Challenges → Enter a link** in another compatible copy. A link carries inputs and the starting setup. The receiving game replays the ride locally. A link to a private site still requires site access.
 
-Section records are separate from full runs. Choose Assisted or Manual before starting a challenge. The choice stays fixed for the replay.
+Section records are separate from full runs. Choose Assisted, Manual or Pro before starting a challenge. The choice stays fixed for the replay.
 
 ## From a first trick to a full tour
 
@@ -56,7 +56,7 @@ Choose the mountain name, then **Practice lines**. Each mountain has four core d
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
 | Gap jumps | Choose a named gap. Boost straight onto the orange ramp and tap Trick in the air. Land beyond the flags. | A clean trick adds 25 base points per metre of gap. A short landing ends the chain and the rescue net gets you back on course. |
 
-In Manual, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
+In Manual or Pro, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
 
 **Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights and Whiteout Pass for a 7.68 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism and land a gap trick on Whiteout for 5,000 bonus points each. Restarting resets the whole tour. The four-mountain tour has a separate record from the old three-mountain tour. Practice and tours leave career stamps, race ghosts and solo records untouched.
 
@@ -71,7 +71,7 @@ Select any of the sixteen routes on the **Trail map** to practice a short sectio
 
 ## Championships and gear
 
-Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. All 25 prizes are cosmetic. Equip them in the rider locker. They never change the rider ratings.
+Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. Each rider also has a mastery board. Master two routes, land a three-part combo and switch grips after an Apex in completed solo runs or saved Cup rounds. All 30 prizes are cosmetic. Equip them in the rider locker. They never change the rider ratings.
 
 Each mountain has three optional objectives. On Kestrel, land a ramp trick, carve out of a trick and finally carve out of a gap trick. Ember asks for a speed pad, two gates and a 108 km/h gap trick. On Prism, ride a rail, press and then link a press to an aerial. Whiteout builds from switching grabs to a gap trick and finally tricking both Icefall and Last Light. The Trail map records objectives across completed solo runs and saved Cup rounds. Each objective pays once per run. Trick Run awards 350, 700 and 1,400 points respectively. The last two also give 12 boost in either mode. Practice and online runs skip these bonuses.
 
@@ -116,7 +116,7 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 
 Select a portrait to watch the rider race into their signature. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
-Open **Locker** to preview any rider, choose a jacket and equip a board. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
+Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
 
 The announcer has 15 event calls. Settings provides separate options for the announcer and captions. Muting audio keeps captions available. Reduce motion also freezes the animated preview.
 
@@ -139,10 +139,12 @@ Set a new personal best in Race to record your line. The next race shows a trans
 - **Final stretches** add 240 m to every mountain. Grind into the Timber Bowl jump, take the early lip at Redline Falls, link rails at Neon Transfer or choose a sheltered rail or exposed kicker at Wind Shear. Previous short-course records are archived in the existing save. Personal bests and ghosts start fresh at 1,920 m. Career progress carries over.
 - **Rush** grants four seconds of free boost after three different moves in one chain. A scoring landing extends the chain by 5.4 s. Mix rails, spins, flips and grabs for up to 4×. Repeating a flat jump within 4.8 seconds pays 5% of base points rounded to tens and breaks the chain. Ramps and rails still score normally.
 - **Rail transfer** rewards landing on a pink rail from above with 10 boost and a grind. Align before takeoff and complete your rotation by the time you reach the rail.
-- **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Bronze, silver and gold start at 6,000, 12,000 and 20,000. A 45,000-point platinum run is an extra challenge with no additional gear requirement.
+- **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Bronze and silver start at 6,000 and 12,000. Gold and platinum vary by course. See **How to play** on the selected mountain for both targets.
 - **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A standard signature pays 2,200 base points on landing and gives a 2.6 s burst. Start early on a ramp with at least 1.78 s of airtime remaining for **Apex**. A clean landing earns 4,000 base points and 3.2 s of free boost. Brake to cancel. Holding one command across successive jumps keeps a reduced base score. Tap on takeoff, switch grips or set a landing edge to link moves. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
 
 ## Development
+
+The [0.13 control study](docs/Control-Study.md) covers Pro controls, edge changes, trick timing, medal targets and the six-rider performance measurements.
 
 The [desktop release review](docs/Desktop-Review.md) covers six-rider stress tests, frame delivery, gameplay balance, multiplayer and save recovery. Use `npm run stress` for the six-rider CPU replay or `npm run stress:browser` to generate the local Full 3D test page.
 

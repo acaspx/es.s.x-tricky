@@ -8,10 +8,25 @@ const Rhythm = (() => {
   // Board-local translation and XYZ rotation, plus a whole-rider inversion
   // about the centre of mass. The two renderers share the same timing.
   const rest = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, flip: 0, bank: 0, spread: 0, lift: 0 };
-  function signature(id, phase) {
+  function signature(id, phase, variation = 0) {
     if (!phase || phase >= 1) return rest;
     const k = sin(PI * phase),
       angle = 2 * PI * phase * phase * (3 - 2 * phase);
+    if (variation === 1) {
+      switch (id) {
+        case 'nova':
+          return { ...rest, y: -0.38*k, z: -0.18*k, ry: -angle, spread: 0.12*k, lift: 0.38*k };
+        case 'jett':
+          return { ...rest, x: -0.31*k, y: -0.36*k, rx: -2*angle, rz: 0.32*k, lift: 0.22*k };
+        case 'mika':
+          return { ...rest, bank: angle, flip: 0.48*k };
+        case 'rook':
+          return { ...rest, flip: angle, bank: -0.38*k };
+        case 'vesper':
+          return { ...rest, x: -1.04*sin(angle), y: 1.05*(1-Math.cos(angle)),
+            z: -0.75*k, rz: -angle, ry: -1.12*k, spread: 0.28*k, lift: 0.34*k };
+      }
+    }
     switch (id) {
       case 'nova':
         return { ...rest, x: 0.32 * k, y: -0.32 * k, rx: angle, rz: -0.42 * k, spread: 0.22 * k, lift: 0.29 * k };
@@ -70,16 +85,23 @@ const Rhythm = (() => {
     const side = grip === 'NOSE' || grip === 'MELON' ? 1 : -1;
     const tip = grip === 'NOSE' || grip === 'TAIL';
     const wave = s.reduced ? 0 : sin(t * 6.6);
-    const move = signature(id, s.special);
+    const variation = s.gear?.variation ?? s.variation;
+    const move = signature(id, s.special, variation);
     // Ease into the rider's extended apex pose, then return to the bindings
     // before the stick can start another grab. Never mutate the rest pose.
     if (s.bigAir && move !== rest) {
       const peak = kick * kick;
-      if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
-      if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
-      if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * s.special) * peak; }
-      if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
-      if (id === 'vesper') { move.x *= 1.18; move.rx += 0.68 * peak; move.z -= 0.26 * peak; }
+      if (variation === 1) {
+        if (id === 'nova') { move.rx = -0.43 * peak; move.spread += 0.28 * peak; }
+        if (id === 'jett') { move.rz += 0.51 * peak; move.lift += 0.21 * peak; }
+        if (id === 'mika') move.flip += 0.51 * peak;
+        if (id === 'rook') move.bank -= 0.49 * peak;
+        if (id === 'vesper') { move.z -= 0.28 * peak; move.ry -= 0.67 * peak; }
+      } else if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
+      else if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
+      else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * s.special) * peak; }
+      else if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
+      else if (id === 'vesper') { move.x *= 1.18; move.rx += 0.68 * peak; move.z -= 0.26 * peak; }
     }
     const attack =
       id === 'rook'
@@ -113,9 +135,9 @@ const Rhythm = (() => {
     const top = Math.max(0.46, 0.88 - dip + 0.014 * wave);
     const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
-      0.22 * brake - 0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
+      -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
-      0.54 * offAxis + 0.23 * counter +
+      -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
       -0.22 +
@@ -152,6 +174,7 @@ const Rhythm = (() => {
     const head = -0.74 - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     return {
       id,
+      variation,
       load,
       spring,
       brace,
@@ -263,6 +286,15 @@ const Rhythm = (() => {
         case 'vesper':
           target = [d * 0.92, top + 0.28 + d * 0.63 * Math.cos(p.move.rz), 0.13];
           break;
+      }
+      if (p.variation === 1) {
+        switch (p.id) {
+          case 'nova': target = [d * 0.86, top + 0.37 - d * 0.52, 0.27 * d]; break;
+          case 'jett': target = [d * 0.71, top + 0.46 + d * 0.18, -0.48]; break;
+          case 'mika': target = [d * 0.42, top + (d < 0 ? 1.15 : -0.38), -d * 0.24]; break;
+          case 'rook': target = [d * 0.97, top + 0.34, 0.35]; break;
+          case 'vesper': target = [d * 0.73, top + 0.42 - d * 0.54 * Math.cos(p.move.rz), -0.25]; break;
+        }
       }
       if (target) hand = hand.map((value, i) => mix(value, target[i], kick));
     }

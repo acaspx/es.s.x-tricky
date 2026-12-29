@@ -27,6 +27,7 @@ const Ghost = (() => {
   }
   function begin(s) {
     const track = { version: 1, rider: s.rider, frames: [], expression: [] };
+    if (s.gear?.variation === 1) track.variation = 1;
     record(track, s);
     return track;
   }
@@ -58,7 +59,7 @@ const Ghost = (() => {
     if (start < 0 || start >= frames.length) return null;
     const next = Math.min(start + stride, frames.length - stride);
     const weight = frame % 1;
-    const pose = { name: 'BEST', rider: track.rider };
+    const pose = { name: 'BEST', rider: track.rider, variation: track.variation === 1 ? 1 : 0 };
     for (let i = 0; i < stride; i++) {
       const a = frames[start + i] / scales[i],
         b = frames[next + i] / scales[i];

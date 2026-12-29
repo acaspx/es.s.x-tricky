@@ -1730,3 +1730,8 @@ body:not(.still) #powerGauge i {
   #inspectDeck { max-height:105px; }
   #dialog #pilotStatus { min-height:1.4em; }
 }
+
+#variations { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
+#dialog #variations button { min-height:42px; padding:5px 3px; font-size:clamp(15px,1.55vw,20px); }
+#dialog #variations button[aria-pressed=true] { background:var(--lime); color:var(--ink); }
+#mastery { margin-top:9px; color:var(--cyan); font: bold 14px/1.35 Arial,sans-serif; text-transform:none; }

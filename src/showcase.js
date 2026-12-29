@@ -327,7 +327,7 @@ const Showcase = (() => {
         start = performance.now();
         dirty = true;
       }
-      if (!gear || gear.board !== kit.board || gear.coat !== kit.coat) dirty = true;
+      if (!gear || gear.board !== kit.board || gear.coat !== kit.coat || gear.variation !== kit.variation) dirty = true;
       gear = kit;
     }
     function draw(now, still = false, paused = false) {

@@ -103,7 +103,7 @@
     $('fps').textContent = '';
   }
   const music = $('music');
-  const keys = new Set(),
+  const keys = Run.keyHolds(),
     fingers = new Map(),
     taps = new Set(),
     inputClock = Run.inputClock();
@@ -116,6 +116,7 @@
     menuReturn,
     previous,
     accumulator = 0;
+  const budgetStep = { deferred: 0 };
   let meter = Run.meter(),
     quality = 1,
     slowDevice = false;
@@ -146,6 +147,7 @@
     titles: {},
     routes: {},
     mastered: {},
+    mastery: {},
     showGhost: true,
     track: 'kickflip',
     musicLevel: 75,
@@ -164,17 +166,26 @@
   // Keep a usable session if the browser refuses storage. A damaged
   // record must not be silently overwritten by the first menu paint.
   const recordKey = 'driftline.records.v1';
-  let readable = false;
+  let readable = false, savedRecord;
   try {
-    const saved = JSON.parse(localStorage.getItem(recordKey) ?? '{}');
+    savedRecord = localStorage.getItem(recordKey);
+    const saved = JSON.parse(savedRecord ?? '{}');
     if (Roster.restoreProfile(best, saved)) readable = true;
   } catch {}
   function saveProgress() {
     let saved = false;
     if (readable) {
       try {
-        localStorage.setItem(recordKey, JSON.stringify(best));
-        saved = true;
+        // A background tab must not overwrite a newer career on resume.
+        if (localStorage.getItem(recordKey) === savedRecord) {
+          const next = JSON.stringify(best);
+          if (next !== savedRecord) localStorage.setItem(recordKey, next);
+          savedRecord = next;
+          saved = true;
+        } else {
+          readable = false;
+          $('saveWarning').textContent = 'Progress changed in another tab. Reload to use that save. This run is in memory only.';
+        }
       } catch {}
     }
     hide($('saveWarning'), saved);
@@ -319,7 +330,7 @@
   }
   function showHome() {
     const kit = outfit();
-    const key = [best.rider, kit.coat, kit.board, best.course, best.light, best.reduced, best.graphics].join('/');
+    const key = [best.rider, kit.coat, kit.board, kit.variation, best.course, best.light, best.reduced, best.graphics].join('/');
     if (key !== homeKit) {
       browsing = undefined;
       pausedFilm = false;
@@ -502,16 +513,17 @@
           : Ride.start(mode, best.rider));
     state.round = round;
     if (round !== null) state.series = best.series;
+    if (!live) state.gear = outfit();
     if (attempt) {
       state.challenge = { ...attempt };
       lastFocus = $('challenges');
       state.assist = attempt.assist;
+      state.pro = attempt.pro;
       state.challenge.log = Challenges.begin(state);
     }
     displayPose = {};
     meter = Run.meter();
     show('fps', '');
-    if (!live) state.gear = outfit();
     graphicsForRun();
     $('world').setAttribute('aria-label', mountainName() + ' downhill course');
     if (live) {
@@ -535,7 +547,7 @@
         (event.scores ? 'Beat ' + format(Math.max(...event.scores)) + ' pts' : mountainName());
     }
     $('field').replaceChildren(...state.rivals.map(() => document.createElement('b')));
-    accumulator = 0;
+    accumulator = budgetStep.deferred = 0;
     previous = undefined;
     if (!quick && !line) music.currentTime = 0;
     view(quick ? 'ride' : 'count');
@@ -573,15 +585,16 @@
         ? Ghost.playback(replay, state.time)
         : null;
     state.assist = state.challenge?.assist ?? best.scheme === 'assist';
+    state.pro = state.challenge?.pro ?? best.scheme === 'pro';
     state.reduced = best.reduced;
     if (!state.challenge) {
       state.boostLatch = false;
-      state.windup = state.load = state.buffer = state.queueTrick = 0;
+      state.coilX = state.coilY = state.windTime = state.windup = state.load = state.buffer = state.queueTrick = 0;
       state.prevJump = state.prevGrab = state.prevBoost = state.autoGrab = state.prevSpecial = false;
       state.signatureQueue = 0;
     }
     $('hud').dataset.layout = best.hudLayout;
-    $('powerName').textContent = Roster.get(state.rider).signature;
+    $('powerName').textContent = Roster.moveFor(state.rider, state.gear?.variation).signature;
     $('trickButton').textContent = state.assist ? 'Trick' : 'Grab';
     $('touch').classList.toggle('simple', state.assist && !best.extraTouch);
     $('status').textContent = '';
@@ -628,7 +641,9 @@
       $('schemeInfo').textContent =
         best.scheme === 'assist'
           ? 'Tap Trick to jump and land a move. Tap Boost to switch it on or off. Late rotations are blocked.'
-          : 'Hold jump to charge and release to launch. Hold grab or boost. Late rotations can cause a wipeout.';
+          : best.scheme === 'pro'
+            ? 'Line up first. Hold Jump to lock steering. Aim a spin or flip, then release Jump. Down winds a backflip while charging.'
+            : 'Steer while charging. Release Jump to launch. Hold Grab or Boost. Late rotations can cause a wipeout.';
       $('musicOut').textContent = best.musicLevel + '%';
       $('fxOut').textContent = best.effects + '%';
       $('listen').textContent = preview ? 'Stop music' : 'Preview music';
@@ -699,9 +714,10 @@
     menuReturn = scene === 'pause' ? showPause : menu;
     scene = 'help';
     const assisted = state?.challenge?.assist ?? best.scheme === 'assist';
+    const pro = state?.challenge?.pro ?? best.scheme === 'pro';
     dialog(
       'How to play',
-      (assisted ? 'Assisted' : 'Manual') + ' · ' + mountainName(),
+      (assisted ? 'Assisted' : pro ? 'Pro' : 'Manual') + ' · ' + mountainName(),
       $('guide').content.cloneNode(true),
       [['Back', menuReturn]]
     );
@@ -714,12 +730,15 @@
             ? binding('ArrowUp') + ' ' + binding('ArrowDown')
             : binding(k);
     }
-    $('jumpGuide').textContent = assisted ? 'Tap to jump' : 'Hold to charge, release to jump';
+    $('jumpGuide').textContent = assisted ? 'Tap to jump' : pro ? 'Hold to aim, release to jump' : 'Hold to charge, release to jump';
+    if (pro) $('flipGuide').textContent = 'Aim a flip while charging. Down brakes before you charge.';
     $('trickGuide').textContent = assisted
       ? 'Tap for a trick, even from the snow'
       : 'Hold to grab in the air';
     $('boostGuide').textContent = assisted ? 'Tap to toggle boost' : 'Hold to boost';
-    $('move').textContent = Ride.signatures[best.rider];
+    $('move').textContent = Roster.moveFor(best.rider, outfit().variation).signature;
+    const { gold, platinum } = Run.targets[Ride.course];
+    $('medalTargets').textContent = 'Gold ' + format(gold) + ' · Platinum ' + format(platinum);
   }
 
   function rendererLabel() {
@@ -821,6 +840,7 @@
       target,
       prior: prior?.time,
       assist: best.scheme === 'assist',
+      pro: best.scheme === 'pro',
       label: friend ? 'Rival' : prior ? 'Best' : 'Pacer'
     });
   }
@@ -1145,7 +1165,7 @@
       state = Ride.summit(s.rider, s);
       displayPose = {};
       beforeTick = undefined;
-      accumulator = 0;
+      accumulator = budgetStep.deferred = 0;
       previous = undefined;
       booth.begin();
       graphicsForRun();
@@ -1197,6 +1217,7 @@
     return el;
   }
   function saveRoutes(s) {
+    Locker.recordMastery(best, s);
     if (s.secrets) best.discoveries[s.course] = true;
     for (const key of ['routes', 'mastered']) {
       best[key][Ride.course] = [...new Set([...(best[key][Ride.course] || []), ...s[key]])];
@@ -1379,8 +1400,9 @@
         replay.time = s.time;
         if (readable) {
           try {
-            localStorage.setItem(ghostKey, JSON.stringify(replay));
-            $('ghostWarning').hidden = true;
+            const current = localStorage.getItem(recordKey) === savedRecord;
+            if (current) localStorage.setItem(ghostKey, JSON.stringify(replay));
+            $('ghostWarning').hidden = current;
           } catch {
             $('ghostWarning').hidden = false;
           }
@@ -1394,7 +1416,7 @@
       ['Skyline', s.shortcuts],
       [Ride.signatures[s.rider], s.specials],
       ['Race win', race && s.place === 1],
-      ['Gold', !race && Run.medal(s.score).gold]
+      ['Gold', !race && Run.medal(s.score, s.course).gold]
     ];
     for (const [goal, won] of badges) if (won && !goals.includes(goal)) goals.push(goal);
     best.medals[s.rider] = goals;
@@ -1435,10 +1457,15 @@
     }
     if (s.bestLinePoints && !race)
       panel.append(node('strong', 'Best line · ' + format(s.bestLinePoints) + ' pts', 'nextEvent'));
+    if (s.comboBonus) panel.append(node('strong',
+      'Combos +' + format(s.comboBonus) + ' · Best ' + s.bestLayers + '-part', 'nextEvent'));
+    const progress = Locker.mastery(s.rider, best);
+    if (progress.progress < 3) secondary.append(node('p',
+      Locker.rewards(s.rider, best).at(-1).name + ' board · ' + progress.goal));
     if (s.bigLandings) panel.append(node('strong', 'Apex landings · ' + s.bigLandings, 'unlocked'));
     for (const name of winsSince(before, s.rider))
       panel.prepend(node('strong', 'New in locker · ' + name, 'unlocked'));
-    const title = race ? labels[s.place - 1] + ' place' : Run.medal(s.score).title;
+    const title = race ? labels[s.place - 1] + ' place' : Run.medal(s.score, s.course).title;
     const msg = document.createElement('p');
 
     const breakdown = document.createElement('details');
@@ -1498,7 +1525,7 @@
       Rush: 'Land three different moves in one chain.',
       Skyline: 'Boost onto the left gold rail after the tunnel.',
       'Race win': 'Draft close behind a rival, then pass.',
-      Gold: 'Collect rings in Trick Run and reach 20,000.'
+      Gold: 'Collect rings in Trick Run and reach ' + format(Run.targets[s.course].gold) + '.'
     };
     if (stamps.earned.length) {
       const earned = document.createElement('strong');
@@ -1510,7 +1537,7 @@
       ? 'Next stamp · ' + stamps.hint
       : target
         ? 'Next badge · ' +
-          target[0] +
+          (target[0] === Ride.signatures[s.rider] ? Roster.moveFor(s.rider, s.gear?.variation).signature : target[0]) +
           ' — ' +
           (tips[target[0]] || 'Fill the cyan meter. Use Shift + Return, RB or Special at takeoff.')
         : 'Mountain complete · Try the next course!';
@@ -1624,7 +1651,7 @@
             ? Ride.clock(s.time)
             : s.round != null
               ? '1st · ' + format(Math.max(...calendarEvents()[s.round].scores))
-              : Run.medal(s.score).target
+              : Run.medal(s.score, s.course).target
     );
     show('speed', scene === 'count' ? 0 : Math.round(s.v * 3.6));
     const gapAhead = Ride.warning(s);
@@ -1838,13 +1865,16 @@
                   ? 'Stamp · ' + trailHint
                   : s.mode === 'race'
                     ? 'Beat five rivals'
-                    : 'Aim for 20,000 pts'
+                    : 'Gold · ' + format(Run.targets[s.course].gold) + ' pts'
       );
     else if (tour && s.time < 1.55 && !s.air && !s.rail) say(mountainName(), tour.goal + ' · +5,000');
     else if (s.time < 0.64 && !line) say('Go!');
     else if (s.down) say(s.notice, s.note);
-    else if (s.windup > 0.16 && !s.air)
-      say('', s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
+    else if (s.windup > 0.16 && !s.air && !s.rail)
+      say('', s.pro && s.windTime
+        ? [s.windX < 0 ? 'Spin left' : s.windX > 0 ? 'Spin right' : '',
+          s.windY > 0 ? 'Front flip' : s.windY < 0 ? 'Backflip' : '', 'Release ' + jump].filter(Boolean).join(' · ')
+        : s.pro ? 'Aim a spin or flip' : s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
     else if (s.rail) {
       const sky = s.rail === Ride.skyline;
       const name = s.press
@@ -1888,7 +1918,7 @@
         else if (s.sky === 'gorge' && s.crossedGap && s.air < 0.38 * s.airLength && name)
           tip = 'Choose a lane at the peak';
         else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
-          tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Ride.signatures[s.rider]);
+          tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature);
         else if (!s.signature && !s.swapFrom && s.held <= 0.12)
           tip = s.assist ? 'Tap ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
       }
@@ -1905,7 +1935,7 @@
     else if (line && s[line.stat]) say('', '✓ Line cleared · Ride it out');
     else if (line?.id === 'flight' && s.z < 797)
       say(s.z < 780 ? 'Center ramp' : 'Launch', specialKey + (s.z < 780 ? ' at the lip' : ' · Apex'));
-    else if (line?.id === 'signature') say('', specialKey + ' · ' + Ride.signatures[s.rider] + ' at takeoff');
+    else if (line?.id === 'signature') say('', specialKey + ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature + ' at takeoff');
     else if (line?.id === 'carve') say('', 'Center ramp · ' + trick + ' at takeoff, then tap a turn');
     else if (line?.id === 'hidden' && s.z < shelf.start) say('', line.goal);
     else if (line?.id === 'sprint' && s.time < 2.3)
@@ -2027,6 +2057,15 @@
     const inspector = Showcase.turntable($('inspectDeck'), false, best);
     const raceFilm = Showcase.film($('lockerFilm'), best);
     let racing = preview || !access(inspecting).open;
+    let variation = gearFor(inspecting).variation;
+    for (const [i, button] of [...$('variations').children].entries()) {
+      button.onclick = () => {
+        variation = i;
+        if (access(inspecting).open) equip('variation', i);
+        racing = false;
+        update(true);
+      };
+    }
     lockerFrame = (ms) => {
       inspector.draw(ms);
       if (racing) raceFilm.draw(ms, best.reduced);
@@ -2058,7 +2097,7 @@
       const list = Locker.catalogue(id, best);
       boardIndex ??= gearFor(id).board;
       const item = list[boardIndex],
-        gear = item.kit,
+        gear = { ...item.kit, variation },
         badges = best.medals[id] || [];
       const { open, hint } = access(id);
       const r = Roster.get(id);
@@ -2069,15 +2108,25 @@
       $('pilotStatus').classList.toggle('locked', !open);
       $('pilotStatus').textContent =
         r.name + ' / ' + r.role + ' · ' + (open ? 'Equipped' : 'Locked · ' + hint);
-      $('bio').textContent = r.signature + ' · ' + r.move;
+      const active = Roster.moveFor(id, variation);
+      for (const [i, button] of [...$('variations').children].entries()) {
+        const option = Roster.moveFor(id, i);
+        button.textContent = option.signature;
+        button.setAttribute('aria-pressed', i === variation);
+        button.title = (open ? 'Equip and preview · ' : 'Preview · ') + option.move;
+      }
+      const progress = Locker.mastery(id, best);
+      $('variationState').textContent = open ? 'Equipped' : 'Preview';
+      $('mastery').textContent = list.at(-1).name + ' · ' + progress.progress + '/3 · ' + progress.goal;
+      $('bio').textContent = active.signature + ' · ' + active.move;
       const glyph = $('watchMove').querySelector('.pose').cloneNode(true);
       const pose = glyph.querySelector('use');
       pose.removeAttribute('id');
       pose.setAttribute('href', '#pose-' + id);
-      $('signature').replaceChildren(glyph, r.signature);
-      $('signature').setAttribute('aria-label', 'Preview ' + r.signature);
-      $('signature').title = r.move;
-      $('model').setAttribute('aria-label', r.name + ' · ' + r.signature);
+      $('signature').replaceChildren(glyph, active.signature);
+      $('signature').setAttribute('aria-label', 'Replay ' + active.signature);
+      $('signature').title = active.move;
+      $('model').setAttribute('aria-label', r.name + ' · ' + active.signature);
       $('coatName').textContent = gear.coatName;
       $('goals').textContent =
         badges.length === 5
@@ -2085,6 +2134,7 @@
           : 'Badges left · ' +
             ['Rush', 'Skyline', Ride.signatures[id], 'Race win', 'Gold']
               .filter((b) => !badges.includes(b))
+              .map((b) => b === Ride.signatures[id] ? active.signature : b)
               .join(' · ');
       if (!open) $('goals').textContent = 'Preview only · Still riding as ' + Roster.get(best.rider).name;
       $('badgeCount').textContent = open ? badges.length + ' / 5 badges' : 'Locked';
@@ -2108,7 +2158,7 @@
                   ? board.goal.replace('Earn ', '')
                   : i === 4
                     ? 'Downhill'
-                    : 'Freestyle';
+                    : i === 5 ? 'Freestyle' : 'Mastery';
         b.classList.toggle('locked', !open || !board.open);
         b.firstChild.textContent = board.name;
         b.lastChild.textContent = label;
@@ -2165,6 +2215,7 @@
     }
     picker($('riderPick'), (id) => {
       inspecting = id;
+      variation = gearFor(id).variation;
       boardIndex = undefined;
       if (access(id).open) {
         best.rider = id;
@@ -2233,12 +2284,13 @@
           } else online(msg);
         }
       });
-      const { coat, board } = outfit();
+      const { coat, board, variation } = outfit();
       network.enter(action, {
         code,
         rider: best.rider,
         coat,
         board,
+        variation,
         course: best.course,
         night: best.light === 'night'
       });
@@ -2548,8 +2600,8 @@
     else if (scene === 'ride' || scene === 'count') {
       const key = resolve(k);
       if (key) {
+        if (!keys.press(k, key)) return;
         if (key === 'ShiftLeft' && state.stylePower === 100 && e.shiftKey) boostAt = performance.now() + 130;
-        keys.add(key);
         if (key !== 'ShiftLeft') inputClock.feed(key, true, e.timeStamp);
         else if (scene === 'ride') taps.add(key);
       }
@@ -2559,15 +2611,15 @@
   });
   window.addEventListener('keyup', (e) => {
     // A quick jump tap can start and end between two render frames.
-    const key = resolve(e.code);
+    const key = keys.release(e.code);
+    if (!key) return;
     if (key === 'ShiftLeft') {
       if (!chord && boostAt && scene === 'ride') taps.add('ShiftLeft');
       boostAt = 0;
       chord = false;
     }
-    if (keys.has(key) && key !== 'ShiftLeft' && ![...fingers.values()].includes(key))
+    if (key !== 'ShiftLeft' && ![...fingers.values()].includes(key))
       inputClock.feed(key, false, e.timeStamp);
-    keys.delete(key);
   });
   for (const btn of document.querySelectorAll('[data-key]')) {
     btn.onpointerdown = (e) => {
@@ -2602,9 +2654,10 @@
     const k = Ride.empty();
     if (boostAt && performance.now() >= boostAt) boostAt = 0;
     k.boost = !chord && !boostAt && (keys.has('ShiftLeft') || taps.has('ShiftLeft'));
+    const lastPad = pad;
     pad = null;
     try {
-      if (document.hasFocus()) pad = RidePad.read(navigator.getGamepads?.());
+      if (document.hasFocus()) pad = RidePad.read(navigator.getGamepads?.(), lastPad);
     } catch {}
     if (!pad) {
       navHeld = '';
@@ -2640,8 +2693,8 @@
       }
     }
     navHeld = nav;
-    k.x ||= state?.air && Math.abs(pad.x) < 0.35 ? 0 : pad.x;
-    k.y ||= Math.abs(pad.y) > 0.35 ? Math.sign(pad.y) : 0;
+    k.x = pad.x;
+    k.y = pad.vertical;
     k.jump ||= pad.a && !suppressJump;
     k.grab ||= pad.trick;
     k.boost ||= pad.boost;
@@ -2667,6 +2720,7 @@
       if (deckVisible.matches) homeDeck.draw(ms);
     } else if (!document.hidden && scene === 'locker') lockerFrame?.(ms);
     if (scene === 'count') {
+      inputClock.poll(k, ms);
       inputClock.advance(ms);
       const beat = state.online ? 1 : 0.7;
       const n = Math.ceil(count / beat);
@@ -2696,30 +2750,25 @@
       if (best.showFPS && meter.samples && !meter.frames) {
         show('fps', meter.fps + ' FPS · ' + rendererLabel());
       }
-      if (state.online) {
-        network.interpolate(dt);
-        accumulator = Ride.clamp(network.elapsed() - state.time, 0, 1);
-      } else accumulator += dt * Number(best.pace);
+      const rate = state.online ? 1 : Number(best.pace);
+      const backlog = state.online
+        ? network.elapsed() - state.time
+        : Math.min(1, accumulator + budgetStep.deferred + elapsed * rate);
+      const { steps, phase, deferred } = Run.schedule(backlog, Ride.dt, budgetStep);
+      accumulator = phase;
+      if (state.online) network.interpolate(steps * Ride.dt);
       const wasFull = state.stylePower === 100;
       const beforeGoal = state.tour && state[state.tour.stat];
-      const rate = state.online ? 1 : Number(best.pace);
-      if (accumulator >= Ride.dt) taps.clear();
-      while (accumulator >= Ride.dt && !state.finish) {
+      inputClock.poll(k, ms - phase * 1000 / rate);
+      if (steps) taps.clear();
+      for (let left = steps; left && !state.finish; left--) {
         // Only the poses either side of the last complete step enter the renderer.
-        if (accumulator < 2 * Ride.dt) beforeTick = Run.capture(state, beforeTick);
-        inputClock.advance(ms - ((accumulator - Ride.dt) * 1000) / rate);
-        const down = inputClock.down;
-        const step = tickControls;
-        step.x = Number(down('ArrowRight')) - Number(down('ArrowLeft')) || k.x;
-        step.y = Number(down('ArrowUp')) - Number(down('ArrowDown')) || k.y;
-        step.grab = down('KeyX') || k.grab;
-        step.jump = down('Space') || k.jump;
-        step.special = down('Signature') || k.special;
-        step.boost = !step.special && (k.boost || down('ShiftLeft'));
+        if (left === 1) beforeTick = Run.capture(state, beforeTick);
+        inputClock.advance(ms - ((phase + deferred + (left - 1) * Ride.dt) * 1000) / rate);
+        const step = inputClock.read(tickControls, state.air);
         if (state.challenge) Challenges.input(state.challenge.log, step);
         Ride.tick(state, step);
         if (recording) Ghost.record(recording, state);
-        accumulator -= Ride.dt;
       }
       if (state.tour && !beforeGoal && state[state.tour.stat]) {
         state.note = 'Tour goal · +5,000';
@@ -2738,7 +2787,7 @@
         $('status').textContent =
           state.notice +
           ' · ' +
-          Ride.signatures[state.rider] +
+          Roster.moveFor(state.rider, state.gear?.variation).signature +
           ' ready. Press Shift plus Return, Special or right bumper.';
       }
       if (musicFilter) {

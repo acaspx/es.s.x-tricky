@@ -13,7 +13,7 @@ async function desktopStress(pack) {
   // frames as a discrete GPU. Default to two 120 Hz ticks per display frame.
   const step = Number(args.get('ticks') || 2);
   const rounds = Number(args.get('runs') || 1);
-  if (![1280, 1920, 2560].includes(width) || ![1, 2, 3, 4, 6, 9].includes(step) ||
+  if (![1280, 1920, 2560].includes(width) || ![1, 2, 3, 4, 6, 9, 18].includes(step) ||
       !Number.isInteger(rounds) || rounds < 1 || rounds > 10) throw Error('Invalid stress configuration');
   const log = document.createElement('pre');
   let interrupted = false;
@@ -43,12 +43,14 @@ async function desktopStress(pack) {
     state = replay.hero;
     best.course = course;
     if (args.get('gear') === 'prizes') {
-      for (const [i, seat] of replay.lineup.entries())
-        seat.gear = Locker.remoteKit({ rider: seat.model, board: i, coat: 6 - i });
+      for (const [i, seat] of replay.lineup.entries()) {
+        seat.gear = Locker.remoteKit({ rider: seat.model, board: 6 - i, coat: 6 - i, variation: 1 });
+        replay.riders[i].gear = seat.gear;
+      }
     }
     $('hud').dataset.mode = 'race';
     $('field').replaceChildren(...state.rivals.map(() => document.createElement('b')));
-    $('powerName').textContent = Roster.get(state.rider).signature;
+    $('powerName').textContent = Roster.moveFor(state.rider, state.gear?.variation).signature;
     $('fps').hidden = true;
     const old = $('world');
     const canvas = old.cloneNode(false);

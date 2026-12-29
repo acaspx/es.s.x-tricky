@@ -97,6 +97,8 @@ test('career gear is rider-specific and each saved result counts exactly once', 
       assert.equal(best.titles[key], 1);
     }
     assert.equal(best.raceWins[rider], 8);
+    assert.equal(Locker.rewards(rider, best).at(-1).open, false);
+    Locker.recordMastery(best, { finish: true, rider, course: 1, mastered: [1, 3], bestLayers: 3, linkedApex: 1 });
     const items = Locker.rewards(rider, best);
     for (const item of items) {
       assert.ok(item.open);
@@ -107,7 +109,7 @@ test('career gear is rider-specific and each saved result counts exactly once', 
       assert.deepEqual(Locker.remoteKit({ rider, ...choices }), kit);
     }
   }
-  assert.equal(names.size, 25);
+  assert.equal(names.size, 30);
 });
 test('the same 40 ms steering tap moves the board equally through a 100 ms stall', () => {
   Ride.setCourse(0);
@@ -207,12 +209,12 @@ test('each reel lands the selected signature and inspecting all six styles never
     Ride.setCourse(i);
     for (const id of Ride.roster.ids) {
       const list = Locker.catalogue(id, best);
-      assert.equal(list.length, 6);
+      assert.equal(list.length, 7);
       assert.equal(list.filter((b) => b.open).length, id === 'nova' ? 2 : 1);
       assert.equal(list.find((b) => b.equipped).value, id === 'nova' ? 1 : 0);
       assert.deepEqual(
         list.map((b) => b.kit.board),
-        [0, 1, 2, 3, 4, 5]
+        [0, 1, 2, 3, 4, 5, 6]
       );
       const clip = film.clip(Ride, id);
       assert.ok(clip.some((f) => f.bigAir && f.special > 0.4 && f.special < 0.6));

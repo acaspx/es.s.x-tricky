@@ -6,12 +6,12 @@ const Cup = (() => {
   const points = [12, 9, 7, 5, 3, 1];
   const events = [
     { course: 0, mode: 'race' },
-    { course: 0, mode: 'style', scores: [12500, 18500, 23000, 7000, 15500] },
+    { course: 0, mode: 'style', scores: [21000, 28500, 36500, 9000, 15500] },
     { course: 1, mode: 'race' },
-    { course: 1, mode: 'style', scores: [16400, 24900, 21800, 10500, 13200] },
-    { course: 2, mode: 'style', scores: [21600, 26500, 32200, 12800, 17900] },
+    { course: 1, mode: 'style', scores: [16400, 27500, 21800, 10500, 13200] },
+    { course: 2, mode: 'style', scores: [29600, 39500, 48500, 14800, 22600] },
     { course: 2, mode: 'race' },
-    { course: 3, mode: 'style', scores: [22500, 29300, 34700, 16000, 20400] },
+    { course: 3, mode: 'style', scores: [22500, 28200, 32500, 14000, 19400] },
     { course: 3, mode: 'race' }
   ];
   // Keep existing Peak saves at their original keys. The short series have

@@ -370,7 +370,7 @@ test('dynamic upload ranges track live instances including regrowth after a hidd
 
 test('visible shadow tiles retain the exact snow triangles and resume after big air', () => {
   const pack = require('../scripts/stress.cjs');
-  let received = 0, skipped = 0;
+  let received = 0, skipped = 0, clipped = 0, rejected = 0;
   const view = new THREE.Frustum(), matrix = new THREE.Matrix4(), pt = new THREE.Vector3();
   class Driver {
     shadowMap = {};
@@ -382,6 +382,29 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
       const sun = scene.children.find(n => n.isDirectionalLight);
       const light = sun.shadow.getFrustum();
       view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      // Independent zero-loss check. Project the actual casting vertices
+      // with Three's light matrix. Include the PCF kernel and normal bias.
+      const bounds = [], instance = new THREE.Matrix4();
+      scene.traverseVisible(o => {
+        if (!o.isMesh || !o.castShadow) return;
+        const original = o.count;
+        o.onBeforeShadow();
+        const end = o.count;
+        o.onAfterShadow();
+        assert.equal(o.count, original);
+        rejected += original - end;
+        for (let k = 0; k < original; k++) {
+          const box = new THREE.Box3(), pos = o.geometry.attributes.position;
+          o.getMatrixAt(k, instance);
+          instance.premultiply(sun.shadow.matrix);
+          for (let j = 0; j < pos.count; j++)
+            box.expandByPoint(pt.fromBufferAttribute(pos, j).applyMatrix4(instance));
+          if (box.intersectsBox(new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(1,1,1)))) {
+            assert.ok(k < end, 'shadow prefix retains every caster');
+            bounds.push(box.expandByScalar(0.1 / 16));
+          }
+        }
+      });
       let total = 0;
       scene.traverseVisible(o => {
         if (o.material?.map?.wrapS !== THREE.RepeatWrapping) return;
@@ -399,15 +422,20 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
           for (let j = 0; j < 6; j++) assert.equal(index[i + j], snow.index.array[original + j]);
           live.add(v);
         }
-        // An independent check on every vertex inside both frusta. Test
-        // the actual snow rather than relying on the tile partition.
+        // Check whole quads, including those with no vertex inside a shadow.
+        const face = new THREE.Box3();
         for (let i = 0; i < snow.index.count; i += 6) {
           const v = snow.index.array[i];
           if (snow.index.array[i + 1] === v || live.has(v)) continue;
-          for (const j of [v, v + 1, v + 29, v + 30]) {
-            pt.fromBufferAttribute(pos, j);
-            assert.ok(!view.containsPoint(pt) || !light.containsPoint(pt));
-          }
+          face.makeEmpty();
+          for (const j of [v, v + 1, v + 29, v + 30]) face.expandByPoint(pt.fromBufferAttribute(pos, j));
+          if (!view.intersectsBox(face) || !light.intersectsBox(face)) continue;
+          clipped++;
+          face.makeEmpty();
+          for (const j of [v, v + 1, v + 29, v + 30])
+            face.expandByPoint(pt.fromBufferAttribute(pos, j).applyMatrix4(sun.shadow.matrix));
+          assert.ok(!bounds.some(b => b.max.x >= face.min.x && b.min.x <= face.max.x &&
+            b.max.y >= face.min.y && b.min.y <= face.max.y), 'no missing receiving quad');
         }
       });
       assert.equal(this.shadowMap.autoUpdate, total > 0);
@@ -428,7 +456,7 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
     }
     // The actual gondola-side ridge can still be within the light box at
     // 31 m. Force an empty light volume as a separate boundary case.
-    assert.ok(received);
+    assert.ok(received && clipped && rejected);
     const empty = skipped;
     draw({ ...replay.hero, h: 180, cameraH: 180, air: 2 });
     assert.equal(skipped, empty + 1);
@@ -479,10 +507,10 @@ test('all five signatures stay inside both tall and wide rider cards, including 
   for (const width of [340, 800]) {
     const target = { ...canvas(), clientWidth: width, clientHeight: 440, after() {} };
     const reel = film(target, { graphics: 'full' });
-    for (const id of Ride.roster.ids) {
+    for (const id of Ride.roster.ids) for (const variation of [0, 1]) {
       extent.makeEmpty();
       const start = frames;
-      reel.select(id, Locker.kit(id), 0, false);
+      reel.select(id, Locker.kit(id, { variation }), 0, false);
       for (let ms = 0; ms < 6600; ms += 60) reel.draw(ms);
       assert.ok(frames > start + 100, id);
       assert.ok(Math.max(...extent.max.toArray().slice(0, 2), -extent.min.x, -extent.min.y) < 1,

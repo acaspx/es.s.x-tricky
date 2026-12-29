@@ -9,6 +9,7 @@ const shapes = {
   pine: new T.ConeGeometry(1, 1, 12),
   rock: new T.CylinderGeometry(0.78, 1, 1, 7),
   ball: new T.SphereGeometry(1, 16, 12),
+  medium: new T.SphereGeometry(1, 12, 10),
   small: new T.SphereGeometry(1, 10, 8),
   tube: new T.CylinderGeometry(0.88, 1, 1, 12)
 };

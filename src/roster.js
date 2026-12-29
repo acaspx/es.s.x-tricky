@@ -68,10 +68,25 @@ const Roster = (() => {
       calls: ['Follow my shadow.', 'Into the night!']
     }
   ];
+  // The second take has different choreography, with identical airtime,
+  // catch windows and rewards. Original names remain stable badge keys.
+  const variations = {
+    nova: ['Solar Flare', '360°', 'Scissors her legs as the board spins flat beneath her.'],
+    jett: ['Sidewinder', '720°', 'Sends the board through two long-axis rolls in a side tuck.'],
+    mika: ['Wild Spin', '360°', 'Floats a reverse cartwheel with a long one-arm reach.'],
+    rook: ['Avalanche', '360°', 'Throws a laid-out backflip and opens both arms for the catch.'],
+    vesper: ['Moonrise', '360°', 'Sweeps the board round the opposite shoulder in a tilted arc.']
+  };
+  function moveFor(id, choice) {
+    const r = get(id);
+    return choice === 1 ? r.alternate : r;
+  }
   const ids = riders.map((r) => r.id);
   const profiles = new Map(
     riders.map((r, i) => {
       r.number = String(i + 1).padStart(2, '0');
+      const [signature, rotation, move] = variations[r.id];
+      r.alternate = { signature, rotation, move };
       r.tuning = {
         boost: 39.5 + (r.stats.boost - 7) * 0.65,
         turn: 10.4 + (r.stats.turn - 7) * 0.95,
@@ -132,7 +147,7 @@ const Roster = (() => {
       const value = saved[key];
       if (record(defaults[key]) && !record(value)) return false;
     }
-    for (const key of ['routes', 'mastered', 'stamps']) {
+    for (const key of ['routes', 'mastered', 'stamps', 'mastery']) {
       if (saved[key] && !Object.values(saved[key]).every(Array.isArray)) return false;
     }
     if (saved.pace !== undefined && !(Number(saved.pace) > 0 && Number(saved.pace) <= 2)) return false;
@@ -147,6 +162,6 @@ const Roster = (() => {
     Object.assign(defaults, saved);
     return true;
   }
-  return { get, ids, progress, forDistance, restoreProfile };
+  return { get, moveFor, ids, progress, forDistance, restoreProfile };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

@@ -187,8 +187,10 @@ for (const [course, mountain] of Ride.courses.entries()) {
 
 test('room snapshots retain new poses and bound missing or invalid fields', async () => {
   const { setTime, call } = controlled();
-  const a = await call({ action: 'create' });
-  const b = await call({ action: 'join', code: a.code });
+  const a = await call({ action: 'create', board: 6, variation: 1 });
+  const b = await call({ action: 'join', code: a.code, variation: 50 });
+  assert.deepEqual(b.players.map(p => p.variation), [1, 0]);
+  assert.equal(b.players[0].board, 6);
   const { startAt } = await call(as(a, 'start'));
   setTime(startAt + 1000);
   await call(as(b, 'sync', { time: 1, z: 31, grabType: 'MELON', balance: -2, rail: true, tuck: 0.72, salute: 5 }));
@@ -202,6 +204,10 @@ test('room snapshots retain new poses and bound missing or invalid fields', asyn
   const next = (await call(as(b, 'sync', { time: 2, z: 42, grabType: 'unknown' }))).players[1];
   assert.equal(next.grabType, 'INDY');
   assert.equal(next.tuck, 0);
+  setTime(startAt + 3000);
+  const jump = (await call(as(b, 'sync', { time: 3, z: 68, air: true, moveDuration: 3, vy: 56 }))).players[1];
+  assert.equal(jump.moveDuration, 1.76);
+  assert.equal(jump.vy, 40);
 });
 
 test('a mixed lobby preserves all five rider models and falls back safely for unknown choices', async (t) => {

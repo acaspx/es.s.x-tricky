@@ -83,18 +83,19 @@ const Plates = (() => {
       menu.dataset.light = best.light;
       menu.dataset.selected = best.rider;
       const profile = ride.roster.get(best.rider);
-      el('boardSpin').textContent = profile.rotation;
-      el('watchMove').title = profile.move;
+      const move = ride.roster.moveFor(best.rider, gear.variation);
+      el('boardSpin').textContent = move.rotation;
+      el('watchMove').title = move.move;
       el('moveGlyph').setAttribute('href', '#pose-' + profile.id);
-      el('watchMove').setAttribute('aria-description', profile.move);
+      el('watchMove').setAttribute('aria-description', move.move);
       el('pilotName').textContent = profile.name;
       el('pilotRole').textContent = profile.role;
       el('pilotArt').dataset.pilot = profile.id;
-      el('watchMove').setAttribute('aria-label', 'Preview ' + profile.signature + ' in the rider locker');
+      el('watchMove').setAttribute('aria-label', 'Preview ' + move.signature + ' in the rider locker');
       el('courseLength').textContent = (ride.length / 1000).toFixed(2);
       el('routeCount').textContent =
         (best.routes[id]?.length || 0) + ' / ' + ride.forks.length * 2 + ' routes';
-      el('moveName').textContent = ride.signatures[best.rider];
+      el('moveName').textContent = move.signature.toUpperCase();
       el('deckName').textContent = gear.boardName || locker.decks[gear.board][0];
       // Tours, ghost invitations and multiplayer can temporarily borrow a
       // different mountain. Refresh the map on returning to the home course.

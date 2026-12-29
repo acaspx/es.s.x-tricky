@@ -12,8 +12,13 @@ const Run = (() => {
     'cork',
     'tweak',
     'windup',
+    'coilX',
+    'coilY',
     'time',
     'cameraH',
+    'air',
+    'v',
+    'vx',
     'salute',
     'balance',
     'tuck',
@@ -45,11 +50,13 @@ const Run = (() => {
       if (old[key] !== undefined) out[key] = old[key] + (current[key] - old[key]) * phase;
     // A signature resets on touchdown. Blending backwards would replay
     // half an inversion for one frame on the snow.
+    if (!current.air || !old.air) out.air = current.air;
     if (!current.special) out.special = current.special;
     if (!current.cork) out.cork = current.cork;
     for (const key of turns) {
       const delta = current[key] - old[key];
-      out[key] = old[key] + Math.atan2(Math.sin(delta), Math.cos(delta)) * phase;
+      out[key] = old[key] + (Math.abs(delta) <= Math.PI ? delta :
+        Math.atan2(Math.sin(delta), Math.cos(delta))) * phase;
     }
     return out;
   }
@@ -116,21 +123,32 @@ const Run = (() => {
       : 'All stamps earned';
     return { saved, next, hint, earned: stamps.filter((g) => g.earned) };
   }
-  // A stretch target only. Gold still unlocks the original career badge.
-  const medals = [
-    ['Bronze', 6000],
-    ['Silver', 12000],
-    ['Gold', 20000],
-    ['Platinum', 45000]
+  // Kestrel and Prism have denser chains and ring opportunities. Keep
+  // Bronze and the associated rider unlock reachable on every course.
+  const targets = [
+    { gold: 25000, platinum: 70000 },
+    { gold: 20000, platinum: 42000 },
+    { gold: 32000, platinum: 78000 },
+    { gold: 23000, platinum: 46000 }
   ];
-  function medal(score) {
-    const current = medals.findLast(([, points]) => score >= points);
-    const next = medals.find(([, points]) => score < points);
-    return {
-      title: current ? current[0] + ' run' : 'Run complete',
-      target: next ? next[0] + ' ' + next[1] / 1000 + 'K' : 'Platinum',
-      gold: score >= medals[2][1]
-    };
+  function medal(score, course = 0) {
+    const { gold, platinum } = targets[course];
+    if (score < 6000) return { title: 'Run complete', target: 'Bronze 6K', gold: false };
+    if (score < 12000) return { title: 'Bronze run', target: 'Silver 12K', gold: false };
+    if (score < gold) return { title: 'Silver run', target: 'Gold ' + gold / 1000 + 'K', gold: false };
+    if (score < platinum) return { title: 'Gold run', target: 'Platinum ' + platinum / 1000 + 'K', gold: true };
+    return { title: 'Platinum run', target: 'Platinum', gold: true };
+  }
+  // Bound the work of a single callback without discarding time after a
+  // hitch. Retain up to one second locally. Online debt comes from the
+  // room clock on each frame. A fractional tick always stays in phase.
+  function schedule(backlog, tick, out = {}) {
+    const seconds = Math.max(0, backlog);
+    const total = Math.floor(seconds / tick + 1e-8);
+    out.steps = Math.min(12, total);
+    out.phase = Math.max(0, seconds - total * tick);
+    out.deferred = (total - out.steps) * tick;
+    return out;
   }
   function load(previous, dt, quality) {
     const limit = quality ? 1 / 54 : 0.063;
@@ -199,21 +217,88 @@ const Run = (() => {
     while (target > m.hist[bin] && bin < m.hist.length - 1) target -= m.hist[bin++];
     return { fps: Math.round(m.samples / m.duration), p95: bin * 0.5 };
   }
+  // Arrow keys, WASD and both Shift keys can address the same action.
+  // Release only once its last physical key is up, even after a rebind.
+  function keyHolds() {
+    const physical = new Map();
+    function has(action) {
+      for (const held of physical.values()) if (held === action) return true;
+      return false;
+    }
+    return {
+      has,
+      press(code, action) {
+        const first = !has(action);
+        physical.set(code, action);
+        return first;
+      },
+      release(code) {
+        const action = physical.get(code);
+        physical.delete(code);
+        return action && !has(action) ? action : null;
+      },
+      clear() { physical.clear(); }
+    };
+  }
   // DOM events use the same time origin as animation frames. Replay transitions
   // at each physics boundary. Even a down/up pair within one tick reaches it once.
   function inputClock() {
     const queue = [],
       held = new Set(),
       pressed = new Set();
-    let cursor = 0;
+    // Gamepad button edges survive a 144 Hz frame containing zero
+    // physics steps. Apply the sample at the last tick of its frame so
+    // a newly polled stick cannot steer an entire stalled frame retroactively.
+    const heldPad = { x: 0, y: 0, grab: false, jump: false, boost: false, special: false };
+    const buttons = ['jump', 'boost', 'grab', 'special'];
+    let cursor = 0, left = 0, right = 0, sequence = 0, padTime = 0;
+    function poll(pad, time) {
+      const at = Math.max(time, padTime);
+      padTime = at;
+      if (pad.x !== heldPad.x || pad.y !== heldPad.y)
+        enqueue({ stick: true, x: pad.x, y: pad.y, time: at });
+      heldPad.x = pad.x;
+      heldPad.y = pad.y;
+      for (const name of buttons) if (heldPad[name] !== pad[name]) {
+        feed(name, pad[name], at);
+        heldPad[name] = pad[name];
+      }
+    }
+    let x = 0, y = 0, intent = 0;
+    function read(step, air) {
+      const l = down('ArrowLeft'), r = down('ArrowRight');
+      // Small analog corrections on snow should not become spins at
+      // takeoff. Once engaged, keep a deliberate spin through stick noise.
+      intent = air && Math.abs(x) >= (intent * x > 0 ? 0.27 : 0.35) ? Math.sign(x) : 0;
+      step.x = l || r ? (l && (!r || left > right) ? -1 : 1) : air && !intent ? 0 : x;
+      step.y = Number(down('ArrowUp')) - Number(down('ArrowDown')) || y;
+      step.grab = down('KeyX') || down('grab');
+      step.jump = down('Space') || down('jump');
+      step.special = down('Signature') || down('special');
+      step.boost = !step.special && (down('ShiftLeft') || down('boost'));
+      return step;
+    }
+    function enqueue(event) {
+      let i = queue.length;
+      while (i > cursor && queue[i - 1].time > event.time) {
+        queue[i] = queue[i - 1];
+        i--;
+      }
+      queue[i] = event;
+    }
     function feed(key, down, time) {
-      queue.push({ key, down, time });
+      enqueue({ key, down, time });
     }
     function advance(time) {
       pressed.clear();
       while (cursor < queue.length && queue[cursor].time <= time + 0.001) {
         const event = queue[cursor++];
-        if (event.down) {
+        if (event.stick) {
+          x = event.x;
+          y = event.y;
+        } else if (event.down) {
+          if (event.key === 'ArrowLeft') left = ++sequence;
+          if (event.key === 'ArrowRight') right = ++sequence;
           if (!held.has(event.key)) pressed.add(event.key);
           held.add(event.key);
         } else held.delete(event.key);
@@ -222,10 +307,13 @@ const Run = (() => {
     }
     function clear() {
       held.clear();
+      x = y = intent = heldPad.x = heldPad.y = padTime = left = right = sequence = 0;
+      for (const name of buttons) heldPad[name] = false;
       pressed.clear();
       cursor = queue.length = 0;
     }
-    return { feed, advance, clear, down: (key) => held.has(key) || pressed.has(key) };
+    const down = key => held.has(key) || pressed.has(key);
+    return { feed, advance, clear, down, poll, read };
   }
   // Keep the approaching hazard independent from the current trick. Defer
   // optional guidance rather than writing over a fork or a jump warning.
@@ -245,11 +333,14 @@ const Run = (() => {
     present,
     goals,
     medal,
+    targets,
+    schedule,
     load,
     meter,
     frame,
     timing,
     inputClock,
+    keyHolds,
     navigation,
     landingDetail
   };

@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
   const maxTicks = 30 * 120;
-  const version = 4;
+  const version = 5;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -28,8 +28,12 @@ const Challenges = ((ride, ghosts) => {
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
     if (id < 0) throw Error('Choose a section');
+    // Preserve the lower nibble of v1–4. v5 adds Pro and the cosmetic
+    // variation, so another rider sees the move that set the time.
+    const config = Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider) +
+      (s.pro && !s.assist ? 16 : 0) + (s.gear?.variation === 1 ? 32 : 0);
     return {
-      bytes: [version, s.course, id, Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider)],
+      bytes: [version, s.course, id, config],
       ticks: 0
     };
   }
@@ -65,10 +69,12 @@ const Challenges = ((ride, ghosts) => {
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
       !ids[b[2]] ||
-      b[3] >= 2 * ride.roster.ids.length
+      (b[0] < 5 ? b[3] >= 16 : b[3] >= 64 || (b[3] & 17) === 17) ||
+      (b[3] & 15) >= 2 * ride.roster.ids.length
     )
       throw Error('Unknown replay');
-    return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), rider: ride.roster.ids[b[3] >> 1], b };
+    return { course: b[1], id: ids[b[2]], assist: !!(b[3] & 1), pro: !!(b[3] & 16),
+      variation: (b[3] & 32) ? 1 : 0, rider: ride.roster.ids[(b[3] & 15) >> 1], b };
   }
   function replay(code, header, oldSkyline = false) {
     const { course, id, assist, rider, b } = header;
@@ -77,8 +83,11 @@ const Challenges = ((ride, ghosts) => {
       k = ride.empty();
     let ticks = 0;
     s.assist = assist;
+    s.pro = header.pro;
+    if (header.variation) s.gear = { variation: 1 };
     s.legacy = b[0] === 1;
     s.classicRoute = b[0] < 3;
+    s.oldControls = b[0] < 5;
     s.oldAir = b[0] < 4;
     if (oldSkyline) {
       s.x = -2.2;

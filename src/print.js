@@ -138,7 +138,20 @@ const FieldPrint = (() => {
     c.beginPath();
     c.rect(0, 6, base ? 284 : 265, 180);
     c.clip();
-    if (n >= 4) {
+    if (n === 6) {
+      // Mastery editions carry a foiled orbital rosette around the rider number.
+      c.translate(133, 96);
+      const count = 9 + Number(roster.get(id).number);
+      for (let i = 0; i < count; i++) {
+        c.rotate(tau / count);
+        c.beginPath();
+        c.ellipse(56, 0, 46, 19, 0.47, 0, tau);
+        c.strokeStyle = i % 2 ? accent : fg;
+        c.lineWidth = 5;
+        c.stroke();
+      }
+      type(c, roster.get(id).number, fg, 0, 0, 53, 47, 'center');
+    } else if (n >= 4) {
       // Individual nose marks, mirrored on the Freestyle edition.
       c.translate(145, 96);
       c.rotate(n === 4 ? -0.22 : 0.28);
