@@ -241,10 +241,10 @@
 /* Live instruments. The only continuous gauge updates are a dash offset
    and transforms on meter fills. Motion is optional. */
 #hud {
-  --glass:linear-gradient(162deg,#1c5296f2 0%,#0b2654f5 42%,#041331ed 80%);
+  --glass:linear-gradient(162deg,var(--plate-edge),var(--plate-dark) 57%);
   --trim:inset 0 2px #b9fcff73,inset 0 -3px #000c2e8a,0 3px 6px #000a315c;
 }
-#hud #eventInfo,#hud #energy,#hud #chainInfo #mult {
+#hud #eventInfo {
   background:var(--glass);border:none;box-shadow:var(--trim);
   border-radius:3px 13px 3px 13px;
 }
@@ -266,54 +266,20 @@
 #eventInfo #done {background:linear-gradient(90deg,#399aff,var(--cyan));box-shadow:0 0 5px #00aaff}
 #eventInfo #mark::after {background:white;transform:skew(-9deg)}
 #hud #chainInfo #rush.live {box-shadow:var(--lip);background:var(--foam);text-shadow:none;color:var(--ink)}
-#hud #energy .dial {display:none}
 #hud #energy .tach span {font-style:italic;letter-spacing:.045em;color:#bef6ff}
 #hud #energy #bar div,#hud #energy #powerGauge,#hud #energy #superGauge {
-  background:#36557e;border-radius:2px;transform:skew(-12deg);
+  background:#4d6990;border-radius:2px;transform:skew(-12deg);
   mask:repeating-linear-gradient(90deg,black 0 9.1%,transparent 9.1% 10%);
 }
 #hud #energy #bar i {background:var(--foam)}
 #hud #energy.boosting #bar i {background:linear-gradient(#fbffd3,#ffad26)}
-#hud #energy #stylePanel {border:none;padding-top:.17em}
-#hud #energy #powerName {font-style:italic;letter-spacing:.036em}
-#hud #energy #stylePanel.charged #powerName {color:var(--lime)}
-#hud #energy #stylePanel.superReady #powerName {color:#ffb6ea}
-#hud #energy #powerHint {line-height:1.1}
-#hud:not(.counting) #message {
-  border:0;border-radius:16px 2px;
-  background:linear-gradient(118deg,#5dafff17 0 9%,transparent 9% 11%,#3c92ff22 11% 14%,transparent 14%),var(--glass);
-  box-shadow:inset -5px 0 var(--accent,var(--cyan)),var(--trim);
+body[data-view=run] #tools button:not(:hover,:focus-visible) {
+  background:#081a37a6;box-shadow:inset 0 1px #ffffff61;
 }
 #hud #message #airbar {border-radius:1px;transform:skew(-16deg)}
 #hud #raceSignal strong {font-style:italic;text-shadow:0 .045em #08317c,.04em .08em .05em #010b2b99}
 #speedLines {display:none}
 @media (min-width:761px) and (min-height:541px) and (pointer:fine) {
-  #hud:not([data-layout=focus]) #energy {
-    width:clamp(195px,17vw,335px);border:0;padding:0 .86em .74em;
-    isolation:isolate;background:none;box-shadow:none;
-    border-radius:2px 13px;
-  }
-  #hud:not([data-layout=focus]) #energy .tach {
-    position:relative;width:min(91%,9.4em,22vh);aspect-ratio:124/87;margin:-2px auto 0;
-    display:flex;justify-content:end;align-items:center;flex-direction:column;gap:0;
-    background:radial-gradient(circle at 50% 70%,#133676,#06102a 52%,transparent 53%);
-    container-type:inline-size;
-  }
-  #hud:not([data-layout=focus]) #energy::before {
-    content:"";position:absolute;z-index:-1;inset:min(59%,5.95em,14vh) 0 0;border-radius:3px 14px;
-    background:var(--glass);box-shadow:var(--trim);
-  }
-  #hud:not([data-layout=focus]) #energy .dial {
-    display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;
-    stroke-width:7;stroke-linecap:butt;
-  }
-  .dial .rim {stroke:#071638;stroke-width:12}
-  .dial .ticks {stroke:#45648f}
-  .dial .cuts {stroke:#061634;stroke-width:8;stroke-dasharray:.62 3.38}
-  #hud:not([data-layout=focus]) .tach #speed {font-size:38cqw;line-height:.95;letter-spacing:-.045em;padding-right:.07em}
-  #hud:not([data-layout=focus]) .tach span {font-size:10.2cqw;line-height:1.25}
-  #hud #energy.boosting .tach #speed {color:var(--lime)}
-  #hud #energy #bar div,#hud #energy #powerGauge {height:.67em}
   #hud[data-mode=race] #eventInfo #clock {font-size:1.14em}
   #hud[data-mode=style] #eventInfo #pos {font-size:clamp(19px,2.2vw,52px)}
 }
@@ -332,8 +298,8 @@
     mask:radial-gradient(ellipse at 50% 47%,transparent 58%,black 84%);
     transition:opacity .24s;
   }
-  body:not(.still) #hud.atSpeed:not([data-layout=focus]) #speedLines {opacity:.56}
-  body:not(.still) #hud.superFlight:not([data-layout=focus]) #speedLines {opacity:.75}
+  body:not(.still) #hud.atSpeed:not([data-layout=focus]) #speedLines {opacity:.32}
+  body:not(.still) #hud.superFlight:not([data-layout=focus]) #speedLines {opacity:.48}
 }
 @keyframes seat {from {translate:1.3em 0;opacity:.3} to {translate:0 0;opacity:1}}
 

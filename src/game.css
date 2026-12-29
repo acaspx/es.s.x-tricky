@@ -1387,7 +1387,7 @@ body:has(#overlay:not([hidden])) #caption {
     font-size: 16px;
     padding: 5px 8px;
   }
-  #hud:has(#fork:not([hidden])) :is(#rush, #scoreBox, #gap, #split) {
+  #hud:has(#fork:not([hidden])) :is(#gap, #split) {
     display: none;
   }
 }

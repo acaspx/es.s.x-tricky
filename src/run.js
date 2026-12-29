@@ -377,6 +377,14 @@ const Run = (() => {
     if (nextFork || focus) return '';
     return prize || secret || goal || guidance || taunt || '';
   }
+  // A tail press holds the chain clock. The HUD switches to that shorter
+  // clock until release. Edge bonuses may extend a link beyond a full bar.
+  function comboLife(s, ride) {
+    return ride.clamp(s.butter ? s.butterLeft / ride.pressDuration : s.link / ride.linkDuration, 0, 1);
+  }
+  function pointsPopup(note) {
+    return /^\+[\d,]+(?:$|\s+[·/])/.test(note);
+  }
   function landingDetail(note = '', focus) {
     if (!note.startsWith('+')) return note;
     const [points, detail] = note.split(/\s+\/\s+/);
@@ -455,7 +463,7 @@ const Run = (() => {
     inputClock,
     keyHolds,
     navigation,
-    landingDetail
+    comboLife, pointsPopup, landingDetail
   };
 })();
 if (typeof module !== 'undefined') module.exports = Run;

@@ -75,12 +75,6 @@
 }
 #menu #race strong {--bounce:#89ad02}
 #menu #style strong {--rim:#fbffff;--bounce:#459bd6}
-#hud #touch #archButton {
-  position:absolute;left:0;bottom:calc(100% + 7px);
-  height:clamp(36px,7dvh,58px);width:clamp(62px,14vw,106px);
-  background:var(--gunmetal);color:#92faff;box-shadow:var(--machined)
-}
-#hud #touch #archButton.active {color:#001333;background:#75f6ff}
 #dialog #riderPick {font-size:clamp(12px,1.55vw,18px)}
 #dialog #riderPick [data-pilot=zen] b {font-size:.84em}
 #menu #homeRiders {font-size:clamp(11px,min(3cqw,2.35cqh),24px)}
@@ -107,7 +101,19 @@
 #dialog #gallery[data-slot=coat] button:nth-child(7) em {
   position:absolute;left:4%;top:5%;font-size:.64em;padding:.18em .27em;
 }
-#menu .edition span {margin-right:2.45cqw}
+#menu .edition span {margin-right:1.65cqw}
+#menu .edition a {
+  display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2cqh;
+  width:clamp(51px,10.7cqw,142cqh); height:92cqh; text-decoration:none; text-transform:none;
+  color:var(--ink); font:italic 700 clamp(10px,min(1.45cqw,20cqh),24px)/1 var(--type);
+}
+#menu .edition a svg {width:100%;height:50cqh}
+#menu .edition small {font-size:1em;letter-spacing:.035em}
+#menu .edition a:is(:hover,:focus-visible) small {text-decoration:underline;text-underline-offset:.14em}
+#menu .edition a:focus-visible {outline:2px solid var(--ink);outline-offset:-2px;border-radius:5px}
+@media (max-aspect-ratio:6/5) {
+  #menu .edition a {width:max(50px,13cqw);font-size:clamp(11px,min(2.2cqw,20cqh),23px)}
+}
 @media(max-width:540px) {
   #menu .edition span {display:none}
   #dialog #gallery[data-slot=coat] button:nth-child(7) canvas {height:32px}
@@ -161,7 +167,6 @@
   font-weight:900;padding:.5em .8em;max-width:87vw;
 }
 
-#hud #touch div:has(#specialButton:not([hidden])) #archButton {bottom:calc(100% + clamp(66px,10dvh,91px))}
 
 #dialog #gallery[data-slot=variation] canvas.pose {
   width:min(100%,21dvh);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto .25em

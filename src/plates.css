@@ -16,9 +16,10 @@ body[data-view='menu'] {
   --small: clamp(14px, 1.24vw, 28px);
   --meta: clamp(12px, 1.02vw, 24px);
   --bottom: clamp(44px, 6.7dvh, 94px);
+  --tray-extra: clamp(0px, 10dvh - 51px, 12px);
   display: grid;
   grid-template-columns: minmax(0, 2.3fr) minmax(0, 4.5fr) minmax(0, 2.8fr);
-  grid-template-rows: clamp(40px, 9.2dvh, 128px) minmax(0, 1fr) clamp(50px, 9.8dvh, 135px);
+  grid-template-rows: clamp(40px, 9.2dvh, 128px) minmax(0, 1fr) calc(clamp(50px, 9.8dvh, 135px) + var(--tray-extra));
   padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
     max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
   gap: var(--gutter);
@@ -694,7 +695,7 @@ body[data-view='menu'] {
 #menuTools #tools {
   position: static;
   gap: 5px;
-  height: var(--bottom);
+  height: 100%;
   display: flex;
 }
 #menuTools #tools button {
@@ -832,8 +833,8 @@ body[data-view='menu'] {
     --small: clamp(14px, 2.55vw, 21px);
     --meta: clamp(12px, 2vw, 20px);
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    grid-template-rows: clamp(50px, 10dvh, 144px) minmax(0, 1fr) clamp(154px, 28dvh, 390px) calc(
-        var(--bottom) + 2 * var(--gutter)
+    grid-template-rows: clamp(50px, 10dvh, 144px) minmax(0, 1fr) calc(clamp(154px, 28dvh, 390px) - var(--tray-extra)) calc(
+        var(--bottom) + 2 * var(--gutter) + var(--tray-extra)
       );
   }
   .eventsPlate,
@@ -933,7 +934,7 @@ body[data-view='menu'] {
     --pad: 8px;
     --gutter: 5px;
     --radius: 11px;
-    grid-template-rows: 9dvh minmax(0, 1fr) 26dvh 48px;
+    grid-template-rows: 9dvh minmax(0, 1fr) calc(26dvh - var(--tray-extra)) calc(48px + var(--tray-extra));
   }
   .chart > span {
     display: none;

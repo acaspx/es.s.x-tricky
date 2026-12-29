@@ -165,6 +165,9 @@
     fivePeakBest: 0,
     showFPS: false,
     hudLayout: 'standard',
+    showSpeed: true,
+    showCombo: true,
+    touchOpacity: 50,
     seasons: {},
     series: 'peak',
     raceWins: {},
@@ -206,6 +209,7 @@
       // players who never opened Settings. Keep both older tracks available.
       for (const [key, fallback] of [['voiceLevel', 45], ['musicLevel', 75], ['effects', 75]])
         best[key] = Number.isFinite(best[key]) ? Math.min(100, Math.max(0, best[key])) : fallback;
+      best.touchOpacity = Number.isFinite(best.touchOpacity) ? Ride.clamp(best.touchOpacity, 25, 100) : 50;
       if (saved.voiceLevel === undefined && saved.track === 'kickflip') best.track = 'mountain';
     }
   } catch {}
@@ -850,6 +854,8 @@
       state.signatureQueue = 0;
     }
     $('hud').dataset.layout = best.hudLayout;
+    $('touch').style.setProperty('--pad-alpha', best.touchOpacity / 100);
+    hide($('tach'), !best.showSpeed);
     $('powerName').textContent = Roster.moveFor(state.rider, state.gear?.variation).signature;
     $('trickButton').textContent = state.assist ? 'Trick' : 'Grab';
     $('touch').classList.toggle('simple', state.assist && !best.extraTouch);
@@ -908,7 +914,7 @@
     }
     const update = () => {
       $('hudInfo').textContent = {
-        standard: 'Route guidance, trick timing and both meters.',
+        standard: 'Power on the left. Trick timing on the right. Route cues up top.',
         focus: 'Keep jump warnings and trick timing. Hide extra coaching, side goals and split times.',
         large: 'Enlarge prompts and key numbers against dark backgrounds.'
       }[best.hudLayout];
@@ -918,6 +924,8 @@
           : best.scheme === 'pro'
             ? 'Line up first. Hold Jump to lock steering. Aim a spin or flip, then release Jump. Down winds a backflip while charging.'
             : 'Steer while charging. Release Jump to launch. Hold Grab or Boost. Late rotations can cause a wipeout.';
+      $('touchOut').textContent = best.touchOpacity + '%';
+      $('touchOpacity').setAttribute('aria-valuetext', best.touchOpacity + '%');
       $('voiceOut').textContent = best.voiceLevel + '%';
       $('testFX').disabled = !best.effects;
       $('testVoice').disabled = !best.announcer || !best.voiceLevel;
@@ -1433,7 +1441,7 @@
     }
     const tips = {
       super: 'Hit Return, RB or Special on the center lip. You need 2.24 s of air to catch the board.',
-      signature: 'Press Shift + Return, RB or Special at takeoff. Your signature meter starts full here.',
+      signature: 'Press Enter, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
       press:
         'Stay straight until the grind starts. Hold left or right until the press locks, then jump and grab.',
@@ -1864,7 +1872,7 @@
         ? 'Next badge · ' +
           (target[0] === Ride.signatures[s.rider] ? Roster.moveFor(s.rider, s.gear?.variation).signature : target[0]) +
           ' — ' +
-          (tips[target[0]] || 'Fill the cyan meter. Use Shift + Return, RB or Special at takeoff.')
+          (tips[target[0]] || 'Fill the cyan meter. Use Enter, RB or Special at takeoff.')
         : 'Mountain complete · Try the next course!';
     for (const [name, , required] of Locker.decks) {
       if (required > previousBadges && required <= goals.length) {
@@ -1925,6 +1933,7 @@
     const quiet = !title && !detail && !(left > 0);
     if (message.hidden !== quiet) message.hidden = quiet;
     $('call').classList.toggle('long', String(title).length > 17);
+    message.classList.toggle('payout', Run.pointsPopup(detail));
     show('call', title);
     show('note', detail);
     $('airbar').classList.toggle('on', left > 0);
@@ -2033,10 +2042,23 @@
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
     hide($('keys'), !!line || padActive || !best.tips || focus || scene !== 'count');
     $('scoreBox').classList.toggle('scorePulse', !s.reduced && s.flash > 0 && s.styleFlash > .75);
-    hide($('scoreBox'), !s.link || (race && !s.flash && !s.butter));
+    const showChain = best.showCombo && s.link > 0 && (!race || s.chain > 1 || s.butter);
+    hide($('scoreBox'), !showChain);
+    if (showChain) {
+      const seconds = s.butter ? s.butterLeft : s.link;
+      show('mult', '×' + s.chain);
+      show('chainTime', (s.butter ? 'Press ' : '') + seconds.toFixed(1) + 's');
+      const life = Math.round(Run.comboLife(s, Ride) * 100);
+      const bar = $('comboLife');
+      if (bar.dataset.life !== String(life)) {
+        bar.dataset.life = life;
+        bar.style.transform = 'scaleX(' + life / 100 + ')';
+      }
+      $('scoreBox').classList.toggle('urgent', seconds < 1);
+    }
 
     $('energy').classList.toggle('boosting', !!s.boost);
-    hide($('hint'), (!best.tips || focus || s.time > 5) && !s.boost && s.charge > 0);
+    hide($('hint'), !best.tips || focus || s.air > 0 || s.boost || (s.time > 5 && s.charge > 0));
     const progress = Run.progress(s, Ride);
     show('courseProgress', Math.floor(100 * progress) + '%');
     show(
@@ -2058,7 +2080,7 @@
     const kmh = scene === 'count' ? 0 : Math.round(s.v * 3.6);
     // Only touch the SVG when the displayed speed changes. The scale ends
     // at 180 km/h. The numerical readout is never capped.
-    if ($('speed').textContent !== String(kmh)) {
+    if (best.showSpeed && $('speed').textContent !== String(kmh)) {
       show('speed', kmh);
       $('velocity').setAttribute('stroke-dashoffset', Math.max(0, 100 - kmh / 1.8).toFixed(2));
     }
@@ -2197,13 +2219,15 @@
     const quote = s.time >= spokeAt && s.time < voiceUntil && best.captions;
     hide($('riderLine'), !quote);
     if (quote) show('riderLine', hero.name + '  /  “' + spoken + '”');
-    const specialKey = padActive ? 'RB' : touchScreen.matches ? 'Special' : 'Shift + Return';
+    const specialKey = padActive ? 'RB' : touchScreen.matches ? (superReady ? 'Super' : 'Special') : 'Enter';
     $('stylePanel').classList.toggle('charged', ready);
     $('stylePanel').classList.toggle('paid', s.styleFlash > 0);
-    $('stylePanel').classList.toggle('advice', !!s.styleTipTime);
+    $('stylePanel').classList.toggle('advice', !!s.styleTipTime && best.tips && !focus);
     const catching = s.superMove && s.air < s.catchAt;
     const catchText = catching ? (s.catchAt - s.air).toFixed(1) + ' s' : 'Caught';
-    show('powerValue', s.superMove ? catchText : superReady ? 'Super' : ready ? 'Ready' : s.stylePower + '%');
+    show('powerValue', s.superMove ? catchText : ready
+      ? (touchScreen.matches && !padActive ? 'Ready' : specialKey)
+      : s.stylePower + '%');
     const gauge = $('powerGauge');
     if (gauge.getAttribute('aria-valuenow') !== String(s.stylePower)) {
       gauge.setAttribute('aria-valuenow', s.stylePower);
@@ -2211,19 +2235,15 @@
       gauge.firstElementChild.style.transform = 'scaleX(' + s.stylePower / 100 + ')';
     }
     let powerHint = '';
-    if (s.styleTipTime) powerHint = s.styleTip;
-    else if (s.signature) powerHint = s.superMove ? 'Super' : 'In flight';
-    else if (superReady) powerHint = specialKey + ' · Pink lip';
-    else if (ready && s.styleFlash && s.superPower) powerHint = '+' + s.styleGain + ' super · ' + s.superPower + '%';
-    else if (ready) powerHint = specialKey + (s.singleMeter ? '' : ' · Super ' + s.superPower + '%');
-    else if (s.styleFlash) powerHint = '+' + s.styleGain + ' signature';
-    else if (best.tips) powerHint = 'Land tricks to fill';
+    if (!s.air && !s.signature) {
+      if (s.styleTipTime && best.tips && !focus) powerHint = s.styleTip;
+      else if (superReady) powerHint = best.tips && !focus ? 'Super · Pink lip' : 'Super';
+      else if (ready && !s.singleMeter) powerHint = 'Super ' + s.superPower + '%';
+    }
     show('powerHint', powerHint);
     hide($('specialButton'), !ready);
     hide($('archButton'), !s.air || !!s.signature || !!s.swapFrom);
 
-    if (s.link) show('mult', '×' + s.chain + '  ·  ' +
-      (s.butter ? 'Tail press ' + s.butterLeft.toFixed(1) : s.link.toFixed(1)) + ' s');
     $('done').style.transform = 'scaleX(' + progress + ')';
     $('mark').style.transform = 'translateX(' + 100 * progress + '%)';
     const reserve = String(Math.round(s.charge));
@@ -2260,9 +2280,7 @@
       show('heightNow', s.h.toFixed(1));
       show('timeLeft', Math.max(0, s.airLength - s.air).toFixed(1));
     }
-    show(
-      'rush',
-      s.surge
+    const liveStatus = s.surge
         ? 'Apex  ' + s.surge.toFixed(1) + ' s'
         : s.rush
           ? 'Rush  ' + s.rush.toFixed(1) + ' s'
@@ -2273,21 +2291,14 @@
             ? 'Draft boost'
             : s.inWake
               ? 'Drafting'
-              : !focus && s.trickSet.size
-                ? 'Rush  ' + s.trickSet.size + ' / 3'
-                : ''
-    );
+              : '';
+    const rushProgress = !liveStatus && best.showCombo && !focus && s.trickSet.size > 0;
+    $('rush').classList.toggle('progress', rushProgress);
+    show('rush', rushProgress ? 'Rush  ' + s.trickSet.size + ' / 3' : liveStatus);
     $('rush').classList.toggle('live', !!(s.rush || s.surge || s.edgeTier || s.driveTime));
-    show(
-      'hint',
-      s.tuckHeld && s.tuck > .5 && !s.boost && !s.air && !s.rail ? 'Tucked' : s.boost
-        ? 'Boosting'
-        : s.charge < 1
-          ? 'Land tricks to refill'
-          : touch
-            ? 'Boost'
-            : (padActive ? 'RT' : binding('ShiftLeft')) + ' · Boost'
-    );
+    if (!$('hint').hidden) show('hint', s.charge < 1
+      ? 'Land tricks to refill'
+      : (padActive ? 'RT' : binding('ShiftLeft')) + ' · Boost');
     signal(Run.signal(s, count));
     if (scene === 'count')
       say(
@@ -2337,7 +2348,8 @@
           : 'Hold ' + steer + ' to press';
       say(
         name,
-        format(points) + ' pts' + (best.tips ? '  /  ' + hint : ''),
+        (best.showCombo ? format(points) + ' pts' : '') +
+          (best.tips ? (best.showCombo ? '  /  ' : '') + hint : ''),
         !s.press ? Math.min(1, Math.abs(s.pressHeld) / 0.28) : 0
       );
     } else if (s.air) {
@@ -2349,7 +2361,7 @@
       if (best.tips) {
         if (catching && shortAir) tip = 'Short air · Missed catch';
         else if (catching && !chooseLane) tip = 'Catch in ' + catchText;
-        else if (safe) tip = specialKey + ' · Super now';
+        else if (safe) tip = touch && !padActive ? 'Tap Super now' : specialKey + ' · Super now';
         else if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
         else if (Ride.canCarve(s)) tip = 'Tap ' + steer + ' · Carve';
         else if (left < 0.47) tip = 'Land it';
@@ -2375,8 +2387,10 @@
         tip,
         left / s.airLength
       );
-    } else if (s.flash > 0) say(s.notice, Run.landingDetail(s.note, focus));
-    else if (focus && !line && !tour) say('');
+    } else if (s.flash > 0) {
+      if (!best.showCombo && Run.pointsPopup(s.note)) say('');
+      else say(s.notice, Run.landingDetail(s.note, focus || !best.tips));
+    } else if (focus && !line && !tour) say('');
     else if (!best.tips) say('');
     else if (tour && !s[tour.stat] && s.z < 80) say('', tour.goal + ' · +5,000');
     else if (line && s[line.stat]) say('', '✓ Line cleared · Ride it out');
@@ -2932,6 +2946,7 @@
     }
     if (
       document.activeElement instanceof HTMLButtonElement ||
+      document.activeElement instanceof HTMLAnchorElement ||
       document.activeElement.matches('summary,input[type=checkbox]')
     )
       document.activeElement.click();
@@ -2978,6 +2993,15 @@
     }
     if (document.activeElement.matches('#code,.ghostLink') && k !== 'Escape') return;
     if (scene === 'settings' && k !== 'Escape' && k !== 'KeyP') return;
+    // Leave Enter to the native link without triggering the race shortcut.
+    if (scene === 'menu' && document.activeElement.matches('.edition a')) {
+      if (k === 'Enter' || k === 'NumpadEnter') return;
+      if (k === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) document.activeElement.click();
+        return;
+      }
+    }
     if (
       scene === 'menu' &&
       (k === 'Space' || k === 'Enter') &&

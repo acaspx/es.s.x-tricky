@@ -4,6 +4,10 @@ Start with Nova, Dom or Cosmo, unlock five more riders and ride one of seven 5,7
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
 
+## 0.29.0 · Compact HUD
+
+The speed strip fills as you accelerate and the speed number lights up when you boost. On the right, the thin line under your multiplier shows how long you have to link another trick. It turns orange for the last second. A tail press shows its own time while it holds the combo clock. The taller equipment tray gives Locker, Settings and the other utilities more room. The mountain mark links to [acaspx](https://github.com/acaspx).
+
 ## 0.28.0 · Prism Funk
 
 Choose Cosmo in **Locker → Moves**. Disco Dip hits two skyward points. Prism Funk rolls a wave from his shoulders to his heels along the deck. Use **Practice Super** to see the full move. Every rider gets a new portrait, a fitted silhouette, move illustrations, updated previews and glowing trails at full charge.
@@ -263,7 +267,9 @@ Open **Locker** to preview any rider, choose between two signatures, pick a jack
 
 ### Riding display
 
-Settings → HUD layout lets you change the display during a run. Standard shows the next route choice or gap at the top, results at lower right and speed, boost and signature charge at lower left. Focus removes optional coaching and split times but keeps forks and jump warnings. Large text increases the main readouts. The display choice is local and does not alter scoring or replay inputs.
+In **Settings → Display**, choose **Compact** for corner instruments, **Focus** for fewer prompts and splits, or **Large text** for bigger numbers on darker panels. Change these during a run from Pause. The **Speedometer** and **Combo & points pop-ups** switches work independently. The event total, power meters, hazard cues and landing window stay available. Your choices are saved locally and have no effect on scoring or replays.
+
+In **Settings → Controls**, use **Touch opacity** to adjust button backgrounds from 25% to 100%. Labels remain solid. Arch appears alongside Brake in the air. Special becomes Super when both meters fill.
 
 ## Forecast, lighting and your personal ghost
 

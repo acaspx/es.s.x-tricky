@@ -5,7 +5,7 @@
   --panel: #071937;
   --quiet: #c7dcff;
   --type-size: clamp(16px, 1.32vw, 26px);
-  --score-size: clamp(25px, 2.65vw, 60px);
+  --score-size: clamp(24px, 2.25vw, 52px);
   --inset: max(16px, 2.65vw, env(safe-area-inset-left));
   --roof: max(18px, 3.5dvh, env(safe-area-inset-top));
   --floor: max(18px, 4dvh, env(safe-area-inset-bottom));
@@ -30,15 +30,14 @@ body[data-view='run'] #pause {
   color: var(--lime);
 }
 #eventInfo,
-#directions,
-#chainInfo {
+#directions {
   position: absolute;
   top: var(--roof);
 }
 #eventInfo {
   left: var(--inset);
-  width: clamp(235px, 24vw, 530px);
-  padding: 0.65em 0.8em 0.72em;
+  width: clamp(232px, 21vw, 480px);
+  padding: 0.4em 0.66em;
   background: var(--panel);
   border: var(--rim);
   border-radius: 13px;
@@ -82,7 +81,7 @@ body[data-view='run'] #pause {
   content: none;
 }
 #eventInfo #line {
-  margin-top: 0.5em;
+  margin-top: 0.23em;
 }
 #eventInfo #line > div {
   background: #415779;
@@ -153,126 +152,172 @@ body[data-view='run'] #pause {
 #directions #fork small {
   font-size: max(13px, 0.78em);
 }
-#chainInfo {
-  top: calc(var(--roof) + 54px);
-  right: var(--inset);
-  display: flex;
-  flex-direction: column;
-  align-items: end;
-  gap: 4px;
+/* Each lower instrument grows up from the same baseline, away from the controls. */
+#hud {
+  --gauge-width: clamp(152px, 12.9vw, 252px);
+  --feed-width: min(31vw, 20em);
+  --plate-dark: #071833e8;
+  --plate-edge: #102951a8;
 }
-#hud #chainInfo #scoreBox,
-#hud #chainInfo #rush {
-  position: static;
-  margin: 0;
+#hud[data-layout=large] {
+  --gauge-width: clamp(187px, 16vw, 345px);
+  --feed-width: min(36vw, 21em);
+  --plate-dark: #041332;
+  --plate-edge: #081e44;
 }
-#chainInfo #mult,
-#chainInfo #rush {
-  font-size: 1em;
-  letter-spacing: 0.015em;
-  padding: 0.3em 0.64em;
-  border-radius: 6px;
-  text-align: right;
-  margin: 0;
-  box-shadow: none;
-  background: var(--panel);
-}
-#chainInfo #rush.live {
-  background: var(--lime);
-  color: var(--ink);
-}
-#chainInfo #mult {
-  color: var(--cyan);
-}
+#hud[data-layout=focus] { --gauge-width: clamp(139px, 11.6vw, 225px); }
 #hud #energy {
   position: absolute;
   left: var(--inset);
   bottom: var(--floor);
   transform: none;
-  width: clamp(172px, 16vw, 340px);
+  width: min(var(--gauge-width), 40vw);
   min-width: 0;
   max-width: none;
-  padding: 0.62em 0.78em;
-  border: var(--rim);
-  background: var(--panel);
-  box-shadow: none;
+  padding: .38em .65em .54em;
+  border: 0;
+  border-radius: 3px 14px 3px 9px;
+  background: linear-gradient(109deg, var(--plate-dark) 38%, var(--plate-edge));
+  box-shadow: inset 0 1px #cbffff66, 0 2px 5px #04123333;
   font-size: inherit;
-  border-radius: 13px;
+  text-shadow: 0 1px 2px #020c26;
 }
-#energy > div:first-child {
+#energy #tach {
+  display: flex;
+  align-items: baseline;
   border: 0;
   padding: 0;
+  gap: .25em;
   color: var(--quiet);
-  justify-content: flex-start;
-  gap: 0.44em;
 }
 #energy #speed {
-  font-size: calc(var(--score-size) * 1.35);
+  font: italic 700 2.3em/.96 var(--type);
+  letter-spacing: -.04em;
   color: white;
+  min-width: 1.44em;
+  text-align: right;
+}
+#energy #tach span { font-size: .8em; font-style: italic; }
+#tach .dial {
   min-width: 0;
-  line-height: 0.95;
+  flex: 1;
+  height: auto;
+  margin-inline-start: .12em;
+  stroke-linecap: butt;
+  align-self: center;
 }
-#energy #bar {
-  background: none;
-  height: 1.12em;
-  margin: 0.32em 0 0;
-}
-#energy #bar div {
-  height: 0.49em;
-  mask: none;
-  border-radius: 4px;
-  overflow: hidden;
-}
-#energy #bar svg {
-  font-size: 1em;
-}
+#energy.boosting #speed { color: var(--lime); text-shadow: 0 0 .26em #d6ff2077; }
+#energy #bar { background: none; height: 1.07em; margin: .1em 0; padding: 0; gap: .29em; }
+#energy #bar div { height: .42em; overflow: hidden; }
+#energy #bar svg { font-size: 1em; }
+/* The teaching prompt never changes the length of the reserve gauge. */
 #energy #hint {
-  font-size: max(14px, 0.85em);
-  background: none;
-  padding: 2px 0 0;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: .25em .6em;
+  font-size: .85em;
+  font-style: italic;
+  background: var(--plate-dark);
   color: var(--lime);
+  white-space: nowrap;
 }
 #energy #stylePanel {
-  font-size: max(14px, 0.94em);
-  margin-top: 0.52em;
-  padding-top: 0.5em;
-  border-top: 1px solid #55759e;
+  font-size: max(14px, .91em);
+  margin-top: .19em;
+  padding: 0;
+  border: 0;
 }
-#energy #powerGauge {
-  height: 0.5em;
-  margin: 0.4em 0 0.08em;
+#stylePanel > div:first-child { line-height: 1.02; }
+#energy #powerValue { font: italic 700 1em/1 var(--type); white-space: nowrap; }
+#energy #powerName { font-style: italic; letter-spacing: .02em; }
+#energy #powerGauge, #energy #superGauge { height: .32em; margin: .24em 0 0; }
+#energy #stylePanel.charged #powerGauge { box-shadow: none; }
+#energy .charged #powerName, #energy .charged #powerValue { color: var(--lime); }
+#energy .superReady #powerName, #energy .superReady #powerValue { color: #ffb6ea; }
+#hud #energy #stylePanel #powerHint {
+  padding: 0;
+  margin-top: .24em;
+  background: none;
+  color: #ffb6ea;
+  font-size: .94em;
+  line-height: 1.08;
+  text-align: left;
 }
-#energy #powerHint {
-  display: none;
-  font-size: 1em;
-}
-#energy #stylePanel.charged #powerHint,
-#energy #stylePanel.advice #powerHint {
-  display: block;
-  margin-top: 0.41em;
-}
-#energy #stylePanel.charged #powerGauge {
-  box-shadow: none;
-}
-/* One short sentence and a time bar. No bright block across the flight. */
-#hud:not(.counting) #message {
-  top: auto;
-  right: var(--inset);
-  left: auto;
-  transform: none;
+#hud #energy #stylePanel.advice #powerHint { color: var(--paper); }
+#hud #energy #stylePanel #powerHint:empty { display: none; }
+#hud:not(.counting) #trickFeed {
+  position: absolute;
   bottom: var(--floor);
+  right: max(var(--inset), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: .25em;
+  max-width: var(--feed-width);
+  text-shadow: 0 1px 2px #020c26;
+}
+#hud #chainInfo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap-reverse;
+  justify-content: end;
+  gap: .25em;
+  max-width: 100%;
+}
+#hud #chainInfo:has(#rush:empty):has(#scoreBox[hidden]) { display: none; }
+#hud #scoreBox, #hud #rush {
+  position: static;
+  padding: .19em .55em;
+  margin: 0;
+  background: var(--plate-dark);
+  border-radius: 8px 2px;
+  box-shadow: none;
+  font-style: italic;
+}
+#hud #rush { font-size: .93em; color: var(--paper); letter-spacing: .02em; }
+#hud #scoreBox {
+  position: relative;
+  inset: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: .36em;
+  overflow: hidden;
+  padding-bottom: .3em;
+}
+#hud #scoreBox #mult {
+  margin: 0;
+  padding: 0;
+  font-size: 1.35em;
+  line-height: 1;
+  background: none;
+  color: var(--cyan);
+}
+#chainTime { font-size: .91em; }
+#comboLife {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--cyan);
+  transform-origin: left;
+}
+#scoreBox.urgent #comboLife { background: #ff9957; }
+#scoreBox.urgent #chainTime { color: #ffb07b; }
+#hud:not(.counting) #message {
+  position: static;
+  transform: none;
   align-items: stretch;
   white-space: normal;
   overflow-wrap: anywhere;
   width: max-content;
-  max-width: min(36vw, 720px);
-  background: var(--panel);
-  text-align: left;
-  border: var(--rim);
-  border-radius: 12px;
-  padding: 0.58em 0.8em;
-  box-shadow: inset 4px 0 var(--accent, var(--paper));
-  gap: 0.24em;
+  max-width: 100%;
+  text-align: right;
+  border: 0;
+  border-radius: 12px 2px 7px 2px;
+  background: linear-gradient(110deg,var(--plate-edge),var(--plate-dark) 58%);
+  padding: .44em .76em .46em .65em;
+  box-shadow: inset -3px 0 var(--accent, var(--cyan));
+  gap: .16em;
 }
 #hud #message[hidden] {
   display: none;
@@ -287,7 +332,7 @@ body[data-view='run'] #pause {
   --accent: #ffaa79;
 }
 #hud:not(.counting) #message #call {
-  font-size: calc(var(--score-size) * 0.94);
+  font-size: 1.49em;
   line-height: 1.02;
   background: none;
   width: auto;
@@ -297,7 +342,7 @@ body[data-view='run'] #pause {
   color: var(--accent, var(--paper));
 }
 #hud:not(.counting) #message #call.long {
-  font-size: 1.35em;
+  font-size: 1.2em;
 }
 #hud:not(.counting) #message #note {
   padding: 0;
@@ -310,6 +355,12 @@ body[data-view='run'] #pause {
   white-space: normal;
   letter-spacing: 0.01em;
 }
+#hud[data-phase=land] #message.payout #note {
+  color: var(--lime);
+  font-style: italic;
+  font-size: 1.06em;
+}
+#hud[data-phase=land] #message.payout #call { color: white; }
 #hud:not(.counting) #message.switch #note {
   color: var(--lime);
 }
@@ -389,10 +440,6 @@ body[data-view='run'] #caption {
     width: 28vw;
     padding: 0.45em 0.6em;
   }
-  #hud #energy {
-    width: 157px;
-    padding: 0.48em 0.64em;
-  }
   #hud #directions {
     width: 38vw;
   }
@@ -409,32 +456,58 @@ body[data-view='run'] #caption {
     display: none;
   }
 }
+/* Adjust the backing only. Keep button labels and pressed feedback solid.
+   Brake and Arch share one row, Special gets a row of its own when ready. */
 @media (max-aspect-ratio: 1/1), (pointer: coarse) {
   #hud {
-    --thumb: calc(clamp(50px, 7.3dvh, 72px) * 2 + 26px);
-    --floor: calc(var(--thumb) + 9px);
+    --tap: clamp(50px, 7.3dvh, 72px);
+    --foot: max(18px, env(safe-area-inset-bottom));
+    --floor: calc(var(--foot) + var(--tap) * 2 + 17px);
+    --feed-width: min(43vw, 19em);
   }
   #hud #touch {
-    bottom: 18px;
+    bottom: var(--foot);
+    left: max(4vw, env(safe-area-inset-left));
+    right: max(4vw, env(safe-area-inset-right));
   }
-
-  #hud #energy #hint {
-    display: none;
+  #hud #touch div:last-child { position: relative; }
+  #hud #touch div:first-child:has(#archButton:not([hidden])) .brake { grid-column: span 1; }
+  #hud #touch div:first-child { grid-template-columns: repeat(2, clamp(56px, 12vw, 76px)); }
+  #hud #touch div:first-child :is(.brake, #archButton) { font-size: 16px; }
+  #hud #touch div button {
+    height: var(--tap);
+    background: rgb(4 19 46 / var(--pad-alpha, .5));
+    border: 1px solid #dcf6ff91;
+    border-radius: 13px 4px;
+    color: white;
+    padding: 0 .16em;
+    font-size: clamp(15px, 2.4vw, 18px);
+    line-height: 1.05;
+    text-shadow: 0 1px 2px #011531, 0 0 4px #041638;
+    box-shadow: inset 0 -2px #00214b55;
   }
-  #hud #message {
-    font-size: 1em;
+  #hud #touch div:first-child button { font-size: 21px; width: 100%; }
+  #hud #touch #trickButton, #hud #touch [data-key=Space] {
+    background: rgb(4 19 46 / var(--pad-alpha, .5));
+    color: var(--lime);
+    border-color: #e5ff56bc;
   }
-  #hud:not(.counting) #message {
-    max-width: 42vw;
+  #hud #touch #specialButton, #hud #touch #archButton {
+    background: rgb(4 19 46 / var(--pad-alpha, .5));
+    border-color: var(--cyan);
+    color: var(--cyan);
+    width: 100%;
   }
-  body[data-view='run'] #caption {
-    bottom: 24px;
-    left: 50%;
-    max-width: 31vw;
+  #hud #touch button[data-key]:is(.active, :active),
+  #hud #touch :is(#specialButton, #trickButton, #archButton):is(.active, :active) {
+    background: var(--lime);
+    border-color: white;
+    color: var(--ink);
+    text-shadow: none;
   }
-  #hud #touch div:last-child {
-    position: relative;
-  }
+  #hud:has(#specialButton:not([hidden])) #trickFeed { bottom: calc(var(--floor) + var(--tap) + 8px); }
+  #hud #energy #hint { display: none; }
+  body[data-view='run'] #caption { bottom: 24px; left: 50%; max-width: 31vw; }
 }
 @media (max-aspect-ratio: 1/1), (max-width: 680px) {
   #hud #eventInfo,
@@ -462,105 +535,48 @@ body[data-view='run'] #caption {
     top: calc(var(--roof) + 74px);
     left: 50%;
   }
-  #hud #chainInfo {
-    top: calc(var(--roof) + 122px);
-    left: var(--inset);
-    right: auto;
-    align-items: start;
-    flex-direction: row;
-  }
-  #hud #chainInfo #mult,
-  #hud #chainInfo #rush {
-    font-size: 14px;
-  }
-  #hud #energy {
-    width: 40vw;
-    max-width: 175px;
-    padding: 0.55em;
-  }
-  #hud #energy #stylePanel {
-    font-size: 14px;
-  }
-  #hud #energy #powerName {
-    text-wrap: balance;
-  }
-  #hud #energy #stylePanel.charged #powerHint {
-    display: none;
-  }
-  #hud:not(.counting) #message {
-    max-width: 50vw;
-    padding: 0.5em 0.64em;
-    font-size: 1em;
-  }
+  #hud { --feed-width: 50vw; }
+  #hud #energy { padding: .4em .5em; }
+  #hud #energy #powerName { text-wrap: balance; }
+  #hud #energy #speed { font-size: 2em; }
   #hud:not(.counting) #message #call,
-  #hud:not(.counting) #message #call.long {
-    font-size: 1.25em;
-  }
-  #hud:has(#specialButton:not([hidden])):not(.counting) #message {
-    bottom: calc(var(--floor) + clamp(50px, 7.3dvh, 72px) + 6px);
-  }
+  #hud:not(.counting) #message #call.long { font-size: 1.22em; }
   body[data-view='run'] #caption {
-    bottom: 21px;
+    bottom: max(14px, env(safe-area-inset-bottom));
     max-width: calc(100vw - 28px);
     left: 50%;
     font-size: 14px;
     padding: 4px 9px;
   }
-  #hud #touch {
-    bottom: 55px;
-  }
-  #hud {
-    --floor: calc(var(--thumb, 100px) + 44px);
-  }
-  #hud #touch div:first-child button {
-    font-size: 20px;
-  }
-  #hud #touch button {
-    background: #071937f0;
-  }
-  #hud #touch.simple #trickButton {
-    background: var(--lime);
-  }
-  #hud #touch #specialButton {
-    background: var(--cyan);
-  }
-  #hud #touch button.active {
-    color: var(--ink);
-    background: white;
-  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #hud { --foot: max(55px, env(safe-area-inset-bottom) + 37px); }
 }
 @media (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
   #hud {
-    --floor: 12px;
+    --tap: 46px;
+    --foot: max(12px, env(safe-area-inset-bottom));
+    --feed-width: min(32vw, 15em);
+    --gauge-width: 142px;
   }
-  #hud #energy {
-    left: calc(4vw + 167px);
-    width: 134px;
-  }
-  #hud #energy #powerHint,
-  #hud #energy #hint {
-    display: none;
-  }
-  #hud:not(.counting) #message {
-    right: calc(4vw + 167px);
-    max-width: min(34vw, max(122px, calc(92vw - 344px - 148px)));
-  }
-  #hud #touch {
-    bottom: 12px;
-  }
-  #hud #touch button {
-    width: clamp(44px, 9vw, 72px);
-    height: 46px;
-  }
-  #hud #touch #specialButton {
-    width: 100%;
-  }
-  body[data-view='run'] #caption {
-    bottom: 123px;
-    max-width: 40vw;
-  }
+  #hud #touch div button { width: clamp(44px, 9vw, 72px); }
+  #hud #touch div:first-child { grid-template-columns: repeat(2, clamp(56px, 9vw, 72px)); }
+  #hud #energy #speed { font-size: 1.9em; }
+  body[data-view='run'] #caption { bottom: 12px; max-width: 38vw; }
 }
 
+@media (max-height: 460px) and (orientation: landscape) and (pointer: coarse) {
+  /* Beside Grab on short displays, leaving the full airtime readout above. */
+  #hud #touch #specialButton { right: calc(100% + 8px); top: 0; bottom: auto; width: 70px; }
+  #hud:has(#specialButton:not([hidden])) #trickFeed { bottom: var(--floor); }
+  #hud #trickFeed #chainInfo { font-size: 14px; }
+  #hud #trickFeed #message { gap: .12em; padding: .32em .55em; }
+  #hud #trickFeed #message #call { font-size: 1.14em; }
+  #hud #trickFeed #rush.progress:has(+ #scoreBox:not([hidden])) { display: none; }
+}
+@media (max-height: 460px) and (max-width: 535px) and (pointer: coarse) {
+  body[data-view='run'] #caption { max-width: 34vw; }
+}
 /* Start gate. Race is the primary action. Each event keeps its own record
    and illustration, with a clear area for longer championship names. */
 #menu .eventCard span {
@@ -781,44 +797,12 @@ body[data-view='run'] #caption {
   #hud[data-layout='large'] #eventInfo {
     width: 28vw;
   }
-  #hud #chainInfo {
-    left: auto;
-    right: var(--inset);
-    top: calc(var(--roof) + 52px);
-    flex-direction: column;
-    align-items: end;
-  }
-  #hud #touch.simple div:last-child button {
+  #hud #touch.simple div:last-child button:not(#specialButton) {
     width: clamp(82px, 16vw, 132px);
-  }
-  #hud:has(#specialButton:not([hidden])):not(.counting) #message {
-    bottom: var(--floor);
   }
 }
 @media (max-width: 685px) and (orientation: landscape) and (pointer: coarse) {
-  #hud #energy {
-    left: var(--inset);
-    bottom: 119px;
-    width: 135px;
-  }
-  #hud #energy #speed {
-    font-size: 22px;
-  }
-  #hud #energy #stylePanel {
-    padding-top: 3px;
-    margin-top: 4px;
-  }
-  #hud:not(.counting) #message {
-    right: var(--inset);
-    bottom: 119px;
-    max-width: 34vw;
-  }
-  #hud:has(#specialButton:not([hidden])):not(.counting) #message {
-    bottom: 175px;
-  }
-  #hud #chainInfo {
-    display: none;
-  }
+  #hud { --feed-width: 34vw; }
   #hud #directions {
     left: 54%;
     width: 45vw;
@@ -842,33 +826,25 @@ body[data-view='run'] #caption {
 }
 
 /* Anchor the readout while the numbers change. Keep the middle third free. */
-#hud[data-phase='air'] #message {
-  width: clamp(245px, 23vw, 480px);
-  background: #061932f2;
-  box-shadow: none;
-  border-radius: 9px;
-  gap: 0.34em;
-}
+#hud[data-phase='air'] #message { width: min(var(--feed-width), 14em); }
 #flightReadout:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.3em;
-  border-bottom: 1px solid #a8d4ff50;
   color: var(--quiet);
-  padding-bottom: 0.36em;
+  padding-bottom: 0.13em;
   letter-spacing: 0.025em;
   line-height: 1;
 }
 #flightReadout span { display: flex; align-items: baseline; gap: 0.23em; white-space: nowrap; }
 #flightReadout b { font-size: 1.25em; color: var(--paper); }
 #flightReadout svg { width: 1.2em; height: 1.2em; color: var(--cyan); align-self: center; }
-#hud[data-phase='air'] #message #call { font-size: 1.62em; color: var(--paper); }
-#hud[data-phase='air'] #message #call.long { font-size: 1.27em; }
+#hud[data-phase='air'] #message #call { font-size: 1.42em; color: var(--paper); }
+#hud[data-phase='air'] #message #call.long { font-size: 1.2em; }
 #hud[data-phase='air'] #message #note {
   color: var(--cyan);
-  white-space: pre-wrap;
-  min-height: 1.12em;
+  white-space: normal;
 }
 #hud[data-phase='air'] #message.switch #note { color: var(--lime); }
 #hud[data-phase='air'] #message.superWindow :is(#timeLeft, #note) { color: #ffb6ea; }

@@ -10,6 +10,8 @@ const Ride = (() => {
     dt = 1 / 120,
     edge = 10.25,
     gravity = 16,
+    linkDuration = 5.4,
+    pressDuration = 2,
     superDuration = 2.12,
     superTime = superDuration + .12,
     neutralCadence = roster.get("nova").cadence;
@@ -975,8 +977,8 @@ const Ride = (() => {
     const repeat = (s.lastTrick === key || combo?.repeated) && s.link > 0;
     s.chain = s.link > 0 ? Math.min(4, s.chain + (repeat ? 0 : 1)) : 1;
     s.lastTrick = key;
-    s.link = 5.4;
-    s.butterLeft = repeat ? 0 : 2;
+    s.link = linkDuration;
+    s.butterLeft = repeat ? 0 : pressDuration;
     s.maxCombo = Math.max(s.chain, s.maxCombo);
     const layers = combo?.layers || 0;
     // Flat additions after multipliers keep a single large ring from
@@ -2855,6 +2857,7 @@ const Ride = (() => {
     signatures,
     superWindow,
     superTime,
+    linkDuration, pressDuration,
     lines,
     summit,
     total,
