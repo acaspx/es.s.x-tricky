@@ -11,6 +11,25 @@
     beforeTick,
     trailHint;
   const crowd = $('crowd');
+  const ovation = $('ovation');
+  function classicStage() {
+    return best.graphics==='classic' || (best.graphics==='auto' && slowDevice);
+  }
+  function clearCeremony() {
+    const panel=$('details').querySelector('.ceremony');
+    if (panel) {
+      panel.dispose?.();
+      panel.remove();
+      ovation.pause();
+    }
+  }
+  function cheerPodium() {
+    if (best.mute || !best.effects || document.hidden) return;
+    crowd.pause();
+    ovation.volume=best.effects*(booth.active() ? .004 : .006);
+    ovation.currentTime=0;
+    ovation.play().catch(()=>{});
+  }
   const actions = {
     ArrowLeft: 'Left',
     ArrowRight: 'Right',
@@ -64,7 +83,7 @@
       render &&
       slowDevice &&
       graphics == null &&
-      scene === 'ride' &&
+      (scene === 'ride' || scene === 'count') &&
       best.graphics === 'auto' &&
       $('world').dataset.graphics === '3D';
     if (render) {
@@ -522,6 +541,7 @@
     if (music.getAttribute('src') !== track) music.src = track;
     if (scene !== 'ride' || best.mute) {
       crowd.pause();
+      ovation.pause();
       superCue.pause();
       // Short practice lines can end before the rider finishes the call.
       if (best.mute || scene !== 'result' || !state?.practice || state.time >= voiceUntil) riderMic.pause();
@@ -638,6 +658,7 @@
   }
 
   function view(name) {
+    clearCeremony();
     booth.stop();
     $('netStatus').textContent = '';
     preview = false;
@@ -752,6 +773,7 @@
   }
 
   function dialog(title, label, content, actions) {
+    clearCeremony();
     if ($('overlay').hidden && $('menu').contains(document.activeElement)) lastFocus = document.activeElement;
     for (const el of [$('menu'), $('tools'), $('hud')]) el.inert = true;
     $('overlay').hidden = false;
@@ -1679,7 +1701,7 @@
     store();
     view('result');
     booth.finish(race && s.place === 1, record);
-    if (best.effects && !best.mute) crowd.play().catch(() => {});
+    if (!race && best.effects && !best.mute) crowd.play().catch(() => {});
     const panel = document.createElement('div');
     const diff = race ? Number((prior - s.time).toFixed(2)) : s.score - prior;
     const comparison =
@@ -1842,14 +1864,13 @@
       return {rider, gear, name:me ? Roster.get(rider).name : name, me};
     });
     if (championship) booth.finish(win);
-    if (s.round != null && best.effects && !best.mute) {
-      crowd.currentTime = 0;
-      crowd.play().catch(()=>{});
-    }
-    const title = win ? championship ? 'Cup champion' : 'Race won' : riders[0].name + ' wins';
-    dialog(title,venue,Podium.create(riders, best.reduced, bonus), [
+    const {title}=Podium.outcome(riders,championship);
+    const rank=order.indexOf(s.rider);
+    const subtitle=rank<0 ? venue : venue+' · '+labels[rank]+' place';
+    dialog(title,subtitle,Podium.create(riders,best.reduced,bonus,classicStage()), [
       [championship || s.round != null ? 'Standings' : 'Race results',next]
     ]);
+    cheerPodium();
   }
 
   function show(id, value) {
@@ -2695,17 +2716,10 @@
           ? 'Start when everyone is here.'
           : 'Waiting for the host to start.';
     if ($('roomHint').textContent !== hint) $('roomHint').textContent = hint;
-    const finishers = sorted.filter(p=>p.done);
-    if (final && finishers.length >= 3 && !$('details').querySelector('.ceremony')) {
-      const winners = finishers.slice(0,3).map(p=>({
-        rider:p.rider, gear:Locker.remoteKit(p), name:'P'+p.id+' '+Roster.get(p.rider).name, me:p.id===info.me
-      }));
-      $('details').prepend(Podium.create(winners,best.reduced));
-    }
     playerRows(info, false);
   }
   function playerRows(info, results) {
-    const score = (p) => p.done || (p.out ? Infinity : 4000 - p.z);
+    const score = (p) => p.done || (p.out ? Infinity : 1e6 - p.z);
     const sorted = [...info.players].sort((a, b) => score(a) - score(b) || a.id - b.id);
     const rows = sorted.map((p, i) => {
       const row = document.createElement('div'),
@@ -2744,17 +2758,19 @@
     }
     const sorted = playerRows(info, true);
     const final = sorted.every((p) => p.done || p.out);
-    $('heading').textContent = final
-      ? labels[sorted.findIndex((p) => p.id === info.me)] + ' place'
+    const place=sorted.findIndex(p=>p.id===info.me && p.done);
+    $('heading').textContent=final && sorted[0]?.done
+      ? 'P'+sorted[0].id+' '+Roster.get(sorted[0].rider).name+' wins'
       : 'Across the line';
-    const hint = final ? 'Final standings' : 'Waiting for finish times…';
+    const hint = final ? (place<0 ? 'Final standings' : labels[place]+' place · Final standings') : 'Waiting for finish times…';
     if ($('roomHint').textContent !== hint) $('roomHint').textContent = hint;
     const finishers = sorted.filter(p=>p.done);
-    if (final && finishers.length >= 3 && !$('details').querySelector('.ceremony')) {
+    if (final && finishers.length > 0 && !$('details').querySelector('.ceremony')) {
       const winners = finishers.slice(0,3).map(p=>({
         rider:p.rider, gear:Locker.remoteKit(p), name:'P'+p.id+' '+Roster.get(p.rider).name, me:p.id===info.me
       }));
-      $('details').prepend(Podium.create(winners,best.reduced));
+      $('details').prepend(Podium.create(winners,best.reduced,false,classicStage()));
+      cheerPodium();
     }
   }
   window.addEventListener('pagehide', () => network?.close());
@@ -2829,6 +2845,7 @@
     if (scene === 'ride' || scene === 'count') showPause();
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) ovation.pause();
     if (document.hidden && (scene === 'ride' || scene === 'count')) showPause();
   });
   window.addEventListener('resize', () => {
@@ -3064,6 +3081,12 @@
     return k;
   }
 
+  function switchToClassic() {
+    slowDevice = true;
+    graphics = null;
+    graphicsForRun();
+    $('status').textContent = 'Switched to classic graphics for smoother playback.';
+  }
   const tickControls = Ride.empty();
   function frame(ms) {
     const elapsed = previous === undefined ? 0 : (ms - previous) / 1000;
@@ -3089,6 +3112,8 @@
     if (scene === 'count') {
       inputClock.poll(k, ms);
       inputClock.advance(ms);
+      if (graphics === 'auto' && $('world').dataset.graphics === '3D' && Run.stalled(meter, elapsed))
+        switchToClassic();
       const previousBeat = Math.ceil(count);
       count = Math.max(0, state.online ? -network.elapsed() : count - Math.min(elapsed, .5));
       if (gridPose) {
@@ -3121,10 +3146,7 @@
         $('world').dataset.graphics === '3D' &&
         meter.debt >= 15
       ) {
-        slowDevice = true;
-        graphics = null;
-        graphicsForRun();
-        $('status').textContent = 'Switched to classic graphics for smoother playback.';
+        switchToClassic();
       }
       if (best.showFPS && meter.samples && !meter.frames) {
         show('fps', meter.fps + ' FPS · ' + rendererLabel());

@@ -85,7 +85,7 @@ function ridingSuit(T, body, fit, id, palette) {
       return { t, radius: radius*fitScale, rise, slope, tilt, scale: 32767/Math.sqrt(1+tilt*tilt) };
     });
   }
-  const arm = profile(sleeve,fit.sleeve), leg = profile(pants,fit.pants);
+  const arm = profile(sleeve,fit.sleeve*.82), leg = profile(pants,fit.pants*.88);
   const cos = new Float64Array(sides), sin = new Float64Array(sides);
   for (let j=0; j<sides; j++) {
     const a = 2*Math.PI*j/sides;
@@ -210,7 +210,25 @@ function riderFactory(T, scene) {
   const tube = new T.CylinderGeometry(0.88, 1, 1, 12);
   ball.setIndex(MeshLayout.ball.indices);
   tube.setIndex(MeshLayout.tube.indices);
-  const cube = new T.BoxGeometry();
+  // Fillet the hard edges of buckles, lenses and boot panels once per
+  // factory. The shared corners still go through the same instance pass.
+  const cube = new T.BoxGeometry(1,1,1,3,3,3);
+  const attr=cube.attributes, offset=new V(), core=new V();
+  for(let i=0;i<attr.position.count;i++){
+    offset.fromBufferAttribute(attr.position,i);
+    for(const axis of ['x','y','z'])
+      if(Math.abs(offset[axis])<.4) offset[axis]=.38*Math.sign(offset[axis]);
+    core.copy(offset).clampScalar(-.38,.38);
+    offset.sub(core).normalize();
+    attr.normal.setXYZ(i,offset.x,offset.y,offset.z);
+    core.addScaledVector(offset,.12);
+    attr.position.setXYZ(i,core.x,core.y,core.z);
+  }
+  const shell = new T.LatheGeometry([
+    [0,-.127],[.243,-.122],[.288,-.092],[.304,-.055],[.306,-.034],
+    [.297,-.013],[.309,.021],[.295,.044],[.287,.112],[.29,.21],
+    [.307,.292],[.302,.34],[.285,.378],[.241,.41],[.17,.432],[0,.437]
+  ].map(([x,y])=>new T.Vector2(x,y)),28);
   const paints = new Map();
   function group(parent) {
     const g = new T.Group();
@@ -252,15 +270,15 @@ function riderFactory(T, scene) {
     const profile = FieldPrint.profiles[index] || FieldPrint.profiles[0];
     const count = profile.length-1;
     for (let i = 0; i <= count; i++) {
-      const u = i / count, x = (2 * u - 1) * FieldPrint.span(index);
+      const u = (1+profile[i].x)/2, x = (2 * u - 1) * FieldPrint.span(index);
       const { half: w, rise: y } = profile[i];
-      for (const height of [y, y + .048]) verts.push(x, height, -w, x, height, w);
+      for (const height of [y + .024, y + .048]) verts.push(x, height, -w, x, height, w);
       const v = w * 440;
       uv.push(u, 1 - (288 + v) / 416, u, 1 - (288 - v) / 416,
               u, 1 - (96 - v) / 416, u, 1 - (96 + v) / 416);
       for (const z of [-w, w]) {
-        verts.push(x, y, z, x, y + .048, z);
-        uv.push(.5,.032,.5,.032);
+        verts.push(x, y + .024, z, x, y + .048, z);
+        uv.push(.5,.009,.5,.066);
       }
       if (i) {
         const k = i * 8;
@@ -321,7 +339,9 @@ function riderFactory(T, scene) {
     const torso = group(body),
       head = group(torso);
     const oval = (parent, ...data) => form(parent, ball, ...data);
-    const box = (parent, ...data) => form(parent, cube, ...data);
+    // Keep the rounded trim on a single satin material batch. Specular
+    // highlights are reserved for the visor, collar and metal rings.
+    const box = (parent,tint,x,y,z,w,h,d) => form(parent,cube,tint,x,y,z,w,h,d);
     const fit = Rhythm.build(id);
     const tailored = hero && !ghost;
     const depth = (1 + fit.width) / 2;
@@ -336,6 +356,8 @@ function riderFactory(T, scene) {
           c.drawImage(art.base, 0, 192);
           c.fillStyle = '#091838';
           c.fillRect(0, 384, 1024, 32);
+          c.fillStyle=top;c.fillRect(0,388,1024,6);
+          c.fillStyle='#c2e5ff';c.fillRect(0,407,1024,8);
         })
       );
       const bib = printed(art.bib);
@@ -365,8 +387,7 @@ function riderFactory(T, scene) {
       // Short structured jacket over a continuous high-waisted ski suit.
       const waist = vesper ? 0x201334 : 0x112444;
       form(torso, tube, waist, 0, .021, 0, .25, .223, .191);
-      form(torso, tube, coat, 0, .258, 0, .269, .31, .212);
-      oval(torso, coat, 0, .29, 0, .298, .183, .212);
+      form(torso,shell,coat,0,.16,0,.954,.685,.691);
       oval(torso, trim, 0, .102, 0, .269, .042, .215);
       oval(torso, waist, 0, -.086, 0, .31, .112, .219);
       for (const d of [-1,1]) {
@@ -375,10 +396,9 @@ function riderFactory(T, scene) {
       }
       box(torso, white, 0,-.079,-.237,.088,.063,.025,true).rotation.z = .78;
     } else {
-      oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
-      form(torso, tube, coat, 0, .142, 0, vesper ? .276 : .302, .478, .216);
-      oval(torso, trim, 0, -0.073, 0, 0.315, 0.09, 0.224);
-      oval(torso, coat, 0, -0.044, 0, 0.32, 0.099, 0.231);
+      form(torso,shell,coat,0,0,0,1,1,.702);
+      oval(torso,trim,0,-.082,0,.301,.039,.209);
+      oval(torso,coat,0,-.104,0,.284,.044,.199);
     }
     if (tailored && gear?.coat===7) {
       // Shearling shoulder yoke, storm flap and double-entry pouch.
@@ -763,10 +783,10 @@ function riderFactory(T, scene) {
           return part;
         };
       };
-      const thigh = !suit && bone(lower, rook ? .183 : .164),
-        shin = !suit && bone(gear?.coat === 6 ? trim : ink, rook ? .158 : .143);
-      const sleeve = !suit && bone(gear?.coat === 5 || (riff && d === 1) ? trim : coat, rook ? 0.159 : 0.131),
-        forearm = !suit && bone(coat, 0.113);
+      const thigh = !suit && bone(lower, rook ? .162 : .144),
+        shin = !suit && bone(gear?.coat === 6 ? trim : ink, rook ? .141 : .129);
+      const sleeve = !suit && bone(gear?.coat === 5 || (riff && d === 1) ? trim : coat, rook ? .136 : .116),
+        forearm = !suit && bone(coat, .098);
       // Stripes stay on the parent limb. Reuse its solved rotation and
       // length, including the overlap allowance at each end of a segment.
       function band(color, radius, start, end) {
@@ -778,14 +798,14 @@ function riderFactory(T, scene) {
           part.quaternion.copy(limb.quaternion);
         };
       }
-      const shinTape = !suit && hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .161 : .145, .56, .62);
-      const stripe = !suit && band(rook ? ink : hero && d === 1 ? accent : white, rook ? .162 : .134, .4, .53);
-      const cuff = !suit && band(trim, .116, .69, .81);
-      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, .091*fit.sleeve, .114*depth, .09*fit.sleeve);
+      const shinTape = !suit && hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .144 : .131, .56, .62);
+      const stripe = !suit && band(rook ? ink : hero && d === 1 ? accent : white, rook ? .139 : .119, .4, .53);
+      const cuff = !suit && band(trim, .101, .69, .81);
+      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, .081*fit.sleeve, .102*depth, .077*fit.sleeve);
       const thumb = oval(body, vesper ? white : slate, 0, 0, 0, .041*depth, .061*depth, .041*depth);
-      const knee = !suit && oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
-      const elbow = !suit && oval(body, coat, 0, 0, 0, 0.115, 0.122, 0.124);
-      const shoulder = !suit && oval(body, coat, 0, 0, 0, 0.139, 0.142, 0.139);
+      const knee = !suit && oval(body, slate, 0, 0, 0, 0.131, 0.129, 0.131);
+      const elbow = !suit && oval(body, coat, 0, 0, 0, .103, .109, .111);
+      const shoulder = !suit && oval(body, coat, 0, 0, 0, .124, .127, .124);
       const a = new V(),
         b = new V(),
         c = new V(),
@@ -800,7 +820,8 @@ function riderFactory(T, scene) {
         }
       // Two segments of equal length, bending toward the supplied hint.
       // The endpoint stays fixed while the elbow or knee sweeps around it.
-      const pole = new V();
+      const pole = new V(), wrist=new V();
+      let lastPose;
       const joint = (length, hx, hy, hz) => {
         m.subVectors(c, a);
         const span = m.length();
@@ -855,15 +876,22 @@ function riderFactory(T, scene) {
         c.fromArray(Rhythm.arm(p, d, hand));
         // Restrict reach to keep shoulders attached while tucking and twisting.
         const reach = .79 * fit.height + .07 * p.reach;
+        // Filter shoulder-relative travel, never the controls or the
+        // terrain. Grabs, resets and signature choreography hit exact marks.
         m.subVectors(c, a);
+        const dt=p.clock-lastPose;
+        if(dt>0 && dt<.125 && !p.reach && !p.kick && !p.crash)
+          m.lerp(wrist,Math.exp(-23*dt));
+        wrist.copy(m);
+        lastPose=p.clock;
         const span = m.length();
         const slack = .11 * (1 - p.reach) * (1 - p.kick);
         const soft = reach - slack;
         const limit = span > soft && slack > .001 ? reach - slack * Math.exp((soft-span)/slack) : reach;
         m.clampLength(.22, limit);
         c.copy(a).add(m);
-        joint(.4 * fit.height, d * (.48 + .18*p.settle) - .21*p.weight,
-          -.9 + .15 * inside, .64 + .6*p.reach + .31*p.settle - .14*d*p.change);
+        joint(.4 * fit.height, d * (.66 + .1*p.settle) - .12*p.weight,
+          -.68 + .07 * inside, .86 + .42*p.reach + .17*p.settle - .07*d*p.change);
         if (suit) suit.sweep(first + 1, a, b, c);
         else {
           stripe(sleeve(a, b), a, b);
@@ -956,7 +984,7 @@ function riderFactory(T, scene) {
     return { root, deck, pose, releasePrints };
   }
   makeRider.dispose = () => {
-    for (const geometry of [ball, tube, cube, patch, ...decks.values()]) geometry.dispose();
+    for (const geometry of [ball, tube, cube, shell, patch, ...decks.values()]) geometry.dispose();
     for (const mat of paints.values()) mat.dispose();
     teamDeck?.map.dispose();
     teamDeck?.dispose();

@@ -44,16 +44,15 @@ const Showcase = (() => {
       (d * ca - v * sa) * cos(yaw) - u * sin(yaw)
     ];
     const face = ca >= 0,
-      depth = face ? 0 : 0.048;
+      depth = face ? 0 : 0.024;
     const texture = face ? art.top : art.base;
     const profile = FieldPrint.profiles[FieldPrint.shape(gear.rider, gear.board)] || FieldPrint.profiles[0];
-    const rows = profile.map(({ half, rise: y }, i) => {
-      const u = i/24 - 1;
+    const rows = profile.map(({ half, rise: y, x:u }) => {
       return [
         project(u, -half, -y),
         project(u, half, -y),
-        project(u, half, 0.048 - y),
-        project(u, -half, 0.048 - y)
+        project(u, half, 0.024 - y),
+        project(u, -half, 0.024 - y)
       ];
     });
     for (const i of [0, 48]) fill(c, rows[i], '#243253');
@@ -72,8 +71,7 @@ const Showcase = (() => {
       fill(c, [...rows.map((r) => r[top]), ...rows.map((r) => r[bottom]).reverse()], gear.deck, ink);
       c.clip();
       for (let i = 0; i < 48; i++) {
-        const u = i / 24 - 1,
-          v = u + 1 / 24;
+        const u = profile[i].x, v = profile[i+1].x;
         const a = project(u, face ? -.218 : .218, depth - profile[i].rise),
           b = project(v, face ? -.218 : .218, depth - profile[i+1].rise),
           d = project(u, face ? .218 : -.218, depth - profile[i].rise);
@@ -81,9 +79,9 @@ const Showcase = (() => {
         c.transform(b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]);
         c.drawImage(
           texture,
-          (i * texture.width) / 48,
+          (1+u)*texture.width*.5,
           0,
-          texture.width / 48,
+          (v-u)*texture.width*.5,
           texture.height,
           -0.022,
           0,

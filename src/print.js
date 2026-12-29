@@ -620,18 +620,22 @@ const FieldPrint = (() => {
     return { half: Math.min(w,.216) * (tip + (1 - tip) * radius), rise: lift * k * k * (1 + 2 * x * taper) };
   }
   const profiles = outlines.map((_, board) =>
-    Array.from({length:49}, (_, i) => section(board, i/24-1)));
+    Array.from({length:49}, (_, i) => {
+      // Spend the mesh budget on the tight nose and tail curves.
+      const x=-Math.cos(i*Math.PI/48);
+      return {x,...section(board,x)};
+    }));
   function outline(c, board) {
     c.beginPath();
     for (const sign of [-1, 1]) for (let i = -24; i <= 24; i++) {
-      const x = -sign * i / 24;
+      const x = -sign * Math.sin(Math.PI*i/48);
       c.lineTo(512 * (1 + x), 96 + sign * 440 * section(board, x).half);
     }
     c.closePath();
   }
   const rims = outlines.map((_, board) => {
     const points = [];
-    for (const side of [-1, 1]) for (const u of [-1, -.97, -.92, -.84, -.7, -.36, 0, .36, .7, .84, .92, .97, 1]) {
+    for (const side of [-1, 1]) for (const u of [-1,-.998,-.989, -.97, -.92, -.84, -.7, -.36, 0, .36, .7, .84, .92, .97,.989,.998, 1]) {
       const x = -side * u, edge = section(board, x);
       points.push([x * span(board), .048 + edge.rise, side * edge.half]);
     }

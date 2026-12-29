@@ -17,12 +17,15 @@ const Ride = (() => {
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   // One active mountain per game window. Course geometry is shared by the
   // fixed-step simulation and both renderers, including the trick rings.
-  const { courses, descent } = mountains;
+  const { courses } = mountains;
+  const descent = (g,z) => mountains.descent(g,z,!!classicTerrain);
+  const dropHeight = g => (classicTerrain && g?.v13Drop) || g?.drop || 0;
+  const iceAt = (x,z) => mountains.iceAt(course,x,z,!!classicTerrain);
   let course = 0;
   let classicTerrain = false;
-  const bend = (z) => classicTerrain ? courses[course].classicBend(z) : courses[course].bend(z);
+  const bend = (z) => classicTerrain==='v13' ? courses[course].v13Bend(z) : classicTerrain ? courses[course].classicBend(z) : courses[course].bend(z);
   const heading = (z) => (bend(z + 3) - bend(z - 3)) / 6;
-  const rise = (z) => classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
+  const rise = (z) => classicTerrain==='v13' ? courses[course].v13Rise(z) : classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
   // Keep x in board-control space for ghosts and rooms. Project each side onto
   // its own corridor. The centre strip widens into a spine of unrideable snow.
   // Map normalized race lanes onto a variable-width piste. Compress
@@ -120,7 +123,9 @@ const Ride = (() => {
           0.12 * Math.cos(z * 0.15));
       legacyBase[z] = terrain[z * 3];
       for (const g of courses[course].gaps) terrain[z * 3] -= descent(g, z);
-      terrain[z * 3 + 1] = strength * clamp((heading(z - 13) - heading(z + 13)) * 0.33, -0.115, 0.115);
+      const bank=classicTerrain ? 0 : clamp((z-300)/120,0,1);
+      const cap=.115+.049*bank;
+      terrain[z * 3 + 1] = strength * clamp((heading(z - 13) - heading(z + 13)) * (.33+.107*bank), -cap, cap);
       terrain[z * 3 + 2] = (0.42 + 0.25 * Math.sin(phase * 0.75) + 0.14 * Math.cos(z * 0.137)) * strength;
     }
   }
@@ -347,7 +352,7 @@ const Ride = (() => {
     }
   }
   function setCourse(id, originalTerrain = false) {
-    classicTerrain = originalTerrain === true;
+    classicTerrain = originalTerrain==='v13' ? originalTerrain : originalTerrain===true;
     course = Number.isInteger(id) && courses[id] ? id : 0;
     bake();
     for (const f of forks) f.gates = gates(f);
@@ -1189,7 +1194,10 @@ const Ride = (() => {
       // Carry the last two, longer headwalls beyond their steepest point.
       const lower = cliff.start > courses[course].park.extension.start;
       force = clamp(force + (lower ? 6.9 : 4.3), lower ? 23 : 20, 25);
-      s.v = Math.max(24, s.v);
+      // A built lip carries the slow line beyond the new secondary shelf.
+      // The upper bound and landing control window stay unchanged.
+      if(!classicTerrain) force=Math.max(force,23.4);
+      s.v = Math.max(classicTerrain ? 24 : 32, s.v);
     }
     if (source !== 'rail') s.railLink = false;
     s.swapFrom = '';
@@ -1205,7 +1213,7 @@ const Ride = (() => {
     s.air = 0.0001;
     s.autoGrab = false;
     s.buffer = 0;
-    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * (s.h + (cliff?.drop || gap?.drop || 0)))) / gravity;
+    s.airLength = (force + Math.sqrt(force * force + 2 * gravity * (s.h + (dropHeight(cliff) || gap?.drop || 0)))) / gravity;
     // Bridge rollers in world space instead of carrying every undulation
     // into the flight. Retain the promised landing time for the trick window.
     s.takeoffLevel = level(s.x, s.z);
@@ -1885,6 +1893,7 @@ const Ride = (() => {
           s.surge = s.challenge = 0;
           continue;
         }
+        if(!s.reduced) s.branchSnow={x:tree.x,z:tree.z,time:s.time,side:Math.sign(offset)||1,power:1};
         s.treeHits++;
         loseDrive(s);
         s.burst = s.surge = 0;
@@ -1893,6 +1902,7 @@ const Ride = (() => {
         sound(s, 'tree');
         announce(s, 'Pine clip', 'Speed lost', 0.7);
       } else if (player && !s.air && Math.abs(offset) < tree.radius + 0.92) {
+        if(!s.reduced) s.branchSnow={x:tree.x,z:tree.z,time:s.time,side:Math.sign(offset),power:.53};
         s.skims++;
         lowerHit(s, 'weave');
         s.charge = Math.min(100, s.charge + 8);
@@ -1942,6 +1952,7 @@ const Ride = (() => {
         if (player) { s.burst = 0; loseDrive(s); }
       }
       if (!player) continue;
+      if (o.kind==='sapling' && !s.reduced) s.branchSnow={x:o.x,z:o.z,time:s.time,side,power:breaks?1:.7};
       if (!s.air) s.squat = .85;
       sound(s, 'tree');
       if (breaks) {
@@ -2035,7 +2046,7 @@ const Ride = (() => {
       const lastX = a.x;
       a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
-      const ice = a.air ? 0 : mountains.iceAt(course, a.x, a.z);
+      const ice = a.air ? 0 : iceAt(a.x,a.z);
       a.x += clamp(target - a.x, -4, 4) * (2.6 - ice * 1.35) * t;
       // Past the last crest the field has to earn the pass. Fade out
       // catch-up, then charge the same speed cost for leaning into turns.
@@ -2073,7 +2084,7 @@ const Ride = (() => {
         for (const f of nearby(a.z).jumps)
           if (!!a.onShelf === !!f.secret && a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
             a.takeoff = f;
-            a.flightSpan = f.drop ? 116 + .65 * f.drop.drop : f.sky ? (f.gap ? 91 : 68) : f.gap ? f.gap.span + 12 : 42;
+            a.flightSpan = f.drop ? 116 + .65 * dropHeight(f.drop) : f.sky ? (f.gap ? 91 : 68) : f.gap ? f.gap.span + 12 : 42;
             break;
           }
       const ditch = gapAt(a.z);
@@ -2090,7 +2101,7 @@ const Ride = (() => {
         a.h = rampHeight(f, a.z, a.x) * (1 - p) + arc * p * (1 - p);
         if (f.drop) {
           const fall = descent(f.drop, a.z);
-          a.h = rampHeight(f, a.z, a.x) * (1 - p) + (106 + f.drop.drop) * p * (1 - p) + fall - p * f.drop.drop;
+          a.h = rampHeight(f, a.z, a.x) * (1 - p) + (106 + dropHeight(f.drop)) * p * (1 - p) + fall - p * dropHeight(f.drop);
         }
         a.airLength = a.flightSpan / Math.max(18, a.v);
         a.air = p * a.airLength;
@@ -2239,7 +2250,7 @@ const Ride = (() => {
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
     const grounded = !s.air && !s.rail && !s.down;
-    s.ice = grounded && !s.onShelf && s.h < .05 ? mountains.iceAt(course, s.x, s.z) : 0;
+    s.ice = grounded && !s.onShelf && s.h < .05 ? iceAt(s.x,s.z) : 0;
     let steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
     if (!s.oldEdge && !s.oldControls && !s.oldPark) {
       // Elastic binding response for digital input. A small direct component
@@ -2746,7 +2757,7 @@ const Ride = (() => {
     courses,
     tourLength: objectives.length,
     available: mountains.available,
-    iceAt: (x,z) => mountains.iceAt(course,x,z),
+    iceAt,
     format,
     sky: mountains.sky,
     lighting: mountains.lighting,

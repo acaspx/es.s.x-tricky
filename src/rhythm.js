@@ -270,7 +270,7 @@ const Rhythm = (() => {
     const push = air && s.airLength ? 1 - smooth(s.air / 0.19) : 0;
     const spring = air && s.airLength ? sin(PI * clamp(s.air / 0.37)) ** 2 : 0;
     const brace = air && s.airLength ? 1 - smooth(left / 0.29) : 0;
-    const open = air * smooth((phase - 0.62) / 0.29);
+    const open = air * smooth((phase - 0.62) / 0.29) * (1 - brace);
     const tweak = smooth(s.tweak || 0);
     const folded = s.windup || 0,
       kick = sin((s.special || 0) * PI);
@@ -420,7 +420,7 @@ const Rhythm = (() => {
       0.8 * crash;
     const head = -.105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     return {
-      id,
+      id, clock:t, celebrate:s.celebrate,
       variation,
       fit,
       arc,
@@ -539,6 +539,14 @@ const Rhythm = (() => {
     hand[0] -= d * (.112 * p.settle + .038 * p.flex) + .065 * follow;
     hand[1] += (.072 - .083 * swing) * p.settle + d * (.17 * follow + .1 * p.change);
     hand[2] += (.06 - .17 * swing) * p.settle + .16 * d * follow - .08 * p.change;
+    // One quiet wrist target for an edge, with the inside hand low.
+    // Keep contact, rail and aerial targets independent of the carve.
+    const quiet = (1-rail)*(1-kick)*(1-p.coil)*(1-Math.abs(p.crash));
+    if (quiet > 0) blendArm(hand, quiet,
+      hips + d*(.729-.206*speed-.066*folded+.113*floating+.04*open)+.036*p.weight,
+      top+.012+.048*swing-d*(.137*p.arc+.055*turn)+.185*floating+
+        .085*p.spring-.076*p.load+.066*open-.07*speed-.061*folded,
+      p.shift-.071-.167*swing+.238*speed+.065*d*p.arc+.07*p.settle);
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';
@@ -550,6 +558,23 @@ const Rhythm = (() => {
       hand[0] += d * (p.accent.reach*reach + 0.34 * extension - 0.26 * p.coil);
       hand[1] += (nova ? 0.68 : 0.41) * reach + 0.20 * extension - 0.38 * p.coil;
       hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
+    }
+    // A compact set of recognisable hand shapes. Victory holds the pose
+    // across beats, while in-run emotes ease in and out of the same target.
+    if (dance>0 || p.celebrate!=null) {
+      const beat=p.celebrate ?? (.5+.5*wave);
+      const amount=p.celebrate!=null ? 1 : dance;
+      const gesture=(x,y,z)=>blendArm(hand,amount,hips+x,top+y,p.shift+z);
+      switch (p.id) {
+        case 'nova': gesture(d*(.42+.21*beat),.78+.2*beat,-.14); break;
+        case 'mika': d>0 ? gesture(.53+.16*wave,.90+.07*beat,-.24) : gesture(-.23,.34,-.39); break;
+        case 'jett': gesture(-d*(.11+.14*beat),.21+.12*d+.08*beat,-.435+.08*d); break;
+        case 'rook': gesture(d*(.56+.08*beat),.53+.22*beat,-.24); break;
+        case 'cosmo': d<0 ? gesture(-.56-.16*beat,.92,-.16) : gesture(.36,.01,-.19);break;
+        case 'riff': d>0 ? gesture(.63,.43,-.42) : gesture(-.13,.09+.17*wave,-.48);break;
+        case 'vesper': d>0 ? gesture(.28,.56+.14*beat,-.28) : gesture(-.35,.034,-.18);break;
+        case 'zen': gesture(.064*d,.34+.072*beat,-.44);break;
+      }
     }
     if (p.meditation) blendArm(hand, p.meditation, .07*d, top+.39, -.46);
     if (p.superMove && kick > 0) return superArm(p, d, hand);
@@ -694,6 +719,23 @@ const Rhythm = (() => {
     const slope = smooth((-(s.grade || 0)-.24)/.68) * (1-smooth(s.h/6));
     return Math.max(cliff, slope);
   }
-  return { plunge, build, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
+  // Both projections use positive-up coordinates here. At most five
+  // previous riders can obstruct a label. Each step clears one forever.
+  function placeLabel(boxes, count, x, y, w, h) {
+    for (let step = 0; step < count; step++) {
+      let next = y;
+      for (let i = 0; i < count; i++) {
+        const b = boxes[i];
+        if (Math.abs(x-b.x) < w+b.w && Math.abs(y-b.y) < h+b.h)
+          next = Math.max(next, b.y+b.h+h*1.05);
+      }
+      if (next === y) break;
+      y = next;
+    }
+    const b = boxes[count] || (boxes[count] = {});
+    b.x=x; b.y=y; b.w=w; b.h=h;
+    return y;
+  }
+  return { placeLabel, plunge, build, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

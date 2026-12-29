@@ -467,6 +467,133 @@ const Festival = (() => {
           [x+dir*w*.68,j+.59,h+.05],[x,j+1.69,h+.05]);
     }
   }
+  // A silhouette per mountain. One instanced model doubles as the source
+  // for Classic's cached sprite. All structures stand beyond the fence.
+  const skylineProps=['belfry','trestle','halo','radar','pavilion','chorten'];
+  model('belfry',(box,bar,solid)=>{
+    box(0,5,0,4.6,14,4.6,0xa36742);
+    for(const d of [-1,1]){
+      box(d*2.13,5,2.29,.34,14,.34,0x532b32);
+      for(let j=0;j<4;j++){
+        const y=1+j*2.4;
+        box(d*.9,y,2.32,.96,1.6,.18,ink);
+        box(d*.9,y,2.43,.66,1.26,.09,0xffc46b);
+        box(d*.9,y,2.52,.085,1.32,.08,0x6c4430);
+        box(d*.9,y-.74,2.53,1.15,.14,.28,snow);
+      }
+      bar(d*2.9,11.7,0,17.8,2.42,.48,snow);
+    }
+    solid([[-3,11.65],[0,17.9],[3,11.65]],0,5.1,0x193157);
+    for(const [r,c,z] of [[1.5,ink,2.54],[1.27,0xffe798,2.68]]){
+      solid(Array.from({length:20},(_,i)=>[r*cos(i*PI/10),10.56+r*sin(i*PI/10)]),z,.13,c);
+    }
+    for(let i=0;i<12;i++) box(1.09*sin(i*PI/6),10.56+1.09*cos(i*PI/6),2.8,.09,.23,.09,ink,-i*PI/6);
+    bar(0,10.56,-.56,11.05,2.9,.12,ink);
+    bar(0,10.56,.88,10.85,2.9,.11,ink);
+    box(0,17.9,0,.12,2.6,.12,ink);
+    solid([[0,19.2],[2.24,18.68],[0,18.2]],0,.12,red);
+  });
+  model('trestle',(box,bar,solid)=>{
+    for(const z of [-3,2]) {
+      for(const x of [-6,0,6]){
+        for(const d of [-1,1]) bar(x+d*2.65,-3,x+d*1.76,12,z,.46,0x683330);
+        for(let j=0;j<3;j++){
+          const y=j*4;
+          for(const d of [-1,1]) bar(x+2*d,y,x-2*d,y+4,z+.18,.24,0xcf7042);
+          box(x,y,z+.21,6,.36,.44,0x713232);
+        }
+      }
+      box(0,12,z,19,.91,1.2,ink);
+      box(0,12.55,z,19,.2,1.3,snow);
+    }
+    for (const x of [-6,0,6]){
+      solid([[x-1.5,13],[x-2.65,15.8],[x+2.65,15.8],[x+1.5,13]],0,4.8,0xc94b22);
+      for(const d of [-1,1]) box(x+1.3*d,12.86,2.42,.8,.8,.2,ink,.78);
+      box(x,15.84,0,5.5,.31,5,amber);
+      box(x,16.14,0,4.72,.34,4.4,snow);
+    }
+  });
+  model('halo',(box,bar)=>{
+    for(const d of [-1,1]) {
+      bar(d*3,-11,d*4.8,0,-.6,.89,ink);
+      bar(d*3,-11,d*4.8,0,-.12,.14,teal);
+    }
+    for(let i=0;i<32;i++){
+      const a=i*PI/16, x=cos(a), y=sin(a);
+      box(5*x,5*y,0,1.07,1.1,1.12,ink,a);
+      box(5*x,5*y,.6,.46,.86,.15,i<16 ? pink : teal,a);
+      box(4.39*x,4.39*y,.4,.12,.93,.14,snow,a);
+    }
+    for(const x of [-1.8,0,1.8]) for(const d of [-1,1])
+      bar(x-.63,d*1.56,x+.62,0,0,.51,x ? teal : snow);
+  });
+  model('radar',(box,bar,solid)=>{
+    for(const d of [-1,1]) bar(4.2*d,-3,d,10,0,.85,0x254472);
+    for(let i=0;i<5;i++){
+      const w=3.2-i*.48;
+      bar(-w,i*2,w,i*2,0,.27,0x97cdeb);
+      bar(w*(i%2?1:-1),i*2,-(w-.48)*(i%2?1:-1),i*2+2,0,.25,0x6c93b1);
+    }
+    box(0,10,0,3,2,3,red);
+    for(let j=0;j<12;j++){
+      const u=j*PI/12, v=u+PI/12;
+      const rim=t=>[6.7*cos(t)-1,15-1.84*cos(t)-4.77*sin(t)];
+      const a=rim(u),b=rim(v);
+      solid([a,b,[-1,15]],0,2.44,j%2 ? 0x84b2ce : 0xc4e6ff);
+      bar(...a,...b,1.29,.18,snow);
+    }
+    bar(-1,15,1,20,1.4,.19,ink);
+    for(const d of [-1,1]) bar(-1+5*d,15-1.36*d,1,20,1.4,.13,ink);
+    box(1,20,1.4,.83,.83,.83,0xff5538,.31);
+  });
+  model('pavilion',(box,bar,solid)=>{
+    box(0,3,0,8.4,11,7,0x112b63);
+    for(let j=-3;j<=3;j++){
+      box(j*1.1,4,3.57,.71,5,.19,0xff9e43);
+      box(j*1.1,5,3.68,.47,2.97,.13,0xffed99);
+      box(j*1.1,7.4,3.65,.68,.68,.19,teal,PI/4);
+    }
+    for(const y of [1.1,6.83,8.14]){
+      box(0,y,0,9.6,.31,8,amber);
+      box(0,y+.23,0,9.68,.22,8.14,snow);
+    }
+    for(let j=0;j<10;j++) {
+      const w=4.97*cos(j*.154);
+      box(0,8.7+j*.53,0,2*w,.56,1.8*w,j%3===2 ? 0x51f5ee : 0x147b9b);
+    }
+    box(0,14.4,0,.18,3.2,.18,amber);
+    for(const d of [-1,1]) bar(0,15.75,d*.46,14.6,0,.21,0xfff5b1);
+    for(const d of [-1,1]) for(let j=0;j<6;j++){
+      const x=d*(4+j*1.3), y=8.6-.17*j*(5-j);
+      bar(x,y,x+1.3*d,8.6-.17*(j+1)*(4-j),.35,.069,ink);
+      box(x,y-.56,.39,.68,.92,.68,0xff6023);
+      box(x,y-.56,.76,.41,.75,.09,0xffdf77);
+    }
+  });
+  model('chorten',(box,bar,solid)=>{
+    for(let i=0;i<5;i++) box(0,i-1,0,8-i*.7,1.12,8-i*.7,i===3?0x962f24:snow);
+    for(let i=0;i<8;i++){
+      const w=5.36*cos(i*.18);
+      box(0,3.82+.36*i,0,w,.38,w,i%2?0xd8edff:snow);
+    }
+    box(0,6.84,0,2.76,1.76,2.76,amber);
+    for(let i=0;i<11;i++) box(0,7.87+.29*i,0,3.32-i*.28,.31,3.32-i*.28,i%2?0xf58d30:0xffd34c);
+    for(const d of [-1,1]) for(let j=0;j<11;j++){
+      const x=d*j*.86,y=9.8-.51*j+.034*(j-5)**2;
+      const end=y-.51+.034*(2*j-9);
+      bar(x,y,x+.86*d,end,1.5,.059,ink);
+      const tint=[0x275feb,snow,red,0x00b594,amber][j%5];
+      solid([[x,y],[x+.77*d,end],[x+.67*d,end-.77],[x+.07*d,y-.93]],1.5,.065,tint);
+    }
+  });
+  const landmarks=[
+    [112,541,1095,1875,2510,3246,3630,4126,4582,5018,5622],
+    [145,514,926,1570,2030,2558,2940,3566,3786,4266,4560,5136,5570],
+    [125,145,165,531,805,825,845,1484,1504,1524,1986,2400,2420,2440,3210,3580,4014,4302,4322,4342,4950,5530,5550,5570],
+    [126,502,976,1351,1724,2005,2370,2894,3630,4214,4566,5164,5662],
+    [98,213,535,917,1080,1428,1690,1996,2280,2422,3208,3555,3725,4060,4328,4552,5118,5510,5666],
+    [113,503,820,1150,1437,1882,2360,2590,2982,3232,3566,4027,4230,4608,4974,5309,5616]
+  ];
   const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon', 'windpost'];
   const banks = [
     [1964, 2294, 2370, 2496],
@@ -504,6 +631,14 @@ const Festival = (() => {
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
+    for (let j=0;j<landmarks[course].length;j++){
+      const z=landmarks[course][j];
+      if(!near(z)) continue;
+      const dir=j%2 ? 1 : -1;
+      if(course===2){
+        for(const sign of [-1,1]) add('halo',sign*16.9,z,9.4,0,.91);
+      }else add(skylineProps[course],dir*[16,22,17,19,21,22][course],z,0,0,1+.11*(j%3));
+    }
     if (!s.oldSummit) for (const o of mountains.courses[course].park.objects) {
       if (o.kind === 'roof' || !near(o.z) || s.broken?.has(o.id)) continue;
       add(o.kind, o.x, (o.z + o.end) * .5, 0);

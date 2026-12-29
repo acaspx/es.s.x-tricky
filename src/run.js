@@ -192,6 +192,7 @@ const Run = (() => {
       stable: 0,
       cooldown: 0,
       debt: 0,
+      stallsInRow: 0,
       retries: 0
     };
   }
@@ -206,6 +207,12 @@ const Run = (() => {
   function work(m, updateMs, drawMs) {
     sample(m.update, updateMs / 1000);
     sample(m.draw, drawMs / 1000);
+  }
+  // Three consecutive stalls during staging are enough to identify
+  // software rendering. Ignore isolated shader compilation hitches.
+  function stalled(m, seconds) {
+    m.stallsInRow = seconds >= .16 ? m.stallsInRow + 1 : 0;
+    return m.stallsInRow >= 3;
   }
   function frame(m, seconds, quality, locked = false, previous) {
     if (seconds <= 0) return quality;
@@ -223,6 +230,11 @@ const Run = (() => {
       m.frames = m.elapsed = m.misses = 0;
     }
     if (locked) return 1;
+    if (stalled(m, seconds)) {
+      m.debt = 15;
+      m.cooldown = 0;
+      return 0;
+    }
     m.cooldown = Math.max(0, m.cooldown - seconds);
     if (m.cooldown > 0) return quality;
     m.debt = load(m.debt, seconds, quality);
@@ -420,6 +432,7 @@ const Run = (() => {
     meter,
     work,
     frame,
+    stalled,
     timing,
     inputClock,
     keyHolds,

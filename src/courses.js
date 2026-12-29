@@ -445,13 +445,37 @@ const Mountains = (() => {
     course.rise = (z) => {
       const u = finishPhase(z);
       return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit))
-        - descent(park.drops[0], z) - descent(park.drops[1], z)
-        - descent(park.drops[2], z) - descent(park.drops[3], z);
+        - descent(park.drops[0], z, true) - descent(park.drops[1], z, true)
+        - descent(park.drops[2], z, true) - descent(park.drops[3], z, true);
     };
     course.classicBend = course.bend;
     course.classicRise = course.rise;
-    course.bend = sample(course.bend, rollers[i], 2);
-    course.rise = sample(course.rise, rollers[i], 3);
+    course.v13Bend = sample(course.bend, rollers[i], 2);
+    course.v13Rise = sample(course.rise, rollers[i], 3);
+    // Carve a second, banked line into the runout. Give fast transitions
+    // more breathing room than the long bends on a beginner course.
+    const turns=[];
+    const arcs=park.extension.arcs;
+    for(let k=1;k<arcs.length-1;k++){
+      const delta=2*arcs[k]-arcs[k-1]-arcs[k+1];
+      if (Math.abs(delta)<42) continue;
+      const edge=Math.max(Math.abs(arcs[k]-arcs[k-1]),Math.abs(arcs[k]-arcs[k+1]));
+      const extra=Math.min(12+1.8*i, (94-edge)*.42);
+      if(extra>0) turns.push([originalEnd+(k-1)*128,originalEnd+(k+1)*128,Math.sign(delta)*extra,0]);
+    }
+    course.bend=sample(course.v13Bend,turns,2);
+    // Add the lower shelf after peak pitch. The full vertical delta is
+    // shared by the trajectory, the collision surface and the route readout.
+    for(const [j,d] of park.drops.entries()){
+      d.v13Drop=d.drop;
+      d.drop+=[8,6,10,9][j];
+    }
+    course.rise=z=>{
+      let y=course.v13Rise(z);
+      if(z>park.start) for(const d of park.drops)
+        y-=shelfFall(d,z);
+      return y;
+    };
     // Mark light positions once. The road, Classic projection and live
     // riders must see the same falloff. Leave a clean gap under the tunnel.
     course.lamps = new Set();
@@ -481,9 +505,13 @@ const Mountains = (() => {
   }
   // Give the bypass zero gradient at the lip and the runout. A permanent
   // step preserves the vertical gain without an artificial climb afterwards.
-  function descent(g, z) {
+  function shelfFall(g,z){
+    return (g.drop-g.v13Drop)*ease(phase(z,g.start+g.span*.56,g.start+g.span));
+  }
+  function descent(g, z, historic=false) {
     const t = Math.max(0, Math.min(1, (z - g.start) / (g.span * 0.78)));
-    return g.drop * t * t * (3 - 2 * t);
+    const base=(g.v13Drop ?? g.drop) * t * t * (3 - 2 * t);
+    return historic || !g.v13Drop ? base : base+shelfFall(g,z);
   }
   function sky(course, night) {
     if (course === 5) return 'assets/peaks/sky-5.webp';
@@ -505,7 +533,38 @@ const Mountains = (() => {
   // player recover by crossing onto the matte snow alongside the blue ice.
   const iceTable = new Array(length);
   for (const band of courses[bonus].ice) iceTable.fill(band, band[0], band[1]);
-  function iceAt(id, x, z) {
+  // Freeze part of a bend, keeping a dry racing line on the opposite
+  // shoulder. Sample the actual turn instead of placing ice on a timer.
+  const bends=courses.map((course,i)=>{
+    const table=new Array(length);
+    course.glaze=[];
+    const f=course.bend;
+    for(const seed of [380,862,1140,1400,1730,1970,2310,2510,2830,3240,3500,3730,4110,4320,4680,4950,5210,5600]){
+      let apex=0,curve=0;
+      for(let z=seed-78;z<=seed+78;z+=2){
+        const turn=f(z-21)-2*f(z)+f(z+21);
+        if(Math.abs(turn)<=Math.abs(curve) || (z>510 && z<805) ||
+          course.gaps.some(g=>z>g.start-54 && z<g.end+58) ||
+          course.park.drops.some(d=>z>d.start-32 && z<d.start+d.span+42) ||
+          (i===bonus && course.ice.some(([a,b])=>z>a-34 && z<b+34))) continue;
+        apex=z;curve=turn;
+      }
+      if(Math.abs(curve)<.95) continue;
+      const span=19+2*i+Math.floor(Math.min(6,Math.abs(curve)));
+      const band={start:apex-span,end:apex+span,apex,side:Math.sign(curve),width:2.4+.23*i};
+      course.glaze.push(band);
+      table.fill(band,band.start,band.end);
+    }
+    return table;
+  });
+  function iceAt(id, x, z, historic=false) {
+    const patch=!historic && bends[id]?.[Math.floor(z)];
+    if(patch){
+      const u=(z-patch.apex)/(patch.end-patch.apex);
+      const distance=Math.abs(x-patch.side*(4.35+1.92*u*u));
+      return (1-ease(phase(Math.abs(u),.64,1))) *
+        (1-ease(phase(distance,patch.width*.42,patch.width)));
+    }
     if (id !== bonus) return 0;
     const band = iceTable[Math.floor(z)];
     if (!band) return 0;

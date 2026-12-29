@@ -4,6 +4,14 @@ Start with Nova, Dom or Cosmo, unlock five more riders and ride one of six 5,760
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
 
+## 0.26.0 · Podium
+
+Race and Cup ceremonies announce the winner by name. Finish in the first three places for a ribbon medal in gold, silver or bronze. Each rider has a victory pose. Reduced motion holds a still frame and mute silences the crowd.
+
+Look for blue reflections on the inside of bends. Hold a wider line for grip or straighten the board across the ice. The final four cliff descents add 33 m of vertical drop on each mountain. Earlier challenge codes replay on their original terrain.
+
+Auto can switch to Classic during the countdown if the device repeatedly stalls. Full keeps 3D detail locked. Ghost models load on demand.
+
 ## 0.25.0 · First Chair
 
 Choose **Cosmo** from the home screen. Land Vinyl Spin or Disco Dip for extra drive, or try his sideways Prism Funk super in **Locker → Moves**. Dom, Monk and Elise keep their original career slots. Returning players keep their unlocks and records.

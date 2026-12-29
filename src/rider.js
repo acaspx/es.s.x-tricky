@@ -1,7 +1,23 @@
 // A small articulated 3D rig. Coordinates start in board space and are projected after rotation.
 'use strict';
 
-const seams = [[2,3,4,5],[7,8,9,0]];
+// Keep cosmetic follow-through outside the simulation and saved ghosts.
+const wristHistory = new WeakMap();
+function settleWrist(rider, pose, side, arm, glove) {
+  if (rider.time == null) return;
+  let hands = wristHistory.get(rider);
+  if (!hands) wristHistory.set(rider, hands = [[], []]);
+  const prev = hands[side > 0 ? 1 : 0];
+  const dt = rider.time - prev[3];
+  const mix = dt>0 && dt<.125 && !pose.reach && !pose.kick && !pose.crash
+    ? Math.exp(-23*dt) : 0;
+  for (let i=0; i<3; i++) {
+    const target = glove[i]-arm[i];
+    prev[i] = mix ? target + (prev[i]-target)*mix : target;
+    glove[i] = arm[i]+prev[i];
+  }
+  prev[3] = rider.time;
+}
 function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const { spin = 0, flip = 0, lean = 0, hand = 0, down = 0, air = 0, squat = 0, rail = null, boost = false, special = 0, windup = 0 } = rider;
   const pi = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs;
@@ -11,17 +27,29 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const yaw = spin+motion.boardYaw;
   const pitch=flip+motion.crash*pi+move.flip;
   const id = hero && rider.rider, profile = hero && Ride.roster.get(id);
-  const tilt=motion.bank+move.bank;
+  // On snow rotate about the edge of the deck in board space. Only
+  // airborne rolls and presses should lift the full length of a tip.
+  const onEdge=!air && !rail && !down && !special;
+  const tilt=onEdge ? -.24*motion.tilt : motion.bank+move.bank;
+  const edgeAngle=onEdge ? motion.bank+.24*motion.tilt : 0;
+  const edgeSin=sin(edgeAngle), edgeCos=cos(edgeAngle);
   const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
   if (hero) color = profile.color;
   if (rider.gear) color = rider.gear.color;
   const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = hero ? profile.deck : '#e2fe12';
   const shadow = rider.gear?.trim || (hero ? profile.trim : '#162855'), bright = rider.gear?.coat ? '#eeffff' : hero ? neon : '#f4ffff';
   const origin = motion.air ? .78 - crouch * .6 : .14;
-  const lift = !air && !rail ? .18 * abs(motion.tilt) : 0;
+  const lift = onEdge ? .17*abs(edgeSin)+.8*abs(st) : 0;
   const transform = ([a, b, d]) => {
-    const u = cy * a - sy * d, v = sy * a + cy * d;
     b -= origin;
+    if (onEdge) {
+      const height = b*edgeCos + d*edgeSin;
+      d = d*edgeCos - b*edgeSin;
+      const local = a*ct - height*st;
+      const Y = a*st + height*ct, Z = sy*local + cy*d;
+      return [cy*local-sy*d, -(Y+origin+lift)+.245*Z, Z];
+    }
+    const u = cy * a - sy * d, v = sy * a + cy * d;
     const X = u * ct - b * st, Y = u * st + b * ct, Z = Y * sp + v * cp;
     return [X, -(Y * cp - v * sp + origin + lift) + 0.245 * Z, Z];
   };
@@ -75,7 +103,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         const w = (w1 * (1 - t) + w2 * t) * n;
         return [a[0]*(1-t)+b[0]*t+nx*w,a[1]*(1-t)+b[1]*t+ny*w];
       };
-      const outline = [p(0, 0.78), p(-0.09, 0), p(0, -0.8), p(0.22, -1), p(0.89, -1.04), p(1, -0.8), p(1.07, 0), p(1, 0.9), p(0.7, 1.03), p(0.35, 0.94)];
+      c.beginPath();
+      c.arc(a[0],a[1],w1,angle+pi*.5,angle+pi*1.5);
+      c.arc(b[0],b[1],w2,angle-pi*.5,angle+pi*.5);
+      c.closePath();
       // A rounded end overlaps the next sleeve or pant leg even when a
       // bent knee points straight into the camera. Shade across the width.
       if (hero) {
@@ -86,10 +117,6 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         fabric.addColorStop(.71, base);
         fabric.addColorStop(.94, hi);
         fabric.addColorStop(1, base);
-        c.beginPath();
-        c.arc(a[0],a[1],w1,angle+pi*.5,angle+pi*1.5);
-        c.arc(b[0],b[1],w2,angle-pi*.5,angle+pi*.5);
-        c.closePath();
         c.fillStyle = fabric;
         c.fill();
         seg(p(.14,-.7), p(.88,-.75), '#0616334a', .012);
@@ -98,14 +125,19 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
           seg(p(t,-.72),p(t+.09,-.06),'#13183038',.014);
           seg(p(t+.026,-.72),p(t+.106,-.04),'#ffffff38',.009);
         }
-      } else poly(outline, base, null);
-      for (const edge of seams) {
-        c.beginPath();
-        for (const j of edge) c.lineTo(outline[j][0],outline[j][1]);
-        c.strokeStyle=ink;
-        c.lineWidth=.014;
-        c.stroke();
+      } else {
+        c.fillStyle=base;
+        c.fill();
       }
+      // Follow the taper with two unbroken seams, leaving the joint open.
+      c.beginPath();
+      for (const edge of [-.985,.985]) {
+        const l=p(.015,edge), r=p(.985,edge);
+        c.moveTo(l[0],l[1]); c.lineTo(r[0],r[1]);
+      }
+      c.strokeStyle=ink;
+      c.lineWidth=hero ? .009 : .012;
+      c.stroke();
       if (!hero) poly([p(0, -0.77), p(0.25, -1), p(0.89, -0.98), p(1, -0.74), p(1, 0.62), p(0.83, -0.4), p(0.72, -0.02), p(0.52, -0.55), p(0.3, -0.38)], shade);
       if (!hero) poly([p(0.02, 0.72), p(0.28, 0.87), p(0.68, 0.99), p(0.48, 0.58), p(0.61, 0.22), p(0.23, 0.56)], hi);
       if (band) {
@@ -132,13 +164,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const deck = rim.map(board);
   const kit = hero && FieldPrint.sample(document,rider.rider,rider.gear);
   layer(cp * 0.79 + 0.12 * st, () => {
-    const wall = deck.map(a => push(a, 0, 0.034));
-    poly(wall, ink, ink);
-    for (let i = 0; i < deck.length; i++) {
-      const j = (i + 1) % deck.length;
-      poly([deck[i], deck[j], wall[j], wall[i]], ink);
-    }
-    poly(deck, rider.gear?.deck || neon, ink, 0.014);
+    // One projected extrusion replaces a draw per rim segment. The edge
+    // follows the board's local normal, including when it is inverted.
+    const edge=board([0,-.022,0]), centre=board([0,0,0]);
+    const dx=edge[0]-centre[0], dy=edge[1]-centre[1];
+    poly(deck.map(a=>push(a,dx,dy)),ink,ink,.012);
+    poly(deck, rider.gear?.deck || neon, ink, .009);
     if(kit) {
       // Project the flat portion as two axes, clipping the decal to the curved tips.
       const len = FieldPrint.span(FieldPrint.shape(id, rider.gear?.board));
@@ -153,7 +184,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     } else {
       for(const u of [-.63,0,.63])seg(board([u-.065,.058,-.14]),board([u+.065,.058,.14]),ink,.095);
     }
-    seg(deck[4], deck[8], '#f5ff87', 0.015);
+    if (hero) {
+      c.beginPath();
+      c.moveTo(deck[0][0],deck[0][1]);
+      for(let i=1; i<deck.length/2; i++) c.lineTo(deck[i][0],deck[i][1]);
+      c.strokeStyle='#ebffffb8'; c.lineWidth=.007; c.stroke();
+    }
   });
   const top = motion.top, shoulder = top + .38 * fit.height;
   for (const sign of[-1, 1]) {
@@ -167,7 +203,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       knee[0] += .097*sign*motion.lotus;
       knee[1] += .18*motion.lotus;
     }
-    part(foot, knee, .12*fit.pants, .14*fit.pants, dark, light, ink, 0.01);
+    part(foot, knee, .108*fit.pants, .125*fit.pants, dark, light, ink, 0.01);
     if(hero) {
       const a=transform(foot), b=transform(knee);
       layer((a[2]+b[2])/2-.02,()=>{
@@ -179,7 +215,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         c.restore();
       });
     }
-    part(knee, hip, .14*fit.pants, .15*fit.pants, mid, light, dark, 0.02);
+    part(knee, hip, .125*fit.pants, .137*fit.pants, mid, light, dark, 0.02);
     part([foot[0], foot[1] - 0.008, foot[2]-0.13], [foot[0], foot[1] - 0.008, foot[2]+0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
     const shoe = rider.gear?.shoe;
     if (shoe?.value) {
@@ -196,6 +232,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const glove=Rhythm.arm(motion,sign);
     // Riff holds the deck like a guitar. Its depth is already in board space.
     if (!(id === 'riff' && special)) glove[2]=-glove[2];
+    settleWrist(rider,motion,sign,arm,glove);
     const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);
     const reach = .79*fit.height + .07*motion.reach;
     const slack = .11*(1-motion.reach)*(1-motion.kick);
@@ -204,28 +241,43 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const span = Math.min(extension, limit);
     if (span < extension)
       for (let i=0; i<3; i++) glove[i] = arm[i] + (glove[i]-arm[i])*span/extension;
-    const elbow=mix(arm,glove,.52);
+    const elbow=mix(arm,glove,.5);
     const bend = (.40*fit.height)**2 - span*span*.25;
     const fold = Math.sqrt(.001+.5*(bend+Math.hypot(bend,.003)));
-    elbow[0]+=fold*(sign*.48-.16*motion.weight);
-    elbow[1]-=fold*(.65+.14*motion.speed-.16*sign*motion.weight);
-    elbow[2]-=fold*(.6+.24*motion.settle);
+    // Project the elbow hint perpendicular to the shoulder-wrist axis.
+    // Both segments now keep their length through grabs and sharp leans.
+    const axis=glove.map((v,i)=>(v-arm[i])/Math.max(.00001,span));
+    const hint=[sign*(.66+.1*motion.settle)-.12*motion.weight,-.68,-.86-.42*motion.reach-.17*motion.settle];
+    const project=(v)=>{
+      const dot=v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];
+      for(let i=0;i<3;i++)v[i]-=dot*axis[i];
+      return v;
+    };
+    const n=Math.hypot(...project(hint));
+    if(n<.49) {
+      const pole=project([sign,-.24,-.16]);
+      for (let i=0;i<3;i++) hint[i]+=pole[i]*.59*(1-n*n/.2401)**2;
+    }
+    const amount=fold/Math.max(.00001,Math.hypot(...hint));
+    for(let i=0;i<3;i++) elbow[i]+=hint[i]*amount;
     const contrast = rider.gear?.coat===5 || id==='riff' || (nova && sign>0);
-    part(arm, elbow, .126*fit.sleeve, .116*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
+    part(arm, elbow, .106*fit.sleeve, .096*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
     if (rider.gear?.coat >= 4) {
       const piping = rider.gear.coat === 6 ? '#ffce42' : bright;
-      part(mix(arm,elbow,.22), mix(arm,elbow,.4), .135*fit.sleeve, .13*fit.sleeve, piping, piping, shadow, 0, true);
+      part(mix(arm,elbow,.22), mix(arm,elbow,.4), .114*fit.sleeve, .11*fit.sleeve, piping, piping, shadow, 0, true);
     }
-    part(elbow, glove, .116*fit.sleeve, .083*fit.sleeve, color, bright, shadow, -0.012);
+    part(elbow, glove, .096*fit.sleeve, .071*fit.sleeve, color, bright, shadow, -0.012);
     const g = transform(glove);
-    layer(g[2] - 0.055, () => {
-      dot(g, 0.093, 0.106, id==='vesper' ? '#fff' : ink);
+    // The mitten overlaps its cuff even when the hand reaches away
+    // from the camera and the arm is almost entirely foreshortened.
+    layer(Math.min(g[2]-.055, (transform(elbow)[2]+g[2])*.5-.024), () => {
+      dot(g, 0.081, 0.098, id==='vesper' ? '#fff' : ink);
       seg(push(g, -0.058, -0.046), push(g, 0.023, -0.067), mid, 0.027);
       dot(push(g, -sign * 0.068, 0.012), 0.042, 0.045, dark);
     });
   }
   const waist = [motion.hips-.03, top - 0.1, -0.055], neck = [motion.hips-.3*motion.roll+.06, shoulder + 0.03, 0.082 + crouch * 0.22];
-  part(waist, neck, .278*fit.width, .255*fit.width, color, bright, shadow, 0.026);
+  part(waist, neck, .238*fit.width, .247*fit.width, color, bright, shadow, 0.026);
   const emblem = transform([motion.hips-.2*motion.roll-.085, top + 0.174, -0.18]);
   if (cy > 0.12 && cp > -0.65) {
     layer(emblem[2] - 0.021, () => {

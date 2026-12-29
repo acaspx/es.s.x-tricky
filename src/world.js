@@ -218,7 +218,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       poly([point(u,a),point(u+.14,a),point(u-.24,b),point(u-.31,b)],'#71a3db24');
       poly([point(u+.15,a),point(u+.21,a),point(u-.2,b),point(u-.23,b)],'#ffffff80');
     }
-    if (everest) {
+    if (everest || trail.glaze.some(p=>p.start<b && p.end>a)) {
       const stride = quality || z-ground<22 ? 2 : 4;
       for (let x=-10+stride*.5; x<10; x+=stride) {
         const ice = Ride.iceAt(x,(a+b)*.5);
@@ -631,12 +631,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
   }
   const tracks = [], particles = [];
   const flight = {};
+  const plates = [];
   const traces = Array.from({ length: 6 }, (_, i) => i ? Rhythm.ribbons(14,72) : Rhythm.ribbons());
   const ribbon = {};
   function trailTips(s, tips, x, y, k, slot, reduced) {
     const rival = slot !== 0;
     const active = !reduced && Rhythm.riderTrail(s, ribbon, rival);
-    traces[slot](now, active, tips[0], tips[5], (a,b,fade,head) => {
+    traces[slot](now, active, tips[0], tips[tips.length/2-1], (a,b,fade,head) => {
       for (let i=0; i<2; i++) {
         const start=i?a.b:a.a, end=i?b.b:b.a, pulse=Rhythm.pulse(ribbon,fade,i);
         const p=[x+start[0]*k,y+(start[1]+(1-head)*ribbon.length*0.5)*k];
@@ -831,6 +832,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
         c.restore();
       }});
     }
+    let placed = 0;
     for (const [i, a] of s.rivals.entries()) {
       if (a.z < ground - distance * 0.51 || a.z > limit) continue;
       objects.push({
@@ -843,8 +845,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
           if (a.z - ground < 39) trailTips(a, tips, x, y, k, i + 1, s.reduced);
           if (a.z - ground < 68 && a.z > ground + 0.5) {
             const t = clamp(k * 0.56, 12, 19);
-            rect(x - 1.28 * t, y - 1.76 * k - t * 1.62, t * 2.56, t * 1.32, ink);
-            txt(a.name, x, y - 1.76 * k - t, t, kits[i]);
+            const half = Math.max(1.28, a.name.length * .32) * t;
+            const labelY = -Rhythm.placeLabel(plates, placed++, x, 1.76*k+t-y, half+2, .72*t);
+            rect(x-half, labelY-t*.62, half*2, t*1.32, ink);
+            txt(a.name, x, labelY, t, kits[i]);
           }
         }
       });
@@ -922,6 +926,18 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.lineWidth=storm?1.45:1.8;
       c.strokeStyle=canyon?'#ffe7a7a6':'#ffffffbd';
       c.stroke();
+    }
+    if (!s.reduced && s.branchSnow) {
+      const hit=s.branchSnow, t=s.time-hit.time;
+      if(t>=0 && t<.46) for(let j=0;j<14;j++){
+        const u=(j*.618)%1, z=hit.z+t*(10+u*13);
+        if(z<=camZ+1) continue;
+        const [xx,yy,k]=point(hit.x+Math.cos(2.4*j)*(.26+t*3.4)+hit.side*t,z,1+1.5*u+t*(5*u-9*t));
+        const r=k*(.27+t)*hit.power;
+        c.globalAlpha=.63*(1-t/.46);
+        c.drawImage(mist,xx-r,yy-r,2*r,2*r);
+      }
+      c.globalAlpha=1;
     }
     if (!s.reduced && elapsed > 0 && !s.down && !s.air && s.v >= 9) {
       const splash=Ride.landingPulse(s)+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;

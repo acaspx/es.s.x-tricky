@@ -95,3 +95,15 @@
   #menu .edition span {display:none}
   #dialog #gallery[data-slot=coat] button:nth-child(7) canvas {height:32px}
 }
+
+#dialog .ceremony canvas.podiumCast {
+  position:absolute;inset:0 auto auto 0;background:transparent;pointer-events:none;
+}
+#dialog .ceremony .raceMedal {
+  position:absolute;right:2.2%;top:0;width:10%;
+  text-align:center;color:#fff;font-weight:900;font-style:italic;
+  font-size:clamp(11px,min(2.4vw,2.5dvh),24px);
+  text-shadow:0 2px 1px #081739,0 0 7px #050c26;
+  filter:drop-shadow(0 3px 5px #020b29b3);
+}
+#dialog .ceremony .raceMedal canvas {background:transparent;width:100%;border-radius:0}
