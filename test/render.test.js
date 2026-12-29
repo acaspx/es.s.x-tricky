@@ -44,6 +44,18 @@ test('the six-rider start batches matching opaque parts without losing joints or
   riders.forEach((model, i) => model.pose(i ? s.rivals[i - 1] : s, 0));
   update();
   const parts = riders.flatMap((r) => r.parts);
+  const clasp = parts.find(p => p.node.geometry.type === 'BoxGeometry').node.geometry;
+  assert.equal(clasp.index.count, 324);
+  assert.equal(new Set(clasp.index.array).size, 56);
+  for (const name of ['position','normal']) {
+    const attr = clasp.attributes[name];
+    const original = new THREE.BoxGeometry(1,1,1,3,3,3).index;
+    for (let i = 0; i < original.count; i++) {
+      const a = new THREE.Vector3().fromBufferAttribute(attr, original.getX(i));
+      const b = new THREE.Vector3().fromBufferAttribute(attr, clasp.index.getX(i));
+      assert.ok(a.equals(b));
+    }
+  }
   assert.equal(
     scene.children.reduce((n, m) => n + m.count, 0),
     parts.length
@@ -85,6 +97,9 @@ test('the six-rider start batches matching opaque parts without losing joints or
 test('both render paths build all seven courses and draw day, night, tunnels, crowds and landings', () => {
   let frames = 0;
   const snow = new Map();
+  const view = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  const box = new THREE.Box3(), pt = new THREE.Vector3();
+  let omitted = 0;
   class Driver {
     shadowMap = {};
     capabilities = { getMaxAnisotropy: () => 1 };
@@ -106,6 +121,28 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     render(scene, camera) {
       scene.updateMatrixWorld();
       assert.equal(this.compiles, 1);
+      view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const sun = scene.children.find(o => o.isDirectionalLight);
+      assert.equal(sun.shadow.mapSize.x, 256);
+      assert.equal(sun.shadow.mapSize.y, 256);
+      assert.equal(sun.shadow.camera.right - sun.shadow.camera.left, 8);
+      assert.ok(Math.abs(sun.shadow.camera.top * 32 - Math.round(sun.shadow.camera.top * 32)) < 1e-7);
+      for (const strip of scene.children) {
+        if (!strip.isGroup || !strip.visible) continue;
+        for (const obj of strip.children) {
+          if (obj.material?.map?.wrapS !== THREE.RepeatWrapping) continue;
+          const g = obj.geometry, { start, count } = g.drawRange;
+          if (obj.visible) assert.ok(start >= 0 && count > 0 && start + count <= g.index.count);
+          for (let i = 0; i < g.index.count; i += 3) {
+            if (obj.visible && i >= start && i < start + count) continue;
+            box.makeEmpty();
+            for (let j = i; j < i+3; j++)
+              box.expandByPoint(pt.fromBufferAttribute(g.attributes.position, g.index.array[j]));
+            if (view.intersectsBox(box)) assert.fail('trimmed a possible visible snow triangle');
+            omitted++;
+          }
+        }
+      }
       if (!this.checked) {
         scene.traverse((o) => {
           if (o.material?.map) assert.ok(this.maps.has(o.material.map));
@@ -117,6 +154,9 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
         if (o.name === 'Mountain scenery' || o.name === 'Course markings') {
           const {color,position} = o.geometry.attributes;
           assert.equal(color.count, position.count);
+          const { start, count } = o.geometry.drawRange;
+          assert.ok(start >= 0 && count > 0 && start + count <= o.geometry.index.count);
+          assert.equal(o.geometry.index.version, 0);
           assert.equal(color.array.BYTES_PER_ELEMENT, 2);
           assert.equal(color.normalized, true);
           assert.ok(color.getX(0) >= 0 && color.getX(0) <= 1);
@@ -193,6 +233,7 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     snow.clear();
   }
   assert.equal(frames, 71 * Ride.courses.length);
+  assert.ok(omitted > 1000);
 });
 
 test('tiny rival details switch batches without swapping colours or simplifying the player', () => {
@@ -457,6 +498,8 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
       this.info.render.frame++;
       if (this.shadowMap.autoUpdate) this.lastShadow = this.info.render.frame;
       const sun = scene.children.find(n => n.isDirectionalLight);
+      assert.equal(sun.shadow.mapSize.x, 1536);
+      assert.equal(sun.shadow.camera.right - sun.shadow.camera.left, 16);
       const light = sun.shadow.getFrustum();
       view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       // Independent zero-loss check. Project the actual casting vertices

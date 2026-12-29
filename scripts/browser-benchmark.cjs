@@ -4,6 +4,7 @@
 
 const { chromium } = require('playwright');
 const { once } = require('node:events');
+const { courses } = require('../src/ride');
 
 async function main() {
   const width = Number(process.env.WIDTH || 1280);
@@ -46,18 +47,15 @@ async function main() {
       page.viewportSize(),
       seconds + 's per run, animation intervals in milliseconds'
     );
-    for (const [course, light] of [
-      [0, 'day'],
-      [1, 'day'],
-      [2, 'night'],
-      [3, 'day']
-    ]) {
+    for (const [course, trail] of courses.entries()) {
+      const light = course === 2 || course === 4 ? 'night' : 'day';
       await page.evaluate(
         (opts) => {
           localStorage.removeItem('driftline.records.v1');
           localStorage.setItem('driftline.records.v1', JSON.stringify(opts));
         },
-        { course, light, graphics, showFPS: true }
+        // Only the test browser's fresh profile. Include both bonus peaks.
+        { course, light, graphics, showFPS: true, titles: { nova: 1 }, everestPodium: true }
       );
       await page.reload();
       // Observe the real course draws. No readPixels, simulated timestamps,
@@ -78,7 +76,7 @@ async function main() {
             const start = performance.now();
             original(s);
             const cpu = performance.now() - start;
-            if (s.time <= 0) return;
+            if (s.time <= 0 || s.startLanes && s.flyover) return;
             const current = world.dataset.graphics + ' ' + world.width + '×' + world.height;
             if (current !== mode) {
               sample.switches.push(current);
@@ -89,7 +87,12 @@ async function main() {
           }, original);
         };
       });
+      // The Story Mode tile now opens the rider carousel. Do not count
+      // the World Tour qualifier seven times if an unlock ever changes.
+      const selected = await page.locator('#courseName').textContent();
+      if (selected.trim() !== trail.name) throw Error('Expected ' + trail.name + ', got ' + selected);
       await page.locator('#race').click();
+      await page.locator('#actions .wtQuick').click();
       await page.waitForFunction(
         (ms) => {
           const { frames, finished } = window.sample;
@@ -108,6 +111,7 @@ async function main() {
       console.log(
         JSON.stringify({
           course,
+          name: trail.name,
           light,
           device,
           switches,

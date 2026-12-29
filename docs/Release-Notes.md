@@ -2,6 +2,12 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.39.0 · Holding the edge
+
+- Catch up after a long frame without changing the board’s 120 Hz physics. Recovery uses recent simulation cost to keep steering events in order.
+- Draw less off-camera snow and scenery across the seven courses. Offline shadows follow the rider on the same texel grid. Online packs retain their full shadow area.
+- Turn on **Show frame rate** and pause to compare game work, drawing and gaps between frames. The [playtest log](Playtest.md) covers a persistent slowdown in the remote browser. A steady 60 FPS remains an open hardware check.
+
 ## 0.38.0 · Over the lip
 
 - Carving now depends on edge pressure, speed and surface grip. The rider drops the inside hand and flexes into a turn. Let the board roll through flat before switching edges.

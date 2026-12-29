@@ -8,6 +8,17 @@ The Kestrel chapter lives in [world-tour.js](../src/world-tour.js). The [present
 
 ## Development
 
+### Checking frame delivery in 0.39.0
+
+Enable **Settings → Show frame rate** and run Quick Race. Use **3D · Full quality** for comparisons. Match the drawing-buffer dimensions, rider, lighting and course. Pause after a long carve and a big landing. The live counter uses elapsed animation intervals. The run summary separates game update, scene submission and HUD work from **Between frames**, the gap from the end of one measured draw to the next measured update. A normal gap includes time waiting for refresh. A very large gap can also include rendering, scheduling and other browser work. Each p95 describes a separate distribution. Adding them would be misleading.
+
+- Run `npm run check` for physics, input and renderer invariants.
+- Run `node scripts/benchmark.js --geometry --shared` for 445 positions per mountain, with the original daytime pack and Full quality. This models colour pass mesh submissions with camera culling, outside the timing benchmark.
+- Run `node scripts/benchmark.js --shared --full --thread` for a full race on each course and `node scripts/benchmark.js --shared --carve --prizes --thread` for simultaneous six-rider edge changes and supers. Use Node 24 with thread timing support. These tests exclude rasterization, sound, browser UI and display.
+- The optional `HEADED=1 GRAPHICS=full SECONDS_PER_RUN=60 npm run benchmark:browser` requires Playwright and Chromium on a graphics-enabled test machine. Use the reported device and size to compare runs. Confirm the course, check the frame distribution and repeat through the busiest sections. The benchmark uses an isolated profile with both bonus courses available. It enters Quick Race via the carousel.
+
+See the [frame delivery investigation](Playtest.md#frame-delivery--0390) for measurements and the open hardware check.
+
 ### 0.23.0 gameplay checks
 
 Run **npm run check** to exercise the whole game. The grid tests include a same-lip charge
@@ -76,9 +87,9 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `src/game.js` and `src/game.css` | Input, menus, audio, preferences, records and run feedback |
 | `test/ride.test.js` and `scripts/balance.js` | Gameplay checks and repeatable comparisons |
 
-**Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** keeps adaptive 3D. **3D · Full quality** requests hardware antialiasing and renders up to 3.69 million pixels (2560 × 1440 at 16∶9) without adaptive downscaling. Auto and Prefer 3D cap at 1.58 million pixels to protect frame time. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
+**Auto** starts with 3D where available and reduces resolution under sustained load. It switches to Classic after further very slow frames. **Prefer 3D** keeps adaptive 3D. **3D · Full quality** requests hardware antialiasing and renders up to 8.29 million pixels (3840 × 2160 at 16∶9) without adaptive downscaling. Auto and Prefer 3D cap at 1.58 million pixels to protect frame time. Classic also handles missing or lost WebGL contexts. The artwork is stylized and the course guides forward movement.
 
-Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. Carving and Super landing show p95 display intervals and sample counts for grounded turns and the first 720 ms of the super celebration. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
+Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start of the timed run. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. Carving and Super landing show p95 display intervals and sample counts for grounded turns and the first 720 ms of the super celebration. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
 Run `npm run benchmark` to time two simulation steps and one scene update per sample across all seven courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 

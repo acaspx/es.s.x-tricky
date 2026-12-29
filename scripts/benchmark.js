@@ -19,6 +19,18 @@ if (thread && !process.threadCpuUsage) throw Error('--thread requires Node with 
 const carve = process.argv.includes('--carve');
 const leader = process.argv.includes('--cosmo') ? 'cosmo' : 'nova';
 const uploads = process.argv.includes('--uploads');
+const geometry = process.argv.includes('--geometry');
+const view = new THREE.Frustum(), projection = new THREE.Matrix4();
+let triangles, calls, frames;
+function countGeometry(mesh) {
+  const g = mesh.geometry;
+  if (!mesh.isMesh || (mesh.frustumCulled && !view.intersectsObject(mesh))) return;
+  const { start, count } = g.drawRange;
+  const n = Math.min(count, (g.index?.count ?? g.attributes.position.count) - start);
+  if (n <= 0) return;
+  triangles += n * (mesh.count ?? g.instanceCount ?? 1) / 3;
+  calls++;
+}
 const versions = new WeakMap();
 let full = 0, submitted = 0;
 function inspect(a) {
@@ -55,6 +67,11 @@ class MatrixDriver {
   render(scene, camera) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
+    if (geometry) {
+      view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      scene.traverseVisible(countGeometry);
+      frames++;
+    }
     if (uploads) scene.traverseVisible(measure);
   }
   dispose() {}
@@ -89,13 +106,14 @@ function stats(marks) {
   return { p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1), overBudget: marks.filter((v) => v > 1000 / 60).length };
 }
 console.log(
+  geometry ? 'Mean colour pass mesh workload at 13 m intervals. Excludes shadow pass, GPU and display timing.' :
   uploads ? 'Requested dynamic updates per scene frame, excluding initial buffer creation.' :
   'CPU milliseconds per two physics ticks and one scene update at 1080p. Excludes GPU, DOM, audio and display.'
 );
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
-  const flight = (carve || process.argv.includes('--stress')) && require('./stress.cjs')(Ride, id, carve || process.argv.includes('--supers'), carve, leader);
+  const flight = !geometry && (carve || process.argv.includes('--stress')) && require('./stress.cjs')(Ride, id, carve || process.argv.includes('--supers'), carve, leader);
   if (flight && process.argv.includes('--prizes')) {
     const Locker = require('../src/locker');
     for (const [i, seat] of flight.lineup.entries()) {
@@ -104,12 +122,27 @@ for (const [id, c] of Ride.courses.entries()) {
     }
   }
   const s = flight?.hero || Ride.start('race', leader);
-  if (!flight) s.night = true;
+  if (!flight && !geometry) s.night = true;
   const track = Ghost.begin(s);
   const draw = alpine(canvas(), { isContextLost: () => true }, flight?.lineup || [
     { id: s.rider },
     ...s.rivals.map((a) => ({ id: a.name }))
-  ], carve || process.argv.includes('--full'));
+  ], geometry || carve || process.argv.includes('--full'));
+  if (geometry) {
+    triangles = calls = frames = 0;
+    const keys = Ride.empty();
+    for (let z = 0; !s.finish; z += 13) {
+      while (!s.finish && s.z < z) {
+        Ride.tick(s, keys);
+        s.events.length = 0;
+        if (s.time > 360) throw Error('Race timed out on ' + c.name);
+      }
+      draw(s);
+    }
+    console.log(c.name, frames, 'positions', Math.round(triangles / frames), 'triangles', (calls / frames).toFixed(2), 'draws');
+    draw.dispose();
+    continue;
+  }
   const edges = [], landings = [], active = [];
   const updates = [],
     sim = [],

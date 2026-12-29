@@ -1,6 +1,57 @@
-# Playtest log · 0.38.0
+# Playtest log · 0.39.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Frame delivery · 0.39.0
+
+**60 FPS remains unverified.** A 60 Hz display has about 16.67 ms per frame. In remote Chrome the median gap was about 1,016 ms even when WebGL only cleared a blank canvas. The controls reproduced a severe stall independently of the physics, audio, menus and course content. They do not distinguish graphics driver delays from browser scheduling or the remote display environment.
+
+### Browser observations
+
+The temporary test page substituted a controlled renderer loop for gameplay. It ran five warm-up draws and 14 measured intervals per course, requestAnimationFrame to requestAnimationFrame, on the same 1280 × 720 canvas at device scale 1. Nova starts the measured section near 153 m with the race pack, holding right for two 120 Hz ticks per draw. Full quality stayed locked. There was no per-frame GPU readback. The tiny control used the same Kestrel scene at 320 × 180. The isolated tests do not include the normal HUD, music or adaptive switching.
+
+| Test | Earlier FPS | New FPS | New median interval (ms) | New mean JS time (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Idle callbacks | 60.0 | 56.7 | 16.7 | 0.0 |
+| Blank WebGL clear | 1.5 | 1.4 | 1015.6 | 0.3 |
+| Classic on Kestrel | 1.8 | 1.0 | 1016.6 | 10.4 |
+| Kestrel at 320 × 180 | 1.2 | 0.9 | 1018.5 | 7.9 |
+| Kestrel Ridge | 1.2 | 1.0 | 1011.7 | 13.1 |
+| Ember Canyon | 1.2 | 1.0 | 1016.0 | 9.1 |
+| Prism Heights | 1.3 | 1.0 | 1016.2 | 11.1 |
+| Whiteout Pass | 1.1 | 0.7 | 1055.2 | 16.8 |
+| Talgar Lights | 1.0 | 1.0 | 1017.1 | 3.8 |
+| Everest Icefall | 1.4 | 1.0 | 1016.2 | 5.0 |
+| Saffron Rift | 1.0 | 1.2 | 1016.1 | 3.7 |
+
+The short samples show no reliable gain in browser FPS. Reducing Kestrel’s pixel count by 94% did not cure the stall. Whiteout also merits a longer trace on a physical GPU. Its second sample averaged a full frame budget in JS, including any synchronous graphics waits.
+
+### Fixed workload checks
+
+The full race measures two ticks and scene preparation in a matrix-only driver. The stress replay packs six riders into carves, supers and landings. The geometry columns model the average colour pass at 13 m intervals across 3,115 positions. CPU measurements exclude rasterization and cannot predict display FPS.
+
+| Course | Earlier triangles | New triangles | Earlier race p95 (ms) | New race p95 (ms) | New stress p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Kestrel Ridge | 77,186 | 74,193 | 0.577 | 0.571 | 4.527 |
+| Ember Canyon | 74,411 | 71,708 | 0.539 | 0.463 | 1.401 |
+| Prism Heights | 73,512 | 71,520 | 0.445 | 0.386 | 1.013 |
+| Whiteout Pass | 71,071 | 68,643 | 0.405 | 0.411 | 1.125 |
+| Talgar Lights | 77,392 | 74,155 | 0.487 | 0.417 | 1.076 |
+| Everest Icefall | 72,328 | 69,820 | 0.438 | 0.424 | 0.939 |
+| Saffron Rift | 63,500 | 61,557 | 0.460 | 0.579 | 0.941 |
+
+Five of 76,525 race samples and two of 2,268 stress samples exceeded 16.67 ms. Some per-course timings increased. Repeat runs under controlled load before attributing small differences to the code.
+
+### Decisions and checks
+
+- A 32-tick cap could advance only 267 ms at 2 FPS. Retain a short backlog, budget recovery from measured tick cost, and replay inputs at their original boundaries. Tests on all seven courses match final position, velocity, lean, score and simulation time at 1, 2, 30, 60 and 144 Hz and mixed intervals. This cannot show intermediate poses a stalled display misses.
+- Keep static geometry resident. A trial that repacked visible indices requested 253 KiB per frame on Kestrel in the six-rider stress run. Trimming the ends of static ranges used about 84 KiB. Checks cover skipped snow triangles, material data, and unchanged positions and normals at rounded boot seams.
+- Crop the offline rider’s shadow area from 16 m square to 8 m square. Full uses 768 × 768 instead of 1536 × 1536, retaining 96 texels per metre. Keep the full area for online riders. Camera resolution, antialiasing, weather, textures and draw distance are unchanged.
+- All 136 scripted route and scoring checks matched the previous build byte for byte.
+
+### Next validation
+
+Use the [development checks](Development.md#checking-frame-delivery-in-0390) on a hardware-accelerated 60 Hz display. Compare three runs per course at fixed dimensions. Record renderer, resolution, p95 frame interval, frames over 25 ms, and carving and landing timings. Prioritize Whiteout and compare it with the same browser’s idle and blank canvas controls before changing any art settings.
 
 ## Over the lip · 0.38.0
 

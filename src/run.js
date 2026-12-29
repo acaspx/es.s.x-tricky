@@ -172,16 +172,25 @@ const Run = (() => {
     if (score < platinum) return { title: 'Gold run', target: 'Platinum ' + platinum / 1000 + 'K', gold: true };
     return { title: 'Platinum run', target: 'Platinum', gold: true };
   }
-  // Bound the work of a single callback without discarding time after a
-  // hitch. Retain up to one second locally. Online debt comes from the
-  // room clock on each frame. A fractional tick always stays in phase.
+  // Budget catch-up using measured cost per fixed tick, independently of
+  // draw time. Two 500 ms frames used to leave a permanent steering queue
+  // because 32 ticks could only advance the simulation by 267 ms.
+  function tickCost(m, steps, ms) {
+    if (steps < 4 || !Number.isFinite(ms) || ms < 0) return;
+    const cost = ms / steps;
+    m.msPerTick = m.msPerTick ? m.msPerTick * .4 + cost * .6 : cost;
+  }
   function schedule(backlog, tick, out = {}, meter) {
     const seconds = Math.max(0, backlog);
     const total = Math.floor(seconds / tick + 1e-8);
-    // Keep an isolated hitch bounded. If the display cannot deliver even
-    // ten frames a second, a 12-step cap builds an ever-longer input queue.
-    // Drain it at the same 120 Hz, without changing the length of a tick.
-    out.steps = Math.min(meter?.slowFrames >= 3 ? 32 : 12, total);
+    // Limit the first hitch to 12 steps. On repeated stalls (including
+    // a long/short alternation), budget 6 ms using the last tick cost.
+    // Allow up to 1.5 s to drain old debt even on a 1 Hz display.
+    const recovering = meter && (meter.slowFrames >= 2 || out.deferred >= .095);
+    const cap = recovering
+      ? Math.max(12, Math.min(180, Math.floor(6 / (meter.msPerTick || .05))))
+      : 12;
+    out.steps = Math.min(cap, total);
     out.phase = Math.max(0, seconds - total * tick);
     out.deferred = (total - out.steps) * tick;
     return out;
@@ -201,6 +210,9 @@ const Run = (() => {
       ...distribution(),
       update: distribution(),
       draw: distribution(),
+      between: distribution(),
+      msPerTick: 0,
+      lastEnd: null,
       flight: distribution(),
       signature: distribution(),
       carving: distribution(),
@@ -225,7 +237,13 @@ const Run = (() => {
     m.samples++;
     if (seconds > 0.025) m.stalls++;
   }
-  function work(m, updateMs, drawMs) {
+  // The time outside the measured update and draw includes presentation,
+  // the display refresh interval and other tasks. It is not a GPU timer.
+  function work(m, updateMs, drawMs, startMs) {
+    if (Number.isFinite(startMs)) {
+      if (m.lastEnd != null && startMs >= m.lastEnd) sample(m.between, (startMs - m.lastEnd) / 1000);
+      m.lastEnd = startMs + updateMs + drawMs;
+    }
     sample(m.update, updateMs / 1000);
     sample(m.draw, drawMs / 1000);
   }
@@ -463,6 +481,7 @@ const Run = (() => {
     medal,
     targets,
     schedule,
+    tickCost,
     load,
     meter,
     work,

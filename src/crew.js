@@ -293,6 +293,16 @@ function riderFactory(T, scene, gpu = false) {
     core.addScaledVector(offset,.12);
     attr.position.setXYZ(i,core.x,core.y,core.z);
   }
+  // The untextured boot panels and clasps have identical normals at
+  // the old box seams. Reference each rounded vertex just once, keeping
+  // all 108 faces and their exact positions in both render passes.
+  const corners = new Map();
+  for (let i = 0; i < cube.index.count; i++) {
+    const vertex = cube.index.getX(i);
+    const key = offset.fromBufferAttribute(attr.position, vertex).toArray().join(',');
+    if (!corners.has(key)) corners.set(key, vertex);
+    cube.index.setX(i, corners.get(key));
+  }
   // Fit the shell once per cut. Keep the same topology on every pose.
   // Width at the hem, waist and shoulders, then depth of the quilting.
   const cuts = {

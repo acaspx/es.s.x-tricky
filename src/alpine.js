@@ -1486,9 +1486,16 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     beginStrip=begin;
     endStrip=end;
   }
-  // Lit scenery and flat markings share a continuous index buffer per material.
-  // Keep the 64 m boundaries so camera culling only changes two draw ranges.
-  // Snow keeps its own buffers for the smaller, moving shadow receiver.
+  // Each strip can wrap around a bend, with most of its trees, bridgework
+  // and walls outside the camera. Keep the static vertices on the GPU.
+  // Trim only the invisible ends of a draw, keeping all buffers resident.
+  // Signed distance padding covers rounding from world doubles to Float32.
+  function spanBounds(positions, indices, first, end) {
+    const box = new T.Box3();
+    for (let i = first; i < end; i++)
+      box.expandByPoint(point.fromArray(positions, indices[i] * 3));
+    return box.expandByScalar(.04);
+  }
   const sceneryRuns = [];
   for (const mat of [solid, lit]) {
     // Allocate once, retaining one draw range per visible span. WebGL 2
@@ -1515,8 +1522,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       for (let i = 0; i < data.colors.length; i++)
         colors.array[offset * 3 + i] = Math.round(65535 * clamp(data.colors[i], 0, 1));
       for (let j = 0; j < data.indices.length; j++) indices[first + j] = offset + data.indices[j];
-      const bounds = new T.Box3().setFromArray(data.positions).expandByScalar(0.01);
-      ranges.push({ start, first, end, bounds });
+      // Up to 48 faces per box. A face can straddle a strip boundary.
+      const spans = [], size = 48 * 3;
+      for (let from = first; from < end; from += size) {
+        const to = Math.min(from + size, end);
+        spans.push({ from, to, box: spanBounds(positions, indices, from, to) });
+      }
+      ranges.push({ start, spans });
       first = end;
       offset += data.positions.length / 3;
       batches.delete(mat);
@@ -1535,17 +1547,28 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   function showScenery(z, rear) {
     for (const { mesh, ranges } of sceneryRuns) {
-      let first = -1,
-        last = 0;
-      for (let i=firstAfter(ranges,rear); i<ranges.length; i++) {
-        const {start,bounds,first:from,end} = ranges[i];
-        if (start >= z + scene.fog.far + 14) break;
-        if (!frustum.intersectsBox(bounds)) continue;
-        if (first === -1) first = from;
-        last = end;
+      const begin = firstAfter(ranges, rear);
+      let end = begin;
+      while (end < ranges.length && ranges[end].start < z + scene.fog.far + 14) end++;
+      let first = -1, last = 0;
+      for (let i = begin; first < 0 && i < end; i++) {
+        for (const span of ranges[i].spans) {
+          if (!frustum.intersectsBox(span.box)) continue;
+          first = span.from;
+          break;
+        }
       }
-      mesh.visible = first !== -1;
-      if (mesh.visible) mesh.geometry.setDrawRange(first, last - first);
+      mesh.visible = first >= 0;
+      if (!mesh.visible) continue;
+      for (let i = end - 1; !last && i >= begin; i--) {
+        const spans = ranges[i].spans;
+        for (let j = spans.length - 1; j >= 0; j--) {
+          if (!frustum.intersectsBox(spans[j].box)) continue;
+          last = spans[j].to;
+          break;
+        }
+      }
+      mesh.geometry.setDrawRange(first, last - first);
     }
   }
   // Partition the original snow indices once. A tile can receive a visible
@@ -1601,6 +1624,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const receiver = new T.BufferGeometry();
         receiver.setAttribute('position', geo.attributes.position);
         receiver.setIndex(new T.BufferAttribute(new Uint16Array(geo.index.count), 1).setUsage(T.DynamicDrawUsage));
+        part.snow = section;
         part.tiles = shadowTiles(geo);
         part.source = geo.index.array;
         part.receivers = new Array(part.tiles.length);
@@ -2314,12 +2338,39 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     return false;
   }
+  // Offline only the player casts. Crop the 16 m light volume to the
+  // 8 m around that rig (radius 3.4 m plus filter margin). Retain the
+  // original texel pitch and align both axes to whole texels. The crop
+  // follows the board up a lip, clamped inside the original footprint.
+  function shadowWindow(s) {
+    const { shadow } = sun;
+    const half = s.online ? 8 : 4;
+    const pitch = 16 / shadowSize;
+    const pixels = 2 * half / pitch;
+    if (shadow.mapSize.x !== pixels) {
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.set(pixels, pixels);
+    }
+    // The light offset is constant. Its horizontal axis is level and
+    // the board and light target share the same terrain coordinates.
+    const rise = Ride.boardHeight(s) + .06 - s.h * .52;
+    const center = s.online ? 0 : clamp(Math.round(rise * sunV.y / pitch) * pitch, -4, 4);
+    const cam = shadow.camera;
+    if (cam.right === half && cam.top === center + half) return;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = center + half;
+    cam.bottom = center - half;
+    cam.updateProjectionMatrix();
+  }
   function shadowPass(s, z) {
     // Three's ordinary shadow frustum test runs on the entire instanced
     // crowd. During big air the lit volume can miss the visible snow
     // altogether. In that case no mesh samples the map and no pass is due.
     driver.shadowMap.autoUpdate = false;
     if (quality === 1) {
+      shadowWindow(s);
       sun.updateMatrixWorld();
       sun.target.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
@@ -2339,9 +2390,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (rider.casting) casters[casting++].set(center.dot(sunU), center.dot(sunV));
     }
     for (let i=beginStrip;i<endStrip;i++) {
-      const {start, shade, tiles, receivers, source} = orderedChunks[i];
+      const {start, shade, tiles, receivers, source, snow} = orderedChunks[i];
       if (!shade) continue;
+      // Trim the fully hidden rows at either end without re-uploading snow.
+      // Shared shadow indices continue to address the unmodified vertex grid.
+      let first = 0, last = tiles.length - 1;
+      while (first <= last && !frustum.intersectsBox(tiles[first].box)) first++;
+      while (last >= first && !frustum.intersectsBox(tiles[last].box)) last--;
+      snow.visible = first <= last;
       shade.visible = false;
+      if (!snow.visible) continue;
+      const row = (stride - 1) * 6;
+      const from = Math.floor(tiles[first].first / row) * row;
+      const to = (Math.floor(tiles[last].first / row) + tiles[last].rows) * row;
+      snow.geometry.setDrawRange(from, to - from);
       if (!casting || start >= z + 32) continue;
       const { index } = shade.geometry;
       // The receiver footprint can move without changing the set of tiles.

@@ -148,3 +148,61 @@ test('slow displays catch up without dropping fixed ticks or building permanent 
   }
   assert.equal(ticks,4/Ride.dt);
 });
+
+test('time-stamped carves match at 1, 2, 30, 60 and 144 Hz on all seven mountains', () => {
+  const Run = require(path.join(src, 'run'));
+  function simulate(intervals) {
+    const s = rider({x:0, z:20}), k = Ride.empty();
+    const clock = Run.inputClock(), m = Run.meter(), budget = {};
+    const edges = [
+      [150, 'ArrowRight', true], [470, 'ArrowRight', false],
+      [490, 'ArrowLeft', true], [860, 'ArrowLeft', false],
+      [970, 'ArrowRight', true], [1160, 'ArrowRight', false],
+      [1620, 'ArrowLeft', true], [1870, 'ArrowLeft', false]
+    ];
+    for (const [time, key, on] of edges) clock.feed(key, on, time);
+    let backlog = 0, ticks = 0, elapsed = 0;
+    for (const dt of intervals) {
+      elapsed += dt;
+      Run.frame(m, dt, 1, true, s);
+      const { steps, phase, deferred } = Run.schedule(Math.min(2, backlog + dt), Ride.dt, budget, m);
+      backlog = phase + deferred;
+      for (let left = steps; left; left--) {
+        clock.advance(1000 * (elapsed - backlog - (left - 1) * Ride.dt));
+        Ride.tick(s, clock.read(k, s.air));
+        ticks++;
+      }
+      Run.tickCost(m, steps, .02 * steps);
+    }
+    assert.equal(ticks, 360);
+    assert.ok(backlog < Ride.dt);
+    return [s.x, s.vx, s.z, s.v, s.carveLean, s.score, s.time];
+  }
+  for (const [i, mountain] of Ride.courses.entries()) {
+    Ride.setCourse(i);
+    const uniform = hz => Array(3 * hz).fill(1 / hz);
+    const expected = simulate(uniform(60));
+    for (const hz of [1, 2, 30, 144]) assert.deepEqual(simulate(uniform(hz)), expected, mountain.name + ' ' + hz);
+    assert.deepEqual(simulate([1.016, .016, 1.016, .016, .920, .016]), expected, mountain.name + ' mixed stalls');
+  }
+});
+
+test('catch-up follows tick cost, excludes paused gaps and keeps the FPS counter honest', () => {
+  const Run = require(path.join(src, 'run')), m = Run.meter();
+  Run.frame(m, .5, 1, true);
+  Run.work(m, 1, 3, 0);
+  assert.equal(Run.schedule(.5, Ride.dt, {}, m).steps, 12);
+  Run.tickCost(m, 12, 3);
+  Run.frame(m, .5, 1, true);
+  Run.work(m, 2, 4, 500);
+  assert.equal(Run.schedule(.5, Ride.dt, {}, m).steps, 24);
+  assert.equal(Run.timing(m).fps, 2);
+  assert.equal(Run.timing(m.between).p95, 496);
+  m.lastEnd = null;
+  Run.work(m, 1, 3, 6000);
+  assert.equal(m.between.samples, 1);
+  Run.tickCost(m, 4, 0);
+  Run.tickCost(m, 4, 0);
+  Run.tickCost(m, 4, .04);
+  assert.equal(Run.schedule(4, Ride.dt, {}, m).steps, 180);
+});

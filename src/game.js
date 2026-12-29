@@ -1119,7 +1119,7 @@
       ' FPS · ' +
       (best.showFPS
         ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
-          interval('Game update', meter.update) + interval('Scene + HUD', meter.draw) +
+          interval('Game update', meter.update) + interval('Scene + HUD', meter.draw) + interval('Between frames', meter.between) +
           interval('Big air', meter.flight) + interval('Signature', meter.signature) +
           interval('Carving', meter.carving) + interval('Super landing', meter.touchdown) +
           (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
@@ -3485,6 +3485,7 @@
     } else if (scene === 'ride') {
       const measure = best.showFPS;
       const updateStart = measure ? performance.now() : 0;
+      if (!elapsed || !measure) meter.lastEnd = null;
       const budget = Run.frame(meter, elapsed, quality, graphics === 'full', state);
       if (budget !== quality) {
         quality = budget;
@@ -3503,7 +3504,9 @@
       const rate = state.online ? 1 : Number(best.pace);
       const backlog = state.online
         ? network.elapsed() - state.time
-        : Math.min(1, accumulator + budgetStep.deferred + elapsed * rate);
+        // Retain old debt across a second long stall, including frames
+        // slightly over a second. Still bound recovery after suspension.
+        : Math.min(2, accumulator + budgetStep.deferred + elapsed * rate);
       const { steps, phase, deferred } = Run.schedule(backlog, Ride.dt, budgetStep, meter);
       accumulator = phase;
       if (state.online) network.interpolate(steps * Ride.dt);
@@ -3511,6 +3514,7 @@
       const beforeGoal = state.tour && state[state.tour.stat];
       inputClock.poll(k, ms - phase * 1000 / rate);
       if (steps) taps.clear();
+      const tickStart = steps >= 4 ? performance.now() : 0;
       for (let left = steps; left && !state.finish; left--) {
         // Only the poses either side of the last complete step enter the renderer.
         if (left === 1) beforeTick = Run.capture(state, beforeTick);
@@ -3521,6 +3525,7 @@
         if (state.chapter) WorldTour.observe(state,Ride.length);
         if (recording) Ghost.record(recording, state);
       }
+      if (steps >= 4 && !state.finish) Run.tickCost(meter, steps, performance.now() - tickStart);
       if (state.tour && !beforeGoal && state[state.tour.stat]) {
         state.note = 'Tour goal · +5,000';
         state.notice = state.tour.goal;
@@ -3582,7 +3587,7 @@
       if (measure) {
         // Wall time on the JS thread including any synchronous graphics waits.
         // The display interval remains the source of adaptive quality decisions.
-        Run.work(meter, drawStart - updateStart, performance.now() - drawStart);
+        Run.work(meter, drawStart - updateStart, performance.now() - drawStart, updateStart);
       }
       if (state.finish) {
         if (Run.signal(state, count) === 'Finish' && !state.reduced) {
