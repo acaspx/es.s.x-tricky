@@ -656,6 +656,7 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
       const f = j/30;
       for (const variation of [0,1])
         pose({ variation, air:.1+2*f, airLength:2.2, special:f, bigAir:true });
+      pose({ air:.1+2*f, airLength:2.3, special:f, bigAir:true, superMove:true });
       for (const tuck of [0,1]) pose({ lean:2*f-1, edgeLoad:1, tuck, squat:.8*tuck });
     }
     let released = 0;
@@ -668,7 +669,7 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
   t.diagnostic(poses + ' poses with closed surfaces and outward winding');
 });
 
-test('all 42 kits share seven binding-free, sealed deck profiles and release them once', () => {
+test('all 49 kits share eight binding-free, sealed deck profiles and release them once', () => {
   const Locker = require('../src/locker');
   const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
   const shapes = new Map(), silhouettes = new Set();
@@ -678,21 +679,22 @@ test('all 42 kits share seven binding-free, sealed deck profiles and release the
     const m = make(rider,kit);
     assert.equal(m.deck.children.length,1);
     const g = m.deck.children[0].geometry;
-    if (!shapes.has(board)) {
-      shapes.set(board,g);
+    const key = rider === 'zen' && !board ? 'surf' : board;
+    if (!shapes.has(key)) {
+      shapes.set(key,g);
       silhouettes.add(g.attributes.position.array.join(','));
       checkClosed(g,true);
       checkFaces(g);
       g.addEventListener('dispose', () => released++);
     }
-    assert.equal(g,shapes.get(board));
+    assert.equal(g,shapes.get(key));
     m.releasePrints();
     m.root.removeFromParent();
   }
   assert.equal(released,0);
-  assert.equal(silhouettes.size,7);
+  assert.equal(silhouettes.size,8);
   make.dispose();
-  assert.equal(released,7);
+  assert.equal(released,8);
 });
 
 test('the locker camera keeps the entire model visible while rotating, hopping and saluting', () => {

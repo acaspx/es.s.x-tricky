@@ -232,7 +232,7 @@ function riderFactory(T, scene) {
     ...Object.fromEntries(
       Ride.roster.ids.map((id) => {
         const r = Ride.roster.get(id);
-        const hats = { nova: white, jett: ink, mika: 0x00bca8, rook: 0xffbc10, vesper: 0x50219a, riff: 0x120e22 };
+        const hats = { nova: white, jett: ink, mika: 0x00bca8, rook: 0xffbc10, vesper: 0x50219a, riff: 0x120e22, zen: 0x2d1b1a };
         return [id, [r.color, r.deck, hats[id], r.trim]];
       })
     ),
@@ -243,7 +243,7 @@ function riderFactory(T, scene) {
     BEA: [0x9438fa, 0xff90fd, white, 0x48158f]
   };
   function makeRider(id, gear, ghost = false) {
-    const boardGeo = boardFor(gear?.board || 0);
+    const boardGeo = boardFor(FieldPrint.shape(id, gear?.board));
     const [base, accent, hat, shade] = kits[id];
     const coat = gear?.color || base,
       trim = gear?.trim || shade,
@@ -253,6 +253,7 @@ function riderFactory(T, scene) {
       rook = id === 'rook',
       mika = id === 'mika',
       vesper = id === 'vesper',
+      zen = id === 'zen',
       riff = id === 'riff';
     const root = group(scene),
       pivot = group(root),
@@ -333,7 +334,7 @@ function riderFactory(T, scene) {
     head.position.set(.04, fitted ? .662 : .646, -.062);
     head.rotation.y = -0.76;
     const skin = nova ? 0xbe6941 : mika ? 0xf6ac79 : vesper ? 0xffcfa7 :
-      rook ? 0x874525 : riff ? 0xf5b48e : 0xd78450;
+      rook ? 0x874525 : zen ? 0xbc683e : riff ? 0xf5b48e : 0xd78450;
     oval(head, skin, 0, -.012, -.012, .16, .192, .175);
     if (tailored) {
       // The goggles sit above a raised scarf. Leave the lower face open.
@@ -364,7 +365,7 @@ function riderFactory(T, scene) {
     oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
     oval(
       head,
-      riff ? 0xff0a3a : nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
+      zen ? 0x15e8cb : riff ? 0xff0a3a : nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
       0,
       0.027,
       -0.157,
@@ -412,6 +413,39 @@ function riderFactory(T, scene) {
       for (const d of [-1, 1]) {
         box(head, trim, d*.125, .122, .132, .04, .046, .097).rotation.y = .56 * d;
         box(head, white, d*.087, .044, .192, .043, .011, .012).rotation.y = .48 * d;
+      }
+    }
+    // Locs swing as small groups so the cuffs stay attached at every
+    // speed. Their meshes share the same accessory batches as the hat.
+    const locks = [];
+    if (zen) {
+      const gold = 0xffbc4e, cream = 0xfff1cd, jade = 0x00b4ae;
+      form(head, tube, jade, 0,.15,0,.211,.092,.206);
+      form(head, tube, gold, 0,.18,0,.214,.016,.209);
+      for (let j=-3; j<=3; j++) {
+        const a = .38*j;
+        box(head, j%2 ? cream : trim, .213*Math.sin(a),.142,-.203*Math.cos(a),.036,.036,.012)
+          .rotation.set(0,-a,Math.PI/4,'YXZ');
+        const lock = group(head);
+        lock.position.set(.184*Math.sin(a), .121+.024*(j%2), .164*Math.cos(a));
+        const len = .55 + .054*Math.cos(j*4);
+        const shade = j%2 ? hat : 0x4b2a1d;
+        oval(lock,shade,0,-len*.20,.04,.049,len*.32,.054).rotation.x = -.36;
+        oval(lock,shade,0,-len*.64,.132,.045,len*.35,.051).rotation.x = -.29;
+        if (j%2 || !j) form(lock,tube,j%3 ? gold : jade,0,-len*.73,.145,.046,.056,.054).rotation.x=-.29;
+        locks.push({ lock, j });
+      }
+      if (tailored) {
+        for (let j=-6;j<=6;j++) {
+          const u = j/6;
+          oval(torso, !j ? jade : j%3 ? 0x923c1a : gold,
+            u*.226, .166 + .262*u*u, -.269 + .115*u*u, .039,.039,.039, true);
+        }
+        for (const d of [-1,1]) {
+          oval(head,hat,.077*d,-.135,-.105,.063,.061,.056).rotation.z=-d*.41;
+          for (let j=0; j<3; j++)
+            box(torso,[gold,cream,trim][j],.149*d,.288+.032*j,.211,.334,.026,.053).rotation.z=.43*d;
+        }
       }
     }
     // Permanent gear keeps the silhouette legible even in a custom jacket.
@@ -608,7 +642,8 @@ function riderFactory(T, scene) {
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
         c.set(d * (fit.stance + p.move.spread), .138 + p.move.lift * (1 + d * .3), 0);
-        joint(.416 * fit.legs, d * .48 + .37 * p.lean + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
+        if (p.lotus) c.z -= (.31 - d*.064)*p.lotus;
+        joint(.416 * fit.legs, d * (.48 + p.lotus*1.8) + .37 * p.lean + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
         if (suit) suit.sweep(first, a, b, c);
         else {
           thigh(a, b);
@@ -686,6 +721,10 @@ function riderFactory(T, scene) {
       if (suit) suit.commit();
       let previous;
       const clock = s.reduced ? 0 : t;
+      for (const { lock, j } of locks) {
+        const ripple = s.reduced ? 0 : .11 * Math.sin(clock*7 + j*1.72);
+        lock.rotation.set(-.64 - p.speed*.51 + ripple, j*.13, .17*j - p.lean*.3 + ripple);
+      }
       for (const { tail, d } of tails) {
         const flutter = s.reduced ? 0 : 0.094 * Math.sin(clock * 11 + d * 1.4) * p.speed;
         tail.rotation.set(0.82 - 0.62 * p.speed + flutter + 0.19 * p.coil,

@@ -1,8 +1,38 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock four more riders and ride one of five 2,560 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova or Jett, unlock five more riders and ride one of five 2,560 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
+
+## Race start and rider supers
+
+A four-second scout flight shows the opening line and first gap. Use Return or controller A to skip it offline.
+Steer left or right in your lane before and during the 3–2–1 lights. Your position carries into the launch.
+Time, points and replay sampling begin on green. Private rooms share one server countdown.
+Quick retries and practice drills skip the flight.
+
+Once the signature bar is full, choose when to spend it.
+
+- **One bar** — Press Return, RB or Special for your equipped signature. This spends any partial second bar too.
+- **Two bars** — Save your first bar and land different tricks or finish grinds. Use the same button at a big
+  ramp lip with at least 1.78 seconds of air. A late request saves both bars. Land the super for five seconds
+  of free boost. The bonus starts at 9,600 points before multipliers.
+- **Practice** — Open Locker → Moves, choose the pink lightning bolt and select Practice super.
+  This drill starts with both bars full and leaves your equipped signature alone.
+
+| Rider | Super | Gesture and finish |
+| --- | --- | --- |
+| Nova | Starburst | A kiss into a star split and double board spin |
+| Jett | Mach Cut | A salute into a diving roll |
+| Mika | Nine Lives | Cat paws into a double cartwheel |
+| Rook | Fault Line | Fist tap, double flip and downward punch |
+| Vesper | Midnight Sun | A crescent reach under a reverse board halo |
+| Riff | Amp Crash | Horns and a board strum before a back dive |
+| Zen | Levitation | Palms together, then a cross-legged float over a double board orbit |
+
+Run `node scripts/benchmark.js --stress --prizes --supers --grid` to exercise the start cameras and
+measure six simultaneous supers on each course. The benchmark covers simulation and scene preparation.
+It excludes GPU rendering, DOM, audio and display timing.
 
 ## On the mountain
 
@@ -51,7 +81,7 @@ Section records are separate from full runs. Choose Assisted, Manual or Pro befo
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](assets/mountains.webp)
 
-Choose the mountain name, then **Practice lines**. Each mountain has four core drills and a separate practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+Choose the mountain name, then **Practice lines**. Each mountain has five core drills and a separate practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
 
 | Line | Try it in Assisted | Scoring |
 | --- | --- | --- |
@@ -122,6 +152,7 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
 | Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
 | Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Vesper and win Peak Cup with three different riders |
+| Zen 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five mountains |
 
 Riff counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riff. Check **Cup → Peak** for the winners so far.
 

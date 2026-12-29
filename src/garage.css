@@ -1,10 +1,11 @@
 /* SkyShredX • rider selection, equipment and common menu controls */
-[data-pilot="riff"] .photo::before {
+[data-pilot="zen"] .photo::before, [data-pilot="riff"] .photo::before {
   background-image:url(../assets/riff.webp);
   background-position:50% 0;
   background-size:cover;
   width:100%; left:0; top:-3%;
 }
+[data-pilot="zen"] .photo::before { background-image:url(../assets/zen.webp) }
 #menu .imprint h1, .pilotName strong, .eventCard strong, #dialog #heading, #studioName {
   transform:skewX(-7deg);
 }
@@ -149,7 +150,7 @@
 #dialog #riderPick .photo { width:100%; height:clamp(38px,6.9dvh,74px); aspect-ratio:auto; }
 #dialog #riderPick .locked::after,#dialog #riderPick .champion::after {left:0;right:auto;top:0;font-size:14px}
 #dialog #riderPick .photo::before {top:-10%}
-#dialog #riderPick [data-pilot=riff] .photo::before {top:0}
+#dialog #riderPick :is([data-pilot=riff],[data-pilot=zen]) .photo::before {top:0}
 #dialog .garage {
   display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.13fr);
   gap:clamp(12px,1.45vw,24px); text-align:left;
@@ -216,9 +217,9 @@
 #gallery button:nth-child(7) b { align-self:end }
 #gallery button:nth-child(7) small {grid-area:2/2;align-self:start}
 #gallery button em { grid-area:1/3/3/4; margin:auto; color:var(--ink); font-style:normal; background:var(--lime); padding:.25em .6em; transform:skewX(-7deg); }
-#gallery[data-slot=variation] { grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
+#gallery[data-slot=variation] { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:1fr; }
 #gallery .pose { width:65%; height:clamp(65px,14dvh,155px); color:var(--cyan); stroke:none; margin-bottom:1em}
-#gallery[data-slot=variation] b {font-size:1.25em;margin:.3em 0}
+#gallery[data-slot=variation] b {font-size:1.06em;margin:.3em 0}
 .gearVerdict {display:flex;justify-content:space-between; align-items:center; gap:8px; min-height:3.4em;}
 #itemTitle {font-size:clamp(20px,3dvh,32px);line-height:1.1}
 #goalText {display:block; font:500 clamp(13px,1.75dvh,17px)/1.25 Arial,sans-serif; text-transform:none; color:#dfebff; margin-top:.2em}
@@ -278,12 +279,6 @@
 @media(max-width:660px) {
   #menu .imprint h1::before,#menu .imprint h1::after { display:none; }
 }
-#menu #locker .deckInfo i {display:none}
-#menu #locker.fitted .deckInfo i {
-  display:inline-block; width:.42em; height:.78em;
-  border:solid var(--lime); border-width:0 .14em .14em 0;
-  transform:translateY(-.08em) rotate(42deg); border-radius:0; background:none;
-}
 #menu #locker .deckInfo {white-space:nowrap}
 #menu #locker .productShot { min-width:0; }
 #menu #boardArt { filter:drop-shadow(1px 3px 2px #0012358c); }
@@ -329,3 +324,72 @@ body:not(.still) #raceSignal:is([data-signal=Go],[data-signal=Finish]) strong { 
 #energy #powerGauge[data-tier="2"] i { background:linear-gradient(95deg,#47eaff,#defd21); }
 #energy #powerGauge[data-tier="3"] i { background:linear-gradient(95deg,#fff24a,#ff9067); }
 #energy .charged #powerGauge i { background:var(--lime) }
+
+/* Race scout and grid. The scene remains interactive under the lights. */
+#hud.staging > :not(#startIntro, #raceSignal, #touch),
+#hud.staging:has(#scout:not([hidden])) #touch,
+#hud.staging #touch div:last-child, #hud.staging .brake {display:none!important}
+#scout:not([hidden]) {
+  display:flex; align-items:end; justify-content:space-between; gap:1em;
+  position:absolute; inset:0; padding:0 5vw 8vh; overflow:hidden;
+  background:linear-gradient(0deg,#04112cfa,#06132c94 24%,transparent 55%);
+}
+#scoutCaption {display:grid; justify-items:start; gap:.35em; text-transform:uppercase; color:white}
+#scoutTag, #scoutNote, #skipFlyover, #stance, #riderLine {
+  font:700 clamp(16px,min(2vw,3vh),34px)/1.1 var(--type);
+  text-transform:uppercase; letter-spacing:.04em; white-space:nowrap;
+}
+#scoutTag {color:#091931; background:var(--lime); padding:.28em .6em; transform:skew(-9deg)}
+#scoutName {
+  font:700 clamp(42px,min(10.6vw,14vh),185px)/1 var(--type); letter-spacing:-.035em;
+  transform:skew(-9deg); text-shadow:.026em .04em #061a49;
+}
+#scoutNote {color:#b1faff}
+#scoutTime {position:absolute; left:0; bottom:0; width:100%; height:5px; background:var(--lime); transform-origin:left}
+#skipFlyover, #stance, #riderLine {
+  background:#081936ec; color:#fff; padding:.55em 1em; border-radius:.42em;
+}
+#skipFlyover {pointer-events:auto; cursor:pointer; font-size:clamp(16px,1.55vw,28px); border:0}
+#skipFlyover:hover, #skipFlyover:focus-visible {color:#101e39; background:var(--lime)}
+#stance, #riderLine {
+  position:absolute; left:50%; bottom:6%; transform:translateX(-50%) skew(-8deg);
+  color:var(--lime); word-spacing:.25em;
+}
+#riderLine {top:16%; bottom:auto; color:white; background:#13132edf; box-shadow:-.22em 0 #ff4595; word-spacing:normal}
+#hud.staging #raceSignal, #hud #raceSignal[data-signal=Go] {
+  top:25%; font-size:clamp(40px,9vh,102px);
+}
+#raceSignal[data-signal="1"] {--lamp:#ffd434}
+#raceSignal:is([data-signal="3"],[data-signal="2"]) i:first-child,
+#raceSignal[data-signal="1"] i:nth-child(2) {
+  background:radial-gradient(ellipse at 42% 29%,white 0%,var(--lamp) 48%);
+  box-shadow:0 0 .18em var(--lamp), inset 0 -.04em .06em #33041b33;
+}
+#energy #superGauge {
+  height:.53em; margin-top:.23em; border-radius:.14em; background:#34486e;
+  overflow:hidden;
+}
+#superGauge i {display:block; width:100%; height:100%; background:linear-gradient(90deg,#ba66ff,#ff599a,#ffc3e5); transform-origin:left; transform:scaleX(0)}
+#energy .superReady #powerValue {color:#ffabd9}
+#energy .superReady #superGauge {box-shadow:0 0 .72em #ff3287aa}
+#gallery .ultimate .pose, #gallery .ultimate small {color:#ffa9d7}
+@media(max-width:600px) {
+  #scout:not([hidden]) {flex-direction:column-reverse; justify-content:end; align-items:start}
+  #skipFlyover {align-self:end}
+  #riderLine {font-size:14px}
+}
+
+/* Three matching collectible illustrations, one cached texture. */
+#menu .eventCard .print {
+  width:min(48cqw,94cqh); height:auto; aspect-ratio:1;
+  right:3%; bottom:3%;
+  background:url(../assets/events.webp) 0 50% / 300% 100% no-repeat;
+  filter:drop-shadow(0 .18em .12em #07123533);
+}
+#menu #style .print {background-position:50% 50%}
+#menu #cup .print {background-position:100% 50%}
+#menu #cup.shortSeries .print {width:min(44cqw,76cqh);bottom:2%}
+#menu #gapCount {color:white}
+@media (max-aspect-ratio:6/5) {
+  #menu .eventCard .print, #menu #cup.shortSeries .print { width:min(57cqw,73cqh);right:4%;bottom:3% }
+}

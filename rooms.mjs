@@ -21,7 +21,7 @@ function seat(input, racers, now) {
     id,
     token: crypto.randomUUID(),
     seen: now,
-    rider: ['nova', 'jett', 'mika', 'rook', 'vesper', 'riff'].includes(input.rider) ? input.rider : 'nova',
+    rider: ['nova', 'jett', 'mika', 'rook', 'vesper', 'riff', 'zen'].includes(input.rider) ? input.rider : 'nova',
     coat: option(input.coat, 6),
     board: option(input.board, 6),
     variation: option(input.variation, 1),
@@ -55,7 +55,8 @@ function move(player, s, elapsed) {
   player.airLength = player.air ? number(s.airLength, 0, 5) : 0;
   player.airTime = number(s.airTime, 0, player.airLength);
   player.vy = player.air ? number(s.vy, -40, 40) : 0;
-  player.moveDuration = player.air ? number(s.moveDuration, 1, 1.76) : 0;
+  player.superMove = !!(player.air && player.special && s.bigAir && s.superMove);
+  player.moveDuration = player.air ? number(s.moveDuration, 1, player.superMove ? 2.12 : 1.76) : 0;
   player.bigAir = player.air && !!s.bigAir;
   player.onShelf = !!s.onShelf;
   if (player.z === finishDistance) player.done = s.time;
@@ -136,7 +137,7 @@ export async function rooms(request, db, clock = Date.now) {
       } else if (action === 'start') {
         if (room.players[0] !== player) return error('Only the host can start.', 403);
         if (room.players.length < 2) return error('Wait for another rider.', 409);
-        if (!room.startAt) room.startAt = now + 4800;
+        if (!room.startAt) room.startAt = now + 8800;
       } else if (room.startAt && now >= room.startAt) move(player, input.state, (now - room.startAt) / 1000);
     }
     const result = await sql(

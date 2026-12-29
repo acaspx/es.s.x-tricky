@@ -2,11 +2,11 @@
 // page. No benchmark hooks, debug URLs or scripted inputs ship to players.
 'use strict';
 
-function pack(Ride, course) {
+function pack(Ride, course, supers = false) {
   Ride.setCourse(course);
   // Model a tight online pack, including the more expensive printed gear,
   // articulated opponents and shared handling. All six take the actual lip.
-  const riders = ['nova', 'jett', 'mika', 'rook', 'vesper', 'riff'].map((rider, i) => {
+  const riders = ['nova', 'jett', 'mika', 'rook', 'vesper', supers && course % 2 === 0 ? 'zen' : 'riff'].map((rider, i) => {
     const s = Ride.start('race', rider);
     s.online = true;
     s.rivals = [];
@@ -16,6 +16,7 @@ function pack(Ride, course) {
     s.v = 30;
     s.assist = true;
     s.stylePower = 100;
+    if (supers) s.superPower = 100;
     s.night = course === 2;
     if (i) s.name = 'P' + (i + 1);
     return s;
@@ -41,7 +42,7 @@ function pack(Ride, course) {
   }
   function verify() {
     if (simultaneous !== 6 || !riders.every(s =>
-      s.bigLandings === 1 && s.specials === 1 && s.laneLandings === 1 && s.tweaks === 1 && s.corks === 1 && !s.bails
+      (!supers || s.supers === 1) && s.bigLandings === 1 && s.specials === 1 && s.laneLandings === 1 && s.tweaks === 1 && s.corks === 1 && !s.bails
     ))
       throw Error('Incomplete six-rider flight on ' + Ride.courses[course].name);
     return simultaneous;

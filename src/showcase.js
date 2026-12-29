@@ -46,7 +46,7 @@ const Showcase = (() => {
     const face = ca >= 0,
       depth = face ? 0 : 0.048;
     const texture = face ? art.top : art.base;
-    const profile = FieldPrint.profiles[gear.board] || FieldPrint.profiles[0];
+    const profile = FieldPrint.profiles[FieldPrint.shape(gear.rider, gear.board)] || FieldPrint.profiles[0];
     const rows = profile.map(({ half, rise: y }, i) => {
       const u = i/24 - 1;
       return [
@@ -176,8 +176,8 @@ const Showcase = (() => {
   }
   // Bake just the visible state of an isolated signature drill. The same
   // 120 Hz controls drive every kit. Playback never ticks the live run.
-  function clip(ride, id) {
-    const s = ride.practice('signature', id);
+  function clip(ride, id, superMove = false) {
+    const s = ride.practice(superMove ? 'super' : 'signature', id);
     s.assist = true;
     // Carve away from the first padded tree so the tracking camera can
     // follow the board through the landing without crossing the canopy.
@@ -192,7 +192,7 @@ const Showcase = (() => {
       const frame = playback.capture(s);
       Object.assign(frame, {
         mode: 'race', rider: id, course: s.course, airLength: s.airLength,
-        signature: s.signature, bigAir: s.bigAir, stylePower: s.stylePower,
+        signature: s.signature, superMove: s.superMove, bigAir: s.bigAir, stylePower: s.stylePower,
         sky: s.sky, burst: s.burst, boost: s.boost, surge: s.surge, carry: s.carry, rush: s.rush,
         applause: s.applause, celebration: s.celebration, powder: s.powder,
         landingX: s.landingX, landingZ: s.landingZ, landingTime: s.landingTime,
@@ -206,12 +206,12 @@ const Showcase = (() => {
   // active mountain's trajectory between the home card and locker. Only the
   // interpolated copy receives the selected rig and signature variation.
   let cachedCourse, cachedFrames;
-  function trajectory(course, rider) {
+  function trajectory(course, rider, superMove) {
     if (course !== cachedCourse) {
-      cachedFrames = clip(Ride, rider);
+      cachedFrames = [];
       cachedCourse = course;
     }
-    return cachedFrames;
+    return cachedFrames[Number(superMove)] ??= clip(Ride, rider, superMove);
   }
   function trackingPhase(s) {
     const phase = s.air ? s.air / s.airLength : 0;
@@ -261,7 +261,8 @@ const Showcase = (() => {
       start = performance.now();
       dirty = true;
     }
-    function select(rider, kit, number, afterDark) {
+    let superClip = false;
+    function select(rider, kit, number, afterDark, superMove = false) {
       const change = number !== course;
       if (change || (preferences.graphics === 'classic' && stage)) release();
       if (change || night !== afterDark) {
@@ -269,13 +270,15 @@ const Showcase = (() => {
         sky.src = Ride.sky(number, night);
         dirty = true;
       }
-      if (change) {
+      const recut = change || superMove !== superClip;
+      if (recut) {
         course = number;
-        frames = trajectory(course, rider);
+        superClip = superMove;
+        frames = trajectory(course, rider, superMove);
         takeoff = frames.findIndex(f => f.air) * Ride.dt;
         touchdown = frames.findIndex(f => f.apex) * Ride.dt;
       }
-      const refit = change || rider !== id || gear?.coat !== kit.coat || gear?.board !== kit.board;
+      const refit = recut || rider !== id || gear?.coat !== kit.coat || gear?.board !== kit.board;
       if (refit) {
         id = rider;
         poster = frames.findIndex(f => f.special >= (id === 'jett' ? 0.35 : 0.48)) * Ride.dt;

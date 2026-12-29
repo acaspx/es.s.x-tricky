@@ -79,17 +79,42 @@ const Roster = (() => {
       trim: '#ef103b',
       deck: '#ff2041',
       calls: ['One more encore!', 'Turn it up!']
+    },
+    {
+      id: 'zen',
+      name: 'Zen',
+      role: 'Mountain boho',
+      bio: 'Mateo Reyes · A meditation teacher from Oaxaca who reads a powder field like a wave.',
+      signature: 'Still Water',
+      rotation: '360°',
+      move: 'Folds into a floating meditation pose while Marea turns below him.',
+      stats: { boost: 5, turn: 9, air: 8 },
+      color: '#008987',
+      trim: '#ed7134',
+      deck: '#ffb348',
+      calls: ['Pura calma.', 'Find your flow.']
     }
   ];
   // The second take has different choreography, with identical airtime,
   // catch windows and rewards. Original names remain stable badge keys.
   const variations = {
+    zen: ['Soul Surf', '360°', 'Leans into a sweeping bottom turn as the deck rolls through a wave.'],
     nova: ['Solar Flare', '360°', 'Scissors her legs as the board spins flat beneath her.'],
     jett: ['Sidewinder', '720°', 'Sends the board through two long-axis rolls in a side tuck.'],
     mika: ['Wild Spin', '360°', 'Floats a reverse cartwheel with a long one-arm reach.'],
     rook: ['Avalanche', '360°', 'Throws a laid-out backflip and opens both arms for the catch.'],
     vesper: ['Moonrise', '360°', 'Sweeps the board round the opposite shoulder in a tilted arc.'],
     riff: ['Stage Dive', '720°', 'Dives through a corked flip while the board rolls once beneath him.']
+  };
+  // Supers belong to the rider, independent of their selected signature.
+  const supers = {
+    zen: ['Levitation', 'Joins his palms, then floats cross-legged as the board traces a double orbit.', 'Pura calma.'],
+    nova: ['Starburst', 'Blows a kiss, then kicks the board through a double spin in a star split.', 'Catch a star!'],
+    jett: ['Mach Cut', 'Salutes, dives into a barrel roll and fires the board through a flat spin.', 'See you at the bottom!'],
+    mika: ['Nine Lives', 'Pops both paws, then snaps through a sideways double cartwheel.', 'Still got eight!'],
+    rook: ['Fault Line', 'Knocks his fists together, double flips and drives both fists down.', 'Shake the mountain!'],
+    vesper: ['Midnight Sun', 'Draws a crescent overhead while the board circles her in a reverse halo.', 'Lights out!'],
+    riff: ['Amp Crash', 'Throws the horns, strums the deck and dives backward through the catch.', 'One more encore!']
   };
   function moveFor(id, choice) {
     const r = get(id);
@@ -105,6 +130,8 @@ const Roster = (() => {
   });
   const profiles = new Map(
     riders.map((r, i) => {
+      const [name, moveText, line] = supers[r.id];
+      r.superMove = { name, move: moveText, line };
       r.number = String(i + 1).padStart(2, '0');
       const [signature, rotation, move] = variations[r.id];
       r.alternate = { signature, rotation, move };
@@ -157,6 +184,8 @@ const Roster = (() => {
         };
       case 'vesper':
         return { open: peaks >= 3, hint: 'Finish a Race on any three mountains · ' + Math.min(3, peaks) + ' / 3' };
+      case 'zen':
+        return { open: peaks === 5, hint: 'Finish a Race on all five mountains · ' + peaks + ' / 5' };
       case 'riff': {
         const won = champions(best).length;
         const requirement = 'Win Peak Cup with 3 different riders · ' + Math.min(won, 3) + '/3';

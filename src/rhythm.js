@@ -12,6 +12,11 @@ const Rhythm = (() => {
     if (!phase || phase >= 1) return rest;
     const k = sin(PI * phase),
       angle = 2 * PI * phase * phase * (3 - 2 * phase);
+    if (id === 'zen') {
+      if (variation) return { ...rest, rx: angle, rz: -.32*k, x: .36*k, y: -.26*k, lift: .28*k, bank: -.64*k };
+      const still = smooth((k - .08) / .65);
+      return { ...rest, y: -.18*k, ry: angle, lift: .39*still, spread: -.45*still };
+    }
     if (variation === 1) {
       switch (id) {
         case 'nova':
@@ -61,6 +66,121 @@ const Rhythm = (() => {
         return rest;
     }
   }
+  // Each super has its own silhouette, a held gesture, a release and a
+  // catch. Whole turns finish on a multiple of 2π. Only the deck detaches.
+  function superPose(id, u) {
+    if (!u || u >= 1) return rest;
+    const through = (start, end) => smooth((u - start) / (end - start));
+    const float = through(.1, .34) * (1 - through(.68, .94));
+    const turn = 2 * PI * through(.18, .90);
+    const m = { ...rest };
+    switch (id) {
+      case 'zen':
+        m.spread = -.5 * float;
+        m.lift = .43 * float;
+        m.y = -.35 * float;
+        m.ry = -2 * turn;
+        m.x = .46 * sin(turn);
+        m.z = .35 * (Math.cos(turn)-1);
+        m.rz = .23 * sin(turn);
+        break;
+      case 'nova':
+        m.spread = .39 * float;
+        m.lift = .43 * float;
+        m.ry = 2 * turn;
+        m.y = -.31 * float;
+        m.z = -.26 * float;
+        m.rx = .68 * float;
+        m.bank = -.62 * sin(turn);
+        break;
+      case 'jett':
+        m.flip = 2 * PI * through(.19, .83);
+        m.bank = -.87 * float;
+        m.ry = -2 * PI * through(.33, .83);
+        m.spread = -.13 * float;
+        m.lift = .28 * float;
+        m.y = -.37 * float;
+        m.x = .42 * sin(turn);
+        break;
+      case 'mika':
+        m.bank = -2 * turn;
+        m.flip = .52 * sin(turn);
+        m.rx = -turn;
+        m.lift = .37 * float;
+        m.y = -.19 * float;
+        m.spread = .18 * float;
+        break;
+      case 'rook':
+        m.flip = -2 * turn;
+        m.bank = .58 * sin(turn);
+        m.spread = -.11 * float;
+        m.y = m.lift = .23 * float;
+        break;
+      case 'vesper':
+        m.x = -1.22 * sin(turn);
+        m.y = 1.12 * (1 - Math.cos(turn));
+        m.z = -.81 * through(.08, .25) * (1 - through(.77, .94));
+        m.rz = -turn;
+        m.rx = 2 * PI * through(.27, .76);
+        m.spread = .35 * float;
+        m.lift = .3 * float;
+        m.bank = .52 * sin(turn);
+        break;
+      case 'riff':
+        m.z = -.66 * through(.1,.25) * (1 - through(.76, .95));
+        m.rz = .49 * float + 2 * PI * through(.54, .85);
+        m.rx = 1.45 * float;
+        m.y = 1.03 * through(.18,.34) * (1 - through(.56,.8));
+        m.flip = 2 * PI * through(.48, .94);
+        m.spread = .24 * float;
+        m.lift = .32 * float;
+        break;
+    }
+    return m;
+  }
+
+  function superArm(p, d, hand) {
+    const u = p.phase;
+    const cue = smooth(u / .12) * (1 - smooth((u - .21) / .13));
+    const main = smooth((u - .16) / .16) * (1 - smooth((u - .75) / .23));
+    const y = p.top, left = d < 0;
+    const to = (w, x, h, z) => blendArm(hand, w, x, y + h, z);
+    switch (p.id) {
+      case 'zen':
+        to(cue, .066*d, .4, -.43);
+        to(main, d*.58, .08 + .14*sin(PI*u), -.36);
+        break;
+      case 'nova':
+        if (left) to(cue, -.06, .66, -.33);
+        to(main, d * .84, .62 + d * .37, -.28);
+        break;
+      case 'jett':
+        if (!left) to(cue, .18, .78, -.31);
+        to(main, d * .41, left ? .1 : .88, left ? .65 : -.47);
+        break;
+      case 'mika':
+        to(cue, .24 * d, .81, -.38);
+        to(main, d * .46, .44 + d * .62 * Math.cos(p.move.bank), -.19);
+        break;
+      case 'rook':
+        to(cue, .095 * d, .4, -.58);
+        to(main, d * .4, .9 - 1.14 * smooth((u - .6) / .2), -.38);
+        break;
+      case 'vesper':
+        to(cue, d * .17, .99, -.28);
+        to(main, .72 * d, .42 + d * .67 * sin(2 * PI * u), -.19);
+        break;
+      case 'riff': {
+        if (!left) to(cue, .42, 1.14, -.22);
+        to(main, d * .88, .65 + d * .19, -.24);
+        const strum = smooth((u - .19) / .14) * (1 - smooth((u - .52) / .12));
+        const x = left ? -.25 : .44;
+        blendArm(hand, strum, x, p.move.y + x * Math.tan(.49) + (left ? .14 * sin(22 * PI * u) : 0), -.66);
+        break;
+      }
+    }
+    return hand;
+  }
   // Art proportions in board space. The collision capsule, turn response
   // and scoring are deliberately independent of the silhouette.
   const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1};
@@ -70,6 +190,7 @@ const Rhythm = (() => {
     mika:   {width:.83, height:.89, legs:.89,  sleeve:.85, pants:.89, stance:.308, lean:1.19},
     rook:   {width:1.21,height:1.10,legs:1.15, sleeve:1.19,pants:1.15,stance:.392, lean:.74},
     vesper: {width:.87, height:1.03,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03},
+    zen:    {width:1.06,height:1.02,legs:1.04,sleeve:1.10,pants:1.04,stance:.35,lean:.97},
     riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
   };
   // Choreography stays independent from the rival's outfit.
@@ -111,10 +232,12 @@ const Rhythm = (() => {
     const tip = grip === 'NOSE' || grip === 'TAIL';
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const variation = s.gear?.variation ?? s.variation;
-    const move = signature(id, s.special, variation);
+    const move = s.superMove ? superPose(id, s.special) : signature(id, s.special, variation);
+    const poseBeat = s.superMove ? kick * kick : 0;
+    const lotus = id === 'zen' ? Math.max(0, -move.spread * 2) : 0;
     // Ease into the rider's extended apex pose, then return to the deck
     // before the stick can start another grab. Never mutate the rest pose.
-    if (s.bigAir && move !== rest) {
+    if (!s.superMove && s.bigAir && move !== rest) {
       const peak = kick * kick;
       if (variation === 1) {
         if (id === 'nova') { move.rx = -0.43 * peak; move.spread += 0.28 * peak; }
@@ -149,7 +272,8 @@ const Rhythm = (() => {
     const press = (1 - air) * (1 - rail) * Math.max(0, -tilt);
     const set = (1 - air) * (1 - rail) * (s.edgeLoad || 0) * lean;
     const dip =
-      0.14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
+      poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
+      .14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
       0.087 * edge + .098 * press +
       0.125 * brake +
       0.046 * (s.looseSnow || 0) +
@@ -168,8 +292,9 @@ const Rhythm = (() => {
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
     const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
-      -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
+      .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
+      .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
@@ -210,6 +335,9 @@ const Rhythm = (() => {
       id,
       variation,
       fit,
+      lotus,
+      meditation: id === 'zen' ? s.meditation || dance : 0,
+      superMove: !!s.superMove,
       phase: s.special || 0,
       load,
       spring,
@@ -317,9 +445,14 @@ const Rhythm = (() => {
       hand[1] += (nova ? 0.68 : 0.41) * reach + 0.20 * extension - 0.38 * p.coil;
       hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
     }
+    if (p.meditation) blendArm(hand, p.meditation, .07*d, top+.39, -.46);
+    if (p.superMove && kick > 0) return superArm(p, d, hand);
     if (kick > 0) {
       const alt = p.variation === 1;
       switch (p.id) {
+        case 'zen':
+          return alt ? blendArm(hand, kick, .86*d, top+.34+.4*d, -.32*d)
+            : blendArm(hand, kick, .56*d, top+.12, -.46);
         case 'nova':
           return alt ? blendArm(hand, kick, d * .86, top + .37 - d * .52, .27 * d)
             : blendArm(hand, kick, d * .92, top + .82, -.16);
@@ -354,6 +487,7 @@ const Rhythm = (() => {
     jett: ['#ff5217', '#ffe341', 0.91],
     mika: ['#20ffbc', '#ebff2e', 0.84],
     rook: ['#ffac12', '#ffede0', 1.36],
+    zen: ['#16ffe9', '#ffb444', 1.09],
     riff: ['#ff1237', '#fff6d2', 1.27],
     vesper: ['#983cff', '#ff6cff', 1.08]
   };
@@ -367,6 +501,7 @@ const Rhythm = (() => {
     out.colors = trails[out.rider] || trails.nova;
     out.duration = 0.135 + 0.175 * power;
     out.width = (0.038 + 0.052 * power) * out.colors[2] * (carving ? 0.71 : 1);
+    if (s.superMove) out.width *= 1 + .58 * sin(PI * s.special) ** 2;
     out.power = power;
     out.length = 0.97 + 1.52 * power;
     // Give nearby rivals a shorter, single-colour edge on each tip. Keep
@@ -384,6 +519,7 @@ const Rhythm = (() => {
     if (line.rider === 'jett') return u % 0.27 < 0.19 ? 1 : 0.16;
     if (line.rider === 'mika') return 0.71 + 0.29 * sin(u * 29 + tip * PI);
     if (line.rider === 'vesper') return 0.6 + 0.4 * sin(u * 13 + tip * PI);
+    if (line.rider === 'zen') return .7 + .29 * sin(11*u + tip*PI);
     if (line.rider === 'riff') return .34 + .72 * Math.abs(sin(22 * u + tip * 1.6));
     if (line.rider === 'rook') return 1.18 - u * 0.33;
     return 1 - 0.8 * u * u;
@@ -432,6 +568,6 @@ const Rhythm = (() => {
     out.dive = high * down;
     out.sweep = out.close * smooth((phase - 0.11) / 0.34);
   }
-  return { build, pose, arm, signature, ribbons, flight, riderTrail, pulse, trailSamples };
+  return { build, pose, arm, signature, superPose, ribbons, flight, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

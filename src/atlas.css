@@ -573,9 +573,9 @@
 }
 
 #watchMove .pose { stroke: none; color: var(--cyan); }
-#menu .eventCard strong { font-size: min(16cqw, 31cqh); }
+#menu .eventCard strong { font-size: min(14cqw, 26cqh); }
 #menu .eventCard .print { width: 46%; height: 74%; right: 3%; bottom: 4%; }
-#menu #cup.shortSeries strong { font-size:min(12cqw, 29cqh); }
+#menu #cup.shortSeries strong { font-size:min(10.3cqw, 22cqh); }
 @media (max-aspect-ratio: 6/5) {
   #menu .eventCard strong, #menu #cup.shortSeries strong { font-size:min(14cqw, 23cqh); }
   #menu .eventCard .print { width:54%; height:69%; right:6%; bottom:5%; }

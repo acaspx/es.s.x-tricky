@@ -92,7 +92,6 @@ const Plates = (() => {
       el('pilotRole').textContent = profile.role;
       el('pilotArt').dataset.pilot = profile.id;
       el('watchMove').setAttribute('aria-label', 'Preview ' + move.signature + ' in the rider locker');
-      el('courseLength').textContent = (ride.length / 1000).toFixed(2);
       el('routeCount').textContent =
         (best.routes[id]?.length || 0) + ' / ' + ride.forks.length * 2 + ' routes';
       el('moveName').textContent = move.signature.toUpperCase();

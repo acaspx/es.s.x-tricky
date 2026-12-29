@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5'];
   const maxTicks = 30 * 120;
-  const version = 8;
+  const version = 9;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -87,6 +87,7 @@ const Challenges = ((ride, ghosts) => {
     s.assist = assist;
     s.pro = header.pro;
     if (header.variation) s.gear = { variation: 1 };
+    s.singleMeter = b[0] < 9;
     s.legacy = b[0] === 1;
     s.classicRoute = b[0] < 3;
     s.oldPark = b[0] < 6;

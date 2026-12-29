@@ -115,6 +115,7 @@
   let scene = 'menu',
     state,
     count = 0,
+    gridPose = null,
     finishShot = null,
     outing = 0,
     menuReturn,
@@ -346,7 +347,6 @@
         ? 'Available'
         : 'Locked · ' + item.goal.replace('Earn ', '');
     $('deckState').classList.toggle('locked', !item.open);
-    $('locker').classList.toggle('fitted', item.equipped);
     $('locker').style.setProperty('--paint', item.kit.deck);
     $('locker').setAttribute(
       'aria-label',
@@ -435,7 +435,10 @@
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute;
     const track = 'assets/' + Soundscape.track(best.track, state?.course ?? best.course) + '.mp3';
     if (music.getAttribute('src') !== track) music.src = track;
-    if (scene !== 'ride' || best.mute) crowd.pause();
+    if (scene !== 'ride' || best.mute) {
+      crowd.pause();
+      superCue.pause();
+    }
     $('sound')
       .querySelector('use')
       .setAttribute('href', best.mute ? '#muted' : '#volume');
@@ -495,7 +498,17 @@
     start: [880, 880, 0.22]
   };
 
+  const superCue = new Audio();
+  superCue.preload = 'auto';
   function fx(name) {
+    if (name === 'super') {
+      if (!best.mute && best.effects && scene === 'ride') {
+        superCue.volume = best.effects * .0055;
+        superCue.currentTime = 0;
+        superCue.play().catch(() => {});
+      }
+      return;
+    }
     if (!ctx || best.mute || !best.effects || !noises[name] || mix.solo === 1) return;
     if ((name === 'signature' && !state?.air) || name === 'rush' || (name === 'finish' && !state?.practice)) {
       crowd.currentTime = 0;
@@ -545,7 +558,7 @@
 
   function menu() {
     view('menu');
-    state = null;
+    state = gridPose = null;
     network?.close();
     network = null;
     Ride.setCourse(best.course);
@@ -592,8 +605,16 @@
     }
     recording = mode === 'race' && !live && round === null ? Ghost.begin(state) : null;
     applyOptions();
-    count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : 2;
+    count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : line ? 2 : Run.introSeconds;
     state.gate = !line && count > 0;
+    superCue.pause();
+    const cue = 'assets/supers/' + state.rider + '.mp3';
+    if (superCue.getAttribute('src') !== cue) superCue.src = cue;
+    gridPose = state.gate ? Run.grid(state) : null;
+    if (gridPose) {
+      state.startLanes = gridPose.startLanes;
+      Run.stage(gridPose, count, 0, 0, Ride.courses[state.course]);
+    }
     $('hud').dataset.mode = state.mode;
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
@@ -612,9 +633,9 @@
     if (!quick && !line) music.currentTime = 0;
     view(quick ? 'ride' : 'count');
     render.resize?.();
-    if (!quick) render(state);
+    if (!quick && !gridPose) render(state);
     if (quick && !line) booth.begin(state);
-    fx(quick ? 'start' : 'tick');
+    if (!gridPose) fx(quick ? 'start' : 'tick');
     paint();
   }
 
@@ -1152,7 +1173,7 @@
     scene = 'practice';
     const choices = document.createElement('div');
     choices.className = 'lines';
-    for (const line of Ride.lines()) {
+    for (const line of [...Ride.lines(), Ride.practice('super', best.rider).practice]) {
       const option = document.createElement('button');
       const title = document.createElement('strong'),
         target = document.createElement('span'),
@@ -1219,6 +1240,7 @@
       store();
     }
     const tips = {
+      super: 'Aim straight. Press Return, RB or Special at the center ramp lip before the jump peaks.',
       signature: 'Press Shift + Return, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
       press:
@@ -1587,7 +1609,7 @@
         s.railLinks + ' rail links',
         s.bails + ' bails',
         s.rushes + ' Rush boosts',
-        s.specials + ' specials'
+        (s.specials - s.supers) + ' signatures · ' + s.supers + ' supers'
       ].join(' · ') + '.';
     if (best.showFPS && meter.samples) detail.append(timing(' '));
     const lines = Ride.courses[s.course].lines;
@@ -1717,10 +1739,41 @@
     render(frame);
   }
 
+  function skipFlyover() {
+    if (scene !== 'count' || !gridPose?.flyover || state.online) return;
+    count = Run.gateSeconds;
+    Run.stage(gridPose, count, 0, 0, Ride.courses[state.course]);
+    $('skipFlyover').blur();
+  }
+  $('skipFlyover').onclick = skipFlyover;
+
+  function showGrid(s) {
+    const course = Ride.courses[s.course], gap = course.gaps[0];
+    const scout = gridPose.flyover;
+    render(gridPose);
+    signal(Run.signal(s, count));
+    hide($('scout'), !scout);
+    hide($('stance'), !!scout);
+    hide($('skipFlyover'), !!s.online);
+    if (scout) {
+      show('scoutTag', scout === 1 ? course.sector : course.name + '  /  Gap jump');
+      show('scoutName', scout === 1 ? course.name : gap.name);
+      show('scoutNote', scout === 1 ? course.conditions + '  ·  ' + course.temperature + '°C' :
+        'Build speed for the jump');
+      show('skipFlyover', padActive ? 'A  ·  Skip' : touchScreen.matches ? 'Skip' : 'Enter  ·  Skip');
+      $('scoutTime').style.transform = 'scaleX(' + Math.min(1, Math.max(0, (Run.introSeconds - count) / 4)) + ')';
+    } else {
+      show('stance', padActive ? 'Left stick  ·  Shift weight' : '←   Shift weight   →');
+    }
+  }
   let displayPose = {};
   function paint() {
     const s = state;
     $('hud').classList.toggle('counting', scene === 'count');
+    const staging = !!gridPose && scene === 'count';
+    $('hud').classList.toggle('staging', staging);
+    hide($('startIntro'), !staging);
+    if (staging) return showGrid(s);
     if (scene !== 'count') render(Run.present(beforeTick, s, accumulator / Ride.dt, displayPose));
     const line = s.practice,
       tour = s.tour;
@@ -1890,11 +1943,25 @@
     hide($('split'), focus || !!banner || !!nextFork);
     hide($('gap'), !!banner || !!nextFork || (!attempt && (focus || !!$('split').textContent)));
     const ready = s.stylePower === 100;
+    const superReady = ready && s.superPower === 100;
+    const hero = Roster.get(s.rider), superMove = hero.superMove;
+    show('powerName', superReady ? superMove.name : Roster.moveFor(s.rider, s.gear?.variation).signature);
+    const second = $('superGauge');
+    hide(second, !ready || !!s.singleMeter);
+    if (second.getAttribute('aria-valuenow') !== String(s.superPower)) {
+      second.setAttribute('aria-valuenow', s.superPower);
+      second.firstElementChild.style.transform = 'scaleX(' + s.superPower / 100 + ')';
+    }
+    $('stylePanel').classList.toggle('superReady', superReady);
+    show('specialButton', superReady ? 'Super' : 'Special');
+    const quote = s.superMove && s.special > .06 && s.special < .72;
+    hide($('riderLine'), !quote);
+    if (quote) show('riderLine', hero.name + '  /  “' + superMove.line + '”');
     const specialKey = padActive ? 'RB' : touchScreen.matches ? 'Special' : 'Shift + Return';
     $('stylePanel').classList.toggle('charged', ready);
     $('stylePanel').classList.toggle('paid', s.styleFlash > 0);
     $('stylePanel').classList.toggle('advice', !!s.styleTipTime);
-    show('powerValue', ready ? 'Ready' : s.stylePower + '%');
+    show('powerValue', superReady ? 'Super' : ready ? 'Ready' : s.stylePower + '%');
     const gauge = $('powerGauge');
     if (gauge.getAttribute('aria-valuenow') !== String(s.stylePower)) {
       gauge.setAttribute('aria-valuenow', s.stylePower);
@@ -1907,8 +1974,10 @@
         ? s.styleTip
         : s.signature
           ? 'In flight'
+          : superReady
+            ? specialKey + ' · Ramp lip'
           : ready
-            ? specialKey
+            ? specialKey + (s.singleMeter ? '' : ' · Super ' + s.superPower + '%')
             : s.styleFlash
               ? '+' + s.styleGain + ' signature'
               : best.tips
@@ -2028,7 +2097,7 @@
       );
     } else if (s.air) {
       const left = Math.max(0, s.airLength - s.air),
-        name = (s.bigAir ? 'APEX · ' : '') + Ride.names(s);
+        name = (s.superMove ? 'SUPER · ' : s.bigAir ? 'APEX · ' : '') + Ride.names(s);
       // One actionable cue at a time. Keep the grip and lane prompts
       // separate so a direction entered for a grab never chooses a lane.
       let tip = '';
@@ -2044,6 +2113,8 @@
         else if (s.lane && name) tip = s.lane < 0 ? 'Speed · +20 boost' : 'Style · +1,200 pts';
         else if (s.sky === 'gorge' && s.crossedGap && s.air < 0.38 * s.airLength && name)
           tip = 'Choose a lane at the peak';
+        else if (superReady && !s.swapFrom && !s.stale)
+          tip = Ride.superWindow(s) ? specialKey + ' · Super' : 'Super saved · Next ramp';
         else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
           tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature);
         else if (!s.signature && !s.swapFrom && s.held <= 0.12)
@@ -2062,6 +2133,7 @@
     else if (line && s[line.stat]) say('', '✓ Line cleared · Ride it out');
     else if (line?.id === 'flight' && s.z < 797)
       say(s.z < 780 ? 'Center ramp' : 'Launch', specialKey + (s.z < 780 ? ' at the lip' : ' · Apex'));
+    else if (line?.id === 'super') say('', specialKey + ' · ' + superMove.name + ' at takeoff');
     else if (line?.id === 'signature') say('', specialKey + ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature + ' at takeoff');
     else if (line?.id === 'carve') say('', 'Center ramp · ' + trick + ' at takeoff, then tap a turn');
     else if (line?.id === 'hidden' && s.z < shelf.start) say('', line.goal);
@@ -2178,7 +2250,7 @@
       ['Practice signature', () => {
         if (!access(inspecting).open) return;
         close();
-        start('style', false, null, 'signature');
+        start('style', false, null, items[selected].superMove ? 'super' : 'signature');
         lastFocus = $('locker');
       }]
     ]);
@@ -2198,7 +2270,7 @@
     $('prevStyle').onclick = () => browseGear(-1);
     $('nextStyle').onclick = () => browseGear(1);
     $('equipItem').onclick = () => {
-      if (inspecting !== best.rider || !access(inspecting).open || !items[selected].open) return;
+      if (inspecting !== best.rider || !access(inspecting).open || !items[selected].open || items[selected].superMove) return;
       best.gear[inspecting] = { ...best.gear[inspecting], [slot]: selected };
       store();
       compare();
@@ -2209,16 +2281,16 @@
       const worn = gearFor(id), profile = Roster.get(id);
       const { open, hint } = access(id);
       // The same catalogue as the 3D race rig, even for locked previews.
-      const demo = Locker.remoteKit({ rider: id, ...worn, [slot]: selected });
+      const demo = Locker.remoteKit({ rider: id, ...worn, [slot]: item.superMove ? worn.variation : selected });
       const bonus = selected === 6 ? ' +1 ' + profile.weakest : '';
       const equipped = open && worn[slot] === selected;
       const enabled = open && item.open;
       const action = $('equipItem');
-      action.textContent = !enabled ? 'Locked' : equipped ? 'Equipped' : 'Equip';
-      action.disabled = !enabled || equipped;
+      action.textContent = !enabled ? 'Locked' : item.superMove ? 'Two bars' : equipped ? 'Equipped' : 'Equip';
+      action.disabled = !enabled || equipped || !!item.superMove;
       const practice = $('actions').lastElementChild;
-      practice.disabled = !open || (slot === 'variation' && !equipped);
-      practice.textContent = !open ? 'Rider locked' : practice.disabled ? 'Equip to practice' : 'Practice signature';
+      practice.disabled = !open || (slot === 'variation' && !equipped && !item.superMove);
+      practice.textContent = !open ? 'Rider locked' : practice.disabled ? 'Equip to practice' : item.superMove ? 'Practice super' : 'Practice signature';
       $('itemTitle').textContent = item.name + bonus;
       const progress = Locker.mastery(id, best);
       const objective = slot === 'board' && selected === 6
@@ -2233,11 +2305,11 @@
         tip += ' · ' + badges.length + ' earned' + (next ? ' · Try ' + next : '');
       }
       $('goalText').textContent = slot === 'variation' ? item.move : tip;
-      $('pilotStatus').textContent = open ? (equipped ? 'Current setup' : 'Preview') + ' · Solo & Cup stats' : hint;
+      $('pilotStatus').textContent = id === 'zen' && open && slot === 'coat' ? 'Mateo Reyes · Meditation teacher from Oaxaca' : open ? (equipped ? 'Current setup' : 'Preview') + ' · Solo & Cup stats' : hint;
       $('pilotStatus').classList.toggle('locked', !open);
       ratings($('lockerStats'), id, demo);
       for (const [i, button] of [...gallery.children].entries()) {
-        const status = !open || !items[i].open ? 'Locked' : i === worn[slot] ? 'Equipped' : 'Owned';
+        const status = !open || !items[i].open ? 'Locked' : items[i].superMove ? 'Super' : i === worn[slot] ? 'Equipped' : 'Owned';
         button.setAttribute('aria-pressed', selected === i);
         button.querySelector('small').textContent = status;
         button.classList.toggle('locked', status === 'Locked');
@@ -2253,7 +2325,7 @@
         $('inspectDeck').setAttribute('aria-label', item.name + ' · Drag to rotate');
       } else if (slot === 'variation') {
         film ??= Showcase.film($('lockerFilm'), best);
-        film.select(id, demo, best.course, best.light === 'night');
+        film.select(id, demo, best.course, best.light === 'night', !!item.superMove);
         film.restart();
         $('lockerFilm').setAttribute('aria-label', profile.name + ' · ' + item.name);
       } else {
@@ -2267,6 +2339,7 @@
       markRiders($('riderPick'), id);
       $('studioName').textContent = r.name;
       $('studioRole').textContent = r.role;
+      $('studioRole').title = r.bio || r.role;
       $('backNumber').textContent = r.number;
       stage.dataset.slot = gallery.dataset.slot = slot;
       for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.slot === slot);
@@ -2278,6 +2351,7 @@
           const move = Roster.moveFor(id, value);
           return { name: move.signature, move: move.move, open: true, value };
         });
+      if (slot === 'variation') items.push({ ...r.superMove, superMove: true, open: true, value: 2 });
       gallery.replaceChildren();
       for (const item of items) {
         const b = node('button');
@@ -2289,7 +2363,11 @@
         if (slot === 'variation') {
           const icon = $('watchMove').querySelector('.pose').cloneNode(true);
           icon.querySelector('use').removeAttribute('id');
-          icon.querySelector('use').setAttribute('href', Plates.glyph(id, item.value));
+          if (item.superMove) {
+            b.classList.add('ultimate');
+            icon.setAttribute('viewBox', '0 0 32 32');
+          }
+          icon.querySelector('use').setAttribute('href', item.superMove ? '#bolt' : Plates.glyph(id, item.value));
           b.append(icon);
         } else {
           const art = Locker.thumbnail(document, id, slot, item.value);
@@ -2649,6 +2727,8 @@
     }
     if (['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Space', 'Enter'].includes(k)) e.preventDefault();
     if (e.repeat) return;
+    if ((k === 'Enter' || k === 'NumpadEnter') && gridPose?.flyover && scene === 'count' &&
+        !document.activeElement.matches('#tools button')) return skipFlyover();
     if (
       (k === 'Enter' || k === 'NumpadEnter') &&
       scene === 'ride' &&
@@ -2740,7 +2820,10 @@
     const riding = scene === 'ride' || scene === 'count';
     const nav = pad.nav;
     if (nav && nav !== navHeld) {
-      if (nav === 'back') pauseToggle();
+      if (nav === 'accept' && scene === 'count' && gridPose?.flyover) {
+        suppressJump = true;
+        skipFlyover();
+      } else if (nav === 'back') pauseToggle();
       else if (nav === 'retry' && (riding || scene === 'result' || scene === 'pause')) restart();
       else if (!riding && nav !== 'retry') {
         const el = document.activeElement;
@@ -2799,13 +2882,24 @@
     if (scene === 'count') {
       inputClock.poll(k, ms);
       inputClock.advance(ms);
-      const red = count > 1;
-      count = Math.max(0, state.online ? -network.elapsed() : count - dt);
+      const previousBeat = Math.ceil(count);
+      count = Math.max(0, state.online ? -network.elapsed() : count - Math.min(elapsed, .5));
+      if (gridPose) {
+        gridPose.reduced = state.reduced;
+        gridPose.night = state.night;
+        const axis = inputClock.read(tickControls, false).x;
+        Run.stage(gridPose, count, axis, dt, Ride.courses[state.course]);
+      }
       if (count <= 0) {
+        if (gridPose) {
+          state.x = gridPose.x;
+          if (recording) recording = Ghost.begin(state);
+          gridPose = null;
+        }
         scene = 'ride';
         fx('start');
         if (!state.practice) booth.begin(state);
-      } else if (red && count <= 1) fx('set');
+      } else if (previousBeat !== Math.ceil(count) && count <= 3) fx(count <= 1 ? 'set' : 'tick');
       paint();
     } else if (scene === 'ride') {
       const budget = Run.frame(meter, elapsed, quality, graphics === 'full', state);
@@ -2833,7 +2927,7 @@
       const { steps, phase, deferred } = Run.schedule(backlog, Ride.dt, budgetStep);
       accumulator = phase;
       if (state.online) network.interpolate(steps * Ride.dt);
-      const wasFull = state.stylePower === 100;
+      const wasFull = state.stylePower === 100, wasSuper = state.superPower === 100;
       const beforeGoal = state.tour && state[state.tour.stat];
       inputClock.poll(k, ms - phase * 1000 / rate);
       if (steps) taps.clear();
@@ -2858,13 +2952,16 @@
       if (best.rumble && padActive) RidePad.feedback(pad, state.events);
       if (state.events.includes('bank') || state.events.includes('bail'))
         $('status').textContent = state.notice + ' ' + state.note;
-      if (!wasFull && state.stylePower === 100) {
+      if (!wasSuper && state.superPower === 100) {
+        fx('ready');
+        $('status').textContent = Roster.get(state.rider).superMove.name + ' ready. Use Special at the next ramp lip.';
+      } else if (!wasFull && state.stylePower === 100) {
         fx('ready');
         $('status').textContent =
           state.notice +
           ' · ' +
           Roster.moveFor(state.rider, state.gear?.variation).signature +
-          ' ready. Press Shift plus Return, Special or right bumper.';
+          ' ready. Press Return, Special or right bumper. Or land new tricks for a super.';
       }
       const lastSolo = mix.solo;
       Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z));

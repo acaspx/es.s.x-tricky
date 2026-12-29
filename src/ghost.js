@@ -22,7 +22,7 @@ const Ghost = (() => {
     // second grab. Pre-v4 links keep their original 32-bit samples.
     if (s.oldAir || !s.air) return word;
     const extra = Math.round((s.tweak || 0) * 31) + 32 * Number(!!s.bigAir) +
-      64 * Number(s.corkDir < 0) + 128 * Math.round((s.airLength || 0) * 100);
+      64 * Number(s.corkDir < 0) + 128 * Math.round((s.airLength || 0) * 100) + (s.superMove ? 1 << 20 : 0);
     return (word >>> 0) + extra * 2 ** 32;
   }
   function begin(s) {
@@ -82,7 +82,8 @@ const Ghost = (() => {
       pose.tweak = (extra & 31) / 31;
       pose.bigAir = !!(extra & 32);
       pose.corkDir = extra & 64 ? -1 : 1;
-      pose.airLength = (extra >>> 7) / 100;
+      pose.superMove = !!(extra & (1 << 20));
+      pose.airLength = ((extra & 0xfffff) >>> 7) / 100;
       pose.rail = pose.grindPose > 0.5;
     }
     return pose;

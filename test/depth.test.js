@@ -109,7 +109,7 @@ test('career gear is rider-specific and each saved result counts exactly once', 
       assert.deepEqual(Locker.remoteKit({ rider, ...choices }), kit);
     }
   }
-  assert.equal(names.size, 36);
+  assert.equal(names.size, 42);
 });
 test('the same 40 ms steering tap moves the board equally through a 100 ms stall', () => {
   Ride.setCourse(0);

@@ -68,7 +68,7 @@ test('both final unlocks improve only the original lowest stat and reflect earne
   }
 });
 
-test('the six upgrade paths change actual solo and Cup handling, never online or practice', () => {
+test('the seven upgrade paths change actual solo and Cup handling, never online or practice', () => {
   for (const id of ids) {
     const action = get(id).weakest;
     function sample(mode, gear) {
@@ -121,7 +121,7 @@ test('adjacent tabs win over a nearby portrait in a staggered row', () => {
   assert.equal(neighbor(tabs, 2, 0, -1), 0);
 });
 
-test('all twelve movement icons resolve to distinct symbols in the game', () => {
+test('all fourteen movement icons resolve to distinct symbols in the game', () => {
   const html = require('node:fs').readFileSync(require.resolve('../index.html'), 'utf8');
   const { glyph } = require('../src/plates');
   const icons = new Set();
@@ -130,7 +130,7 @@ test('all twelve movement icons resolve to distinct symbols in the game', () => 
     assert.ok(html.includes('<symbol id="' + symbol + '"'), symbol);
     icons.add(symbol);
   }
-  assert.equal(icons.size, 12);
+  assert.equal(icons.size, 14);
 });
 
 test('Power Chord holds the neck steady for a complete strum before the catch', () => {

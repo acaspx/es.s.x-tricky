@@ -601,6 +601,9 @@ const Ride = (() => {
       lockJump: false,
       special: 0,
       stylePower: 0,
+      superPower: 0,
+      superMove: false,
+      supers: 0,
       styleGain: 0,
       styleFlash: 0,
       signatureQueue: 0,
@@ -681,7 +684,7 @@ const Ride = (() => {
 
   function impact(s) {
     s.signatureQueue = 0;
-    s.signature = s.bigAir = false;
+    s.superMove = s.signature = s.bigAir = false;
     s.special = 0;
     s.ring = false;
     if (!s.oldControls) s.buffer = s.load = s.windTime = 0;
@@ -846,7 +849,15 @@ const Ride = (() => {
     }
     // Only banked tricks and completed grinds build signature power.
     // Scoring already accounts for rings, difficulty, repeats and chains.
-    if (!s.signature && !s.legacy && s.stylePower < 100) {
+    // Only a fresh scoring move after filling the first bar feeds the
+    // second. Passive holds and repeated combos exit above or fail here.
+    if (!s.signature && !s.legacy && !s.singleMeter && !repeat && s.stylePower === 100 && s.superPower < 100) {
+      const earned = 20 + 7 * Math.min(3, layers) + 4 * (s.chain - 1) + (s.perfect ? 6 : 0);
+      s.styleGain = Math.min(100 - s.superPower, earned);
+      s.superPower += s.styleGain;
+      s.styleFlash = 1.15;
+      s.styleTipTime = 0;
+    } else if (!s.signature && !s.legacy && s.stylePower < 100) {
       const earned = Math.min(58, 14 + Math.round(Math.sqrt(pts) * 0.7) + (s.perfect ? 6 : 0));
       s.styleGain = Math.min(100 - s.stylePower, repeat ? Math.floor(earned * 0.4) : earned);
       s.stylePower += s.styleGain;
@@ -1084,7 +1095,8 @@ const Ride = (() => {
     return s.cork ? base + ' → CORK' : base;
   }
   function trickName(s) {
-    if (s.signature) return roster.moveFor(s.rider, s.gear?.variation).signature.toUpperCase() + (s.swapFrom ? ' → ' + s.grabType : '');
+    if (s.signature) return (s.superMove ? roster.get(s.rider).superMove.name :
+      roster.moveFor(s.rider, s.gear?.variation).signature).toUpperCase() + (s.swapFrom ? ' → ' + s.grabType : '');
     return [
       s.flips ? (s.flipDir > 0 ? 'FRONT' : 'BACK') + 'FLIP' + (s.flips > 1 ? ' ×' + s.flips : '') : '',
       s.spins ? (s.spinDir === 1 ? 'FS ' : 'BS ') + 360 * s.spins + '°' : '',
@@ -1186,7 +1198,7 @@ const Ride = (() => {
         // Only the final landing pays these bonuses. Repeating an identical
         // sequence still counts as a repeat even if it followed another rail.
         const identity =
-          (s.signature ? 'special' : key) + (s.swapFrom ? '|' + s.swapFrom + '>' + s.grabType : '') +
+          (s.superMove ? 'super' : s.signature ? 'special' : key) + (s.swapFrom ? '|' + s.swapFrom + '>' + s.grabType : '') +
           (s.tweaked ? '|tweak' : '') + (s.cork ? '|cork' : '');
         const priorRushes = s.rushes;
         const chosen =
@@ -1194,7 +1206,7 @@ const Ride = (() => {
         const combo = landing(s, identity, link, lane, chosen);
         const credited = !combo.basicRepeat && (chosen || s.practice);
         const previousBonus = s.comboBonus;
-        bank(s, title, pts + (s.signature ? (s.bigAir ? 4000 : 2200) : 0) + bonus, combo.key, !chosen, combo);
+        bank(s, title, pts + (s.superMove ? 9600 : s.signature ? (s.bigAir ? 4000 : 2200) : 0) + bonus, combo.key, !chosen, combo);
         if (bonus && credited && s.rushes === priorRushes)
           s.note =
             '+' +
@@ -1229,10 +1241,11 @@ const Ride = (() => {
           s.burst = 2.6;
           if (s.bigAir) {
             s.bigLandings++;
-            s.surge = s.burst = 3.2;
+            if (s.superMove) s.supers++;
+            s.surge = s.burst = s.superMove ? 5 : 3.2;
             s.v = Math.max(s.v, 40);
-            s.notice = 'APEX · ' + title;
-            s.note = '+' + format(s.points) + '  /  3.2 s free boost';
+            s.notice = (s.superMove ? 'SUPER · ' : 'APEX · ') + title;
+            s.note = '+' + format(s.points) + '  /  ' + s.surge + ' s free boost';
             s.applause = 2;
             sound(s, 'apex');
           }
@@ -1254,7 +1267,7 @@ const Ride = (() => {
             s.burst = Math.max(1.8, s.burst);
           }
           const reward = lane < 0 ? 'Speed · +20 boost' : 'Style · +1,200';
-          const apex = s.signature && s.bigAir ? '3.2 s free boost · ' : '';
+          const apex = s.signature && s.bigAir ? s.surge + ' s free boost · ' : '';
           s.note = '+' + format(s.points) + '  /  ' + apex + reward;
           sound(s, 'passGate');
         }
@@ -1290,7 +1303,7 @@ const Ride = (() => {
     s.highLaunch = null;
     s.swapFrom = '';
     s.swapAge = 0;
-    s.signature = s.bigAir = false;
+    s.superMove = s.signature = s.bigAir = false;
     s.special = 0;
     s.ring = false;
     s.roll = s.pitch = s.spin = s.flip = s.hand = s.held = 0;
@@ -1300,9 +1313,33 @@ const Ride = (() => {
     s.styleTip = message;
     s.styleTipTime = 1.15;
   }
+  function activateSignature(s, left, superMove) {
+    if (s.legacy) s.charge = 0;
+    else {
+      s.stylePower = s.superPower = s.styleFlash = s.signatureQueue = 0;
+      s.autoGrab = false;
+    }
+    s.signature = true;
+    s.superMove = superMove;
+    s.bigAir = !s.legacy && !s.classicRoute && s.launchFrom === 'ramp' && left >= 1.78;
+    // Long gorge jumps leave room for a switch, tweak and cork after
+    // the catch. Shorter jumps still give the emote its full beat.
+    const comboRoom = s.sky && left >= 3.2 ? 1.5 : .16;
+    s.moveDuration = superMove ? Math.min(left - comboRoom, 2.12) :
+      s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : 1.01;
+    s.special = .001;
+    sound(s, superMove ? 'super' : 'orbit');
+  }
+  function superWindow(s) {
+    if (s.air) return s.launchFrom === 'ramp' && s.airLength - s.air >= 1.78 + dt;
+    return !s.rail && ramps.some(f => !!f.secret === s.onShelf && !s.used.has(f.id) &&
+      s.z >= f.z - s.v * .24 && s.z < f.end && Math.abs(f.x - s.x) <= f.w);
+  }
   function queueSignature(s) {
     if (s.down || s.signature) return;
     if (s.stylePower < 100) return styleTip(s, 'Land tricks to fill');
+    if (s.superPower === 100 && !superWindow(s))
+      return styleTip(s, 'Super saved · use at ramp lip');
     if (s.air && (s.stale || s.swapFrom || s.airLength - s.air <= 1.04 + dt))
       return styleTip(s, 'Next jump · try earlier');
     if (
@@ -1445,18 +1482,11 @@ const Ride = (() => {
       ? s.charge >= 100 && ((k.grab && !s.prevGrab) || trickTap)
       : s.stylePower === 100 && s.signatureQueue > 0;
     if (!s.stale && !s.swapFrom && !s.signature && requested && left > 1.04) {
-      if (s.legacy) s.charge = 0;
-      else {
-        s.stylePower = s.styleFlash = s.signatureQueue = 0;
-        s.autoGrab = false;
-      }
-      s.signature = true;
-      // A long terrain flight gives the pose room to open up and reattach.
-      // Short hops keep the accessible standard move and its normal payout.
-      s.bigAir = !s.legacy && !s.classicRoute && s.launchFrom === 'ramp' && left >= 1.78;
-      s.moveDuration = s.bigAir ? (s.sky ? Math.min(left - 0.32, 1.76) : 1.38) : 1.01;
-      s.special = 0.001;
-      sound(s, 'orbit');
+      const superMove = !s.legacy && s.superPower === 100;
+      if (superMove && (s.launchFrom !== 'ramp' || left < 1.78)) {
+        s.signatureQueue = 0;
+        styleTip(s, 'Super saved · need more air');
+      } else activateSignature(s, left, superMove);
     }
     if (s.signature) s.special = Math.min(1, s.special + t / s.moveDuration);
 
@@ -2290,12 +2320,15 @@ const Ride = (() => {
     ];
   }
   function practice(id, rider) {
-    const line = /^fork[0-5]$/.test(id)
+    const line = id === 'super'
+      ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Special on the center ramp' }
+      : /^fork[0-5]$/.test(id)
       ? branchLine(Number(id.at(-1)))
       : [...lines(), ...drills()].find((l) => l.id === id);
     if (!line) throw new RangeError('Unknown line');
     const s = start('style', rider);
     s.practice = line;
+    if (id === 'super') s.stylePower = s.superPower = 100;
     if (id === 'signature' || id === 'flight') s.stylePower = 100;
     s.routeCleared = false;
     s.z = line.start;
@@ -2326,6 +2359,8 @@ const Ride = (() => {
       next.v = previous.v;
       next.charge = previous.charge;
       next.stylePower = previous.stylePower;
+      next.superPower = previous.superPower;
+      next.prevSpecial = previous.prevSpecial;
       next.prevSpecial = previous.prevSpecial;
       next.burst = previous.burst;
       next.rush = previous.rush;
@@ -2389,6 +2424,7 @@ const Ride = (() => {
     railX,
     roster,
     signatures,
+    superWindow,
     lines,
     summit,
     total,

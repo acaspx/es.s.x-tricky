@@ -5,6 +5,7 @@ import { createGameServer } from '../server.mjs';
 import { rooms, schema } from '../rooms.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import Ride from '../src/ride.js';
+import Run from '../src/run.js';
 
 const post = (data) => ({
   method: 'POST',
@@ -43,7 +44,7 @@ test('standalone game serves local assets and a real two-seat lobby', async (t) 
   assert.ok(!JSON.stringify(b).includes(a.token));
   await request(as(b, 'start'), 403);
   const launch = await request(as(a, 'start'));
-  assert.ok(launch.startAt >= launch.now + 4000);
+  assert.equal(launch.startAt - launch.now, Math.round(Run.introSeconds * 1000));
   assert.equal((await request(as(b))).startAt, launch.startAt);
   await request({ action: 'join', code: a.code }, 409);
   const sync = await request(as(a, 'sync', { time: 1, z: 30 }));
@@ -210,18 +211,26 @@ test('room snapshots retain new poses and bound missing or invalid fields', asyn
   const jump = (await call(as(b, 'sync', { time: 3, z: 68, air: true, moveDuration: 3, vy: 56 }))).players[1];
   assert.equal(jump.moveDuration, 1.76);
   assert.equal(jump.vy, 40);
+  setTime(startAt + 4000);
+  const superPose = (await call(as(b, 'sync', { time: 4, z: 96, air: true, special: .3,
+    bigAir: true, superMove: true, moveDuration: 4 }))).players[1];
+  assert.equal(superPose.superMove, true);
+  assert.equal(superPose.moveDuration, 2.12);
+  setTime(startAt + 5000);
+  const land = (await call(as(b, 'sync', { time: 5, z: 119, superMove: true }))).players[1];
+  assert.equal(land.superMove, false);
 });
 
-test('a mixed lobby preserves all six rider models and falls back safely for unknown choices', async (t) => {
+test('a mixed lobby preserves six seats including Zen and falls back safely for unknown choices', async (t) => {
   const { request, base } = await useServer(t);
   assert.equal((await fetch(base + '/assets/riders.webp')).headers.get('content-type'), 'image/webp');
   const host = await request({ action: 'create', rider: 'nova' });
   let last;
-  for (const rider of Ride.roster.ids.slice(1)) last = await request({ action: 'join', rider, code: host.code });
+  for (const rider of Ride.roster.ids.slice(2)) last = await request({ action: 'join', rider, code: host.code });
   const invalid = await request({ action: 'create', rider: 'missing' });
   assert.equal(invalid.players[0].rider, 'nova');
   assert.deepEqual(
     last.players.map((p) => p.rider),
-    Ride.roster.ids
+    ['nova', 'mika', 'rook', 'vesper', 'riff', 'zen']
   );
 });

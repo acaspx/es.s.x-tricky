@@ -142,8 +142,6 @@ const Atlas = (() => {
           'b',
           course.level +
             '   /   ' +
-            (ride.length / 1000).toFixed(2) +
-            ' km   /   ' +
             course.gaps.length +
             ' gaps'
         )
@@ -178,10 +176,9 @@ const Atlas = (() => {
       );
       if (!stamps.next) details.firstChild.textContent = 'Stamps';
       const tourButton = node('button', null, 'tourTicket');
-      const distance = ((ride.length * ride.courses.length) / 1000).toFixed(2);
       tourButton.append(
         node('b', 'Summit Tour  ↗'),
-        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : distance + ' km · All five')
+        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : 'All five mountains')
       );
       tourButton.onclick = tour;
       card.replaceChildren(meta, weather, node('p', advice), key, details, tourButton);

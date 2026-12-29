@@ -56,7 +56,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.windSpeed.textContent, '12');
   assert.match(nodes.mountains['aria-label'], /Wind 12 km\/h/);
-  assert.equal(nodes.courseLength.textContent, '2.56');
+  assert.equal(nodes.courseLength, undefined);
   Ride.setCourse(2);
   best.rider = 'jett';
   best.discoveries[0] = true;

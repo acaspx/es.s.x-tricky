@@ -736,6 +736,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
   }
+  if (!shot) {
+    for (const side of [-1, 1]) {
+      box(side*10.2, 10, 2.4, .56, 5.4, .64, navy);
+      box(side*10.2, 9.65, 2.45, .25, 4.55, .07, cyan, 0, solid);
+      box(side*6.8, 10, 4.86, 6.75, .64, .4, navy);
+      box(side*6.8, 9.76, 4.86, 6.75, .09, .1, cyan, 0, solid);
+    }
+    sign('SKYSHREDX', 0, 9.65, 4.86, 7.2, 1.09, '#061633', '#e4ff25');
+  }
   // The old overhead gantry crossed the new landing arc.
   if (trail.finale.start < endZ) sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
   if (trail.bowl.start < endZ) sign(trail.bowl.name.toUpperCase(), -8.2, trail.bowl.start - 12, 2.7, 5.6, 1.2);
@@ -1192,7 +1201,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           history = rider.history,
           a = rider.state;
         let q = history[rider.cursor];
-        if (s.time < q.time || s.reduced || !a || a.z < s.z - 2.2 || a.z > s.z + 32) {
+        if (s.flyover || s.gateTime || s.time < q.time || s.reduced || !a || a.z < s.z - 2.2 || a.z > s.z + 32) {
           if (q.time !== -Infinity) for (const h of history) h.time = -Infinity;
           continue;
         }
@@ -1535,7 +1544,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const rider = crew[i], id = rider.id;
       const a = !i ? s : s.rivals[i - 1]?.name === id ? s.rivals[i - 1] : s.rivals.find((a) => a.name === id);
       rider.state = a;
-      rider.root.visible = !!a && a.z > z - 2.2 && a.z < z + 100;
+      rider.root.visible = !s.flyover && !!a && a.z > z - 2.2 && a.z < z + 100;
       if (!rider.root.visible) continue;
       const center = place(rider.root.position, a.x, a.z, a.h + 0.06);
       bound.center.copy(center);
@@ -1561,6 +1570,18 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       shade.geometry.setDrawRange(0, count);
       driver.shadowMap.autoUpdate = shade.visible = true;
     }
+  }
+  // Six lanes, sixteen parts per lane. Allocate once per course, not per frame.
+  const gates = shot ? null : new T.InstancedMesh(cube, new T.MeshBasicMaterial(), 96);
+  if (gates) {
+    gates.frustumCulled = false;
+    gates.setColorAt(0, color(navy));
+    scene.add(gates);
+  }
+  function gateBox(x, z, y, w, h, d, tint) {
+    const i = gates.count++;
+    gates.setMatrixAt(i, transform.makeScale(w, h, d).setPosition(place(point, x, z, y)));
+    gates.setColorAt(i, color(tint));
   }
   function draw(s) {
     const w = width || canvas.clientWidth,
@@ -1695,6 +1716,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (shot) {
       const focus = place(point, s.x, z, s.h + 0.06);
       shot.frame(camera, focus, angle, s);
+    } else if (s.flyover) {
+      camera.fov = w < h ? 68 : 61;
+      camera.updateProjectionMatrix();
+      place(camera.position, s.x, z, s.lookHeight);
+      camera.lookAt(place(point, 0, z + 24, 1.15));
+      orbit = angle;
     } else {
       // The grade already drives edge acceleration. Widen through a
       // descent, tighten in shade and keep the horizon steady in the air.
@@ -1702,7 +1729,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       camera.fov = (w < h ? 65 : 57) + vista + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
-      const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
+      const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
       const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
       const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
       // Look along the actual chord of the run. Following the slope directly
@@ -1746,6 +1773,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         );
       }
       if (lamps.count) upload(lamps.instanceMatrix, lamps.count);
+    }
+    if (gates) {
+      gates.count = 0;
+      Festival.startingGate(s, gateBox);
+      gates.visible = gates.count > 0;
+      if (gates.visible) {
+        upload(gates.instanceMatrix, gates.count);
+        upload(gates.instanceColor, gates.count);
+      }
     }
     showScenery(z, rear);
     shadowPass(s, z);

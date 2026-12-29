@@ -41,6 +41,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       moveDuration,
       vy,
       bigAir,
+      superMove,
       onShelf,
       tweak,
       airLength,
@@ -70,6 +71,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       moveDuration,
       vy,
       bigAir,
+      superMove,
       onShelf,
       tweak,
       airLength,
@@ -232,6 +234,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       a.corkDir = p.corkDir;
       a.onShelf = p.onShelf;
       a.bigAir = p.bigAir;
+      a.superMove = p.superMove;
       a.boost = p.boost;
       a.done = p.done;
     }

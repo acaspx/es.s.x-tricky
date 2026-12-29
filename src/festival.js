@@ -550,6 +550,31 @@ const Festival = (() => {
     if (course !== 1) return weather(course, z, outing);
     return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26 + outing * 1.6));
   }
-  return { models, visit, clear, weather, gust, marker };
+  // One layout for the batched 3D gate and its projected Classic faces.
+  // The illuminated drop panel clears the lane before the board reaches it.
+  function startingGate(s, box) {
+    if (!s.startLanes || s.flyover || s.z > 4) return;
+    const count = s.gateTime || 0;
+    const lamp = !count ? 0x52ff84 : count > 3 ? teal : count > 1 ? 0xff324e : 0xffc21c;
+    const drop = count ? 0 : Math.min(1, s.time * 7) ** 2;
+    for (let i = 0; i < s.startLanes.length; i++) {
+      const x = s.startLanes[i];
+      for (let d = -1; d <= 1; d += 2) {
+        const side = x + d * .97;
+        box(side, 1.9, .61, .17, 1.22, .45, ink);
+        box(side, 1.9, 1.18, .19, .17, .47, lamp);
+        box(side, 1.9, .18, .2, .36, .5, 0x1559d8);
+        box(side, 1.66, .69, .06, .57, .02, 0xa4c9ff);
+      }
+      if (drop >= 1) continue;
+      const y = .81 - drop * 1.13;
+      box(x, 1.9, y, 1.8, .46, .11, 0x0a193a);
+      box(x, 1.9, y+.23, 1.8, .082, .13, lamp);
+      box(x, 1.83, y-.18, 1.78, .032, .02, i ? teal : 0xe6ff26);
+      for (let j=-2; j<=2; j++)
+        box(x+j*.105, 1.83, y+.07-.052*Math.abs(j), .108, .084, .025, snow);
+    }
+  }
+  return { startingGate, models, visit, clear, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

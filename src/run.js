@@ -339,15 +339,57 @@ const Run = (() => {
     if (focus || !detail || detail.startsWith('×')) return points;
     return points + '  ·  ' + detail;
   }
+  // Rendering the scout camera must never run a physics tick, touch the
+  // race clock, warm up combos, or insert a sample in the player's ghost.
+  const gateSeconds = 4.8, introSeconds = gateSeconds + 4;
+  function grid(s) {
+    const field = s.rivals.map(a => ({ ...a, v: 0 }));
+    return {
+      ...s, field, empty: [], ghost: null, v: 0, flyover: 0,
+      startLanes: [s.x, ...field.map(a => a.x)], gateTime: introSeconds
+    };
+  }
+  function stage(frame, count, axis, dt, course) {
+    frame.gateTime = count;
+    if (count > gateSeconds) {
+      const time = Math.max(0, introSeconds - count);
+      const second = time >= 2;
+      const t = frame.reduced ? .48 : (time % 2) / 2;
+      frame.flyover = second ? 2 : 1;
+      frame.rivals = frame.empty;
+      frame.z = second ? course.gaps[0].start - 36 + 33*t : 12 + 43*t;
+      frame.x = (second ? 1 : -1) * (3.8 - 4.5*t);
+      frame.lookHeight = second ? 10 - 3*t : 6 + 3*t;
+      return frame;
+    }
+    const home = frame.startLanes[0];
+    if (frame.flyover) frame.x = home;
+    frame.flyover = frame.z = 0;
+    frame.rivals = frame.field;
+    frame.x = home + Math.max(-.45, Math.min(.45, frame.x - home + axis * dt * 1.75));
+    const t = gateSeconds - count;
+    const sway = frame.reduced ? 0 : Math.sin(t * 4.2);
+    frame.lean += (.57 * axis + .055 * sway - frame.lean) * (1 - Math.exp(-14 * dt));
+    frame.coilX = frame.lean * .8;
+    frame.windup = .18 + .16 * Math.abs(frame.lean) + .28 * Math.max(0, 1-count);
+    frame.squat = .18 + .06*sway + .2 * Math.abs(axis);
+    for (let i = 0; i < frame.field.length; i++) {
+      const rival = frame.field[i];
+      rival.lean = frame.reduced ? 0 : .21 * Math.sin(t * 3 + i*5);
+      rival.squat = frame.squat * .6 + Math.abs(rival.lean);
+    }
+    return frame;
+  }
   function signal(s, count) {
     if (s.practice || s.online && s.finish || s.tour && s.tour.stage > 0) return '';
     if (s.finish) return s.tour ? '' : 'Finish';
     if (!s.gate) return '';
+    if (s.startLanes && count > 0) return count > 3 ? '' : String(Math.ceil(count));
     if (count > 0) return count > 1 ? 'Ready' : 'Set';
     return s.time < .72 ? 'Go' : '';
   }
   return {
-    signal,
+    signal, grid, stage, gateSeconds, introSeconds,
     capture,
     present,
     goals,

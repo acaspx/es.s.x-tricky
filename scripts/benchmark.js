@@ -84,7 +84,7 @@ console.log(
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
-  const flight = process.argv.includes('--stress') && require('./stress.cjs')(Ride, id);
+  const flight = process.argv.includes('--stress') && require('./stress.cjs')(Ride, id, process.argv.includes('--supers'));
   if (flight && process.argv.includes('--prizes')) {
     const Locker = require('../src/locker');
     for (const [i, seat] of flight.lineup.entries()) {
@@ -106,6 +106,14 @@ for (const [id, c] of Ride.courses.entries()) {
   const pose = {},
     prior = {},
     k = Ride.empty();
+  if (!flight || process.argv.includes('--grid')) {
+    const racer = Ride.start('race', s.rider);
+    const grid = Run.grid(racer);
+    racer.startLanes = grid.startLanes;
+    for (const count of [8.7, 7, 6.5, 5.2, 4.7, 3, 2, 1])
+      draw(Run.stage(grid, count, .8, .1, c));
+    draw(racer);
+  }
   draw(s);
   while (!s.finish && (!flight || total.length < 324)) {
     if (s.time > 180) throw Error('Race timed out on ' + c.name);

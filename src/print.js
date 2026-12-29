@@ -159,6 +159,11 @@ const FieldPrint = (() => {
         c.beginPath(); c.ellipse(0,0,107,24,-.52,0,tau);
         c.lineWidth=21; c.stroke(); c.strokeStyle=fg; c.lineWidth=8; c.stroke();
         break;
+      case 'zen':
+        disk(c, 0, -44, 42, fg);
+        stamp([-94,42,-41,-28,1,17,34,-8,96,42,8,28,-20,50]);
+        stamp([-90,57,-20,68,28,47,93,63,23,72,-20,89]);
+        break;
       case 'riff':
         stamp([-6,-42,-43,-77,-73,-67,-90,-17,-72,17,-3,90,-21,9,2,-2,-20,-11]);
         stamp([12,-42,46,-77,80,-64,92,-17,77,13,12,79,10,21,36,-13,7,-22,29,-56]);
@@ -295,6 +300,11 @@ const FieldPrint = (() => {
     c.save();
     c.beginPath(); c.rect(0,0,1024,192); c.clip();
     block(c, dark, 0,0,1024,192);
+    if (id === 'zen' && n === 0) {
+      marea(c, base);
+      c.restore();
+      return;
+    }
     if (base) {
       basePrint(c, id, n, r.number, color, dark);
       c.restore();
@@ -419,6 +429,38 @@ const FieldPrint = (() => {
 
   // One sidecut per series. Positive x is the nose. Width and rocker
   // are in the same board units as the rig. Compute only at kit creation.
+  // A maple stringer, sun disk and three bands of breaking surf. One
+  // cached print serves the board browser, both renderers and the locker.
+  function marea(c, base) {
+    const sea = '#005460', foam = '#fff3d6', sun = '#ff6933';
+    block(c, base ? sea : '#f4b658', 0,0,1024,192);
+    for (let i = 0; i < 44; i++) {
+      const y = i*4.6;
+      c.beginPath(); c.moveTo(0,y);
+      c.bezierCurveTo(300,y+13*Math.sin(i*.7),600,y-9,1024,y);
+      c.lineWidth = i%6 ? 1 : 2;
+      c.strokeStyle = base ? '#2ed7ce44' : '#9a4c2460'; c.stroke();
+    }
+    block(c, foam, 0,92,1024,8);
+    block(c, sea, 0,95,1024,2);
+    disk(c, 795,84,72,foam);
+    disk(c, 795,84,65,sun);
+    for (const [i, paint] of [foam, '#00c7bc', sea].entries()) {
+      const y = i * 17;
+      c.beginPath(); c.moveTo(0,118+y);
+      c.bezierCurveTo(228,26+y,438,270+y,650,88+y);
+      c.bezierCurveTo(784,-20+y,795,101+y,750,90+y);
+      c.bezierCurveTo(790,69+y,705,39+y,722,93+y);
+      c.bezierCurveTo(750,167+y,876,120+y,1024,78+y);
+      c.lineTo(1024,200); c.lineTo(0,200); c.closePath();
+      c.fillStyle = paint; c.fill();
+    }
+    disk(c, 174,92,68,sea);
+    emblem(c,'zen',174,91,63,foam,sea);
+    type(c, base ? 'ZEN' : 'MAREA', base ? foam : sea, 448,93,82,288,'center');
+    if (!base) inserts(c);
+  }
+  const shape = (id, board = 0) => id === 'zen' && board === 0 ? 7 : board;
   const outlines = [
     // waist, taper, tail / nose length, end width, curvature, lift
     [.160, 0,    .16, .16, .13, 2,    .095], // round twin
@@ -427,13 +469,14 @@ const FieldPrint = (() => {
     [.174, .102, .09, .24, .42, 1.74, .142], // setback surf
     [.154, .026, .12, .17, .55, 1,    .083], // beveled race
     [.163, .05,  .24, .24, .08, 2.6,  .115], // elongated oval
-    [.162, 0,    .14, .14, .24, 1,    .103]  // diamond twin
+    [.162, 0,    .14, .14, .24, 1,    .103], // diamond twin
+    [.199, .08,  .28, .51, .05, 1.5,  .10]   // Marea rounded pin
   ];
   function section(board, x) {
     const [waist, taper, tail, nose, tip, power, lift] = outlines[board] || outlines[0];
     const u = Math.abs(x), l = x < 0 ? tail : nose;
     const k = Math.max(0, (u - 1 + l) / l);
-    const w = (waist + .036 * u * u) * (1 + taper * x);
+    const w = (waist + (board === 7 ? -.018 : .036) * u * u) * (1 + taper * x);
     const radius = power === 1 ? 1 - k : Math.sqrt(Math.max(0, 1 - k ** power));
     return { half: w * (tip + (1 - tip) * radius), rise: lift * k * k * (1 + 2 * x * taper) };
   }
@@ -491,6 +534,6 @@ const FieldPrint = (() => {
     }
     return samples.get(key);
   }
-  return { sign, pylon, bib, deck, emblem, team, canvas, sample, section, outline, rims, profiles };
+  return { sign, pylon, bib, deck, emblem, team, canvas, sample, shape, section, outline, rims, profiles };
 })();
 if (typeof module !== 'undefined') module.exports = FieldPrint;

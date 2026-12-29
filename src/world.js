@@ -565,7 +565,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const fly = clamp(s.h / 5, 0, 1);
     F = Math.min(H * 0.948, W * 1.03) * (1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
-    const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
+    const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
     const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24;
     horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
@@ -574,6 +574,11 @@ function mountain(canvas, slowDevice=false, preview=false) {
     angle = Ride.sightline(s, .83);
     camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
+    if (s.flyover) {
+      camZ = ground;
+      eye = rise(ground) + s.lookHeight;
+      horizon = H * .24;
+    }
     if (preview) {
       // Frame the same snow, features and board projections on the small
       // card. Leave room for Vesper's overhead board toss.
@@ -628,7 +633,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     haze.addColorStop(0.36, storm ? (night ? '#33679ecd' : '#accfdead') : '#ebf8ffbf');
     haze.addColorStop(1, '#e3f4ff00');
     rect(-20, horizon - 30, W + 40, H * 0.1 + 30, haze);
-    if (!s.air && !s.rail && s.z - lastZ > 0.58) {
+    if (!s.flyover && !s.gateTime && !s.air && !s.rail && s.z - lastZ > 0.58) {
       tracks.push([s.x,s.z,.122+.18*s.braking+.093*s.edgeLoad+.17*s.squat*s.powder]);
       lastZ = s.z;
     }
@@ -718,6 +723,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
         }
       });
     }
+    if (s.startLanes && !s.flyover && ground < 4) {
+      objects.push({ z: 1.9, draw() {
+        Festival.startingGate(s, (x, z, y, w, h, d, tint) => {
+          const [u, v, scale] = point(x, z, y);
+          rect(u - w*scale/2, v - h*scale/2, w*scale, h*scale, '#' + tint.toString(16).padStart(6,'0'));
+        });
+      } });
+    }
     objects.sort((a, b) => b.z - a.z);
     let n = 0;
     for (let z = near + depth + 8; z >= near; z -= 4) {
@@ -751,8 +764,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     const [x, y, k] = point(s.x, s.z, s.h), foot = point(s.x, s.z);
     const shadowY = foot[1] - k * (s.air ? 0 : s.h);
-    ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
-    ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
+    if (!s.flyover) ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
+    if (!s.flyover) ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
     const style=Ride.roster.get(s.rider);
     if (!s.reduced && (s.signature || s.burst > 1.6)) {
       for (let i = 0; i < 28; i++) {
@@ -808,8 +821,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
         ]);
       }
     }
-    const tips=drawRider(c, s, x, y, k, '#ff521b', true);
-    trailTips(s, tips, x, y, k, 0, s.reduced);
+    if (!s.flyover) {
+      const tips=drawRider(c, s, x, y, k, '#ff521b', true);
+      trailTips(s, tips, x, y, k, 0, s.reduced);
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p[0] += p[2] * elapsed;

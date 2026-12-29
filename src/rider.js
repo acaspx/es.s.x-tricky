@@ -94,7 +94,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   };
 
   // Nose and tail, sidewall, die-cut deck graphic
-  const rim = FieldPrint.rims[rider.gear?.board] || FieldPrint.rims[0];
+  const rim = FieldPrint.rims[FieldPrint.shape(id, rider.gear?.board)] || FieldPrint.rims[0];
   const board = ([u, v, w]) => {
     if(!special) return transform([u,v,w]);
     const {rx,ry,rz}=move;
@@ -135,6 +135,11 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const top = motion.top, shoulder = top + .38 * fit.height;
   for (const sign of[-1, 1]) {
     const foot = [sign * (fit.stance + move.spread), .16 + move.lift*(1+sign*.3), -0.01], knee = [motion.hips*.5+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    if (motion.lotus) {
+      foot[2] -= (.31-sign*.064)*motion.lotus;
+      knee[0] += .097*sign*motion.lotus;
+      knee[1] += .18*motion.lotus;
+    }
     part(foot, knee, .12*fit.pants, .14*fit.pants, dark, light, ink, 0.01);
     if(hero) {
       const a=transform(foot), b=transform(knee);
@@ -215,6 +220,16 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       if (rider.name === 'BEA') dot([-.033,-.231],.073,.07,'#ff90fd',ink);
       if (rider.name === 'SOL') for (const d of [-1,1]) dot([d*.187,.007],.049,.091,color,ink);
       if (rider.name === 'REX') seg([-.14,-.091],[.124,-.145],'#ffce3d',.053);
+    }
+    if(id==='zen') {
+      for(let j=-3;j<=3;j++) {
+        const a = [.05*j,-.11], b = [.109*j+.047*sin(air*8+j),.36+.05*cos(4*j)];
+        seg(a,b,j%2?'#42221c':'#281819',.075);
+        if(j%2) dot([b[0]*.91,b[1]-.065],.032,.026,'#ffc055');
+      }
+      seg([-.19,-.12],[.195,-.12],'#09baa6',.084);
+      seg([-.18,-.151],[.19,-.151],'#ffac2d',.025);
+      for(let j=-5;j<=5;j++) dot([.044*j,.47-.008*j*j],.035,.035,j%3?'#97431e':'#ffb836',ink);
     }
     if(id==='riff') {
       for (let j=-3;j<=3;j++) poly([[.048*j-.09,-.07],[.048*j+.085,-.31+.016*Math.abs(j)],[.048*j+.035,-.05]],j===-1||j===2?neon:'#100c1d',ink);

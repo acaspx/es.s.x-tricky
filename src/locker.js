@@ -15,6 +15,14 @@ const Locker = (() => {
   ];
   // Rider-specific shells, trim and base graphics. Final editions also improve solo handling.
   const collection = {
+    zen: [
+      ['Oaxaca', '#df6431', '#1e3740'],
+      ['Sea glass', '#4bdbca', '#074555'],
+      ['Sierra', '#fcddab', '#d46737'],
+      ['Swell', '#22e3b4'],
+      ['Copal', '#de7641'],
+      ['Sol y Mar', '#ffda78']
+    ],
     nova: [
       ['Firefly', '#ff7265', '#741454'],
       ['Stardust', '#c0ebff', '#af2364'],
@@ -98,9 +106,9 @@ const Locker = (() => {
     const open = [
       wins >= 1,
       wins >= 3,
-      !!best.titles[id],
-      !!best.titles[id + ':speed'],
-      !!best.titles[id + ':style'],
+      !!best.titles?.[id],
+      !!best.titles?.[id + ':speed'],
+      !!best.titles?.[id + ':style'],
       progress === 3
     ];
     const goals = [
@@ -133,7 +141,7 @@ const Locker = (() => {
       board,
       variation: choices.variation === 1 ? 1 : 0,
       coatName: jacket[0],
-      boardName: base[0],
+      boardName: id === 'zen' && !board ? 'Marea' : base[0],
       color: jacket[1] || profile.color,
       trim: jacket[2] || profile.trim,
       deck: base[1] || profile.deck
@@ -189,7 +197,7 @@ const Locker = (() => {
         submit = batchRiders(T, scene, [model]);
       }
       // Leave headroom for the tall riders’ salute during a manual orbit.
-      const framing = id === 'vesper' || id === 'rook' || id === 'riff' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
+      const framing = id === 'vesper' || id === 'rook' || id === 'riff' || id === 'zen' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
       const began = performance.now();
       draw = now => {
         const t = preferences.reduced ? 0 : Math.max(0, now - began) / 1000;
@@ -200,6 +208,7 @@ const Locker = (() => {
         const pose = {
           rider: id,
           time: t,
+          meditation: id === 'zen' ? entry * (.94 + .06 * Math.cos(t * 2)) : 0,
           salute: preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
           gear,
           spin: turn,
@@ -261,7 +270,7 @@ const Locker = (() => {
     const worn = kit(id, best.gear?.[id], count, earned);
     const boards = decks
       .map(([name, , need], value) => ({
-        name,
+        name: id === 'zen' && !value ? 'Marea' : name,
         value,
         open: count >= need,
         goal: 'Earn ' + need + (need === 1 ? ' badge' : ' badges')
@@ -283,7 +292,7 @@ const Locker = (() => {
         c.rotate(-.24);
         c.scale(.222, .248);
         c.translate(-512, -96);
-        FieldPrint.outline(c, gear.board);
+        FieldPrint.outline(c, FieldPrint.shape(rider, gear.board));
         c.clip();
         FieldPrint.deck(c, rider, gear);
         return;
