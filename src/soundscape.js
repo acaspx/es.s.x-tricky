@@ -3,7 +3,11 @@
 'use strict';
 const Soundscape = (() => {
   const ride = typeof module !== 'undefined' ? require('./ride') : Ride;
-  function track(selection, course) {
+  const playlist = ['switchback', 'sundog', 'cipher'];
+  const lead = [0, 1, 2, 0, 2, 1];
+  function track(selection, course, slot = 0) {
+    if (selection === 'mountain') return playlist[((lead[course] || 0) + slot) % playlist.length];
+    if (playlist.includes(selection)) return selection;
     if (['lift', 'neon', 'kickflip', 'run'].includes(selection)) return selection;
     return course >= 2 ? 'neon' : 'lift';
   }
@@ -27,7 +31,7 @@ const Soundscape = (() => {
     out.solo = solo;
     out.bass = flying ? 65 + 640 * solo : 24 + shade * 68;
     out.voice = !long;
-    out.music = (talking ? 0.74 : 1) * (s.down ? 0.21 : flying ? 0.52 * (1 - solo) :
+    out.music = (talking ? 0.4 : 1) * (s.down ? 0.21 : flying ? 0.52 * (1 - solo) :
       drive * (1 - 0.17 * shade));
     out.cutoff = s.down ? 620 : flying ? 6300 - 5400 * solo : 18500 - 14400 * shade;
     // Keep the early float subdued. Let the wind surge on re-entry.
@@ -40,6 +44,24 @@ const Soundscape = (() => {
     out.effects = 1 - solo;
     return out;
   }
-  return { track, mix };
+  // Moving contact patches. Blend before changing pitch so crossing a seam
+  // doesn't retrigger a loop or produce a jump in loudness.
+  function surface(s, out = {}) {
+    const speed = Math.min(1.45, s.v / 31);
+    const contact = !s.down && !s.air && !s.rail;
+    const ice = s.ice || 0, powder = (1 - ice) * s.looseSnow;
+    const load = s.edgeLoad + .8 * s.braking;
+    const bite = Math.min(1, Math.abs(s.edgeChange) * .94 + .23 * Math.abs(s.edgeAxis - s.vx / 15.2));
+    const flow = contact ? Math.min(1.25, speed) : 0;
+    out.pack = flow * (1 - powder - ice) * (.11 + .18 * load);
+    out.powder = flow * (.44 * powder + (1 - ice) * (.19 * load + .15 * bite));
+    out.ice = flow * ice * (.21 + .37 * load);
+    out.steel = s.rail && !s.down ? speed * (.33 + .1 * Math.abs(s.balance)) : 0;
+    out.bite = flow * bite * (1 - powder * .76);
+    out.pan = Math.max(-.55, Math.min(.55, -.32 * s.lean - .16 * s.edgeChange));
+    out.rate = .62 + .37 * speed + .11 * load + .1 * ice - .08 * powder;
+    return out;
+  }
+  return { track, mix, surface };
 })();
 if (typeof module !== 'undefined') module.exports = Soundscape;

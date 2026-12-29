@@ -1415,6 +1415,7 @@ const Ride = (() => {
             s.bigLandings++;
             if (s.superMove) {
               s.supers++;
+              sound(s, 'superLand');
               award(s, 'super');
             }
             s.surge = s.burst = s.superMove ? 5 : 3.2;
@@ -2243,10 +2244,20 @@ const Ride = (() => {
     if (!s.oldEdge && !s.oldControls && !s.oldPark) {
       // Elastic binding response for digital input. A small direct component
       // starts the turn on the first tick. Countersteering unloads faster.
-      const rate = !steer || s.edgeAxis * steer < 0 ? 38 : 24;
+      const unload = !steer || s.edgeAxis * steer < 0;
+      const rate = s.oldCarve ? (unload ? 38 : 24) :
+        (unload ? 31 : 20) * (1 - .18 * s.ice + .08 * s.braking);
       s.edgeAxis += (steer - s.edgeAxis) * (1 - Math.exp(-t * rate));
       if (Math.abs(s.edgeAxis - steer) < .001) s.edgeAxis = steer;
       if (!grounded || winding) s.edgeAxis = 0;
+      else if (!s.oldCarve) {
+        // A loaded edge must first roll flat. Blend intent into edge angle
+        // continuously, including for keys held at full tilt and their release.
+        const opposite = Math.max(0, -steer * s.vx / 15.2);
+        const bias = .38 + .18 * opposite;
+        steer += (s.edgeAxis - steer) * (1 - bias);
+        if (Math.abs(s.vx) >= 15.19 && s.vx * input > 15.19) steer = input;
+      }
       else if (steer && steer * s.vx < 0) steer = .8 * steer + .2 * s.edgeAxis;
       else if (steer && Math.abs(steer) < 1 && Math.abs(s.vx) < 15.19) steer = .46 * steer + .54 * s.edgeAxis;
       edgeCut(s, input, t, brake || winding, grounded);
@@ -2353,7 +2364,14 @@ const Ride = (() => {
         // Weight the downhill edge during a speed check. A short tap
         // scrubs a slide, a held brake pivots through a tighter slalom.
         if (brake && !s.oldTuck) response *= 1 + 0.58 * s.braking;
-        if (steer * s.vx < 0) response *= 1.65;
+        if (!s.oldCarve && !s.oldPark && !s.oldEdge) {
+          // Match a small correction quickly. Keep some momentum as the
+          // sidecut arcs back across the old path, with softer bite in powder.
+          const counter = clamp(-input * s.vx / 7, 0, 1);
+          response *= (1.24 + .54 * counter + .16 * (1 - Math.abs(input))) *
+            (1 - .095 * s.looseSnow);
+        }
+        else if (steer * s.vx < 0) response *= 1.65;
         else if (!steer) response *= 1.33;
       }
       if (s.ice) {

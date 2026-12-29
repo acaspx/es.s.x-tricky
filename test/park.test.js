@@ -61,7 +61,7 @@ test('pine sweep charges a close cut once, penalizes clips and respects older re
   }
 });
 
-test('fine steering softens corrections without losing full-lock response', () => {
+test('fine steering and digital movement ease onto the edge on the first tick', () => {
   Ride.setCourse(0);
   function turn(x, oldPark = false) {
     const s = Object.assign(Ride.start('style', 'nova'), { vx: 0, oldPark });
@@ -69,7 +69,7 @@ test('fine steering softens corrections without losing full-lock response', () =
     return s.vx;
   }
   for (const sign of [-1, 1]) {
-    assert.equal(turn(sign), turn(sign, true));
+    assert.ok(turn(sign) * sign > 0 && turn(sign) * sign < turn(sign, true) * sign);
     assert.ok(turn(sign * 0.25) * sign < turn(sign * 0.25, true) * sign);
   }
 });
@@ -102,7 +102,7 @@ test('the music follows the same shadow curve as the mountain', () => {
     const sun = Soundscape.mix(s, false);
     const shade = Soundscape.mix(s, false, {}, 1);
     assert.ok(shade.cutoff < sun.cutoff && shade.music < sun.music);
-    assert.equal(Soundscape.track('mountain', i), i < 2 ? 'lift' : 'neon');
+    assert.equal(Soundscape.track('mountain', i), ['switchback', 'sundog', 'cipher', 'switchback', 'cipher', 'sundog'][i]);
     assert.equal(Soundscape.track('kickflip', i), 'kickflip');
   }
 });

@@ -136,7 +136,7 @@ test('commentator respects silence, real events, captions, cooldowns and a new a
   observe(8, {});
   observe(9, { railLinks: 1 }, false);
   observe(10, {});
-  assert.deepEqual(calls, ['talgar.mp3']);
+  assert.deepEqual(calls, ['lights.mp3']);
   observe(11, { railLinks: 2, events: ['bank'] });
   observe(19, { railLinks: 3 });
   observe(20, { stylePower: 100 });

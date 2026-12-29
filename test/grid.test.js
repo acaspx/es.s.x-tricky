@@ -191,6 +191,7 @@ test('a flat command saves both bars but committing too late loses the catch and
   assert.equal(s.supers, 0);
   assert.equal(s.bails, 1);
   assert.equal(s.notice, 'SHORT AIR');
+  assert.ok(!s.events.includes('superLand'));
 });
 
 test('all rider and course combinations spend once and land clean in both control modes', () => {
@@ -205,9 +206,11 @@ test('all rider and course combinations spend once and land clean in both contro
       assert.ok(s.superMove && s.bigAir && s.signature);
       assert.equal(s.stylePower + s.superPower, 0);
       assert.equal(s.supers + s.score, 0);
+      assert.ok(!s.events.includes('superLand'));
       assert.equal(Ride.names(s), Ride.roster.get(id).superMove.name.toUpperCase());
       until(s, a => !a.air);
       assert.equal(s.events.filter(e => e === 'super').length, 1);
+      assert.equal(s.events.filter(e => e === 'superLand').length, 1);
       assert.ok(s.score >= 9600 && s.surge >= 4.99);
       assert.equal(s.supers, 1);
       assert.equal(s.specials, 1);

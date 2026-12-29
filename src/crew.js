@@ -47,10 +47,10 @@ function ridingSuit(T, body, fit, id, palette) {
     [1.46,.132,shin],[1.57,.134,shin],[1.59,.135,tape],[1.68,.135,tape],
     [1.70,.134,shin],[1.81,.136,shin],[1.87,.125,shin],[1.94,.113,ink]
   ];
-  const sides = 10, rings = sleeve.length, stride = sides*rings;
+  const sides = 14, rings = sleeve.length, stride = sides*rings;
   const pos = new T.BufferAttribute(new Float32Array(4*stride*3),3).setUsage(T.DynamicDrawUsage);
   // Floating point anchors, packed normals. The index and panel colours
-  // never change. The four deforming chains stream 14 KiB per update.
+  // never change. The four deforming chains stream about 20 KiB per update.
   const norm = new T.Int16BufferAttribute(pos.array.length,3,true).setUsage(T.DynamicDrawUsage);
   const tint = new T.Uint8BufferAttribute(pos.array.length,3,true);
   const vertices = new T.BufferGeometry(), indices = [];
@@ -63,7 +63,10 @@ function ridingSuit(T, body, fit, id, palette) {
       const delta = t - 1, k = Math.abs(delta);
       const rise = 1 - (k >= blend ? k : (blend + delta*delta/blend)*.5);
       const slope = -Math.max(-1,Math.min(1,delta/blend));
-      const tilt = i === 0 ? -.86 : i===1 ? -.38 : i===rings-1 ? .64 : .04;
+      // Fold normals at the cuff, elbow and shin change with the fabric
+      // frame. Keep the inner seam smooth at maximum bend.
+      const tilt = i === 0 ? -.86 : i===1 ? -.38 : i===rings-1 ? .64 :
+        [.11,-.03,.08,-.08,.03,.07,.14,-.14,.06,.16,-.11,.06,.12,-.09,.12,-.06,.18][i-2];
       return { t, radius: radius*fitScale, rise, slope, tilt, scale: 32767/Math.sqrt(1+tilt*tilt) };
     });
   }
@@ -77,11 +80,12 @@ function ridingSuit(T, body, fit, id, palette) {
   // Race stripes are part of the garment, so they bend with the knee or
   // elbow. Index the outside seam from each chain's local bend frame.
   function panel(limb,i,j,base) {
-    const sleeve = limb%2, side = limb<2 ? j : (sides-j)%sides;
+    const sleeve = limb%2, section = Math.round(10*j/sides)%10;
+    const side = limb<2 ? section : (10-section)%10;
     if (i<2 || i>17) return base;
     if (!sleeve) {
       if (side===2 && i<14) return id==='rook' || id==='riff' ? trim : tape;
-      if (i>=8 && i<=11 && (j<2 || j===9)) return ink;
+      if (i>=8 && i<=11 && (section<2 || section===9)) return ink;
       return base;
     }
     if (id==='rook' && i<9) return (i+side)%5<2 ? ink : coat;
@@ -101,7 +105,8 @@ function ridingSuit(T, body, fit, id, palette) {
         paint.set(panel(limb,i,j,rows[i][2]));
         const a = row+j, b = row+(j+1)%sides;
         // A dark underarm / inseam reads even with a pale jacket.
-        const shade = j === 5 ? .72 : 1;
+        const seam = j === sides/2 || j === (limb<2 ? 4 : sides-4);
+        const shade = (seam ? .72 : 1) * (i === 10 || i === 17 ? .87 : 1);
         tint.setXYZ(a, paint.r*shade, paint.g*shade, paint.b*shade);
         if (i) indices.push(a-sides,b-sides,a, a,b-sides,b);
       }
@@ -149,7 +154,9 @@ function ridingSuit(T, body, fit, id, palette) {
       }
       for (let j = 0; j < sides; j++, at+=3) {
         const x = cos[j], y = sin[j];
-        const w = x * (x < 0 && inside < radius ? inside : radius), d = radius*y;
+        const crease = (i === 10 || i === 17 || i === 4) ? .038 : 0;
+        const width = radius * (1 - crease * (.6 + .4*y));
+        const w = x * (x < 0 && inside < width ? inside : width), d = width*y;
         points[at] = center.x + radial.x*w + binormal.x*d;
         points[at+1] = center.y + radial.y*w + binormal.y*d;
         points[at+2] = center.z + radial.z*w + binormal.z*d;
@@ -414,6 +421,12 @@ function riderFactory(T, scene) {
       form(torso, tube, accent, 0, -0.08, 0, 0.34, 0.038, 0.247);
     }
     if (hero && !ghost) {
+      // A double seam and zip pulls sit just outside the back print.
+      for (const d of [-1,1]) {
+        oval(torso, trim, .216*d, .143, .141, .021, .151, .032).rotation.z = -.14*d;
+        box(torso, white, .218*d, .203, .172, .018, .054, .015).rotation.z = -.14*d;
+        box(head, accent, .059*d, .046, .201, .013, .04, .013).rotation.z = -.27;
+      }
       // High-contrast seams stay visible during a spin. Rigid parts inherit
       // the parent transform and share the same accessory batch.
       box(torso, ink, 0, 0.344, -0.198, 0.022, 0.18, 0.027);
@@ -587,6 +600,9 @@ function riderFactory(T, scene) {
       box(boot, slate, 0, -.06, -.029, .186, .06, .302);
       box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
       if (hero && !ghost) {
+        // Binding highback, edge guards and two ratchet straps.
+        oval(boot, trim, 0, .086, .108, .118, .15, .036).rotation.x = -.21;
+        box(boot, white, d*.098, .041, .043, .025, .031, .12).rotation.x = -.3;
         box(boot, accent, 0, -.078, -.04, .192, .018, .284);
         box(boot, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
         box(boot, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
@@ -642,6 +658,7 @@ function riderFactory(T, scene) {
         }
       // Two segments of equal length, bending toward the supplied hint.
       // The endpoint stays fixed while the elbow or knee sweeps around it.
+      const pole = new V();
       const joint = (length, hx, hy, hz) => {
         m.subVectors(c, a);
         const span = m.length();
@@ -651,15 +668,25 @@ function riderFactory(T, scene) {
         } else m.divideScalar(span);
         n.set(hx, hy, hz);
         n.addScaledVector(m, -m.dot(n));
+        // Near a straight limb the projected hint can change sign in
+        // a frame. Use a side pole through the singularity, with a smooth
+        // transition back to the anatomical bend direction.
+        const confidence = n.lengthSq();
+        if (confidence < .24) {
+          pole.set(d, -.24, .16);
+          pole.addScaledVector(m, -pole.dot(m));
+          n.addScaledVector(pole, .59 * (1 - confidence / .24) ** 2);
+        }
         if (n.lengthSq() < 1e-7) {
           n.set(0,0,1);
           if (Math.abs(m.z)>.9) n.set(0,1,0);
           n.addScaledVector(m,-m.dot(n));
         }
         n.normalize();
+        const flex = length * length - span * span * .25;
         b.lerpVectors(a, c, 0.5).addScaledVector(
           n,
-          Math.sqrt(Math.max(0.001, length * length - (span * span) / 4))
+          Math.sqrt(.001 + .5 * (flex + Math.hypot(flex, .003)))
         );
       };
       limbs.push((p) => {
@@ -667,7 +694,10 @@ function riderFactory(T, scene) {
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
         c.fromArray(Rhythm.foot(p,d,hand));
-        joint(.416 * fit.legs, d * (.48 + p.lotus*1.8) + .37 * p.lean + .13 * p.arc + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
+        const inside = d * p.weight;
+        joint(.416 * fit.legs,
+          d * (.48 + p.lotus*1.8 - .14*p.flex) + .26*p.lean + .24*p.weight + .6*p.counter + .22*p.turn,
+          -.1 + .17*inside + d*.1*p.change, -1 + d*p.counter*.44 - .18*inside);
         if (suit) suit.sweep(first, a, b, c);
         else {
           thigh(a, b);
@@ -683,9 +713,15 @@ function riderFactory(T, scene) {
         c.fromArray(Rhythm.arm(p, d, hand));
         // Restrict reach to keep shoulders attached while tucking and twisting.
         const reach = .79 * fit.height + .07 * p.reach;
-        m.subVectors(c, a).clampLength(.22, reach);
+        m.subVectors(c, a);
+        const span = m.length();
+        const slack = .11 * (1 - p.reach) * (1 - p.kick);
+        const soft = reach - slack;
+        const limit = span > soft && slack > .001 ? reach - slack * Math.exp((soft-span)/slack) : reach;
+        m.clampLength(.22, limit);
         c.copy(a).add(m);
-        joint(.4 * fit.height, d * .48, -.9, .64 + .6 * p.reach);
+        joint(.4 * fit.height, d * (.48 + .18*p.settle) - .21*p.weight,
+          -.9 + .15 * inside, .64 + .6*p.reach + .31*p.settle - .14*d*p.change);
         if (suit) suit.sweep(first + 1, a, b, c);
         else {
           stripe(sleeve(a, b), a, b);

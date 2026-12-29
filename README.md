@@ -4,6 +4,12 @@ Start with Nova or Jett, unlock five more riders and ride one of six 5,760 m mou
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
+## 0.24.0 · Mountain radio
+
+Open **Settings → Sound** to try the new tracks, hear the local host and preview your rider’s landing call. In **Locker → Moves**, choose your super and select **Practice super**. Hit Special at the lip. The music changes as you take off and the rider celebrates when you land.
+
+The board now rolls from edge to edge with less initial snap. Watch the knees, hips and trailing glove as you switch sides. Braking helps the edge bite on ice. Challenge links from earlier builds keep their original handling.
+
 ## 0.23.0 · Long descents and super catches
 
 Each mountain gains 2,432 m of riding. The open bowls widen to about 37 m between the edges.
@@ -208,9 +214,9 @@ Select a portrait to see your rider carve into the first jump on the selected mo
 
 Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
 
-**Mountain mix** plays Lift Ticket on the first two mountains and Night Shift on the last three. The music softens as you enter shade. Jump from a ramp with at least 2.15 seconds of airtime to hear just wind at the apex. The track keeps playing underneath so the beat picks up as you land. Choose a specific track in Settings to keep it across mountains. Existing profiles with the former default Kickflip switch to Mountain mix once.
+**Mountain mix** rotates through Switchback, Sun Dog and Lift Cipher. Your mountain sets the opening track. Choose **Classic mix** for the original pair or select any track to keep it playing. The soundtrack softens in shade and drops away on long jumps. Each rider has a brief musical cue during a signature or super. Landing a super triggers the rider’s own voice. Kenneth calls out “Pura chill!”
 
-The announcer has 31 calls and starts at 45% volume. Listen for close cuts, lead changes, discoveries, rail links and full charge. Mid-run calls have a 6.5 second cooldown. Settings provides separate options for the announcer and captions. Muting audio keeps captions available. Reduce motion also freezes the animated preview.
+**Mountain radio** follows the run from the summit to the lodge. The hosts react to your position at halfway, your moves and your finish. Set **Rider voices**, **Mountain radio** and **Captions** separately. The Voice slider controls both the hosts and riders. The Effects slider controls the sound of the board on packed snow, powder, ice and rails. Audio for this release was generated for the game and edited into tracks, short cues, loops and voice takes.
 
 ### Riding display
 
@@ -306,6 +312,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `src/ghost.js` | Personal best capture and interpolated playback at 12 samples per second |
 | `src/alpine.js` and `src/crew.js` | WebGL 2 terrain, procedural props, light and animated riders |
 | `src/world.js` and `src/rider.js` | Classic Canvas 2D graphics when WebGL 2 is unavailable or performance is low |
+| `src/slopeside.js` and `src/soundscape.js` | Surface samples, signature cues, track rotation and mixing |
 | `src/game.js` and `src/game.css` | Input, menus, audio, preferences, records and run feedback |
 | `test/ride.test.js` and `scripts/balance.js` | Gameplay checks and repeatable comparisons |
 

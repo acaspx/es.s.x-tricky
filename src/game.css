@@ -615,7 +615,6 @@ article p b,
 /* Rider selection and persistent play preferences */
 
 .prefs label,
-.previews,
 #bindings button {
   display: flex;
   align-items: center;
@@ -722,11 +721,17 @@ input[type='range'] {
   font-size: 15px;
 }
 .previews {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
   gap: 10px;
   margin: 12px 0;
 }
 .previews button {
-  flex: 1;
+  padding-inline: 5px;
+  min-height: 44px;
+}
+@media (max-width: 610px) {
+  .previews { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 #bindings {
   display: grid;

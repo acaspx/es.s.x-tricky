@@ -141,7 +141,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.23.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.24.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -626,12 +626,17 @@
         >
         </section>
         <section hidden>
-        <label>Sports announcer<input type="checkbox" id="announcer" /></label>
+        <label>Mountain radio<input type="checkbox" id="announcer" /></label>
+        <label>Rider voices<input type="checkbox" id="riderVoices" /></label>
         <label>Voice <output id="voiceOut"></output><input id="voiceLevel" type="range" min="0" max="100" step="5" /></label>
-        <label>Announcer captions<input type="checkbox" id="captions" /></label>
+        <label>Voice captions<input type="checkbox" id="captions" /></label>
         <label
           >Soundtrack<select id="track">
-            <option value="mountain">Mountain mix</option>
+            <option value="mountain">Mountain mix · Radio</option>
+            <option value="switchback">Switchback</option>
+            <option value="sundog">Sun Dog</option>
+            <option value="cipher">Lift Cipher</option>
+            <option value="classic">Classic mix</option>
             <option value="lift">Lift Ticket</option>
             <option value="neon">Night Shift</option>
             <option value="kickflip">Kickflip</option>
@@ -645,12 +650,12 @@
           >Effects <output id="fxOut"></output><input id="effects" type="range" min="0" max="100" step="5"
         /></label>
         <div class="previews">
-          <button id="listen">Preview music</button><button id="testFX">Test effects</button><button id="testVoice">Test voice</button>
+          <button id="listen">Preview music</button><button id="testFX">Test effects</button><button id="testVoice">Test radio</button><button id="testRider">Test rider</button>
         </div>
       </section>
       </div>
     </template>
-    <audio id="music" preload="auto" loop src="assets/lift.mp3"></audio>
+    <audio id="music" preload="auto" src="assets/switchback.mp3"></audio>
     <audio id="airBed" preload="none" loop src="assets/alpine-air.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
     <script src="src/roster.js"></script>
@@ -672,6 +677,7 @@
     <script src="src/showcase.js"></script>
     <script src="src/online.js"></script>
     <script src="src/soundscape.js"></script>
+    <script src="src/slopeside.js"></script>
     <script src="src/booth.js"></script>
     <script src="src/pad.js"></script>
     <script src="src/cup.js"></script>

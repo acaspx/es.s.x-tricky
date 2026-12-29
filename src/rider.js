@@ -76,7 +76,29 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         return [a[0]*(1-t)+b[0]*t+nx*w,a[1]*(1-t)+b[1]*t+ny*w];
       };
       const outline = [p(0, 0.78), p(-0.09, 0), p(0, -0.8), p(0.22, -1), p(0.89, -1.04), p(1, -0.8), p(1.07, 0), p(1, 0.9), p(0.7, 1.03), p(0.35, 0.94)];
-      poly(outline, base, null);
+      // A rounded end overlaps the next sleeve or pant leg even when a
+      // bent knee points straight into the camera. Shade across the width.
+      if (hero) {
+        const l = p(.5, -1), r = p(.5, 1);
+        const fabric = c.createLinearGradient(l[0],l[1],r[0],r[1]);
+        fabric.addColorStop(0, shade);
+        fabric.addColorStop(.24, base);
+        fabric.addColorStop(.71, base);
+        fabric.addColorStop(.94, hi);
+        fabric.addColorStop(1, base);
+        c.beginPath();
+        c.arc(a[0],a[1],w1,angle+pi*.5,angle+pi*1.5);
+        c.arc(b[0],b[1],w2,angle-pi*.5,angle+pi*.5);
+        c.closePath();
+        c.fillStyle = fabric;
+        c.fill();
+        seg(p(.14,-.7), p(.88,-.75), '#0616334a', .012);
+        seg(p(.18,.66), p(.75,.69), '#ffffff4d', .008);
+        for (const t of [.16,.83]) {
+          seg(p(t,-.72),p(t+.09,-.06),'#13183038',.014);
+          seg(p(t+.026,-.72),p(t+.106,-.04),'#ffffff38',.009);
+        }
+      } else poly(outline, base, null);
       for (const edge of seams) {
         c.beginPath();
         for (const j of edge) c.lineTo(outline[j][0],outline[j][1]);
@@ -84,8 +106,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         c.lineWidth=.014;
         c.stroke();
       }
-      poly([p(0, -0.77), p(0.25, -1), p(0.89, -0.98), p(1, -0.74), p(1, 0.62), p(0.83, -0.4), p(0.72, -0.02), p(0.52, -0.55), p(0.3, -0.38)], shade);
-      poly([p(0.02, 0.72), p(0.28, 0.87), p(0.68, 0.99), p(0.48, 0.58), p(0.61, 0.22), p(0.23, 0.56)], hi);
+      if (!hero) poly([p(0, -0.77), p(0.25, -1), p(0.89, -0.98), p(1, -0.74), p(1, 0.62), p(0.83, -0.4), p(0.72, -0.02), p(0.52, -0.55), p(0.3, -0.38)], shade);
+      if (!hero) poly([p(0.02, 0.72), p(0.28, 0.87), p(0.68, 0.99), p(0.48, 0.58), p(0.61, 0.22), p(0.23, 0.56)], hi);
       if (band) {
         poly([p(0.62, -1), p(0.79, -1), p(0.86, 1), p(0.71, 1)], ink);
         poly([p(0.55, -1), p(0.60, -1), p(0.69, 1), p(0.64, 1)], '#f9f1e4');
@@ -135,6 +157,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const top = motion.top, shoulder = top + .38 * fit.height;
   for (const sign of[-1, 1]) {
     const foot = Rhythm.foot(motion,sign), knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    knee[0] += .065*motion.weight + .038*motion.change;
+    knee[1] += .036*sign*motion.weight;
+    knee[2] += .046*motion.flex;
+    hip[2] -= .035*motion.flex;
     if (motion.lotus) {
       knee[2] -= .15*motion.lotus;
       knee[0] += .097*sign*motion.lotus;
@@ -163,10 +189,20 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const glove=Rhythm.arm(motion,sign);
     // Riff holds the deck like a guitar. Its depth is already in board space.
     if (!(id === 'riff' && special)) glove[2]=-glove[2];
+    const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);
+    const reach = .79*fit.height + .07*motion.reach;
+    const slack = .11*(1-motion.reach)*(1-motion.kick);
+    const soft = reach - slack;
+    const limit = extension > soft && slack > .001 ? reach - slack*Math.exp((soft-extension)/slack) : reach;
+    const span = Math.min(extension, limit);
+    if (span < extension)
+      for (let i=0; i<3; i++) glove[i] = arm[i] + (glove[i]-arm[i])*span/extension;
     const elbow=mix(arm,glove,.52);
-    elbow[0]+=sign*(.1+.09*hand);
-    elbow[1]-=.1+.07*motion.speed;
-    elbow[2]-=.14;
+    const bend = (.40*fit.height)**2 - span*span*.25;
+    const fold = Math.sqrt(.001+.5*(bend+Math.hypot(bend,.003)));
+    elbow[0]+=fold*(sign*.48-.16*motion.weight);
+    elbow[1]-=fold*(.65+.14*motion.speed-.16*sign*motion.weight);
+    elbow[2]-=fold*(.6+.24*motion.settle);
     const contrast = rider.gear?.coat===5 || id==='riff' || (nova && sign>0);
     part(arm, elbow, .126*fit.sleeve, .116*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
     if (rider.gear?.coat >= 4) {

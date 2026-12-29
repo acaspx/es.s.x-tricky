@@ -327,6 +327,13 @@ const Rhythm = (() => {
     const skid = (s.ice || 0)*contact*lean;
     const shiftEdge = turn*drive*(1-.45*(s.ice||0));
     const railSet = rail * tilt;
+    // Pressure moves from the knees to the pelvis to the shoulders. During
+    // a reversal the trailing hand still follows the previous arc.
+    const flow = drive * (1 - reach) * (1 - folded);
+    const change = flow * ((s.edgeAxis ?? lean) - (s.carveLean ?? lean));
+    const weight = flow * (.5 * lean + .32 * (s.carveLean || 0) + .18 * (s.edgeAxis || 0));
+    const flex = flow * (.26 * edge + .24 * brake + .20 * speed + .3 * (s.compression || 0));
+    const settle = flow * (1 - .4 * speed);
     const dip =
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -345,13 +352,16 @@ const Rhythm = (() => {
       0.15 * crash +
       0.05 * open;
     const fit = build(id);
-    const restHeight = Math.max(.46, .88 - dip + .014 * wave);
+    // Round off the bottom of the squat rather than locking the hips at
+    // a hard minimum during heavy compression.
+    const height = .88 - dip + .014 * wave - .024 * settle - .026 * flex;
+    const restHeight = .46 + .5 * (height - .46 + Math.hypot(height - .46, .048));
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
-    const hips = .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = -.046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
-      stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
+      .11*change - .15*weight + .10*settle + stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
@@ -370,7 +380,7 @@ const Rhythm = (() => {
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
-    const shift = 0.043 + 0.08 * speed + 0.085 * folded + .075 * set;
+    const shift = .043 + .08 * speed + .085 * folded + .075 * set + .038*flex - .05*weight;
     const boardYaw =
       .76 + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
@@ -393,7 +403,7 @@ const Rhythm = (() => {
       variation,
       fit,
       arc,
-      accent, extension, shiftEdge,
+      accent, extension, shiftEdge, weight, change, flex, settle,
       reachBias: pressure * stance.reach,
       lotus,
       meditation: id === 'zen' ? s.meditation || dance : 0,
@@ -501,6 +511,12 @@ const Rhythm = (() => {
     // grab or signature target. A short rider can still reach the same tip.
     hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);
     hand[1] += .28*(p.fit.height-1) - d*.16*turn*p.fit.lean;
+    // Balance with a relaxed leading forearm. Keep both hands off the
+    // snow as pressure loads the inside knee. No additive offsets on grabs.
+    const follow = p.weight - .34 * p.change;
+    hand[0] -= d * (.112 * p.settle + .038 * p.flex) + .065 * follow;
+    hand[1] += (.072 - .083 * swing) * p.settle + d * (.17 * follow + .1 * p.change);
+    hand[2] += (.06 - .17 * swing) * p.settle + .16 * d * follow - .08 * p.change;
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';

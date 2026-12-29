@@ -78,7 +78,7 @@ const Roster = (() => {
       color: '#242133',
       trim: '#ef103b',
       deck: '#ff2041',
-      calls: ['One more encore!', 'Turn it up!']
+      calls: ['Turn it up!', 'Turn it up!']
     },
     {
       id: 'zen',
@@ -92,7 +92,7 @@ const Roster = (() => {
       color: '#008987',
       trim: '#ed7134',
       deck: '#ffb348',
-      calls: ['Pura calma.', 'Find your flow.']
+      calls: ['Pura chill!', 'Find your flow.']
     }
   ];
   // The second take has different choreography, with identical airtime,
@@ -108,13 +108,13 @@ const Roster = (() => {
   };
   // Supers belong to the rider, independent of their selected signature.
   const supers = {
-    zen: ['Levitation', 'Joins his palms, then floats cross-legged as the board traces a double orbit.', 'Pura calma.'],
-    nova: ['Starburst', 'Blows a kiss, then kicks the board through a double spin in a star split.', 'Catch a star!'],
+    zen: ['Levitation', 'Joins his palms, then floats cross-legged as the board traces a double orbit.', 'Pura chill!'],
+    nova: ['Starburst', 'Blows a kiss, then kicks the board through a double spin in a star split.', 'I caught a star!'],
     jett: ['Mach Cut', 'Salutes, dives into a barrel roll and fires the board through a flat spin.', 'See you at the bottom!'],
     mika: ['Nine Lives', 'Pops both paws, then snaps through a sideways double cartwheel.', 'Still got eight!'],
     rook: ['Fault Line', 'Knocks his fists together, double flips and drives both fists down.', 'Shake the mountain!'],
     vesper: ['Midnight Sun', 'Draws a crescent overhead while the board circles her in a reverse halo.', 'Lights out!'],
-    riff: ['Amp Crash', 'Throws the horns, strums the deck and dives backward through the catch.', 'One more encore!']
+    riff: ['Amp Crash', 'Throws the horns, strums the deck and dives backward through the catch.', 'Turn it up!']
   };
   function moveFor(id, choice) {
     const r = get(id);

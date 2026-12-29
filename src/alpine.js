@@ -27,7 +27,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   scene.fog = new T.Fog(0xc1e5ff, 52, 163);
   const sun = new T.DirectionalLight(0xfff4dc, 2.15);
   const sky = new T.HemisphereLight(0xf4fbff, 0xb2d6ff, 1.95);
-  sun.shadow.mapSize.set(512, 512);
+  const shadowSize = full ? 1024 : 512;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 42 });
   sun.shadow.normalBias = 0.014;
   sun.castShadow = true;
@@ -80,6 +81,19 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           c.fillStyle = '#ffffffc9';
           c.fillRect(x + 2, 0, 1.2, h);
         }
+        // Broken wind crust and soft raised lips share one mip chain with
+        // the groomed track. Keep the scenery seed independent of the grain.
+        for (let i = 0; i < 185; i++) {
+          const x = (i*293)%512, y = (i*137)%512, len = 6 + i%28;
+          for (let d = 0; d < 2; d++) {
+            c.strokeStyle = d ? '#ffffffdd' : '#688abe21';
+            c.lineWidth = d ? .9 : 1.7;
+            c.beginPath();
+            c.moveTo(x,y+d);
+            c.bezierCurveTo(x+.3*len,y-d-3,x+.7*len,y-d-4,x+len,y-d-8);
+            c.stroke();
+          }
+        }
         for (let i = 0; i < 36500; i++) {
           c.fillStyle = i % 3 ? '#6ba4df16' : '#c1d3ef3b';
           c.fillRect(random() * w, random() * h, random() * 2 + 0.25, random() * 2);
@@ -117,7 +131,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   const powder = createPowder();
   powder.wrapS = powder.wrapT = T.RepeatWrapping;
-  powder.anisotropy = Math.min(4, driver.capabilities.getMaxAnisotropy());
+  powder.anisotropy = Math.min(full ? 8 : 4, driver.capabilities.getMaxAnisotropy());
   const snowMaterial = new T.MeshBasicMaterial({ map: powder, vertexColors: true, side: T.DoubleSide });
   const shadows = new T.ShadowMaterial({
     color: 0x1e4688,
@@ -286,6 +300,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     p.tint.lerp(color(0x4272bc), clamp(ridge * 0.47 + Ride.grade(x, z) * 0.54, 0, 0.24));
     // Bake directional shadows and windward edges. Keep lamp spill, route
     // paint and the tunnel on top, so the racing line stays legible.
+    // Wind-scoured snow changes tone slowly between rollers. Blue troughs
+    // on the bank separate the snow lip from the skyline in flatter light.
+    const drift = .5 + .5*Math.sin(.13*z + x*.94 + 1.4*Math.sin(.081*z));
+    const exposure = clamp(edge*.6 + .19, 0, 1);
+    p.tint.lerp(color(canyon ? 0x9e83b2 : storm ? 0x489ac4 : 0x588bd2), exposure * drift**3 * .24);
+    p.tint.lerp(color(canyon ? 0xffebc3 : 0xf2fcff), exposure * (1-drift)**4 * .24);
     const shadow = Festival.skyline(Ride.course, x, z);
     if (shadow) p.tint.lerp(color(talgar ? 0x153676 : storm ? 0x488696 :
       city ? 0x4547a6 : canyon ? 0x765391 : 0x3861ae), shadow);
@@ -467,6 +487,19 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       trunk.x += r * .051 * sway;
       const ice = tip ? 0xf7ffff : i ? 0xc6e4ff : 0x93bde9;
       prop(z, cone, trunk, r*.92, ht*.94, r*.87, ice, q);
+      // Pairs of drooping boughs break the concentric skirts. Bake the snow
+      // ridge and dark underside directly into the existing geometry strips.
+      if (!tip && (padded || Math.abs(x) < 20)) {
+        for (const side of [-1,1]) {
+          const a = i*1.83 + sway*3 + side*1.48, u = Math.cos(a), v = Math.sin(a);
+          const point = (along, out, up) => new V(trunk.x+r*(along*u-out*v),
+            trunk.y+ht*up, trunk.z+r*(along*v+out*u));
+          const root = point(.31,0,.04), end = point(1.11,0,-.43);
+          const left = point(.85,.26,-.38), right = point(.85,-.26,-.38);
+          quad(z,root,left,end,right,i ? 0xe5f5ff : 0xaacfee);
+          quad(z,left,point(.9,0,-.52),right,end,needle);
+        }
+      }
     }
   }
   for (const { x, z, h } of trail.trees) {
@@ -509,6 +542,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           p.set(0,height*.29,0).applyQuaternion(q).add(center);
           prop(z, cliff, p, r*.71, height*.028, r*.83, 0x8ceef4, q);
         }
+        if (everest || k === 0) {
+          // Fracture lines follow the spire, including on overhanging faces.
+          const line = (u,v) => new V(u*r,v*height,.89*r).applyQuaternion(q).add(center);
+          quad(z,line(-.39,.37),line(.12,.09),line(.15,.10),line(-.39,.39),0xc9ffff);
+          quad(z,line(.12,.09),line(-.06,-.12),line(-.015,-.11),line(.15,.10),0x3196d9);
+        }
         p.set(0,height*.5,0).applyQuaternion(q).add(center);
         prop(z, cliff, p, r*.7, .72, r*.82, 0xe2fbff, q);
       }
@@ -524,6 +563,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         if (i===1 || i===4) {
           // Narrow sunlit rock shelves at the change of strata.
           prop(z,cliff,path(x,z,y+.03), r*1.06, .18, r*1.20, i===1?0x582e47:0xffcc87, rot);
+        }
+        if (i===3) {
+          // Small broken talus shelves below the red sandstone ledge.
+          for (const side of [-1,1])
+            prop(z,cliff,path(x+side*.72*r,z+.5*r,y+.16*size), r*.37, size*.92, r*.42,
+              side>0 ? 0xb65742 : 0x9c4140,rot);
         }
         y += size * 0.977;
       }
@@ -543,6 +588,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           const slot = (row*13 + col*3 + Math.floor(z)) % 7;
           const tint = slot===1 ? light : slot<3 ? 0x284078 : warm ? 0xffdf9a : 0x6ea7fc;
           pane(col*1.6-3.06,y,1.25,slot===1 ? 1.4 : .94,tint);
+          if (slot===1 || slot===4) {
+            pane(col*1.6-3.06,y+.57,1.25,.08,0x143066,false,4.061);
+            pane(col*1.6-2.48,y,.08,.94,0x143066,false,4.067);
+          }
           if (slot!==2) pane(col*1.72-3.28,y,1.38,.88,tint,true);
         }
       }
@@ -573,6 +622,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     pane(-4.1,4.99,8.2,.16,cedar,false,4.31);
     for(let i=-6;i<=6;i++) pane(i*.66-.055,4.47,.11,.54,cedar,false,4.31);
+    // String lights, snow on the balcony and shadowed eaves.
+    pane(-4.18,5.15,8.36,.08,white,false,4.34);
+    for (let i=-5; i<=5; i++) {
+      const hang = 5.03 - .24*Math.cos(i*.64)**2;
+      pane(.74*i-.021,hang,.042,5.05-hang,cedar,false,4.35);
+      pane(.74*i-.057,hang-.09,.114,.14,i%3 ? 0xffed9f : talgar ? cyan : 0xff7357,false,4.36);
+    }
     // Turquoise and amber diamond frieze on the Talgar lodges.
     if (!talgar) return;
     const a = path(x,z);
@@ -1603,7 +1659,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     const since = s.time - s.landingTime;
     const impact = Ride.landingPulse(s);
-    const edge = s.edgeLoad + 0.75 * s.braking + 1.12 * s.looseSnow + 0.45 * s.compression;
+    const edge = s.edgeLoad + .31 * Math.abs(s.edgeChange || 0) + 0.75 * s.braking + 1.12 * s.looseSnow + 0.45 * s.compression;
     const n = quality === 1 ? 24 : quality ? 16 : 10;
     const cut = !s.air && !s.down && !s.rail && edge > 0.05 ? Math.ceil(n * Math.min(1, edge) * (1-.64*(s.ice||0))) : 0;
     const puff = impact > 0 ? n : 0;
@@ -1614,10 +1670,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         d = i % 2 ? 1 : -1;
       const seed = (i * 0.61803) % 1,
         age = burst ? since / 0.38 : (seed + s.time * 3.65) % 1;
-      const at = burst ? s.landingZ + since * s.v * (0.51 + 0.4 * seed) : s.z - age * 3.2;
+      const at = burst ? s.landingZ + since * s.v * (0.51 + 0.4 * seed) : s.z - age * (1.2 + .074*s.v);
       const x = burst
         ? s.landingX + d * (0.3 + age * (2.4 + seed * 2.8))
-        : s.x - s.vx * age * .106 + d * (.19 + age * .53) - s.lean * (.18 + age * 1.34);
+        : s.x - s.vx * age * .106 + d * (.19 + age * .53) - (s.lean*.68 + s.carveLean*.32) * (.18 + age * 1.34);
       const strength = burst ? impact * 1.52 : Math.min(1.35, edge) * (1 - age);
       const radius = (0.36 + age * 1.78 + seed * 0.23) * strength;
       place(spark.position, x, at, (burst ? 0 : s.h) + 0.08 + age * (1 - age) * (0.7 + seed * 2.4) * strength);
@@ -1916,7 +1972,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // Frame the field at the gate, then ease into the chase view.
       const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
       const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 + .46 * plunge - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
-      const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
+      const eye = place(point, s.x * (1 - wide) + (moving ? 0.17 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
       // Look along the actual chord of the run. Following the slope directly
       // under the board would pitch the view through a drop or sharp roller.
       let bearing = angle;
@@ -1936,7 +1992,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       camera.rotation.set(
         -0.198 - (moving ? pitch : 0),
         -orbit,
-        moving ? -0.034 * s.lean - sideView * 0.15 : 0,
+        moving ? -.013 * s.lean - .014 * (s.carveLean || 0) - sideView * 0.15 : 0,
         'YXZ'
       );
     }

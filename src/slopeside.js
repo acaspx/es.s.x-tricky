@@ -1,0 +1,110 @@
+'use strict';
+// Audio follows presentation time. No fetch, decode or audio clock writes
+// to the 120 Hz simulation. Long music streams stay on the media element.
+function slopeside(ctx, destination) {
+  const buffers = new Map(), loops = new Map(), pending = new Map();
+  const surface = ctx.createGain();
+  const pan = ctx.createStereoPanner?.();
+  if (pan) surface.connect(pan).connect(destination);
+  else surface.connect(destination);
+  const smoothing = (p, n, tau) => p.setTargetAtTime(n, ctx.currentTime, tau);
+  const snow = ['pack','powder','ice','steel'];
+  let flourish, transient, cutAfter = 0, generation = 0;
+  function load(key, loop = false) {
+    if (buffers.has(key)) return Promise.resolve();
+    if (pending.has(key)) return pending.get(key);
+    const task = fetch('assets/' + key + '.mp3')
+      .then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then(data => ctx.decodeAudioData(data))
+      .then(buffer => {
+        buffers.set(key, buffer);
+        if (!loop) return;
+        const node = source(key, surface, true);
+        node.source.start();
+        loops.set(key.slice(5), node);
+      })
+      .catch(() => {}) // Keep the filtered noise layer on unsupported decoders.
+      .finally(() => pending.delete(key));
+    pending.set(key, task);
+    return task;
+  }
+  function source(key, output, loop = false) {
+    const source = ctx.createBufferSource(), level = ctx.createGain();
+    source.buffer = buffers.get(key);
+    source.loop = loop;
+    level.gain.value = 0;
+    source.connect(level).connect(output);
+    return {source, gain:level.gain};
+  }
+  function fade(node, tau = .025) {
+    if (!node) return;
+    node.gain.cancelScheduledValues(ctx.currentTime);
+    smoothing(node.gain, 0, tau);
+    node.source.stop(ctx.currentTime + tau * 5);
+  }
+  function music(id, full, volume) {
+    const key = 'stings/' + id;
+    if (!buffers.has(key) || !volume) return;
+    fade(flourish);
+    const node = flourish = source(key, ctx.destination);
+    const length = full ? node.source.buffer.duration : 1.35;
+    node.until = ctx.currentTime + length;
+    node.gain.value = volume * (full ? .009 : .0058);
+    if (!full) node.gain.setTargetAtTime(0, node.until - .32, .08);
+    node.source.start(0, 0, length);
+    node.source.onended = () => { if (flourish === node) flourish = null; };
+  }
+  function impact(kind, level, rate) {
+    const key = 'snow/' + kind;
+    if (!buffers.has(key) || !level) return;
+    fade(transient);
+    transient = source(key, surface);
+    transient.gain.value = level;
+    transient.source.playbackRate.value = rate;
+    const current = transient;
+    current.source.onended = () => { if (transient === current) transient = null; };
+    current.source.start();
+  }
+  function prepare(id) {
+    load('stings/' + id);
+    snow.forEach(k => load('snow/' + k, true));
+    load('snow/cut');
+    load('snow/hit');
+  }
+  const texture = {};
+  function update(s, level) {
+    Soundscape.surface(s, texture);
+    if (pan) smoothing(pan.pan, texture.pan, .055);
+    for (const [key, node] of loops) {
+      smoothing(node.gain, texture[key] * level, s.air || s.down ? .012 : .045);
+      smoothing(node.source.playbackRate, texture.rate + (key === 'steel' ? s.balance * .06 : 0), .06);
+    }
+    if (texture.bite > .38 && ctx.currentTime > cutAfter && loops.size) {
+      cutAfter = ctx.currentTime + .48;
+      impact('cut', level * texture.bite * .28, texture.rate);
+    }
+  }
+  async function preview(level, fallback) {
+    const current = ++generation;
+    await load('snow/cut');
+    if (generation !== current) return;
+    if (buffers.has('snow/cut')) impact('cut', .58 * level, 1);
+    else fallback();
+  }
+  function release() {
+    fade(flourish, .06);
+    flourish = null;
+  }
+  function stop() {
+    generation++;
+    release();
+    for (const node of loops.values()) smoothing(node.gain, 0, .012);
+    fade(transient);
+    transient = null;
+  }
+  return { prepare, music, update, stop, release, impact, preview,
+    ready: () => loops.size === snow.length,
+    duck: () => flourish ? 1 - .8 * Math.min(1, Math.max(0, (flourish.until - ctx.currentTime) * 2)) : 1
+  };
+}
+if (typeof module !== 'undefined') module.exports = slopeside;

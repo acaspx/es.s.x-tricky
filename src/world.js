@@ -121,6 +121,11 @@ function mountain(canvas, slowDevice=false, preview=false) {
       fill([[112, y - 5], ...edge.map(([a, h]) => [112 + (a - 112) * 0.84, h - 25])], '#7faedf');
       fill([[111, y - 5], ...edge.slice(0, 6).map(([a, h]) => [112 + (a - 112) * 0.77, h - 30])], '#ecfaff');
     }
+    // Raised snow ridges on the drooping needle clusters.
+    for(let k=0;k<32;k++) {
+      const d=k%2?1:-1, h=71+Math.floor(k/2)*18, u=112+d*(.12+rand(i*21+k)*.12)*h;
+      fill([[u,h],[u-13*d,h-14],[u+5*d,h+2],[u+2*d,h+6]],'#e8f6ff');
+    }
     return tr;
   });
 
@@ -207,6 +212,11 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
+    }
+    if (quality && z - ground < 30) {
+      const u = (shade - .5)*18;
+      poly([point(u,a),point(u+.14,a),point(u-.24,b),point(u-.31,b)],'#71a3db24');
+      poly([point(u+.15,a),point(u+.21,a),point(u-.2,b),point(u-.23,b)],'#ffffff80');
     }
     if (everest) {
       const stride = quality || z-ground<22 ? 2 : 4;
