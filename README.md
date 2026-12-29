@@ -4,6 +4,14 @@ Start with Nova, Dom or Cosmo, unlock five more riders and ride one of seven 5,7
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
 
+## 0.30.0 · Tunnel lines
+
+Try **Kestrel Ridge → Choose course → Trail map → Frost Hollow**. Take the left flags for a covered S-rail or go right at the fork for Pine Crown’s open jump. Each mountain has its own fifth split and a different mix of wind, drifting snow or grit, steel and tunnel echoes.
+
+On a long rail, hold left for tail or right for nose. When the cyan section reaches you and **Hold now** appears, hold the other direction. A press switch earns 720 base points, or 1,100 on the new tunnel rail, plus up to 12 boost on exit. You can still ride straight through. To chain spins or flips, start the next input just before the current rotation ends. Leave time for the board to come back under you.
+
+Read the [gameplay and graphics review](docs/Gallery-Review.md) for the route list, timing tests, performance results and remaining risks.
+
 ## 0.29.0 · Compact HUD
 
 The speed strip fills as you accelerate and the speed number lights up when you boost. On the right, the thin line under your multiplier shows how long you have to link another trick. It turns orange for the last second. A tail press shows its own time while it holds the combo clock. The taller equipment tray gives Locker, Settings and the other utilities more room. The mountain mark links to [acaspx](https://github.com/acaspx).
@@ -26,7 +34,7 @@ This update reduces work during hard edge changes and six-rider landings across 
 
 Finish the first half of a Cup in the top three to earn your rider’s second prize jacket. Three race wins still unlock it too. Each round counts when you save it. The calendar shows your next event, your points gap and the rewards you can still earn.
 
-Win any Cup to open Everest Icefall. Place first, second or third in a standalone Race on Everest to unlock **Saffron Rift**, an expert sand run inspired by Liwa in the UAE. The desert has five sandstone caverns, eight route choices, three gaps and four big drops. Try the rail on the left going into the third cave.
+Win any Cup to open Everest Icefall. Place first, second or third in a standalone Race on Everest to unlock **Saffron Rift**, an expert sand run inspired by Liwa in the UAE. The desert has five sandstone caverns, a covered rail at Falaj, ten route choices, three gaps and four big drops. Try the rail on the left going into the third cave.
 
 **Sun Up** starts after your first menu interaction. The menu remembers the playback position while you ride. **Sugar Rush** is the new hyperpop instrumental. It opens Mountain mix in Liwa. You can also select it in Settings → Sound.
 
@@ -170,7 +178,7 @@ From **Settings** on the menu or pause screen, change the nine riding keys, game
 - **Link across snow.** With a live combo and boost off, hold C or LB on snow. A tail press trades speed for up to two seconds off the combo clock. It pays no points. Release before the next feature. A fresh, non-repeated scoring move refills the allowance.
 - **Carve out of a landing.** Complete a trick off a ramp or rail. Release the spin direction and steer afresh as the board comes down. A clean landing carries speed into that turn for up to 0.8 seconds and extends the combo window by 0.42 seconds. Brake or steer the other way to break out.
 - **Find the violet diamonds.** Look to the right on Kestrel Ridge and Whiteout Pass and the left on Ember Canyon, Prism Heights and Talgar Lights near 1,020 m. Take the bank and land a trick off its lip for 1,200 extra base points. Finish the run to save the discovery on the trail map.
-- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has fourteen goals per mountain. The daily card rotates at midnight UTC on each mountain.
+- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has sixteen goals per mountain. The daily card rotates at midnight UTC on each mountain.
 - **Challenge a friend.** Clear a goal within 30 seconds and select **Copy ghost**. Open the link or use **Challenges → Enter a link** in another compatible copy. A link carries inputs and the starting setup. The receiving game replays the ride locally. A link to a private site still requires site access.
 
 Section records are separate from full runs. Choose Assisted, Manual or Pro before starting a challenge. The choice stays fixed for the replay.
@@ -197,14 +205,14 @@ In Manual or Pro, hold Grab for the first grip. Release it and tap again in the 
 
 ## Pick a line
 
-At 266 m, 1,198 m, 2,050 m and 4,650 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
+At 266 m, 1,198 m, 2,050 m, 4,650 m and 5,016 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
 
 - **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
 - **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
 
 After 1,920 m, each mountain has one more objective. Skim two pines in Cedar Hollow, hit two pads at 108 km/h in Sunstrike, press two rails in Night Market, land a grab switch from a ramp in Glacier Run or land two tricks in Medeu Bowl. Each pays 1,800 points in Trick Run and adds 12 boost.
 
-Select any of the 48 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
+Select any of the 70 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
 
 ## Championships and gear
 

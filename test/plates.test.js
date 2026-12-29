@@ -5,7 +5,7 @@ const Ride = require('../src/ride.js');
 const Plates = require('../src/plates.js');
 const Locker = require('../src/locker.js');
 
-test('course plates follow the selected mountain, show all four forks and hide undiscovered shortcuts', () => {
+test('course plates follow the selected mountain, show all five forks and hide undiscovered shortcuts', () => {
   const tracks = new Set();
   for (let id = 0; id < Ride.courses.length; id++) {
     Ride.setCourse(id);

@@ -123,7 +123,7 @@ const Locker = (() => {
   }
   function mastery(id, best) {
     const done = new Set(best.mastery?.[id]);
-    const routes = [...done].filter(k => /^[0-5]\/[0-7]$/.test(k)).length;
+    const routes = [...done].filter(k => /^[0-6]\/[0-9]$/.test(k)).length;
     const tasks = [
       [routes >= 2, 'Master ' + Math.min(2, routes) + '/2 routes'],
       [done.has('combo'), 'Land a 3-part combo'],

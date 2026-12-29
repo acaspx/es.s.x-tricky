@@ -127,7 +127,6 @@
   box-shadow:inset 0 2px #ffffff38,inset 0 -5px #0009,0 4px #020a26a1;
 }
 #menu #race::before {opacity:.38}
-#menu #race strong {text-shadow:0 .05em #000,0 0 .4em #dfff1938}
 #menu #style {background:linear-gradient(153deg,#fff,#d8f6ff 49%,#91b9ff);--halftone:#0864ba46}
 #menu #cup {background:linear-gradient(151deg,#2a8bff,#065aea 50%,#1e33a9);--halftone:#4de9ff66;--accent:#b9fdff}
 #menu .eventCard::before {
@@ -151,9 +150,8 @@
 #menu #cup .print {background-position:100% 50%}
 #menu .eventCard strong {
   transform:skew(-10deg);line-height:1; font-size:min(14.2cqw,32cqh);
-  letter-spacing:-.032em;text-shadow:0 .048em #fff8;
+  letter-spacing:-.032em;
 }
-#menu #cup strong {text-shadow:0 .06em #041965}
 #menu #cup.shortSeries strong {font-size:min(10.2cqw,24cqh);white-space:normal;max-width:53%}
 #menu .eventCard span {
   color:var(--accent);font-size:clamp(13px,min(6.8cqw,19cqh),32px);

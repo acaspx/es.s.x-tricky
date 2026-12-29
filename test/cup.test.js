@@ -25,7 +25,7 @@ function trail(s, f, r) {
   if (!r.high && s.practice) assert.equal(s.gates, 2);
 }
 
-test('all 56 routes can be mastered from the starting gate and from trail map practice', () => {
+test('all 70 routes can be mastered from the starting gate and from trail map practice', () => {
   const names = new Set();
   for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);
@@ -44,7 +44,7 @@ test('all 56 routes can be mastered from the starting gate and from trail map pr
       }
   }
   assert.equal(names.size, Ride.forks.length * 2 * Ride.courses.length);
-  assert.throws(() => Ride.branchLine(8), RangeError);
+  assert.throws(() => Ride.branchLine(10), RangeError);
 });
 test('fork surfaces separate vertically and horizontally then rejoin with continuous slopes', () => {
   for (let i = 0; i < Ride.courses.length; i++) {

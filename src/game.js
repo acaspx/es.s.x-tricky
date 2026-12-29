@@ -583,7 +583,7 @@
     $('sound').title = label + ' (M)';
     $('sound').setAttribute('aria-label', label);
     const riding = !preview && (scene === 'ride' || scene === 'count');
-    const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z)) : null;
+    const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z,state.x)) : null;
     if (!level) mix.solo = 0;
     radio.level(best.musicLevel * 0.01 * (level?.music ?? 0.75) *
       (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31));
@@ -630,6 +630,7 @@
     rail: [1200, 570, 0.17],
     swap: [660, 1880, 0.13],
     press: [275, 690, 0.115],
+    switchRail: [485, 1460, .16],
     passGate: [560, 1540, 0.35],
     cut: [610, 990, .13],
     finish: [290, 1120, 0.54],
@@ -646,6 +647,8 @@
         slopes?.reward(charged ? 'surge' : 'shard',
           best.effects*(charged ? .0042 : .0027), charged ? 1 : .91+.045*Math.min(7,state.chain));
       }
+      if (name === 'switchRail' && !best.mute)
+        slopes?.reward('shard', best.effects*.0036, 1.23);
       if (name === 'superLand') return celebrate();
       if (name === 'apex') {
         if (!state.events.includes('superLand')) celebrate();
@@ -664,7 +667,8 @@
       }
       if (!best.mute && (name === 'land' || name === 'bail'))
         slopes?.impact('hit', best.effects * (riderMic.paused ? 1 : .44) * (name === 'bail' ? .009 : .003 + .004 * Ride.landingPulse(state)),
-          name === 'bail' ? .74 : 1.1 - .21 * Ride.landingPulse(state));
+          (name === 'bail' ? .74 : 1.1 - .21 * Ride.landingPulse(state)) *
+            (.69+.5*Ride.courses[state.course].climate.grain));
     }
     if (name === 'super') {
       if (!best.mute && best.effects && scene === 'ride') {
@@ -693,12 +697,8 @@
     g.gain.linearRampToValueAtTime(.00068 * priority * best.effects * (1 + .64 * impact), now + .007);
     g.gain.exponentialRampToValueAtTime(0.0001, now + t);
     o.connect(g).connect(effectsBus);
-    if (scene==='ride' && Ride.vault(state.z)) {
-      const delay=ctx.createDelay(.25), wet=ctx.createGain();
-      delay.delayTime.value=.119;
-      wet.gain.value=.19;
-      g.connect(delay).connect(wet).connect(effectsBus);
-    }
+    if (scene==='ride' && slopes?.reflection && Ride.shelter(state.x,state.z))
+      g.connect(slopes.reflection);
     o.start();
     o.stop(now + t + 0.01);
   }
@@ -2118,7 +2118,7 @@
           sign.className = r.high ? 'high' : 'low';
           sign.replaceChildren(
             node('span', side < 0 ? '← ' + r.name : r.name + ' →'),
-            node('small', r.high ? 'High · Trick' : 'Low · Boost')
+            node('small', r.high ? 'High · Trick' : nextFork.id === 4 ? 'Tunnel · Rail' : 'Low · Boost')
           );
         }
       }
@@ -2128,7 +2128,7 @@
         s.routeCue = cue;
         const describe = (side) => {
           const r = Ride.route(nextFork, side);
-          return r.name + (r.high ? ', high trick' : ', low boost');
+          return r.name + (r.high ? ', high trick' : nextFork.id === 4 ? ', tunnel rail' : ', low boost');
         };
         $('status').textContent = 'Fork ahead. Left, ' + describe(-1) + '. Right, ' + describe(1) + '.';
       }
@@ -2327,7 +2327,7 @@
         : s.pro ? 'Aim a spin or flip' : s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
     else if (s.rail) {
       const sky = s.rail === Ride.skyline;
-      const name = s.press
+      const name = s.railBonus ? 'Press switch' : s.press
         ? s.press > 0
           ? 'Nose press'
           : 'Tail press'
@@ -2340,17 +2340,20 @@
             : s.rail.end - s.rail.z >= 50
               ? 'Sky grind'
               : 'Boardslide';
-      const points = Math.round(s.railTime * (s.rail.end - s.rail.z >= 50 ? 680 : 500)) + (s.press ? 360 : 0);
-      const hint = sky
-        ? 'Ride to the end'
-        : s.press
-          ? (s.assist ? trick : 'Release ' + jump) + ' · Pop out'
-          : 'Hold ' + steer + ' to press';
+      const points = Ride.railPoints(s);
+      const canSwap = s.press && !s.railBonus && s.rail.switchEnd - s.z >= (Ride.switchTime * (1-s.railSwitch)) * s.v;
+      const cue = canSwap && s.z >= s.rail.switchAt - .42*s.v;
+      const hint = s.railBonus ? '+' + s.railBonus + ' · +12 boost on exit'
+        : cue && s.earlySwitch ? 'Release · Switch on cyan'
+        : cue ? (s.press > 0 ? '← Tail' : 'Nose →') + (s.z < s.rail.switchAt ? ' on cyan' : ' · Hold now')
+        : sky ? 'Ride to the end'
+        : s.press ? (s.assist ? trick : 'Release ' + jump) + ' · Pop out'
+        : 'Hold ' + steer + ' to press';
       say(
         name,
         (best.showCombo ? format(points) + ' pts' : '') +
           (best.tips ? (best.showCombo ? '  /  ' : '') + hint : ''),
-        !s.press ? Math.min(1, Math.abs(s.pressHeld) / 0.28) : 0
+        !s.press ? Math.min(1, Math.abs(s.pressHeld) / 0.28) : cue ? s.railSwitch : 0
       );
     } else if (s.air) {
       const left = Math.max(0, s.airLength - s.air),
@@ -2443,7 +2446,7 @@
         const box = node('button', null, (r.high ? 'high' : 'low') + (won ? ' mastered' : ''));
         box.append(
           node('b', (d < 0 ? '← ' : '') + r.name + (d > 0 ? ' →' : '')),
-          node('span', r.high ? 'High · Ramp trick' : 'Low · Two gates'),
+          node('span', r.high ? 'High · Ramp trick' : f.id === 4 ? 'Rail · Two gates' : 'Low · Two gates'),
           node('small', won ? '★ Mastered' : found ? 'Explored' : 'New'),
           node('strong', record ? 'Best ' + Ride.clock(record) : 'Practice')
         );
@@ -3261,7 +3264,7 @@
           ' ready. Press Return, Special or right bumper. Or link different combos for a super.';
       }
       const lastSolo = mix.solo;
-      Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z));
+      Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z,state.x));
       // Don't resume the end of a line after a long pause in the air.
       if (mix.solo === 1 && lastSolo < 1) booth.stop();
       if (!best.mute) {
@@ -3279,7 +3282,7 @@
           if (lowCut) glide(lowCut.frequency, mix.bass, now, .048);
           if (musicFilter) glide(musicFilter.frequency, mix.cutoff, now, 0.06);
           glide(effectsBus.gain, mix.effects, now, 0.012);
-          glide(railTone.frequency, 1200 + state.v * 24 + 340 * state.balance, now, 0.038);
+          glide(railTone.frequency, mix.railHz, now, 0.038);
           slopes?.update(state, fxLevel);
           const synth = slopes?.ready() ? .18 : 1;
           glide(railGain.gain, state.rail ? fxLevel * .21 * synth : 0, now, 0.027);

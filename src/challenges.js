@@ -2,9 +2,9 @@
 // link. A time, a score or an achievement supplied by a link is never trusted.
 'use strict';
 const Challenges = ((ride, ghosts) => {
-  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7'];
+  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7', 'fork8', 'fork9'];
   const maxTicks = 30 * 120;
-  const version = 15;
+  const version = 16;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -25,9 +25,11 @@ const Challenges = ((ride, ghosts) => {
       'fork4',
       'fork5',
       'fork6',
-      'fork7'
+      'fork7',
+      'fork8',
+      'fork9'
     ];
-    return { day, id: schedule[(day + (course === 4 ? 2 : course === 5 ? 7 : 3 * course)) % schedule.length], course };
+    return { day, id: schedule[(day + [0, 3, 6, 9, 2, 7, 12][course]) % schedule.length], course };
   }
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
@@ -37,7 +39,7 @@ const Challenges = ((ride, ghosts) => {
     const config = Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider) +
       (s.pro && !s.assist ? 16 : 0) + (s.gear?.variation === 1 ? 32 : 0);
     return {
-      bytes: [14, s.course, id, config],
+      bytes: [version, s.course, id, config],
       ticks: 0
     };
   }
@@ -49,8 +51,6 @@ const Challenges = ((ride, ghosts) => {
     k.x = x / 127;
     k.y = y;
     if (++log.ticks > maxTicks) return;
-    // Keep links readable by older builds when the new action is unused.
-    if (k.arch) log.bytes[0] = version;
     const flags = (k.arch ? 128 : 0) | (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0) | (k.butter ? 64 : 0);
     const b = log.bytes,
       i = b.length - 3;
@@ -74,7 +74,7 @@ const Challenges = ((ride, ghosts) => {
       (b[0] < 1 || b[0] > version) ||
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
-      !ids[b[2]] || (b[0] < 12 && b[2] >= 12) || (b[0] < 7 && b[2] >= 10) ||
+      !ids[b[2]] || (b[0] < 16 && b[2] >= 14) || (b[0] < 12 && b[2] >= 12) || (b[0] < 7 && b[2] >= 10) ||
       (b[0] < 5 ? b[3] >= 16 : b[3] >= 64 || (b[3] & 17) === 17) ||
       (b[3] & 15) >= 2 * ride.roster.ids.length
     )
@@ -91,6 +91,7 @@ const Challenges = ((ride, ghosts) => {
     s.assist = assist;
     s.pro = header.pro;
     if (header.variation) s.gear = { variation: 1 };
+    s.oldFlow = b[0] < 16;
     s.oldLayout = b[0] < 12;
     s.oldCarve = b[0] < 13;
     s.singleMeter = b[0] < 9;

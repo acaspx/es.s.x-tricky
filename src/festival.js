@@ -721,7 +721,7 @@ const Festival = (() => {
       }
     } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
-      if (course === 6 && mountains.vault(course,z)) continue;
+      if (mountains.vault(course,z)) continue;
       if (course === 2) {
         if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214 && z !== 3058 && z !== 3884 && z !== 4444 && z !== 5384) continue;
         const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
@@ -831,17 +831,9 @@ const Festival = (() => {
     if (course === 3) return shade*(.08+.22*reach);
     return shade*(.085+.29*reach)*(.72+.28*sin(along*.54));
   }
-  function weather(course, z, outing = 0) {
-    const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
-    const front = 0.5 + 0.32 * sin(z / 78 + 1.3 + outing * 1.6) + 0.18 * sin(z / 23 + outing);
-    if (course === 3) return shelter * (0.62 + 0.38 * front);
-    if (course === 1 || course === 6) return 0;
-    return (0.16 + 0.84 * front) * shelter * (course === 2 ? 0.52 : 1);
-  }
-  function gust(course, z, outing = 0) {
-    if (course !== 1 && course !== 6) return weather(course, z, outing);
-    if (course === 6 && mountains.vault(course,z)) return 0;
-    return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26 + outing * 1.6));
+  const gust = mountains.gust;
+  function weather(course, z, outing, x) {
+    return course === 1 || course === 6 ? 0 : gust(course, z, outing, x);
   }
   // One layout for the batched 3D gate and its projected Classic faces.
   // The illuminated drop panel clears the lane before the board reaches it.

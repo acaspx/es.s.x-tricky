@@ -439,8 +439,8 @@ const Mountains = (() => {
     if (i === 4) props.push(['crate', 2950, -4.7], ['sapling', 3251, 1]);
     props.push(['sapling',3428,6],['bumper',3530,-7],['crate',3692,-4],
       ['sapling',3814,6],['crate',4092,7],['bumper',4212,-7.5],['sapling',4388,6],
-      ['crate',4564,-4],['bumper',4624,7],['sapling',4922,-6],['crate',5060,4],
-      ['bumper',5190,-6],['crate',5292,7.5],['sapling',5560,-7],['bumper',5680,4]);
+      ['crate',4564,-4],['bumper',4624,7],['sapling',4922,-6],['crate',5060,8.8],
+      ['bumper',5212,-8.65],['crate',5292,7.5],['sapling',5560,-7],['bumper',5680,4]);
     if (i >= 2) props.push(['bumper',3494,-3],['crate',4150,-2],['sapling',5240,1.5]);
     if (i >= 4) props.push(['crate',3792,1.5],['bumper',4602,1],['crate',5522,-1]);
     for (const [kind, z, x] of props) {
@@ -457,13 +457,45 @@ const Mountains = (() => {
     const k = Math.min(arcs.length - 2, Math.floor(t));
     return arcs[k] + (arcs[k + 1] - arcs[k]) * ease(t - k);
   }
+  // The final split is a sheltered technical line beside an exposed lip.
+  // Each pair is ordered from the rider's left to right.
+  const finalLines = [
+    ['Frost Hollow','Pine Crown'], ['Sunset Rim','Ochre Arch'],
+    ['Subway','Glass Promenade'], ['North Face','Blue Grotto'],
+    ['Moon Tunnel','Lantern Ridge'], ['Snow Saddle','Crystal Vein'],
+    ['Falaj','Dune Star']
+  ];
+  // Full-width passages are aligned to the shared 8 m shell mesh. Keep
+  // cliffs, gaps and split galleries clear of these roofs.
+  const passages = [
+    [[576,752],[2304,2416]],
+    [[576,752],[1776,1880],[3688,3816]],
+    [[576,752],[1904,2032],[2280,2464]],
+    [[576,752],[1664,1784],[2304,2424],[3704,3824]],
+    [[576,752],[2272,2376],[3680,3808]],
+    [[576,752],[1656,1888],[2280,2376],[3704,3824],[4192,4320]]
+  ];
+  // The view and the mixer sample the same moving fronts. Fall is m/s,
+  // tilt is in radians and echo is the first tunnel reflection in seconds.
+  const climates = [
+    { tint:0xf3fcff, fall:1.65, tilt:.32, size:1.12, stretch:.25, front:87, base:.18, peak:.92, grain:.62, steel:1380, echo:.074 },
+    { tint:0xffc57b, fall:.58, tilt:1.27, size:.85, stretch:1.5, front:38, base:.16, peak:.71, grain:.55, steel:1080, echo:.132 },
+    { tint:0xf2dbff, fall:2.6, tilt:.52, size:.89, stretch:.76, front:63, base:.09, peak:.54, grain:.67, steel:1720, echo:.061 },
+    { tint:0xe6f6ff, fall:5.2, tilt:.96, size:1.06, stretch:1.2, front:73, base:.62, peak:1, grain:.58, steel:1190, echo:.109 },
+    { tint:0xc3ddff, fall:1.26, tilt:.28, size:1.18, stretch:.34, front:115, base:.21, peak:.81, grain:.64, steel:1540, echo:.089 },
+    { tint:0xd4f5ff, fall:6.7, tilt:1.25, size:.87, stretch:2.2, front:52, base:.41, peak:.98, grain:.71, steel:1920, echo:.147 },
+    { tint:0xffdf90, fall:.38, tilt:1.52, size:.81, stretch:2.7, front:27, base:.29, peak:.96, grain:.47, steel:940, echo:.166 }
+  ];
   const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
     const park = course.park = district(i);
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;
-    course.routes.push(bowl.routes, park.extension.routes);
+    course.routes.push(bowl.routes, park.extension.routes, finalLines[i]);
+    course.climate = climates[i];
+    course.passages = course.caverns || passages[i];
+    course.sweep = [.83, .89, .87, .92, .9, .95, .94][i];
     course.gaps.push(park.extension.gap);
     if (course.ice) course.ice.push([3362,3518,5],[3582,3740,-4],[3820,3850,4],
       [4084,4232,-4],[4280,4416,5],[4552,4690,-4],[4760,4900,4],[5012,5140,-5],
@@ -521,7 +553,7 @@ const Mountains = (() => {
     course.lamps = new Set();
     for (let z = 20; z < length; z += 40) {
       const inside = ([a, b]) => z > a && z < b;
-      if (z > 558 && z < 770) continue;
+      if (vault(i,z)) continue;
       if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade) || inside(park.shade) || inside([3720,3960]) || inside([4910,5180]))
         course.lamps.add(z);
     }
@@ -577,10 +609,35 @@ const Mountains = (() => {
   // The same lookup drives snow shading and grip. The feathered edge lets a
   // player recover by crossing onto the matte snow alongside the blue ice.
   function vault(id, z) {
-    const spans = courses[id].caverns;
-    if (!spans) return z >= 576 && z < 752;
-    for (let i=0;i<spans.length;i++) if (z>=spans[i][0] && z<spans[i][1]) return true;
+    const spans = courses[id].passages;
+    for (let i=0;i<spans.length;i++) {
+      if (z < spans[i][0]) break;
+      if (z < spans[i][1]) return true;
+    }
     return false;
+  }
+  // One smooth, distance-based envelope for fog, weather and acoustics.
+  function cover(id,z,fade=16) {
+    const spans=courses[id].passages;
+    for(let i=0;i<spans.length;i++) {
+      const span=spans[i];
+      if (z < span[0]-fade) break;
+      if (z < span[1]+fade)
+        return ease(phase(Math.min(z-span[0],span[1]-z),-fade,0));
+    }
+    return 0;
+  }
+  const gallery = { start:5080, end:5192 };
+  function shelter(id,x,z) {
+    if (z < gallery.start-18 || z > gallery.end+18 || x*courses[id].park.side >= 0)
+      return cover(id,z);
+    return ease(phase(Math.min(z-gallery.start,gallery.end-z),-18,0));
+  }
+  function gust(id, z, outing=0, x=0) {
+    const c = climates[id];
+    const phase = z / c.front + 1.3 + id * .83 + outing * 1.6;
+    const front = .5 + .32 * sin(phase) + .18 * sin(phase * 3.37 - outing);
+    return (c.base + (c.peak - c.base) * front) * (1 - shelter(id,x,z));
   }
   const iceTable = new Array(length);
   for (const band of courses[bonus].ice) iceTable.fill(band, band[0], band[1]);
@@ -624,6 +681,6 @@ const Mountains = (() => {
     const fade = Math.min(1, (z - band[0]) / 6, (band[1] - z) / 6);
     return ease(fade) * ease(phase(Math.abs(x - band[2]), 1.2, 3.3)) * (1 - ease(phase(Math.abs(x), 8, 10)));
   }
-  return { bonus, vault, available, iceAt, length, courses, descent, sky, lighting };
+  return { bonus, vault, cover, gallery, shelter, gust, available, iceAt, length, courses, descent, sky, lighting };
 })();
 if (typeof module !== 'undefined') module.exports = Mountains;

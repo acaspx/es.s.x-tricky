@@ -1,6 +1,6 @@
 {
   "name": "driftline",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "private": true,
   "description": "SkyShredX arcade snowboarding with private racing rooms",
   "scripts": {

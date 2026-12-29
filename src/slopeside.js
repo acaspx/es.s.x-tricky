@@ -8,6 +8,18 @@ function slopeside(ctx, destination) {
   if (pan) surface.connect(pan).connect(destination);
   else surface.connect(destination);
   const smoothing = (p, n, tau) => glide(p, n, ctx.currentTime, tau);
+  // One filtered early reflection, shared by cuts, impacts and grinding.
+  // Keep the score, radio and voice dry, even in a deep cavern.
+  let reflection, wet;
+  if (ctx.createDelay && ctx.createBiquadFilter) {
+    reflection = ctx.createDelay(.25);
+    const wall = ctx.createBiquadFilter();
+    wall.type = 'lowpass';
+    wall.frequency.value = 3300;
+    wet = ctx.createGain();
+    wet.gain.value = 0;
+    surface.connect(reflection).connect(wall).connect(wet).connect(destination);
+  }
   const snow = ['pack','powder','ice','steel'];
   let flourish, transient, accent, cutAfter = 0, generation = 0;
   function load(key, loop = false) {
@@ -88,10 +100,14 @@ function slopeside(ctx, destination) {
   const texture = {};
   function update(s, level) {
     Soundscape.surface(s, texture);
+    if (wet) {
+      smoothing(reflection.delayTime, texture.echo, .04);
+      smoothing(wet.gain, .23*texture.cover, .045);
+    }
     if (pan) smoothing(pan.pan, texture.pan, .055);
     for (const [key, node] of loops) {
       smoothing(node.gain, texture[key] * level, s.air || s.down ? .012 : .045);
-      smoothing(node.source.playbackRate, texture.rate + (key === 'steel' ? s.balance * .06 : 0), .06);
+      smoothing(node.source.playbackRate, key === 'steel' ? texture.rate * texture.steelRate + s.balance * .06 : texture.rate, .06);
     }
     if (texture.bite > .38 && ctx.currentTime > cutAfter && loops.size) {
       cutAfter = ctx.currentTime + .48;
@@ -120,6 +136,7 @@ function slopeside(ctx, destination) {
   function stop() {
     fade(cheers);
     cheers = null;
+    if (wet) smoothing(wet.gain, 0, .012);
     generation++;
     release();
     for (const node of loops.values()) smoothing(node.gain, 0, .012);
@@ -128,7 +145,7 @@ function slopeside(ctx, destination) {
     fade(accent);
     accent = null;
   }
-  return { prepare, music, update, stop, release, impact, reward, ovation, preview,
+  return { prepare, music, update, reflection, stop, release, impact, reward, ovation, preview,
     ready: () => loops.size === snow.length,
     duck: () => flourish ? 1 - .8 * Math.min(1, Math.max(0, (flourish.until - ctx.currentTime) * 2)) : 1
   };

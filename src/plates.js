@@ -4,7 +4,7 @@
 const Plates = (() => {
   function plot(ride, discovered) {
     const x = (z) => +(5 + (230 * z) / ride.length).toFixed(1);
-    const y = (z, side = 0) => 0.71 * ride.bend(z) + ride.offset(side, z);
+    const y = (z, side = 0) => ride.courses[ride.course].sweep * ride.bend(z) + ride.offset(side, z);
     function samples(from, to, side) {
       const result = [];
       for (let z = from; z < to; z += 10) result.push([x(z), y(z, side)]);

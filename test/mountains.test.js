@@ -108,11 +108,11 @@ test('the storm waxes and wanes on the open ridge and stops in the tunnel', () =
   const storm = [];
   for (let z = 0; z <= Ride.length; z += 4) {
     const value = Festival.weather(3, z);
-    if (z < 549 || z > 779) {
+    if (!Ride.courses[3].passages.some(([a,b])=>z>=a-16 && z<=b+16)) {
       assert.ok(value >= 0.62 && value <= 1);
       storm.push(value);
     }
-    if (z >= 577 && z <= 751) assert.equal(value, 0);
+    if (Ride.courses[3].passages.some(([a,b])=>z>=a && z<=b)) assert.equal(value, 0);
     assert.equal(Festival.weather(1, z), 0);
   }
   assert.ok(Math.max(...storm) - Math.min(...storm) > 0.3);

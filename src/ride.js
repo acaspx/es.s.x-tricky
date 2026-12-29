@@ -52,20 +52,29 @@ const Ride = (() => {
   // identical edges, including the entry slice shared with open terrain.
   function vaultPoint(side, i, z, inset = 0) {
     const a = Math.max(0,i-1)*Math.PI/16;
-    const rock = course===6 && i!==9 ? Math.sin(i*2.76 + z*.087 + side)*1.38 : 0;
+    const frozen = course!==1 && course!==2 && course!==6 && z>=1600;
+    const rock = frozen && i!==9 ? Math.sin(z*.134 + i*3.18 + side)*1.82 : course===6 && i!==9 ? Math.sin(i*2.76 + z*.087 + side)*1.38 : 0;
     const r = 21 + rock + Math.sin(z*.038)*1.7 - inset;
     const x = side*r*Math.cos(a);
     const y = i === 0 ? -2 : 20 + (25 + rock - inset)*Math.sin(a);
     return [x,y];
   }
+  // Stay on the low side of the divider, including at the inner wall.
+  function galleryPoint(i, z) {
+    const a = Math.PI * Math.max(0, Math.min(8, i-1)) / 8;
+    const x = -courses[course].park.side * (6.18 - 5.78 * Math.cos(a));
+    const ripple = .72 * Math.sin(z*.17 + i*2.4);
+    return [x, i===0 || i===10 ? -1.8 : 9.8 + (10.6+ripple)*Math.sin(a)];
+  }
   const forks = [
     { id: 0, start: 266, end: 458, span: 10.4 },
     { id: 1, start: 1198, end: 1330, span: 8.1 },
     { id: 2, start: 2050, end: 2260, span: 12.4 },
-    { id: 3, start: 4650, end: 4910, span: 14 }
+    { id: 3, start: 4650, end: 4910, span: 14 },
+    { id: 4, start: 5016, end: 5280, span: 17.6 }
   ];
   function forkAt(z) {
-    const f = z < forks[1].start ? forks[0] : z < forks[2].start ? forks[1] : z < forks[3].start ? forks[2] : forks[3];
+    const f = z < forks[1].start ? forks[0] : z < forks[2].start ? forks[1] : z < forks[3].start ? forks[2] : z < forks[4].start ? forks[3] : forks[4];
     return z >= f.start && z < f.end ? f : null;
   }
   function profile(f, z) {
@@ -76,7 +85,7 @@ const Ride = (() => {
     return x < 0 ? -1 : 1;
   }
   function highSide(f, id = course) {
-    if (f.id === 3) return courses[id].park.side;
+    if (f.id >= 3) return courses[id].park.side;
     if (f.id === 2) return id % 2 ? 1 : -1;
     return id === 1 || (id >= 2 && f.id === 1) ? 1 : -1;
   }
@@ -299,6 +308,12 @@ const Ride = (() => {
       if (f.shape === 'helix') return f.x - side * 7 * u * u * (3 - 2 * u);
       return f.x + side * 1.9 * u * u;
     }
+    if (f.gallery) {
+      // Two joined lobes enter and exit parallel to the snow. Leave the
+      // inside shoulder clear so a missed grind can still hit both flags.
+      const arc = Math.sin(2 * Math.PI * t);
+      return f.x - side * (1.9 + course * .15) * arc * Math.abs(arc);
+    }
     if (f.shape === 'snake') return f.x - side * (f.sweep ?? 2.1) * Math.sin(Math.PI * 2 * t) ** 3;
     if (f.shape === 'twin') return f.x - side * 1.65 * Math.sin(Math.PI * t) ** 2;
     return f.x;
@@ -327,6 +342,7 @@ const Ride = (() => {
       return .65 + (f.airOnly - .65 + wave) * (1 - u * u * (3 - 2 * u));
     }
     if (!legacy && f !== skyline) {
+      if (f.gallery && f.shape === 'snake') return .65 + 2.4 * Math.sin(2 * Math.PI * t) ** 2;
       if (f.shape === 'kink') return 0.65 + 2.15 * clamp(Math.min(t, 1 - t) * 3.5, 0, 1);
       if (f.shape === 'rainbow') return 0.65 + 3.9 * Math.sin(Math.PI * t) ** 2;
       if (f.shape === 'snake') return 0.65 + 0.86 * Math.sin(Math.PI * t * 2) ** 2;
@@ -370,7 +386,7 @@ const Ride = (() => {
     features.splice(original.length);
     for (const base of original) {
       const f = Object.assign(features[base.id], base);
-      f.sweep = undefined;
+      f.switchAt = f.switchEnd = f.sweep = undefined;
       f.gap = null;
       // Keep the tutorial lip and Skyline Express in the same places.
       if (!course || f.z < 100 || (f.z >= 785 && f.z < 970)) continue;
@@ -492,11 +508,15 @@ const Ride = (() => {
     pair(4708, 5.45, 3.9, true);
     add('rail', 4824 + ext.shift, side * 5.9, 1.7, 54);
     pair(4940, -5, 3.8, false, 64);
-    pair(5068, 3, 4.4, true);
-    pair(5206, -4.6, 3.3, false, 62);
+    pair(5068, 5.5, 4.1, true);
+    // Give the second gate clear snow on both sides of the racing line.
+    pair(5244, -6, 3.3, false, 46);
     headwall(drops[3]);
     pair(5578, -3.8, 4.4, true, 66);
     add('pad', 5700, side * 3.3, 2.6);
+    const gallery = mountains.gallery;
+    const link = add('rail', gallery.start + 14, -side * 5.6, 1.62, 90);
+    link.gallery = true;
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
@@ -510,10 +530,16 @@ const Ride = (() => {
     let rail = course, jump = course;
     for (const f of features) {
       if (f.type === 'rail') {
+        if (f.end - f.z >= 50) {
+          const start = f.airOnly ? .64 : .42;
+          f.switchAt = f.z + (f.end - f.z) * start;
+          f.switchEnd = f.z + (f.end - f.z) * (f.airOnly ? .92 : .80);
+        }
         if (f.airOnly) continue;
         const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
         f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
         if (f.shape === 'snake' && (Math.abs(f.x) > 6.4 || forkAt(f.z))) f.shape = 'twin';
+        if (f.gallery) f.shape = ['twin','kink','snake','rainbow','snake','twin','snake'][course];
         // The outside arc must stay on the main run. Otherwise shelfTick
         // blocks the rider but offset() projects the rail down the shelf.
         const besideShelf = f.z < shelf.end && f.end > shelf.start && f.x * shelf.side > 0;
@@ -699,6 +725,7 @@ const Ride = (() => {
       press: 0,
       balance: 0,
       pressHeld: 0,
+      railSwitch: 0, railBonus: 0, railSwaps: 0, earlySwitch: false, oldFlow: false,
       entryX: 0,
       entryHeight: 0,
       cameraH: 0,
@@ -1067,25 +1094,55 @@ const Ride = (() => {
     }
   }
 
+  function railPoints(s) {
+    const rate = s.rail.end - s.rail.z >= 50 ? 680 : 500;
+    return Math.floor(s.railTime * rate) + (s.press ? 360 : 0) + s.railBonus;
+  }
+  // Transfer through neutral, then hold the opposite edge at the cyan
+  // band. Each physical rail can pay this bonus once, including on a pop.
+  const switchTime = .165;
+  function switchPress(s, tilt, t) {
+    const rail = s.rail;
+    if (s.oldFlow || rail.switchAt == null || s.railBonus) return;
+    // Allow a short lead, but camping on the opposite edge before the
+    // cue cannot earn a switch. Release or return to the press to rearm.
+    if (tilt !== -s.press) s.earlySwitch = false;
+    else if (s.z < rail.switchAt - .135*s.v) s.earlySwitch = true;
+    if (s.earlySwitch || tilt !== -s.press || s.z < rail.switchAt || s.z > rail.switchEnd) {
+      s.railSwitch = 0;
+      return;
+    }
+    s.railSwitch = Math.min(1, s.railSwitch + t / switchTime);
+    if (s.railSwitch < 1) return;
+    s.press = tilt;
+    s.railBonus = rail.gallery ? 1100 : 720;
+    s.railSwaps++;
+    sound(s, 'switchRail');
+  }
   function offRail(s) {
     if (!s.rail) return;
     const high = s.rail.end - s.rail.z >= 50;
     const sky = s.rail === skyline && s.z >= skyline.end - 1;
     if (sky) s.shortcuts++;
+    const points = railPoints(s);
+    if (s.railBonus) {
+      s.charge = Math.min(100,s.charge+12);
+      drive(s,40,1.12,'Press switch');
+    }
     s.rail = null;
     s.transfer = false;
     s.grinds++;
     bank(
       s,
-      s.press
+      s.railBonus ? 'PRESS SWITCH' : s.press
         ? (s.press > 0 ? 'NOSE' : 'TAIL') + ' PRESS'
         : sky
           ? 'SKYLINE EXPRESS'
           : high
             ? 'SKY GRIND'
             : 'BOARDSLIDE',
-      Math.floor(s.railTime * (high ? 680 : 500)) + (s.press ? 360 : 0),
-      (high ? 'sky' : 'rail') + (s.press || '')
+      points,
+      (high ? 'sky' : 'rail') + (s.press || '') + (s.railBonus ? '-switch' : '')
     );
     award(s, 'rail');
     if (s.press) award(s, 'press');
@@ -1094,7 +1151,8 @@ const Ride = (() => {
       lowerHit(s, 'duet');
     }
     s.railLink = !!s.press && !!s.buffer;
-    s.press = s.pressHeld = 0;
+    s.earlySwitch = false;
+    s.press = s.pressHeld = s.railSwitch = s.railBonus = 0;
     if (sky) {
       s.burst = 2.4;
       sound(s, 'signature');
@@ -1299,6 +1357,15 @@ const Ride = (() => {
     if (finish < limit || finish >= 1) return phase;
     const u = clamp(1 - left / 0.22, 0, 1);
     return phase + (1 - finish) * u * u * (3 - 2 * u);
+  }
+  // Ease the first and last few degrees, not the rotation clock. Keep
+  // momentum across linked turns and the full timing risk of a late flip.
+  function angularPose(phase, linked) {
+    const edge = Math.min(phase,1-phase);
+    if (!phase || edge >= .16) return phase;
+    const weight = 1-edge/.16;
+    const angle = edge*(1-(linked ? .26 : .76)*weight*weight);
+    return phase < .5 ? angle : 1-angle;
   }
   const shortSuper = s => s.superMove && s.air < s.catchAt;
   function wouldBail(s) {
@@ -1686,16 +1753,17 @@ const Ride = (() => {
     // A pre-wound jump keeps the last deliberate direction through a
     // brief neutral interval at the lip. Live stick input takes priority.
     const wound = !s.oldControls && s.windTime > 0 && !k.x && !k.y && !selecting && !s.signature;
-    // An intentional second tap in the last 90 ms of a rotation
+    // A direction tap in the last few frames of a rotation
     // survives the seam. A held direction still uses ordinary repeat
     // timing. A grip choice or landing command never queues a spin.
+    const queue = s.oldFlow ? .09 : .135;
     if (!s.oldControls && !selecting && !s.signature && !s.edgeIntent && !s.lane) {
-      if (s.roll && axis && axis !== s.lastAxis && (1 - s.roll) * spinTime <= 0.09) {
-        s.spinBuffer = 0.11;
+      if (s.roll && axis && axis !== s.lastAxis && (1 - s.roll) * spinTime <= queue) {
+        s.spinBuffer = s.oldFlow ? .11 : queue + .02;
         s.nextSpin = axis;
       }
-      if (s.pitch && k.y && k.y !== s.previousY && (1 - s.pitch) * flipTime <= 0.09) {
-        s.flipBuffer = 0.11;
+      if (s.pitch && k.y && k.y !== s.previousY && (1 - s.pitch) * flipTime <= queue) {
+        s.flipBuffer = s.oldFlow ? .11 : queue + .02;
         s.nextFlip = k.y;
       }
     } else s.spinBuffer = s.flipBuffer = 0;
@@ -1761,8 +1829,8 @@ const Ride = (() => {
     }
     const roll = s.oldControls ? s.roll : rotation(s.roll, spinTime, spinCatch, left);
     const pitch = s.oldControls ? s.pitch : rotation(s.pitch, flipTime, flipCatch, left);
-    s.spin = roll * Math.PI * 2 * s.spinDir;
-    s.flip = pitch * Math.PI * 2 * s.flipDir;
+    s.spin = (s.oldFlow ? roll : angularPose(roll,s.spins)) * Math.PI * 2 * s.spinDir;
+    s.flip = (s.oldFlow ? pitch : angularPose(pitch,s.flips)) * Math.PI * 2 * s.flipDir;
     if (s.cork && s.cork < 1) {
       s.cork = Math.min(1, s.cork + t / corkTime);
       const turn = s.cork * s.cork * (3 - 2 * s.cork);
@@ -1821,7 +1889,9 @@ const Ride = (() => {
   function catchRail(s, f, transfer = false) {
     s.used.add(f.id);
     s.rail = f;
-    s.press = s.pressHeld = s.balance = 0;
+    s.earlySwitch = false;
+    s.press = s.pressHeld = s.railSwitch = s.railBonus = 0;
+    if (s.oldFlow) s.balance = 0;
     s.transfer = transfer;
     if (f.airOnly) {
       s.airRails++;
@@ -1898,18 +1968,8 @@ const Ride = (() => {
     return s.landingTime >= 0 && age >= 0 ? Math.max(0, 1 - age / .38) * s.powder : 0;
   }
   // Soften the light and filter changes at each portal using the same envelope.
-  function cavernLight(z) {
-    const spans = courses[course].caverns;
-    if (!spans) return clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
-    for (let j=0;j<spans.length;j++) {
-      const span = spans[j];
-      if (z < span[0]-6) return 0;
-      if (z <= span[1]+6) {
-        const t = clamp(Math.min(z-span[0]+6,span[1]-z+6)/20,0,1);
-        return t*t*(3-2*t);
-      }
-    }
-    return 0;
+  function cavernLight(z,x=0) {
+    return mountains.shelter(course,x,z);
   }
   // A high lip must not occupy the space between the tracking lens and boots.
   function chaseHeight(s) {
@@ -1917,13 +1977,13 @@ const Ride = (() => {
     const floor = s.air || s.rail ? s.h - .67 : s.h - .16;
     return Math.max(floor,s.cameraH);
   }
-  function shade(z) {
+  function shade(z,x=0) {
     const [start, end] = courses[course].shadow;
     const [enter, exit] = courses[course].bowl.shade;
     const [a, b] = courses[course].valley;
     const [p, q] = courses[course].park.shade;
     const depth = Math.max(Math.min(z - 3720,3960 - z)/45, Math.min(z - 4910,5180 - z)/55,
-      Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, course===6 ? cavernLight(z) : Math.min(z - 572, 756 - z) / 22,
+      Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, cavernLight(z,x),
       Math.min(z - enter, exit - z) / 34, Math.min(z - a, b - z) / 29);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
@@ -2301,6 +2361,7 @@ const Ride = (() => {
     s.coilY += (preload * s.windY - s.coilY) * spring;
     // Feather small stick movements without dulling a full cut or changing
     // the threshold for a spin, a rail press or a charged jump.
+    const flow = !s.oldFlow && !s.oldControls && !s.oldPark && !s.oldEdge && !s.oldCarve;
     const input = s.down || winding ? 0 : s.air || s.rail || s.oldPark ? k.x : k.x * (0.76 + 0.24 * Math.abs(k.x));
     if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
     const carry = s.carry / 0.8;
@@ -2313,7 +2374,7 @@ const Ride = (() => {
       // starts the turn on the first tick. Countersteering unloads faster.
       const unload = !steer || s.edgeAxis * steer < 0;
       const rate = s.oldCarve ? (unload ? 38 : 24) :
-        (unload ? 31 : 20) * (1 - .18 * s.ice + .08 * s.braking);
+        (flow ? (unload ? 40 : 23) : (unload ? 31 : 20)) * (1 - .18 * s.ice + .08 * s.braking);
       s.edgeAxis += (steer - s.edgeAxis) * (1 - Math.exp(-t * rate));
       if (Math.abs(s.edgeAxis - steer) < .001) s.edgeAxis = steer;
       if (!grounded || winding) s.edgeAxis = 0;
@@ -2321,7 +2382,9 @@ const Ride = (() => {
         // A loaded edge must first roll flat. Blend intent into edge angle
         // continuously, including for keys held at full tilt and their release.
         const opposite = Math.max(0, -steer * s.vx / 15.2);
-        const bias = .38 + .18 * opposite;
+        // Roll the board through flat, with an immediate small response
+        // to taps. Unload a fully committed edge faster than a trim.
+        const bias = flow ? .44 - .028*opposite - .11*s.ice : .38 + .18*opposite;
         steer += (s.edgeAxis - steer) * (1 - bias);
         if (Math.abs(s.vx) >= 15.19 && s.vx * input > 15.19) steer = input;
       }
@@ -2413,7 +2476,10 @@ const Ride = (() => {
           sound(s, 'press');
         }
       }
-      s.balance += ((s.press || 0.62 * tilt) - s.balance) * Math.min(1, t * 10);
+      if (s.press) switchPress(s, tilt, t);
+      const shifting = s.railSwitch && !s.railBonus;
+      const weight = shifting ? s.press * (1 - 2*s.railSwitch) : s.press || .62 * tilt;
+      s.balance += (weight - s.balance) * Math.min(1, t * (shifting ? 16 : 10));
       const height = railHeight(s.rail, s.z, s.oldPark);
       s.h = s.transfer
         ? height
@@ -2435,6 +2501,7 @@ const Ride = (() => {
           // Match a small correction quickly. Keep some momentum as the
           // sidecut arcs back across the old path, with softer bite in powder.
           const counter = clamp(-input * s.vx / 7, 0, 1);
+          if (flow) response *= 1 + .13*counter*(1-Math.max(0,-input*s.edgeAxis)) + .095*(1-Math.abs(input));
           response *= (1.24 + .54 * counter + .16 * (1 - Math.abs(input))) *
             (1 - .095 * s.looseSnow);
         }
@@ -2744,7 +2811,7 @@ const Ride = (() => {
   function practice(id, rider) {
     const line = id === 'super'
       ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Hit Special at the lip, allow 2.24 s' }
-      : /^fork[0-7]$/.test(id)
+      : /^fork[0-9]$/.test(id)
       ? branchLine(Number(id.at(-1)))
       : [...lines(), ...drills()].find((l) => l.id === id);
     if (!line) throw new RangeError('Unknown line');
@@ -2814,7 +2881,8 @@ const Ride = (() => {
     tourLength: objectives.length,
     available: mountains.available,
     vault: z => mountains.vault(course,z),
-    vaultPoint,
+    vaultPoint, gust: mountains.gust, cover: mountains.shelter, gallery:mountains.gallery, galleryPoint, railPoints, switchTime,
+    shelter: (x,z) => mountains.shelter(course,x,z),
     cavernLight,
     chaseHeight,
     iceAt,

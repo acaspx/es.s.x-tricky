@@ -8,6 +8,15 @@ const Rhythm = (() => {
   // Board-local translation and XYZ rotation, plus a whole-rider inversion
   // about the centre of mass. The two renderers share the same timing.
   const rest = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, flip: 0, bank: 0, spread: 0, lift: 0 };
+  // Cubic end caps have zero speed at the bindings and match the speed
+  // of the original choreography at the join. Keep the apex on its beat.
+  function releaseCatch(u) {
+    const edge = Math.min(u,1-u);
+    if (edge >= .135) return u;
+    const t = edge/.135;
+    const pose = edge*t*(2-t);
+    return u < .5 ? pose : 1-pose;
+  }
   function signature(id, phase, variation = 0) {
     if (!phase || phase >= 1) return rest;
     const k = sin(PI * phase),
@@ -258,7 +267,8 @@ const Rhythm = (() => {
       nova = id === 'nova';
     }
     const lean = (s.lean || 0) + 0.13 * (s.carveLean || 0),
-      reach = s.hand || 0,
+      // Open the old hand fully before the opposite arm takes over.
+      reach = (s.hand || 0) * (s.swapFrom ? smooth(Math.abs(s.swapAge-.08)/.074) : 1),
       tilt = s.balance || 0;
     const air = s.air ? 1 : 0,
       rail = s.grindPose ?? Number(!!s.rail);
@@ -273,8 +283,9 @@ const Rhythm = (() => {
     const brace = air && s.airLength ? 1 - smooth(left / 0.29) : 0;
     const open = air * smooth((phase - 0.62) / 0.29) * (1 - brace);
     const tweak = smooth(s.tweak || 0);
-    const folded = s.windup || 0,
-      kick = sin((s.special || 0) * PI);
+    const folded = s.windup || 0;
+    const u = releaseCatch(clamp(s.special || 0));
+    const kick = sin(u * PI);
     const turn = s.edgeChange || 0,
       speed = s.tuck ?? Number(!!s.boost);
     const crash = s.down ? sin((PI * s.down) / 0.82) : 0;
@@ -287,14 +298,12 @@ const Rhythm = (() => {
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const variation = s.gear?.variation ?? s.variation;
     // Time-warp the windup and catch while keeping both feet planted at the ends.
-    const rawPhase = clamp(s.special || 0);
     const accentTime = id === 'jett' ? .054 : id === 'rook' ? -.049 : id === 'mika' ? .043 :
       id === 'riff' ? .032 : id === 'vesper' ? -.022 : id === 'zen' ? -.036 : id === 'cosmo' ? .061 : 0;
-    const beat = rawPhase + accentTime * sin(2 * PI * rawPhase);
+    const beat = u + accentTime * sin(2 * PI * u);
     const move = s.superMove ? superPose(id, beat) : signature(id, beat, variation);
     const accent = accents[id] || accents.nova;
     // Leave takeoff and recovery untouched, including a late emergency release.
-    const u = s.special || 0;
     const hold = smooth((u-.14)/.22)*(1-smooth((u-.62)/.24));
     const planted = id === 'cosmo' && (s.superMove || variation === 1);
     const extension = planted ? 0 : hold * (s.superMove ? 1 : .79);
@@ -321,7 +330,7 @@ const Rhythm = (() => {
         if (id === 'vesper') { move.z -= 0.28 * peak; move.ry -= 0.67 * peak; }
       } else if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
       else if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
-      else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * s.special) * peak; }
+      else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * u) * peak; }
       else if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
       else if (id === 'riff') move.bank -= .28 * peak;
       else if (id === 'vesper') { move.x *= 1.18; move.rx += 0.68 * peak; move.z -= 0.26 * peak; }
@@ -342,16 +351,17 @@ const Rhythm = (() => {
       brake = s.braking || 0;
     // On snow a press shifts weight behind the rear foot. Lateral load
     // drives the knees first, then the hips and shoulders follow the edge.
-    const press = (1 - air) * (1 - rail) * Math.max(0, -tilt);
-    const set = (1 - air) * (1 - rail) * (s.edgeLoad || 0) * lean;
+    const transfer = air ? Math.max(push, brace) : 1;
+    const press = transfer * (1 - rail) * Math.max(0, -tilt);
+    const set = transfer * (1 - rail) * (s.edgeLoad || 0) * lean;
     const stance = carving[id] || carving.nova;
     // Edge pressure builds before the board reaches its lateral speed.
     // Carry the last bit of weight through the pop, relax it for the grab.
-    const drive = (s.reduced ? 0 : (1 - rail) * (1 - dance) * (air ? push : 1)) *
+    const drive = (s.reduced ? 0 : (1 - rail) * (1 - dance) * transfer) *
       smooth(((s.v || 0) - 6) / 21);
     const arc = drive * Math.max(-1, Math.min(1, .7 * (s.carveLean || 0) + .3 * lean));
     const pressure = arc * arc;
-    const contact = (1-rail)*(1-air)*smooth(((s.v||0)-6)/21);
+    const contact = (1-rail)*transfer*smooth(((s.v||0)-6)/21);
     const skid = (s.ice || 0)*contact*lean;
     const shiftEdge = turn*drive*(1-.45*(s.ice||0));
     const railSet = rail * tilt;
@@ -445,7 +455,7 @@ const Rhythm = (() => {
     out.lotus = lotus;
     out.meditation = id === 'zen' ? s.meditation || dance : 0;
     out.superMove = !!s.superMove;
-    out.phase = s.special || 0;
+    out.phase = u;
     out.load = load;
     out.spring = spring;
     out.brace = brace;

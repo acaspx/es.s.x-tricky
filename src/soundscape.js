@@ -39,11 +39,15 @@ const Soundscape = (() => {
     out.air = (.15 + .16 * freefall + (flying ? 0 : .07 * pitch) + solo * .73 + (flying ? 0.24 : 0) + (s.course === 3 ? 0.12 : 0)) * speed;
     // Cap sustained hiss and let a passing gust fill the gaps between
     // speech and music. Keep speed and freefall legible under shelter.
-    const breeze = .92 + .08*Math.sin((s.time || 0)*1.34 + (s.course || 0));
+    const id = s.course || 0;
+    const c = ride.courses[id].climate;
+    const gust = ride.gust(id,s.z || 0,s.outing,s.x);
+    const breeze = .73 + .32*gust + .045*Math.sin((s.time || 0)*1.34 + id);
+    out.railHz = c.steel + s.v * 24 + 340 * (s.balance || 0);
     out.air *= .42 * breeze * (1-.74*shade) * (talking ? .63 : 1);
     out.edge = flying ? 0.016 * (1 - solo) : (s.rail ? 0.038 :
       0.035 + .046 * pressure + .11 * pressureHit + .018 * (s.compression || 0)) * speed;
-    out.brightness = 320 + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -
+    out.brightness = 120 + 320*c.grain + 85*gust + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -
       250 * s.looseSnow + (s.rail ? 2400 : 0) + (s.boost ? 460 : 0) + (s.ice || 0)*870 + (s.driveTime ? 315 : 0);
     out.effects = 1 - solo;
     return out;
@@ -52,8 +56,11 @@ const Soundscape = (() => {
   // doesn't retrigger a loop or produce a jump in loudness.
   function surface(s, out = {}) {
     const speed = Math.min(1.45, s.v / 31);
+    const id = s.course || 0;
+    const c = ride.courses[id].climate;
     const contact = !s.down && !s.air && !s.rail;
-    const ice = s.ice || 0, powder = (1 - ice) * s.looseSnow;
+    const ice = id === 6 ? 0 : (s.ice || 0);
+    const powder = id === 6 ? .4 + .56*s.looseSnow : (1 - ice) * s.looseSnow;
     const load = s.edgeLoad + .8 * s.braking;
     const bite = Math.min(1, Math.abs(s.edgeChange) * .94 + .23 * Math.abs(s.edgeAxis - s.vx / 15.2));
     const flow = contact ? Math.min(1.25, speed) : 0;
@@ -63,7 +70,10 @@ const Soundscape = (() => {
     out.steel = s.rail && !s.down ? speed * (.33 + .1 * Math.abs(s.balance)) : 0;
     out.bite = flow * bite * (1 - powder * .76);
     out.pan = Math.max(-.55, Math.min(.55, -.32 * s.lean - .16 * s.edgeChange));
-    out.rate = (s.course === 6 ? .47 : .62) + .37 * speed + .11 * load + .1 * ice - .08 * powder;
+    out.cover = ride.cover(id,s.x || 0,s.z || 0);
+    out.echo = c.echo;
+    out.steelRate = .82 + c.steel/8000;
+    out.rate = c.grain + .37 * speed + .11 * load + .1 * ice - .08 * powder;
     return out;
   }
   return { track, mix, surface };

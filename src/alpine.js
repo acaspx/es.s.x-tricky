@@ -43,7 +43,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     rim.position.set(-6,3,-7);
     scene.add(rim);
   }
-  const mid = (z) => 0.71 * Ride.bend(z);
+  const mid = (z) => trail.sweep * Ride.bend(z);
   const ground = (z) => Ride.rise(z) - 0.072 * z;
   const place = (out, x, z, y = 0) =>
     out.set(mid(z) + Ride.spread(x,z) + Ride.offset(x, z), ground(z) + Ride.surface(x, z) + y, -z);
@@ -383,7 +383,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
     // Striations from the passing canopy are baked once into the snow.
-    const cover = Ride.shade(z);
+    const cover = Ride.shade(z,x);
     if (talgar) p.tint.lerp(color(0x344ca2), .55 + .17 * edge);
     if (cover) p.tint.lerp(color(talgar ? 0x172768 : 0x244986),
       cover * (.55 + .09 * Math.sin(z * .84 + x * .43)));
@@ -401,7 +401,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (fork && Math.abs(x)<1.1)
         p.tint.lerp(color(x === 0 ? 0xffebbe : 0x7f3740), Ride.profile(fork,z)*.82);
     }
-    const tunnel = Ride.cavernLight(z);
+    const tunnel = Ride.cavernLight(z,x);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
       const glow = 0.5 + 0.5 * Math.cos((pi * (z - 576)) / 8);
@@ -766,14 +766,63 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     cloth.needsUpdate = true;
   }
+  // The blue striations, light wells and ice teeth share the opaque
+  // strip batches. Ring colours are deterministic across strip seams.
+  const crystal = talgar ? [0x262766,0x443fa4,0x7260be,0x558dda,0x9ceaff] :
+    everest ? [0x0e315b,0x165c9e,0x2687bf,0x55bce2,0xb6f9ff] :
+    storm ? [0x224264,0x426897,0x5b84a8,0x7ebacb,0xc6f5ff] :
+    [0x144566,0x236994,0x449aa9,0x75cbcb,0xbffffb];
+  function iceFacet(z,k,side,vertex) {
+    const face = (j,at) => {
+      const p = vertex(j,at);
+      const wash = .48 + .31*Math.sin(at*.113 + side*j*.83) + .2*Math.cos(at*.31+j);
+      p.tint = crystal[Math.floor(5*wash)];
+      return p;
+    };
+    quad(z,face(k,z),face(k+1,z),face(k+1,z+8),face(k,z+8),crystal[1]);
+    if ((z/8+k*3+side)%7===0) {
+      const a=vertex(k,z,.12), b=vertex(k+1,z+8,.12);
+      const elbow=a.clone().lerp(b,.52);
+      elbow.y+=.63;
+      beam(z,a,elbow,.063,.057,crystal[4],solid);
+      beam(z,elbow,b,.04,.04,crystal[3],solid);
+    }
+  }
+  const {start:mouth, end:exit} = Ride.gallery;
+  const low = -trail.park.side;
+  function galleryVertex(k,z,inset=0) {
+    const [x,y]=Ride.galleryPoint(k,z);
+    return path(x + low*(5-k)*.16*inset,z,y-inset);
+  }
+  for(let z=mouth;z<Math.min(exit,endZ-40);z+=8) {
+    const rim = z===mouth || z+8===exit;
+    const trim = canyon ? 0xffc471 : city ? 0xf893ff : crystal[4];
+    const rock = dunes ? [0x673142,0xba5831,0x913e2c] : canyon ?
+      [0x5f3240,0x8a4952,0x48233e] : [0x191850,0x323279,0x264187];
+    for(let k=0;k<10;k++) {
+      const pt=galleryVertex;
+      if(!canyon && !city) iceFacet(z,k,low,pt);
+      else quad(z,pt(k,z),pt(k+1,z),pt(k+1,z+8),pt(k,z+8),rock[(k+z/8)%3]);
+      if(rim || (city && z%24===0)) {
+        const at=z+8===exit ? exit : z;
+        beam(z,pt(k,at),pt(k+1,at),.62,.6,navy);
+        beam(z,pt(k,at,.44),pt(k+1,at,.44),.16,.21,trim,solid);
+      }
+      if(k===1 || k===9 || k===5)
+        beam(z,pt(k,z,.32),pt(k,z+8,.32),.18,.18,trim,solid);
+    }
+    for(const x of [1,11.3]) beam(z,path(x*low,z,.7),path(x*low,z+8,.7),.18,.18,cyan,solid);
+  }
   for (let z = -8; z <= endZ - 40; z += 8) {
     const tunnel = Ride.vault(z);
     for (const d of [-1, 1]) {
       const x = d * 11.4;
+      if (z >= mouth && z < exit && d === low) continue;
       if (tunnel) {
         // Broad arc with recessed ribs. Bake into the existing 64 m strips
         // so a cave adds no transparent surfaces or per-frame mesh work.
         const accent = dunes ? 0x66fff1 : city ? (d<0 ? cyan : 0xff4cf9) : canyon ? 0xffb963 : 0x90faff;
+        const frozen = !canyon && !city && z>=1600;
         const stone = dunes ? [0x65303b,0x874331,0xb95d39,0x643033,0x532831]
           : canyon ? [0x42263d,0x653243,0x8a4645] : [0x142446,0x243d65,0x203258,0x283f68];
         const vertex=(k,at,inset=0)=>{
@@ -781,6 +830,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           return path(u,at,v);
         };
         for(let k=0;k<9;k++){
+          if(frozen) {
+            iceFacet(z,k,d,vertex);
+            if(k===2 && (z/8+d)%3!==0) {
+              const root = vertex(k,z,.35);
+              const h=4.4+3*Math.sin(z*.46+d);
+              root.y-=.43*h;
+              prop(z,cone,root,1.07,h,1.37,crystal[3],quaternion.setFromEuler(angles.set(0,0,pi+d*.14)));
+            }
+            if(!Ride.vault(z-1) || !Ride.vault(z+8)) {
+              const at=Ride.vault(z-1)?z+8:z;
+              beam(z,vertex(k,at,.2),vertex(k+1,at,.2),.28,.27,crystal[4],solid);
+            }
+            continue;
+          }
           const a=vertex(k,z), b=vertex(k+1,z);
           quad(z,a,b,vertex(k+1,z+8),vertex(k,z+8),stone[(k+(dunes ? Math.abs(z/8)%3 : 0))%stone.length]);
           if (z%24===0 || !Ride.vault(z-1) || !Ride.vault(z+8)){
@@ -789,7 +852,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
               beam(z,vertex(k,z,.64),vertex(k+1,z,.64),.15,.17,accent,solid);
           }
         }
-        for(const k of [1,4,8])
+        for(const k of frozen ? [1] : [1,4,8])
           beam(z,vertex(k,z,.28),vertex(k,z+8,.28),.13,.16,k===4 && dunes ? 0xffb26c:accent,solid);
         beam(z,path(d*11.4,z,1),path(d*11.4,z+8,1),.13,.14,accent,solid);
         box(d*11.4,z,.43,.19,1.24,.25,navy);
@@ -999,10 +1062,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const top = (d, dx = 0) => path(Ride.railX(f, d) + dx, d, Ride.railHeight(f, d) - 0.12);
       for (let i = z; i < end; i += 2) {
         const next = Math.min(i + 2, end);
+        const swap = i+1 >= f.switchAt && i+1 < f.switchEnd;
+        const mark = (i < f.switchAt && next >= f.switchAt) || (i < f.switchEnd && next >= f.switchEnd);
         for (const dx of twin ? [-0.36, 0.36] : [0]) {
           const a = top(i, dx), b = top(next, dx);
           beam(i, a, b, width, 0.25, navy);
-          beam(i, a.add(new V(0, 0.09, 0)), b.add(new V(0, 0.09, 0)), width * 0.91, 0.13, trim, solid);
+          beam(i, a.add(new V(0, 0.09, 0)), b.add(new V(0, 0.09, 0)), width * (swap ? 1.1 : .91), 0.13, mark ? white : swap ? cyan : trim, solid);
           if (wide) for (const d of [-0.47, 0.47])
             beam(i, a.clone().add(new V(d, 0.065, 0)), b.clone().add(new V(d, 0.065, 0)), 0.075, 0.03, white, solid);
         }
@@ -1108,14 +1173,45 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   const hoopGeometry = new T.TorusGeometry(2.36, 0.17, 8, 36);
   const hoopPaint = new T.MeshBasicMaterial({ color: gold });
-  const hoops = shot ? [] : Ride.rings.map((r) => {
+  if (!shot) for (const r of Ride.rings) {
     const hoop = new T.Mesh(hoopGeometry, hoopPaint);
     hoop.position.copy(path(r.x, r.z, r.y));
-    strip(r.z).g.add(hoop);
+    const chunk = strip(r.z);
+    chunk.g.add(hoop);
     const badge = sign('2×', r.x, r.z, r.y + (r.sky ? 3.1 : 0), 2.0, 1.16, '#ffdf00');
-    return { hoop, badge, r };
-  });
-  const orderedChunks = [...chunks.values()].sort((a, b) => a.start - b.start);
+    (chunk.rings ??= []).push({hoop, badge, r});
+  }
+  const orderedChunks = [...chunks.values()].sort((a,b) => a.start-b.start);
+  // Keep a moving window even on a replay seek, where the cursor may jump
+  // several kilometres. Signs, rings and shadow receivers use this same cut.
+  function firstAfter(list, rear) {
+    let lo=0, hi=list.length;
+    while (lo<hi) {
+      const i=(lo+hi)>>>1;
+      if (list[i].start+64 <= rear) lo=i+1;
+      else hi=i;
+    }
+    return lo;
+  }
+  let beginStrip=0, endStrip=0;
+  function showStrips(rear,z,style) {
+    const begin=firstAfter(orderedChunks,rear);
+    const far=z+scene.fog.far;
+    let end=begin;
+    while (end<orderedChunks.length && orderedChunks[end].start<far+14) end++;
+    for(let i=beginStrip;i<endStrip;i++)
+      if(i<begin || i>=end) orderedChunks[i].g.visible=false;
+    for(let i=begin;i<end;i++) {
+      const {g,rings}=orderedChunks[i];
+      g.visible=true;
+      if(rings) for(const {hoop,badge,r} of rings) {
+        hoop.visible=style && r.z>z-1 && r.z<far;
+        badge.visible=hoop.visible && (!r.sky || r.z-z>9);
+      }
+    }
+    beginStrip=begin;
+    endStrip=end;
+  }
   // Lit scenery and flat markings share a continuous index buffer per material.
   // Keep the 64 m boundaries so camera culling only changes two draw ranges.
   // Snow keeps its own buffers for the smaller, moving shadow receiver.
@@ -1167,8 +1263,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     for (const { mesh, ranges } of sceneryRuns) {
       let first = -1,
         last = 0;
-      for (const { start, bounds, first: from, end } of ranges) {
-        if (start + 64 <= rear) continue;
+      for (let i=firstAfter(ranges,rear); i<ranges.length; i++) {
+        const {start,bounds,first:from,end} = ranges[i];
         if (start >= z + scene.fog.far + 14) break;
         if (!frustum.intersectsBox(bounds)) continue;
         if (first === -1) first = from;
@@ -1241,6 +1337,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         g.add(shade);
       }
     }
+    g.visible = false;
     g.updateMatrixWorld(true);
     g.traverse((node) => {
       node.matrixAutoUpdate = false;
@@ -1575,9 +1672,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   // course build time and no meshes or vectors are created during a gust.
   const capacity = storm ? 540 : 180;
   const field = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1));
+  const climate = trail.climate;
   const flurries = new T.Mesh(
     field,
-    new T.MeshBasicMaterial({ color: canyon ? 0xffde8e : white, transparent: true, opacity: storm ? .66 : .78, depthWrite: false })
+    new T.MeshBasicMaterial({ color: climate.tint, transparent: true, opacity: storm ? .66 : .78, depthWrite: false })
   );
   flurries.name = 'Weather';
   flurries.frustumCulled = false;
@@ -1591,13 +1689,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   const snowTile = new Float64Array(capacity).fill(NaN);
   const flakes = origins.array;
   const weatherClock = new T.Vector3();
-  const weatherParams = new T.Vector3(trail.wind / 3.6, storm ? 6 : canyon ? 0.48 : 2, storm ? 1.12 : canyon ? 1.48 : 0.45);
+  const weatherParams = new T.Vector3(trail.wind / 3.6, climate.fall, climate.tilt);
   const size = new Float32Array(capacity * 2);
   for (let i = 0; i < capacity; i++) {
     const seed = (i*.618033989)%1;
-    const radius = .021 + .071*seed*seed;
+    const radius = climate.size*(.021 + .071*seed*seed);
     size[i*2] = radius;
-    size[i*2+1] = radius*(1+(storm ? 1.35 : canyon ? 1.95 : .33)*((i*.3687)%1));
+    size[i*2+1] = radius*(1+climate.stretch*((i*.3687)%1));
   }
   field.setAttribute('flakeSize', new T.InstancedBufferAttribute(size, 2));
   // Billboard after view transformation. Gust phases are integrated in
@@ -1620,12 +1718,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       float drift = weatherParams.x*t*(.45+.39*seed)+gust;
       float fall = weatherParams.y*t*(.52+.83*fract(i*.5731));
       vec2 centre = mod(vec2(i*5.538+drift,i*9.86-fall+.14*cos(phase)),vec2(28.,16.));
+      float rim = min(centre.y,16.-centre.y);
+      float wrap = smoothstep(0.,1.1,min(rim,min(centre.x,28.-centre.x)));
+      ${dunes ? 'centre.y = .18 + .019 * centre.y * centre.y + .17 * sin(phase);' : ''}
       vec3 transformed = vec3(centre + weatherClock.yz - vec2(14.,0.),0.) + flakeOrigin;
     `).replace('#include <project_vertex>', `
       vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
       float depth = -mvPosition.z;
       float fade = smoothstep(.8,3.1,depth)*(1.-smoothstep(23.,30.,depth));
-      vCrystal = vec3(position.xy*2., fade*(.78+.22*sin(phase*2.)));
+      vCrystal = vec3(position.xy*2., fade*wrap*(.78+.22*sin(phase*2.)));
       float c = cos(angle), sn = sin(angle);
       mvPosition.xy += mat2(c,sn,-sn,c) * (position.xy*flakeSize);
       gl_Position = projectionMatrix * mvPosition;
@@ -1641,7 +1742,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   };
   function moveWeather(s, z) {
     if (!field.instanceCount) return;
-    weatherClock.set(s.time, Ride.offset(s.x, z)+Ride.spread(s.x,z)-s.x, Ride.surface(s.x, z) + s.h * 0.5);
+    weatherClock.set(s.time, Ride.offset(s.x, z)+Ride.spread(s.x,z)-s.x, Ride.surface(s.x, z) + (dunes ? 0 : s.h * 0.5));
     let changed = false;
     for (let i = 0; i < field.instanceCount; i++) {
       const tile = Math.floor((i * 17.19 - z) / 33);
@@ -1781,7 +1882,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const cut = !s.air && !s.down && !s.rail && edge > 0.05 ? Math.ceil(n * Math.min(1, edge) * (1-.64*(s.ice||0))) : 0;
     const puff = impact > 0 ? n : 0;
     const tint = dunes ? 0xffb659 : Ride.flood(s.x, s.z) > .55 ? (talgar ? 0xffedce : 0xe3ffff) :
-      s.night || talgar || Ride.shade(s.z) > .5 ? 0xa9caff : white;
+      s.night || talgar || Ride.shade(s.z,s.x) > .5 ? 0xa9caff : white;
     for (let i = 0; i < cut + puff; i++) {
       const burst = i >= cut,
         d = i % 2 ? 1 : -1;
@@ -1895,7 +1996,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   let quality = 1,
     width = 0,
     height = 0;
-  const aim = (a) => Math.atan(0.71 * Ride.heading(a.z) + Ride.laneTangent(a.x, a.z));
+  const aim = (a) => Math.atan(trail.sweep * Ride.heading(a.z) + Ride.laneTangent(a.x, a.z));
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
     bound = new T.Sphere();
@@ -1941,8 +2042,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       rider.casting = quality === 1 && (!i || s.online) && light.intersectsSphere(bound);
       if (rider.casting) casters[casting++].set(center.dot(sunU), center.dot(sunV));
     }
-    for (const { g, start, shade, tiles, receivers, source } of orderedChunks) {
-      if (!shade || !g.visible) continue;
+    for (let i=beginStrip;i<endStrip;i++) {
+      const {start, shade, tiles, receivers, source} = orderedChunks[i];
+      if (!shade) continue;
       shade.visible = false;
       if (!casting || start >= z + 32) continue;
       const { index } = shade.geometry;
@@ -2036,9 +2138,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
     const z = s.z,
-      angle = shot ? aim(s) : Math.atan(Ride.sightline(s, .71)),
+      angle = shot ? aim(s) : Math.atan(Ride.sightline(s, trail.sweep)),
       moving = !s.reduced;
-    const tunnel = Ride.cavernLight(z);
+    const tunnel = Ride.cavernLight(z,s.x);
     if (s.night) {
       place(spot.position, s.x, z + 1.2, s.h + 1.35);
       spot.position.x += 1.4;
@@ -2061,7 +2163,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         )
       )
       .lerp(color(0x604ec5), tunnel * 0.64);
-    const weather = Festival.gust(Ride.course, z, s.outing);
+    const weather = Festival.gust(Ride.course, z, s.outing, s.x);
     if (talgar) scene.fog.color.set(s.night ? 0x162859 : 0x354a91).lerp(color(0x5549ae), tunnel * .5);
     if (storm) scene.fog.color.set(s.night ? 0x2c5070 : 0xb0d5e2).lerp(color(0x385596), tunnel * .8);
     if (dunes) scene.fog.color.set(s.night ? 0x683561 : 0xffbc73).lerp(color(0x5d2535), tunnel * .82);
@@ -2076,13 +2178,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     scene.fog.far += altitude * (204 - scene.fog.far);
     scene.fog.near += 14 * altitude;
     paint.color.set(s.night ? 0xdbdeff : white);
-    const exposure = clamp(weather*(1-tunnel),0,1);
+    const exposure = clamp(weather,0,1);
     field.instanceCount = moving ? Math.round((storm ? 210 + quality * 330 : 58 + quality * 122)*exposure) : 0;
     flurries.visible = field.instanceCount > 0;
     moveWeather(s, z);
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
-    sun.color.copy(color(s.night ? 0xe2dfff : storm ? 0xcaedff : canyon ? 0xffd2ad : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
-    const cover = Ride.shade(z);
+    sun.color.copy(color(s.night ? 0xe2dfff : storm ? 0xcaedff : canyon ? 0xffd2ad : 0xfff4dc)).lerp(color(city ? 0xff8ad7 : canyon ? 0xffbb80 : 0x9feaff), tunnel);
+    const cover = Ride.shade(z,s.x);
     const pool = Ride.flood(s.x, z) * clamp(1 - s.h * .09, 0, 1);
     if (talgar) sky.color.set(0xb0d6ff);
     const bounce = canyon ? 0xffbe74 : city ? 0xe6acff : talgar ? 0xffdf93 : 0xbef5ff;
@@ -2110,12 +2212,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     sun.position.copy(sun.target.position).add(sunOffset);
     // The trick close-up looks uphill, across the previous strip.
     const rear = z - (shot ? scene.fog.far : 12);
-    for (const { g, start } of orderedChunks)
-      g.visible = start < z + scene.fog.far + 14 && start + 64 > rear;
-    for (const { hoop, badge, r } of hoops) {
-      hoop.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
-      badge.visible = hoop.visible && (!r.sky || r.z - z > 9);
-    }
+    showStrips(rear,z,s.mode==='style');
     Rhythm.flight(s, flight);
     const airborne = clamp(s.h / 6, 0, 1);
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
@@ -2176,7 +2273,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       for (let i = 0; i < 16; i++) {
         const d = i % 2 ? 1 : -1,
           location = (Math.floor((z - 6) / 24) + (i >> 1)) * 24;
-        if (location < 0 || Ride.vault(location)) continue;
+        if (location < 0 || Ride.shelter(d*10.94,location) === 1) continue;
         place(point, d * 10.94, location, 1.37);
         if (!inView(point, 3.54)) continue;
         lamps.setMatrixAt(
