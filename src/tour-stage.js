@@ -183,9 +183,98 @@ const TourStage = (() => {
     else display.start(id,demo);
     return {panel,display};
   }
+  function moveRow(label,icon,name,description,rotation) {
+    const row=el('div','wtMove');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const use=document.createElementNS(svg.namespaceURI,'use');
+    use.setAttribute('href','#'+icon);
+    svg.setAttribute('aria-hidden','true');
+    svg.append(use);
+    const title=el('div','wtMoveTitle');
+    title.append(el('span','',label),el('b','',name));
+    if (rotation) title.append(el('small','',rotation));
+    row.append(svg,title,el('span','wtMoveDetail',description));
+    row.title=description;
+    return row;
+  }
+
+  // Use the same bindings and move selection as the riding HUD. Render
+  // physical inputs as keycaps and keep all player text out of markup.
+  function proTips(best,controls) {
+    const strip=el('div','wtCaption');
+    const label=el('b','wtTipLabel','Pro tip'), text=el('span','wtTipText');
+    const buttons=el('div','wtTipControls');
+    const pause=el('button','wtTipPause'), next=el('button','wtTipNext');
+    next.setAttribute('aria-label','Next pro tip');
+    next.title='Next pro tip';
+    buttons.append(pause,next);
+    let paused=!!best.reduced, rider, move, mode, index=0, elapsed=0, last;
+    function updatePause() {
+      const action=paused?'Play pro tips':'Pause pro tips';
+      pause.title=action;
+      pause.setAttribute('aria-label',action);
+      pause.classList.toggle('paused',paused);
+    }
+    function show(manual=false) {
+      mode=controls.mode();
+      const key=(code,pad,touch)=>el('kbd','',mode==='pad'?pad:mode==='touch'?touch:controls.binding(code));
+      const grab=()=>key('KeyX','X',best.scheme==='assist'?'Trick':'Grab');
+      const jump=()=>key('Space','A','Jump');
+      const special=superReady=>el('kbd','',mode==='pad'?'RB':mode==='touch'?(superReady?'Super':'Special'):'Enter');
+      const tips=[
+        ()=>['Fill the cyan meter, then press ',special(false),' at takeoff for '+move.signature+'.'],
+        ()=>['Hold ',grab(),' in the air to grab. Release and tap again to switch grips.'],
+        ()=>['For Backdraft, hold ',jump(),' + ',grab(),' in the air until both hands lock on.'],
+        ()=>['Hold ',jump(),' + ',key('ShiftLeft','RT','Boost'),' in the air to kick one foot free.'],
+        ()=>['Keep ',jump(),' held as you switch from Backdraft to Kickout. Land both for FROSTY.'],
+        ()=>['Keep cyan full and link different tricks to build your pink Super meter.'],
+        ()=>['With both meters full, press ',special(true),' at a pink ramp lip for '+rider.superMove.name+'.'],
+        ()=>['Link three different moves to trigger Rush and get four seconds of free boost.'],
+        ()=>[rider.name+'  ·  '+rider.perk+'.']
+      ];
+      index%=tips.length;
+      text.setAttribute('aria-live',manual?'polite':'off');
+      text.replaceChildren(...tips[index]());
+      if (!best.reduced && elapsed) text.animate?.([{opacity:.45},{opacity:1}],{duration:260});
+      elapsed=0;
+      last=undefined;
+    }
+    pause.onclick=()=>{
+      paused=!paused;
+      last=undefined;
+      updatePause();
+    };
+    next.onclick=()=>{ index++;show(true); };
+    updatePause();
+    return {
+      strip,
+      select(profile,equipped,access,total) {
+        rider=access.open ? profile : null;
+        if (!rider) {
+          strip.replaceChildren(el('b','wtTipLabel','Unlock'),el('span','wtUnlockHint',access.hint));
+          return;
+        }
+        move=equipped;
+        elapsed=index=0;
+        strip.replaceChildren(label,text,buttons,stars(total,9));
+        show();
+      },
+      // Share the visible preview clock. Time away from the tab never
+      // burns through a tip and closing the view leaves no timers behind.
+      draw(ms) {
+        if (!rider) return;
+        if (mode!==controls.mode()) show();
+        if (paused) return;
+        if (last!==undefined && ms-last<1000) elapsed+=ms-last;
+        last=ms;
+        if (elapsed>=10000) {index++;show();last=ms;}
+      }
+    };
+  }
+
   // Keep a single articulated preview rig alive while the roster rotates.
   // Browsing a locked rider must never replace the current loadout.
-  function carousel(best,access,gearFor,onChange,initial) {
+  function carousel(best,access,gearFor,onChange,initial,controls) {
     const panel=el('section','wtPanel wtSelect'), ids=Roster.ids;
     const stage=el('div','wtStage'), ring=el('div','wtRing');
     const model=el('canvas','wtModel');
@@ -193,9 +282,9 @@ const TourStage = (() => {
     const stand=Locker.preview(model,best,true);
     let index=ids.indexOf(initial);
     const info=el('div','wtProfile'), bio=el('div','wtBio'), numbers=el('div','wtStats');
-    const caption=el('div','wtCaption');
-    caption.setAttribute('aria-live','polite');
-    info.append(bio,numbers);
+    const moves=el('div','wtMoves'), tips=proTips(best,controls);
+    bio.setAttribute('aria-live','polite');
+    info.append(bio,moves,numbers);
     const tabs=el('div','wtRoster');
     const buttons=ids.map((id,j)=>{
       const rider=Roster.get(id), open=access(id).open;
@@ -218,7 +307,8 @@ const TourStage = (() => {
     });
     function select(n) {
       index=(n+ids.length)%ids.length;
-      const id=ids[index], rider=Roster.get(id), kit=gearFor(id), {open,hint}=access(id);
+      const id=ids[index], rider=Roster.get(id), kit=gearFor(id), entry=access(id);
+      const {open}=entry, move=Roster.moveFor(id,kit.variation);
       buttons.forEach(({card,tile},j)=>{
         const offset=(j-index+ids.length*1.5)%ids.length-ids.length/2;
         const dist=Math.abs(offset);
@@ -236,7 +326,11 @@ const TourStage = (() => {
       stand.start(id,kit);
       const status=WorldTour.status(best.worldTour[id]);
       bio.replaceChildren(el('span','wtKicker',rider.role+'   /   '+(open ? status.rank : 'Locked')),
-        el('strong','',rider.name),el('span','',Roster.moveFor(id,kit.variation).signature));
+        el('strong','',rider.name));
+      moves.replaceChildren(
+        moveRow('Signature','pose-'+id+(kit.variation===1?'-alt':''),move.signature,move.move,move.rotation),
+        moveRow('Super','stat-boost',rider.superMove.name,rider.superMove.move)
+      );
       numbers.replaceChildren();
       for (const [label,value] of Object.entries(Roster.loadout(id,kit).stats)) {
         const line=el('div'),bar=el('i');
@@ -244,8 +338,7 @@ const TourStage = (() => {
         line.append(el('span','',label),bar,el('b','',value));
         numbers.append(line);
       }
-      caption.replaceChildren(el('b','',open ? rider.style : 'Unlock'),el('span','',open ? rider.perk : hint));
-      if (open) caption.append(stars(status.stars,9));
+      tips.select(rider,move,entry,status.stars);
       onChange(id,open,best.worldTour[id].events[0].attempts>0);
     }
     const shift=d=>select(index+d);
@@ -267,8 +360,12 @@ const TourStage = (() => {
       stage.append(b);
     }
     stage.append(ring,model);
-    panel.append(stage,info,caption,tabs);
-    return {panel,stand,shift,init:()=>select(index)};
+    panel.append(stage,info,tips.strip,tabs);
+    return {
+      panel,shift,init:()=>select(index),
+      draw(ms) {stand.draw(ms);tips.draw(ms);},
+      dispose() {stand.dispose();}
+    };
   }
   return { progress,chapter,load,result,prize,carousel};
 })();

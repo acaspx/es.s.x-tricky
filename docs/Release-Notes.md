@@ -2,6 +2,12 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.37.1 · World Tour rider guide
+
+- Open Story Mode to compare the equipped signature and Super for each rider. Choose a different signature in the Locker to change the name, icon, rotation and description. The Super stays with the rider.
+- Pro tips rotate every ten seconds and adapt to your controls. Pause to read one or use the arrow for the next. Reduced motion starts the tips paused.
+- The nine stars still track each rider’s progress. Locked riders show their unlock requirement in the same strip.
+
 ## 0.37.0 · Catch the light
 
 - All seven courses get their own light and shadow colors. Snow and sand pick up grazing light. Ramp supports, rail highlights, protective pads and uneven snow on the pines make the line easier to read.

@@ -1625,10 +1625,14 @@
       if (quick) start('race');
       else chapter();
     };
-    const reel=TourStage.carousel(best,access,gearFor,choose,Roster.ids.includes(initial) ? initial : best.rider);
-    prizeView=reel.stand;
+    const reel=TourStage.carousel(best,access,gearFor,choose,
+      Roster.ids.includes(initial) ? initial : best.rider, {
+        mode: () => padActive ? 'pad' : touchScreen.matches ? 'touch' : 'keys',
+        binding
+      });
+    prizeView=reel;
     carouselShift=reel.shift;
-    dialog('Choose rider','Story Mode   /   World Tour',reel.panel,[
+    dialog('Choose rider','World Tour',reel.panel,[
       ['Start story',()=>proceed(false)],['Quick race',()=>proceed(true)],['Back',menu]
     ]);
     const quick=menuActions[1];
@@ -3195,7 +3199,8 @@
   function moveFocus(dx, dy) {
     if (scene==='story') {
       if(dx) return carouselShift(dx);
-      const options=[...$('actions').children].filter(b=>!b.disabled);
+      const options=[...$('dialog').querySelectorAll('.wtTipControls button, #actions button')]
+        .filter(b=>!b.disabled);
       const index=options.indexOf(document.activeElement);
       options[(index+dy+options.length)%options.length].focus();
       return;

@@ -36,3 +36,95 @@ test('Chapter panel keeps one goal and the correct prize for each rider and even
     assert.doesNotMatch(panel.children[1].children[1].textContent,/going big/i);
   }
 });
+
+function carousel({variation=0,reduced=false,locked='',scheme='assist'}={}) {
+  const best={reduced,scheme,worldTour:Object.fromEntries(Roster.ids.map(id=>
+    [id,WorldTour.restore({events:[{attempts:1,stars:2}]},id)]))};
+  const view={mode:'keys',now:0};
+  function create() {
+    return {...element(),classList:{toggle(){}},addEventListener(){}};
+  }
+  const preview={start(){},draw(){},dispose(){view.closed=true;}};
+  const api=vm.runInNewContext(fs.readFileSync(path.join(base,'tour-stage.js'),'utf8')+'\nTourStage',
+    {document:{createElement:create,createElementNS:create},WorldTour,Roster,Locker:{preview:()=>preview}});
+  const reel=api.carousel(best,id=>({open:id!==locked,hint:'Win a cup'}),()=>({variation}),
+    id=>{view.id=id;},'nova',{mode:()=>view.mode,binding:k=>({KeyX:'H',Space:'J',ShiftLeft:'K'})[k]});
+  reel.init();
+  const [,profile,strip]=reel.panel.children;
+  function text(item) {
+    return typeof item==='string' ? item : item.textContent || item.children.map(text).join('');
+  }
+  return Object.assign(view,{
+    reel,strip,profile,tip:()=>text(strip.children[1]),
+    advance(ms) {
+      reel.draw(view.now);
+      for(let dt=0;dt<ms;dt+=100) reel.draw(view.now+=Math.min(ms-dt,100));
+    }
+  });
+}
+
+test('every equipped signature has its own description, icon and rider-specific Super',()=>{
+  for(const variation of [0,1]) {
+    const v=carousel({variation});
+    for(const id of Roster.ids) {
+      const move=Roster.moveFor(id,variation), superMove=Roster.get(id).superMove;
+      const [signature,superRow]=v.profile.children[1].children;
+      assert.equal(v.id,id);
+      assert.equal(signature.children[0].children[0].href,'#pose-'+id+(variation?'-alt':''));
+      assert.equal(signature.children[1].children[1].textContent,move.signature);
+      assert.equal(signature.children[2].textContent,move.move);
+      assert.equal(superRow.children[1].children[1].textContent,superMove.name);
+      assert.equal(superRow.children[2].textContent,superMove.move);
+      assert.ok(v.tip().includes(move.signature));
+      assert.equal(v.strip.children[3]['aria-label'],'2 of 9 stars');
+      v.reel.shift(1);
+    }
+    v.reel.dispose();
+    assert.equal(v.closed,true);
+  }
+});
+
+test('tips use visible time and switch between remapped keyboard, touch and pad controls',()=>{
+  const v=carousel();
+  const [, ,controls]=v.strip.children;
+  const [pause,next]=controls.children;
+  v.advance(9900);
+  assert.match(v.tip(),/Enter.*Comet Kick/);
+  v.now+=60000;
+  v.advance(0);
+  assert.match(v.tip(),/Comet Kick/);
+  v.advance(100);
+  assert.match(v.tip(),/Hold H/);
+  pause.onclick();
+  v.advance(25000);
+  assert.match(v.tip(),/Hold H/);
+  next.onclick();
+  assert.match(v.tip(),/J \+ H/);
+  v.mode='touch'; v.advance(10);
+  assert.match(v.tip(),/Jump \+ Trick/);
+  v.mode='pad'; v.advance(10);
+  assert.match(v.tip(),/A \+ X/);
+  pause.onclick();
+  v.advance(10000);
+  assert.match(v.tip(),/A \+ RT/);
+  v.advance(30000);
+  assert.match(v.tip(),/RB.*Starburst/);
+  v.advance(30000);
+  assert.match(v.tip(),/RB.*Comet Kick/);
+});
+
+test('reduced motion starts paused, manual browsing works and locked hints stay visible',()=>{
+  const v=carousel({reduced:true,locked:'jett',scheme:'pro'});
+  v.mode='touch';
+  v.advance(30000);
+  assert.match(v.tip(),/Special.*Comet Kick/);
+  v.strip.children[2].children[1].onclick();
+  assert.match(v.tip(),/Hold Grab/);
+  v.reel.shift(1);
+  v.advance(40000);
+  assert.equal(v.tip(),'Win a cup');
+  assert.equal(v.strip.children.length,2);
+  v.reel.shift(1);
+  v.advance(11000);
+  assert.match(v.tip(),/Catwheel/);
+});
