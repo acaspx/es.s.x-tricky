@@ -75,7 +75,7 @@ const alpine = vm.runInNewContext(
 function stats(marks) {
   marks.sort((a, b) => a - b);
   const p = (q) => marks[Math.ceil(marks.length * q) - 1].toFixed(3);
-  return { p50: p(0.5), p95: p(0.95), p99: p(0.99), overBudget: marks.filter((v) => v > 1000 / 60).length };
+  return { p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1), overBudget: marks.filter((v) => v > 1000 / 60).length };
 }
 console.log(
   uploads ? 'Requested dynamic updates per scene frame, excluding initial buffer creation.' :
@@ -94,7 +94,8 @@ for (const [id, c] of Ride.courses.entries()) {
   ]);
   const updates = [],
     sim = [],
-    total = [];
+    total = [],
+    spikes = [];
   const pose = {},
     prior = {},
     k = Ride.empty();
@@ -118,6 +119,13 @@ for (const [id, c] of Ride.courses.entries()) {
     sim.push(render - start);
     updates.push(end - render);
     total.push(end - start);
+    if (!uploads && end - start > 1000 / 60) {
+      spikes.push({
+        sample: total.length, metres: Math.round(s.z),
+        phase: s.signature ? 'signature' : s.air ? 'air' : s.squat ? 'landing' : 'ground',
+        simulation: (render - start).toFixed(2), scene: (end - render).toFixed(2)
+      });
+    }
   }
   if (flight) flight.verify();
   draw.dispose();
@@ -128,5 +136,6 @@ for (const [id, c] of Ride.courses.entries()) {
       (100 * (1 - submitted / full)).toFixed(1) + '% fewer bytes requested');
     continue;
   }
+  if (spikes.length) console.table(spikes);
   console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total) });
 }

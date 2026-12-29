@@ -207,6 +207,7 @@ test('each reel lands the selected signature and inspecting all six styles never
   const original = structuredClone(best);
   for (const [i] of Ride.courses.entries()) {
     Ride.setCourse(i);
+    let trajectory;
     for (const id of Ride.roster.ids) {
       const list = Locker.catalogue(id, best);
       assert.equal(list.length, 7);
@@ -219,6 +220,11 @@ test('each reel lands the selected signature and inspecting all six styles never
       const clip = film.clip(Ride, id);
       assert.ok(clip.some((f) => f.bigAir && f.special > 0.4 && f.special < 0.6));
       assert.equal(clip.at(-1).apex, 1);
+      // The menu can share practice state only while the selected rig
+      // and its chosen move are the sole differences between riders.
+      const path = clip.map(({rider, ...pose}) => pose);
+      if (trajectory) assert.deepEqual(path, trajectory);
+      else trajectory = path;
       assert.equal(Ride.course, i);
     }
   }

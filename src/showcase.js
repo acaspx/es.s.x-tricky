@@ -2,6 +2,7 @@
 // Both previews project geometry. Decals and avatar joints come from the race.
 'use strict';
 const Showcase = (() => {
+  const playback = typeof module !== 'undefined' ? require('./run') : Run;
   const { sin, cos, PI, abs, min, max } = Math;
   const clamp = (n) => min(1, max(0, n));
   const smooth = (n) => {
@@ -201,299 +202,197 @@ const Showcase = (() => {
       }
     };
   }
-  // An isolated, full-meter training jump uses real takeoff, air, signature
-  // and landing timing. No shared course changes, input logs, audio or saves.
+  // Bake just the visible state of an isolated signature drill. The same
+  // 120 Hz controls drive every kit. Playback never ticks the live run.
   function clip(ride, id) {
     const s = ride.practice('signature', id);
     s.assist = true;
-    const frames = [];
-    const k = ride.empty();
+    const frames = [], k = ride.empty();
     for (let i = 0; i < 960 && !s.finish; i++) {
+      const t = s.time;
+      k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? -0.45 : t < 3 ? 0 : 0.39;
       k.special = !!s.air && s.air < 0.025;
       ride.tick(s, k);
-      frames.push({
-        air: s.air,
-        airLength: s.airLength,
-        h: s.h,
-        special: s.special,
-        bigAir: s.bigAir,
-        squat: s.squat,
-        v: s.v,
-        z: s.z,
-        boost: s.boost,
-        apex: s.bigLandings
+      const frame = playback.capture(s);
+      Object.assign(frame, {
+        mode: 'race', rider: id, course: s.course, airLength: s.airLength,
+        signature: s.signature, bigAir: s.bigAir, stylePower: s.stylePower,
+        sky: s.sky, burst: s.burst, boost: s.boost, surge: s.surge, carry: s.carry, rush: s.rush,
+        applause: s.applause, celebration: s.celebration, powder: s.powder,
+        landingX: s.landingX, landingZ: s.landingZ, landingTime: s.landingTime,
+        apex: s.bigLandings, down: s.down
       });
+      frames.push(frame);
     }
     return frames;
   }
-  // This layer belongs to the menu. It never starts a second animation
-  // loop or reads the race framebuffer back to the CPU.
-  function actionCamera(el) {
-    const T = window.THREE;
-    if (!T) return null;
-    const layer = document.createElement('canvas');
-    const gl = layer.getContext('webgl2', { alpha: true, antialias: true });
-    if (!gl) return null;
-    const renderer = new T.WebGLRenderer({ canvas: layer, context: gl, antialias: true, alpha: true });
-    layer.className = 'actionRider';
-    layer.setAttribute('aria-hidden', 'true');
-    const camera = new T.PerspectiveCamera(32, 1, 0.1, 28);
-    const scene = new T.Scene();
-    const key = new T.DirectionalLight(0xfff4e0, 2.5);
-    const rim = new T.DirectionalLight(0x8ceaff, 3.2);
-    key.position.set(3, 5, 4);
-    rim.position.set(-4, 3, -2);
-    scene.add(key, rim, new T.HemisphereLight(0xffffff, 0x91adff, 1.85));
-    const make = riderFactory(T, scene);
-    el.after(layer);
-    let model, update, current;
-    function release() {
-      model?.releasePrints();
-      for (const mesh of [...scene.children]) {
-        if (!mesh.isInstancedMesh) continue;
-        mesh.dispose();
-        mesh.material.dispose();
-        mesh.geometry.dispose();
-        mesh.removeFromParent();
-      }
+  // Practice normalises all five riders to the same handling. Share the
+  // active mountain's trajectory between the home card and locker. Only the
+  // interpolated copy receives the selected rig and signature variation.
+  let cachedCourse, cachedFrames;
+  function trajectory(course, rider) {
+    if (course !== cachedCourse) {
+      cachedFrames = clip(Ride, rider);
+      cachedCourse = course;
     }
-    return {
-      draw(rider, turn, air, opacity) {
-        if (gl.isContextLost()) return false;
-        const { gear, time, rider: id } = rider;
-        const kit = [id, gear.coat, gear.board].join('/');
-        if (kit !== current) {
-          release();
-          model = make(id, gear);
-          update = batchRiders(T, scene, [model]);
-          current = kit;
-        }
-        if (layer.width !== el.width || layer.height !== el.height || camera.aspect !== el.width / el.height) {
-          renderer.setSize(el.width, el.height, false);
-          camera.aspect = el.width / el.height;
-          camera.updateProjectionMatrix();
-        }
-        const apex = sin((rider.special || 0) * PI);
-        const rise = id === 'vesper' ? apex * apex : 0;
-        // Vesper throws the deck past the shoulder. Give it horizontal
-        // clearance on tall cards without shrinking the grounded approach.
-        const span = 1.08 + (id === 'vesper' ? 0.47 * apex : 0);
-        const distance = (4.45 + 0.73 * air + 1.37 * apex + 1.24 * rise) * max(1, span / camera.aspect);
-        camera.position.set(0, 1.58 - 1.25 * air, distance);
-        camera.lookAt(0, 0.68 + 0.51 * rise - 0.14 * air, 0);
-        model.root.position.x = turn * 0.17;
-        model.root.rotation.y = 2.5 + 0.32 * turn + 0.49 * sin(time * 1.7) * air;
-        model.pose(rider, time);
-        update();
-        layer.style.opacity = opacity;
-        renderer.render(scene, camera);
-        return true;
-      },
-      dispose() {
-        release();
-        layer.remove();
-        renderer.dispose();
-        if (!gl.isContextLost()) renderer.forceContextLoss();
-      }
-    };
+    return cachedFrames;
   }
+  function trackingPhase(s) {
+    const phase = s.air ? s.air / s.airLength : 0;
+    return phase > 0.085 && phase < 0.81 ? phase : 0;
+  }
+  // Cut on takeoff and extension. Approach and runout look down the real
+  // fall line. The low tracking shot faces the rider across the jump.
+  function track(camera, focus, heading, s) {
+    const phase = trackingPhase(s);
+    const close = phase > 0;
+    const opening = smooth((s.z - 18) / 54);
+    const kick = sin(PI * s.special);
+    const toss = s.rider === 'vesper' ? kick : 0;
+    const azimuth = (close ? -2.77 + 0.86 * phase : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
+    const target = close ? 0.59 + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
+    const span = close ? 3.06 + 0.61 * kick + 0.72 * toss : 3.27 + 0.29 * opening;
+    const reach = s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
+    const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + reach * kick);
+    const lift = close ? 0.47 - 1.26 * sin(phase * PI) : 1.03 + 0.29 * opening;
+    camera.fov = close ? 39 : 51;
+    camera.updateProjectionMatrix();
+    const d = box * 0.5 * camera.projectionMatrix.elements[5];
+    camera.position.set(focus.x + d * sin(azimuth), focus.y + target + lift, focus.z + d * cos(azimuth));
+    camera.lookAt(focus.x, focus.y + target, focus.z);
+    camera.rotateZ(close ? 0.056 * sin(phase * 2 * PI) : -0.046 * s.lean);
+  }
+
   function film(el, preferences) {
-    const c = el.getContext('2d');
-    const background = new Image();
-    let camera, poster, pausedAt, pausedFor = 0;
-    const resize = new ResizeObserver(() => { dirty = true; });
-    resize.observe(el);
-    let frames,
-      gear,
-      id,
-      course,
-      night,
-      last = -100,
-      start = 0,
+    const back = el.getContext('2d');
+    const sky = new Image();
+    let frames, id, gear, course, night, poster, takeoff, touchdown;
+    let stage, layer, gl, classic, fallback = false;
+    let last, start, pausedAt, pausedFor = 0, dirty = true, resize = true;
+    const buffer = {};
+    const observer = new ResizeObserver(() => { resize = dirty = true; });
+    observer.observe(el);
+    sky.onload = () => { dirty = true; };
+    function release() {
+      stage?.dispose();
+      layer?.remove();
+      stage = layer = gl = classic = null;
+      resize = true;
+    }
+    function restart() {
+      last = pausedAt = undefined;
+      pausedFor = 0;
+      start = performance.now();
       dirty = true;
-    background.onload = () => {
-      dirty = true;
-    };
+    }
     function select(rider, kit, number, afterDark) {
-      if (rider !== id || course !== number || night !== afterDark) {
-        id = rider;
-        course = number;
+      const change = number !== course;
+      if (change || (preferences.graphics === 'classic' && stage)) release();
+      if (change || night !== afterDark) {
         night = afterDark;
-        frames = clip(Ride, id);
-        poster = frames.findIndex(f => f.special >= (id === 'jett' ? 0.35 : 0.48)) * Ride.dt;
-        pausedAt = undefined;
-        pausedFor = 0;
-        background.src = Ride.sky(course, night);
-        start = performance.now();
+        sky.src = Ride.sky(number, night);
         dirty = true;
       }
-      if (!gear || gear.board !== kit.board || gear.coat !== kit.coat || gear.variation !== kit.variation) dirty = true;
+      if (change) {
+        course = number;
+        frames = trajectory(course, rider);
+        takeoff = frames.findIndex(f => f.air) * Ride.dt;
+        touchdown = frames.findIndex(f => f.apex) * Ride.dt;
+      }
+      const refit = change || rider !== id || gear?.coat !== kit.coat || gear?.board !== kit.board;
+      if (refit) {
+        id = rider;
+        poster = frames.findIndex(f => f.special >= (id === 'jett' ? 0.35 : 0.48)) * Ride.dt;
+        stage?.equip(id, kit);
+      }
+      if (refit || gear?.variation !== kit.variation) restart();
       gear = kit;
+      dirty = true;
+    }
+    function open() {
+      layer = document.createElement('canvas');
+      layer.className = 'actionRider';
+      layer.setAttribute('aria-hidden', 'true');
+      gl = layer.getContext('webgl2', { alpha: true, antialias: true });
+      if (!gl) { release(); return false; }
+      el.after(layer);
+      stage = alpine(layer, gl, [{ id, gear }], true, { end: frames.at(-1).z, frame: track });
+      return true;
+    }
+    function background(s) {
+      const w = el.width, h = el.height;
+      if (!sky.naturalWidth) {
+        back.fillStyle = night ? '#142867' : course === 2 ? '#81489e' : '#318fe5';
+        back.fillRect(0, 0, w, h);
+        return;
+      }
+      const phase = trackingPhase(s);
+      const close = phase > 0;
+      const ratio = sky.naturalWidth / sky.naturalHeight;
+      const width = max(w * 1.25, h * ratio);
+      const pan = close ? 0.22 + phase * 0.49 : 0.54 + 0.17 * Ride.heading(s.z);
+      const horizon = close ? 0.72 + 0.18 * sin(phase * PI) : 0.42;
+      const height = width / ratio;
+      back.drawImage(sky, (w - width) * pan, min(0, h * horizon - height * 0.73), width, height);
     }
     function draw(now, still = false, paused = false) {
-      if (paused) pausedAt ??= last >= start ? last : now;
+      if (!frames || course !== Ride.course) return;
+      if (paused) pausedAt ??= last ?? now;
       else if (pausedAt !== undefined) {
         pausedFor += now - pausedAt;
         pausedAt = undefined;
       }
-      if (!frames || (!dirty && (paused || still || now - last < 1000 / 65))) return;
-      const scale = min(2, max(1.5, window.devicePixelRatio || 1), 1536 / max(1, el.clientWidth, el.clientHeight));
-      const w = Math.round(el.clientWidth * scale), h = Math.round(el.clientHeight * scale);
-      if (!w || !h) return;
-      if (el.width !== w || el.height !== h) {
-        el.width = w;
-        el.height = h;
-        c.imageSmoothingQuality = 'high';
-      }
-      const half = 360 * w / h;
-      c.setTransform(h / 720, 0, 0, h / 720, w / 2 - 320 * h / 720, 0);
+      if (!dirty && (paused || still || now - last < 1000 / 65)) return;
+      if (!el.clientWidth || !el.clientHeight) return;
+      // Normal speed into the jump, slow motion for the board release,
+      // then a real-time landing. Match the camera cuts to actual airtime.
+      const duration = frames.length * Ride.dt;
+      const stretch = (touchdown - takeoff) * 0.56;
+      const clock = (max(0, (pausedAt ?? now) - start - pausedFor) / 1000 + 0.86) % (duration + stretch);
+      const time = still ? poster : clock < takeoff ? clock :
+        clock > touchdown + stretch ? clock - stretch : takeoff + (clock - takeoff) / 1.56;
+      const index = min(frames.length - 1, Math.floor(time / Ride.dt));
+      const s = playback.present(frames[index], frames[min(index + 1, frames.length - 1)], time / Ride.dt - index, buffer);
+      s.rider = id;
+      s.gear = gear;
+      s.night = night;
+      s.reduced = still;
       last = now;
       dirty = false;
-      const duration = frames.length * Ride.dt;
-      const time = still ? poster : (max(0, (pausedAt ?? now) - start - pausedFor) * 0.00076 + 1.47) % duration;
-      const opacity = still ? 1 : clamp(min(time, duration - time) / 0.14);
-      const f = frames[min(frames.length - 1, Math.floor(time / Ride.dt))];
-      const air = f.air ? sin(PI * clamp(f.air / f.airLength)) : 0;
-      const turn = sin(time * 2.85 + Roster.ids.indexOf(id) * 0.72) * (1 - air);
-      const x = 320 + turn * 42,
-        feet = 539 - 132 * air,
-        speed = f.z;
-      const inkBlue = night || course === 2;
-      const slope = 0.11 + turn * 0.06;
-      c.fillStyle = inkBlue ? '#241957' : '#148de3';
-      c.fillRect(319 - half, 0, 2 * half + 2, 720);
-      c.save();
-      c.translate(320, 365);
-      c.rotate(slope);
-      c.translate(-320, -365);
-      const top = 293 + air * 99;
-      if (background.complete && background.naturalWidth) {
-        const ratio = background.naturalWidth / background.naturalHeight;
-        const width = max(2 * half + 240, ratio * (530 + 0.16 * half));
-        const pan = course === 1 ? 0.15 : course === 3 ? 0.79 : course === 0 ? 0.22 : 0.65;
-        const left = 320 - half - 120 - (width - 2 * half - 240) * pan + turn * 10;
-        c.drawImage(background, left, top - 0.84 * width / ratio, width, width / ratio);
-      }
-      const snow = c.createLinearGradient(0, top, 0, 670);
-      snow.addColorStop(0, inkBlue ? '#a698e2' : '#c2dfff');
-      snow.addColorStop(0.56, inkBlue ? '#dad7ff' : '#f7ffff');
-      snow.addColorStop(1, '#72a3ec');
-      c.fillStyle = snow;
-      c.fillRect(200 - half, top, 2 * half + 240, 720 + half * 0.18);
-      // Approach gates, snow grooves and an edge passing through the frame.
-      for (let i = 0; i < 27; i++) {
-        const p = ((i * 41 + speed * 1.8) % 90) / 90;
-        const d = top + p * p * 467,
-          at = 320 + (((i * 17) % 29) - 14) * (10 + p * 47);
-        fill(
-          c,
-          [
-            [at, d],
-            [at + 5 * p, d],
-            [at + 5 * p + (at - 320) * 0.29, d + 97 * p]
-          ],
-          '#5b80ef38'
-        );
-      }
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 6; i++) {
-          const p = ((speed / 80 + i / 6) % 1) ** 2;
-          const at = 320 + side * (104 + 790 * p),
-            d = top + 4 + 400 * p;
-          const t = 0.26 + 2 * p;
-          c.fillStyle = ink;
-          c.fillRect(at, d - 111 * t, 5 * t, 111 * t);
-          c.fillStyle = i % 2 ? '#1860e4' : '#fc632b';
-          c.fillRect(at - 25 * t, d - 119 * t, 56 * t, 83 * t);
-          c.fillStyle = 'white';
-          c.font = 'bold ' + Math.ceil(t * 63) + 'px Barlow';
-          c.fillText('»', at - 14 * t, d - 58 * t);
+      if (!fallback && preferences.graphics !== 'classic' && window.THREE) {
+        try {
+          if (!stage && !open()) fallback = true;
+          if (stage && !gl.isContextLost()) {
+            if (resize || classic) {
+              classic = null;
+              stage.resize();
+              el.width = Math.round(el.clientWidth * 1.5);
+              el.height = Math.round(el.clientHeight * 1.5);
+              resize = false;
+            }
+            background(s);
+            stage(s);
+            return;
+          }
+        } catch (error) {
+          console.warn('Using the Classic course preview', error);
         }
+        release();
+        fallback = true;
       }
-      c.restore();
-      const opp = Roster.ids[(Roster.ids.indexOf(id) + 1) % 5];
-      const progress = clamp((time - 0.18) / 2.2);
-      if (progress < 1 && half > 340)
-        drawRider(
-          c,
-          { rider: opp, time, lean: -turn * 0.45, spin: 2.4, boost: true },
-          530 + 219 * progress,
-          371 + progress * 85,
-          68 + progress * 39,
-          Roster.get(opp).color,
-          true
-        );
-      c.fillStyle = '#10286350';
-      c.beginPath();
-      c.ellipse(x, 551 + air * 54, 148 - 62 * air, 15 - 7 * air, 0.09, 0, 2 * PI);
-      c.fill();
-      const size = 192 - (id === 'vesper' ? 66 : 41) * air;
-      const rider = {
-        ...f,
-        rider: id,
-        gear,
-        time,
-        lean: turn * 0.73,
-        spin: 0,
-        edgeLoad: abs(turn),
-        windup: smooth((time - 1.32) / 0.6) * (f.air || f.apex ? 0 : 1),
-        tuck: f.air ? 0 : 0.75
-      };
-      if (preferences.graphics === 'classic' && camera) {
-        camera.dispose();
-        camera = undefined;
-      }
-      if (camera === undefined && preferences.graphics !== 'classic') {
-        try { camera = actionCamera(el); }
-        catch { camera = null; }
-      }
-      let rendered = false;
-      try {
-        rendered = camera?.draw(rider, turn, air, opacity);
-      } catch (error) {
-        console.warn('Using the classic rider preview', error);
-        camera?.dispose();
-        camera = null;
-      }
-      if (!rendered) {
-        c.save();
-        c.translate(x, feet);
-        c.rotate(slope * 0.76);
-        rider.spin = 2.28 + 0.29 * turn + 0.44 * air;
-        drawRider(c, rider, 0, 0, size * min(1, half / 260), gear.color, true);
-        c.restore();
-      }
-      // Powder travels away from the loaded edge. Whiteout has denser spindrift.
-      for (let i = 0; i < (course === 3 ? 144 : 80); i++) {
-        const u = (i * 0.618 + time * (i % 3 ? 1.4 : 0.43)) % 1;
-        const flakes = i % 3 === 0 || i > 79;
-        const drift = (i * 411) % 641;
-        const px = flakes ? 320 - half + 2 * half * drift / 640 - 55 * u : x + (i % 2 ? 1 : -1) * (70 + u * 235);
-        const py = flakes ? u * 720 : 548 - (30 + drift * 0.18 + 95 * f.squat) * sin(PI * u) + u * 54;
-        c.globalAlpha = flakes ? 0.7 : (1 - u) * (1 - air);
-        c.fillStyle = '#fff';
-        c.beginPath();
-        c.arc(px, py, 1 + (i % 6), 0, 2 * PI);
-        c.fill();
-      }
-      c.globalAlpha = 1;
-      if (opacity < 1) {
-        c.fillStyle = 'rgba(6,25,57,' + (1 - opacity) + ')';
-        c.fillRect(319 - half, 0, 2 * half + 2, 720);
-      }
+      // A context failure or Classic selection still shows the same run.
+      if (!classic) classic = mountain(el, false, true);
+      else if (resize) classic.resize();
+      resize = false;
+      classic(s);
     }
     return {
-      select,
-      draw,
+      select, draw, restart,
       dispose() {
-        resize.disconnect();
-        camera?.dispose();
-      },
-      restart() {
-        pausedAt = undefined;
-        pausedFor = 0;
-        start = performance.now();
-        dirty = true;
+        observer.disconnect();
+        sky.onload = null;
+        release();
+        frames = null;
       }
     };
   }

@@ -2,6 +2,9 @@
 'use strict';
 const Ride = (() => {
   const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
+  // Initialise the shared score formatter once before riding. A cold locale
+  // lookup on the first landing otherwise stalls some JS runtimes.
+  const format = new Intl.NumberFormat('en-US').format;
   const mountains = typeof module !== 'undefined' ? require('./courses') : Mountains;
   const length = mountains.length,
     dt = 1 / 120,
@@ -794,7 +797,7 @@ const Ride = (() => {
       s,
       title,
       '+' +
-        pts.toLocaleString('en-US') +
+        format(pts) +
         '  /  ' +
         (repeat ? 'Repeat' : '×' + s.chain + ' chain') +
         '  /  Boost earned'
@@ -807,7 +810,7 @@ const Ride = (() => {
         s.trickSet.clear();
         s.rush = 4;
         s.rushes++;
-        s.note = '+' + pts.toLocaleString('en-US') + '  /  Rush · free boost for 4 s';
+        s.note = '+' + format(pts) + '  /  Rush · free boost for 4 s';
         sound(s, 'rush');
       }
     }
@@ -1092,10 +1095,10 @@ const Ride = (() => {
         if (bonus && credited && s.rushes === priorRushes)
           s.note =
             '+' +
-            s.points.toLocaleString('en-US') +
+            format(s.points) +
             '  /  ' +
             (cleared
-              ? g.name + ' +' + g.bonus.toLocaleString('en-US')
+              ? g.name + ' +' + format(g.bonus)
               : s.shelfLaunch
                 ? 'Hidden line +1,200'
                 : summitBonus
@@ -1125,7 +1128,7 @@ const Ride = (() => {
             s.surge = s.burst = 3.2;
             s.v = Math.max(s.v, 40);
             s.notice = 'APEX · ' + title;
-            s.note = '+' + s.points.toLocaleString('en-US') + '  /  3.2 s free boost';
+            s.note = '+' + format(s.points) + '  /  3.2 s free boost';
             s.applause = 2;
             sound(s, 'apex');
           }
@@ -1135,7 +1138,7 @@ const Ride = (() => {
         if (quickGrab && credited) {
           s.v = Math.max(31, s.v);
           if (!lane && !s.swapFrom && !cleared && !summitBonus && !link && !s.shelfLaunch)
-            s.note = '+' + s.points.toLocaleString('en-US') + '  /  Quick grab +480';
+            s.note = '+' + format(s.points) + '  /  Quick grab +480';
         }
         if (s.tweaked) s.tweaks++;
         if (s.cork) s.corks++;
@@ -1148,7 +1151,7 @@ const Ride = (() => {
           }
           const reward = lane < 0 ? 'Speed · +20 boost' : 'Style · +1,200';
           const apex = s.signature && s.bigAir ? '3.2 s free boost · ' : '';
-          s.note = '+' + s.points.toLocaleString('en-US') + '  /  ' + apex + reward;
+          s.note = '+' + format(s.points) + '  /  ' + apex + reward;
           sound(s, 'passGate');
         }
         if (s.edgeIntent && !transfer) {
@@ -1162,14 +1165,14 @@ const Ride = (() => {
           sound(s, 'passGate');
         }
         if (s.comboBonus > previousBonus) {
-          const reward = 'Combo +' + (s.comboBonus - previousBonus).toLocaleString('en-US');
+          const reward = 'Combo +' + format(s.comboBonus - previousBonus);
           if ((s.signature && s.bigAir) || lane || s.rushes > priorRushes)
             s.note = s.note.replace('  /  ', '  /  ' + reward + ' · ');
-          else s.note = '+' + s.points.toLocaleString('en-US') + '  /  ' + reward + ' · ×' + s.chain;
+          else s.note = '+' + format(s.points) + '  /  ' + reward + ' · ×' + s.chain;
         }
       } else {
         if (cleared)
-          announce(s, g.name, g.span + ' m clear · Land a trick for +' + g.bonus.toLocaleString('en-US'));
+          announce(s, g.name, g.span + ' m clear · Land a trick for +' + format(g.bonus));
         sound(s, 'land');
       }
     }
@@ -2184,6 +2187,7 @@ const Ride = (() => {
   }
   return {
     courses,
+    format,
     sky: mountains.sky,
     lighting: mountains.lighting,
     gapAt,

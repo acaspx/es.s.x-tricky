@@ -1,6 +1,6 @@
 'use strict';
 
-function mountain(canvas, slowDevice=false) {
+function mountain(canvas, slowDevice=false, preview=false) {
   // The Classic path issues hundreds of small shapes per frame. Keep its
   // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
@@ -564,6 +564,16 @@ function mountain(canvas, slowDevice=false) {
     angle = heading(ground + 4) * 0.83 + .9*Ride.tangent(s.x,ground);
     camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
+    if (preview) {
+      // Frame the same snow, features and board projections on the small
+      // card. Leave room for Vesper's overhead board toss.
+      const toss = s.rider === 'vesper' ? highlight : 0;
+      const scale = Math.min(W * .304, H * (.33 - .062 * fly - .046 * toss));
+      camZ = ground - F / scale;
+      horizon = H * (.335 - .105 * fly);
+      eye = rise(ground) + Ride.surface(s.x, ground) + s.h +
+        (H * (.75 - .102 * fly + .085 * toss) - horizon) / scale;
+    }
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
     if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {

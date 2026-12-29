@@ -3,7 +3,10 @@
 // Keep one procedural tile across courses and retries. The wrapped Three.js
 // texture belongs to each WebGL context, the backing canvas is shared.
 let powderTile;
-function alpine(canvas, gl, lineup, full = false) {
+function alpine(canvas, gl, lineup, full = false, shot = null) {
+  // A card follows a practice run. Only build the approach, landing and
+  // visible runout. Round buffer boundaries up to whole 64 m strips.
+  const endZ = shot ? 64 * Math.ceil((shot.end + 192) / 64) : Ride.length + 192;
   const canyon = Ride.course === 1,
     city = Ride.course === 2,
     storm = Ride.course === 3,
@@ -315,7 +318,7 @@ function alpine(canvas, gl, lineup, full = false) {
   }
   const stride = lateral.length;
   let row = lateral.map((x) => snow(x, -16));
-  for (let z = -16; z < Ride.length + 192; z += 2) {
+  for (let z = -16; z < endZ; z += 2) {
     const next = lateral.map((x) => snow(x, z + 2));
     const data = batch(z, snowMaterial);
     if (!data.positions.length) addRow(data, row);
@@ -333,6 +336,7 @@ function alpine(canvas, gl, lineup, full = false) {
   }
   const orange = 0xff652c;
   for (const gap of trail.gaps) {
+    if (gap.start > endZ) continue;
     const { start, end, x, w, span } = gap;
     const left = x - w, right = x + w;
     const deep = storm ? 0x06334b : city ? 0x191441 : canyon ? 0x552133 : 0x0b3053;
@@ -415,7 +419,8 @@ function alpine(canvas, gl, lineup, full = false) {
       prop(z, cone, path(x, z, y + 0.064 * h), r * 0.89, ht * 0.94, r * 0.89, i === 3 ? 0xe8f8ff : 0xc2e5ff, q);
     }
   }
-  for (const { x, z, h } of Ride.courses[Ride.course].trees) {
+  for (const { x, z, h } of trail.trees) {
+    if (z > endZ) continue;
     pine(x, z, (h - 1.24) / 1.04, true);
     box(x, z, 0.68, 0.76, 1.36, 0.76, orange, 0, solid);
     for (const band of [0.38, 1.07]) box(x, z, band, 0.79, 0.11, 0.79, white, 0, solid);
@@ -526,7 +531,7 @@ function alpine(canvas, gl, lineup, full = false) {
     }
     cloth.needsUpdate = true;
   }
-  for (let z = -8; z <= Ride.length + 152; z += 8) {
+  for (let z = -8; z <= endZ - 40; z += 8) {
     const tunnel = z >= 576 && z < 752;
     for (const d of [-1, 1]) {
       const x = d * 11.4;
@@ -625,7 +630,7 @@ function alpine(canvas, gl, lineup, full = false) {
   // solid and lit batches so passing a marker adds no draw calls.
   const shelf = Ride.shelf;
   const violet = 0xac48ff;
-  for (let z = shelf.start - 24; z < shelf.end - 10; z += 12) {
+  for (let z = shelf.start - 24; z < Math.min(shelf.end - 10, endZ); z += 12) {
     const x = shelf.side * (z < shelf.start ? 8.2 : 11.64);
     const y = z < shelf.start ? 1.4 : 2.05;
     box(x, z, y * 0.5, 0.077, y, 0.08, navy);
@@ -633,12 +638,13 @@ function alpine(canvas, gl, lineup, full = false) {
     box(x, z - 0.066, y, 0.75, 0.75, 0.06, violet, pi / 4, solid);
     box(x, z - 0.113, y, 0.33, 0.33, 0.05, white, pi / 4, solid);
   }
-  for (let z = shelf.start + 6; z < shelf.end - 6; z += 4) {
+  for (let z = shelf.start + 6; z < Math.min(shelf.end - 6, endZ); z += 4) {
     const x = shelf.side * 7.56;
     beam(z, path(x, z, 0.3), path(x, z + 4, 0.3), 0.16, 0.14, violet, solid);
     if ((z - shelf.start - 6) % 12 === 0) box(x, z, 0.4, 0.24, 0.88, 0.26, navy);
   }
   for (const f of Ride.forks) {
+    if (f.start > endZ) continue;
     // The spine hides the other line at the crest, then drops away so
     // riders can see each other accelerate into the merge.
     const middle = (f.start + f.end) / 2;
@@ -702,13 +708,14 @@ function alpine(canvas, gl, lineup, full = false) {
     }
   }
   // The old overhead gantry crossed the new landing arc.
-  sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
-  sign('← SKYLINE  98 KM/H', -7.4, 864, 2.64, 6.8, 1.32, '#ffce00');
+  if (trail.finale.start < endZ) sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
+  if (864 < endZ) sign('← SKYLINE  98 KM/H', -7.4, 864, 2.64, 6.8, 1.32, '#ffce00');
   for (const [z, title] of [
     [555, trail.lines[1].name.toUpperCase()],
     [1148, trail.lines[2].name.toUpperCase()],
     [Ride.length, 'FINISH']
   ]) {
+    if (z > endZ) continue;
     const span = z === 1148 ? 12.5 : 10.94;
     const accent = z === 555 ? cyan : lime;
     for (const d of [-1, 1]) {
@@ -724,6 +731,7 @@ function alpine(canvas, gl, lineup, full = false) {
   }
   for (const f of Ride.features) {
     const { x, z, end, w } = f;
+    if (z > endZ) continue;
     if (f.type === 'rail') {
       const express = f === Ride.skyline;
       const twin = f.shape === 'twin', wide = f.shape === 'box';
@@ -812,6 +820,7 @@ function alpine(canvas, gl, lineup, full = false) {
   // Double chevrons mark speed. Open diamonds mark the style line.
   for (const mark of Ride.laneMarks()) {
     const { z, x, side } = mark;
+    if (z > endZ) continue;
     const p = (dx, dz, h) => path(x + dx, z + dz, h);
     for (const d of [-1, 1]) {
       const end = side < 0 ? 1 : -1;
@@ -826,7 +835,7 @@ function alpine(canvas, gl, lineup, full = false) {
   }
   const hoopGeometry = new T.TorusGeometry(2.36, 0.17, 8, 36);
   const hoopPaint = new T.MeshBasicMaterial({ color: gold });
-  const hoops = Ride.rings.map((r) => {
+  const hoops = shot ? [] : Ride.rings.map((r) => {
     const hoop = new T.Mesh(hoopGeometry, hoopPaint);
     hoop.position.copy(path(r.x, r.z, r.y));
     strip(r.z).g.add(hoop);
@@ -867,12 +876,12 @@ function alpine(canvas, gl, lineup, full = false) {
     scene.add(mesh);
     sceneryRuns.push({ mesh, ranges });
   }
-  function showScenery(z) {
+  function showScenery(z, rear) {
     for (const { mesh, ranges } of sceneryRuns) {
       let first = -1,
         last = 0;
       for (const { start, bounds, first: from, end } of ranges) {
-        if (start + 64 <= z - 12) continue;
+        if (start + 64 <= rear) continue;
         if (start >= z + scene.fog.far + 14) break;
         if (!frustum.intersectsBox(bounds)) continue;
         if (first === -1) first = from;
@@ -960,7 +969,7 @@ function alpine(canvas, gl, lineup, full = false) {
     opacity: 0.32,
     depthWrite: false
   });
-  const ghosts = Ride.roster.ids.map((id) => {
+  const ghosts = shot ? [] : Ride.roster.ids.map((id) => {
     const model = makeRider(id, undefined, true);
     model.root.traverse((part) => {
       if (part.isMesh) {
@@ -1173,7 +1182,7 @@ function alpine(canvas, gl, lineup, full = false) {
       upload(colors, count);
     };
   })();
-  const updateCrew = batchRiders(T, scene, crew);
+  let updateCrew = batchRiders(T, scene, crew);
   // Batch each kind of moving structure once. The same geometry and memory
   // are reused across the whole descent and every retry.
   const props = new Map();
@@ -1282,6 +1291,7 @@ function alpine(canvas, gl, lineup, full = false) {
     if (changed) upload(flurries.instanceMatrix, flurries.count);
   }
   const spray = new T.InstancedMesh(cube, new T.MeshBasicMaterial(), 154);
+  spray.name = 'Snow spray';
   spray.frustumCulled = false;
   scene.add(spray);
   const spark = new T.Object3D();
@@ -1334,7 +1344,7 @@ function alpine(canvas, gl, lineup, full = false) {
   const tipA = new V(),
     tipB = new V();
   let cursor = 0;
-  const style = Ride.roster.get(lineup[0].id);
+  let style = Ride.roster.get(lineup[0].id);
   const edgeTrail = {};
   let origin, rival;
   function section(at, other, tint, fade, w, opacity) {
@@ -1429,7 +1439,7 @@ function alpine(canvas, gl, lineup, full = false) {
       upload(mist.instanceColor, mist.count);
     }
   }
-  const panorama = document.getElementById?.('panorama');
+  const panorama = shot ? null : document.getElementById?.('panorama');
   let skyWidth = 0, skyHeight = 0;
   let currentLight = null;
   let quality = 1,
@@ -1525,8 +1535,8 @@ function alpine(canvas, gl, lineup, full = false) {
       width = w;
       height = h;
       const ratio = Math.min(
-        window.devicePixelRatio || 1,
-        Math.sqrt((full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        shot ? Math.max(1.5, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
+        Math.sqrt((shot ? 1024 * 720 : full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
       );
       // setPixelRatio followed by setSize allocates the framebuffer twice.
       if (
@@ -1607,8 +1617,10 @@ function alpine(canvas, gl, lineup, full = false) {
     }
     place(sun.target.position, s.x, z, s.h * 0.52);
     sun.position.copy(sun.target.position).add(sunOffset);
+    // The trick close-up looks uphill, across the previous strip.
+    const rear = z - (shot ? scene.fog.far : 12);
     for (const { g, start } of orderedChunks)
-      g.visible = start < z + scene.fog.far + 14 && start + 64 > z - 12;
+      g.visible = start < z + scene.fog.far + 14 && start + 64 > rear;
     for (const { hoop, badge, r } of hoops) {
       hoop.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
       badge.visible = hoop.visible && (!r.sky || r.z - z > 9);
@@ -1620,34 +1632,40 @@ function alpine(canvas, gl, lineup, full = false) {
     const settle = moving ? s.squat * (1 - s.squat) * 4 * s.powder : 0;
     const sideView = (0.93 * highlight + 2.05 * flight.sweep) *
       (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
-    camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
-    camera.updateProjectionMatrix();
-    // Frame the field at the gate, then ease into the chase view.
-    const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-    const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
-    const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
-    // Look along the actual chord of the run. Following the slope directly
-    // under the board would pitch the view through a drop or sharp roller.
-    let bearing = angle;
-    if (flight.high) {
-      const ahead = z + 34;
-      const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z);
-      bearing += (Math.atan(delta / 34) - bearing) * flight.high;
+    let orbit;
+    if (shot) {
+      const focus = place(point, s.x, z, s.h + 0.06);
+      shot.frame(camera, focus, angle, s);
+    } else {
+      camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
+      camera.updateProjectionMatrix();
+      // Frame the field at the gate, then ease into the chase view.
+      const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
+      const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
+      const eye = place(point, s.x * (1 - wide) + (moving ? 0.24 * (s.carveLean || 0) : 0), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
+      // Look along the actual chord of the run. Following the slope directly
+      // under the board would pitch the view through a drop or sharp roller.
+      let bearing = angle;
+      if (flight.high) {
+        const ahead = z + 34;
+        const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z);
+        bearing += (Math.atan(delta / 34) - bearing) * flight.high;
+      }
+      orbit = bearing + sideView;
+      camera.position.set(
+        eye.x - Math.sin(orbit) * dist,
+        eye.y + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
+        eye.z + Math.cos(orbit) * dist
+      );
+      const pitch = 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
+        - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
+      camera.rotation.set(
+        -0.198 - (moving ? pitch : 0),
+        -orbit,
+        moving ? -0.034 * s.lean - sideView * 0.15 : 0,
+        'YXZ'
+      );
     }
-    const orbit = bearing + sideView;
-    camera.position.set(
-      eye.x - Math.sin(orbit) * dist,
-      eye.y + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
-      eye.z + Math.cos(orbit) * dist
-    );
-    const pitch = 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
-      - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
-    camera.rotation.set(
-      -0.198 - (moving ? pitch : 0),
-      -orbit,
-      moving ? -0.034 * s.lean - sideView * 0.15 : 0,
-      'YXZ'
-    );
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -1667,7 +1685,7 @@ function alpine(canvas, gl, lineup, full = false) {
       }
       if (lamps.count) upload(lamps.instanceMatrix, lamps.count);
     }
-    showScenery(z);
+    showScenery(z, rear);
     shadowPass(s, z);
     wind(z, moving ? s.time : 0);
     for (const mesh of props.values()) mesh.count = 0;
@@ -1819,6 +1837,24 @@ function alpine(canvas, gl, lineup, full = false) {
     }
 
     driver.render(scene, camera);
+    // Three r160 advances the upload cache key between the colour list
+    // and shadow pass. A caster then has *next* frame's key already. With
+    // shadows off at takeoff, its instance matrices would lag by one draw.
+    // Reserve that key for the shadow pass, including before quality changes.
+    if (T.REVISION === '160' && driver.info && driver.shadowMap.enabled && driver.shadowMap.autoUpdate)
+      driver.info.render.frame++;
+  }
+  if (shot) {
+    draw.equip = (id, gear) => {
+      const entry = crew[0];
+      updateCrew.dispose();
+      entry.releasePrints();
+      Object.assign(entry, makeRider(id, gear), { id, cursor: 0 });
+      for (const sample of entry.history) sample.time = -Infinity;
+      traces[0] = Rhythm.ribbons();
+      style = Ride.roster.get(id);
+      updateCrew = batchRiders(T, scene, crew);
+    };
   }
   draw.stats = driver.info?.render;
   draw.resize = () => {

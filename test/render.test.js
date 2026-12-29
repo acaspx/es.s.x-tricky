@@ -386,11 +386,18 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
   const view = new THREE.Frustum(), matrix = new THREE.Matrix4(), pt = new THREE.Vector3();
   class Driver {
     shadowMap = {};
+    info = {render: {frame: 0}};
+    lastShadow = -1;
     capabilities = { getMaxAnisotropy: () => 4 };
     getPixelRatio() { return 1; }
     setDrawingBufferSize() {}
     dispose() {}
     render(scene, camera) {
+      // Simulate the r160 upload cache. The shadow list is traversed
+      // after the frame increment, and must never mask a fresh pose.
+      assert.notEqual(this.info.render.frame, this.lastShadow);
+      this.info.render.frame++;
+      if (this.shadowMap.autoUpdate) this.lastShadow = this.info.render.frame;
       const sun = scene.children.find(n => n.isDirectionalLight);
       const light = sun.shadow.getFrustum();
       view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -484,16 +491,28 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
 test('all five signatures stay inside both tall and wide rider cards, including Eclipse', () => {
   const Locker = require('../src/locker');
   const extent = new THREE.Box3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4();
-  let frames = 0;
+  let frames = 0, viewportWidth;
+  const layers = new Set();
   class Driver {
-    setSize() {}
+    shadowMap = {};
+    capabilities = { getMaxAnisotropy: () => 4 };
+    constructor({canvas}) { this.canvas = canvas; }
+    getPixelRatio() { return 1; }
+    setDrawingBufferSize(w, h, r) {
+      this.canvas.width = Math.floor(w * r);
+      this.canvas.height = Math.floor(h * r);
+    }
     dispose() {}
     forceContextLoss() {}
     render(scene, camera) {
       camera.updateMatrixWorld();
       const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       for (const mesh of scene.children) {
-        if (!mesh.visible || !mesh.isInstancedMesh) continue;
+        if (!mesh.visible) continue;
+        if (mesh.name && (mesh.count ?? mesh.geometry?.drawRange.count) > 0) layers.add(mesh.name);
+        if (mesh.name === 'Snow spray' && mesh.count)
+          assert.ok(Number.isFinite(mesh.instanceMatrix.array[0]), 'spray has a valid transform');
+        if (mesh.name !== 'Rider parts') continue;
         const vertices = mesh.geometry.attributes.position;
         for (let i = 0; i < mesh.count; i++) {
           mesh.getMatrixAt(i, matrix);
@@ -505,18 +524,21 @@ test('all five signatures stay inside both tall and wide rider cards, including 
       frames++;
     }
   }
-  const film = vm.runInNewContext(source('showcase') + '\nShowcase.film', {
-    ...env, riderFactory, batchRiders, Roster: Ride.roster, drawRider() {},
+  const film = vm.runInNewContext(source('alpine') + '\n' + source('showcase') + '\nShowcase.film', {
+    ...env, console, Run: require('../src/run'), THREE: { ...THREE, WebGLRenderer: Driver },
+    riderFactory, batchRiders, Roster: Ride.roster, drawRider() {},
     window: { THREE: { ...THREE, WebGLRenderer: Driver }, devicePixelRatio: 1 },
     performance: { now: () => 0 },
     ResizeObserver: class { observe() {} disconnect() {} },
     document: { createElement: () => ({
-      style: {}, setAttribute() {}, remove() {}, getContext: () => ({ isContextLost: () => false })
+      ...canvas(), clientWidth: viewportWidth, clientHeight: 440, setAttribute() {}, remove() {},
+      getContext: (type) => type === 'webgl2' ? { isContextLost: () => false } : canvas().getContext()
     }) }
   });
   // Substitute only the display driver. Project all actual vertices at the
   // authored times, including the windup and landing rather than a poster.
   for (const width of [340, 800]) {
+    viewportWidth = width;
     const target = { ...canvas(), clientWidth: width, clientHeight: 440, after() {} };
     const reel = film(target, { graphics: 'full' });
     for (const id of Ride.roster.ids) for (const variation of [0, 1]) {
@@ -527,7 +549,17 @@ test('all five signatures stay inside both tall and wide rider cards, including 
       assert.ok(frames > start + 100, id);
       assert.ok(Math.max(...extent.max.toArray().slice(0, 2), -extent.min.x, -extent.min.y) < 1,
         id + ' at ' + width + ' ' + JSON.stringify(extent));
+      const completed = frames;
+      reel.draw(6700, false, true);
+      assert.equal(frames, completed, 'paused card submits no new frames');
+      reel.restart();
+      reel.draw(6800, true);
+      reel.draw(6900, true);
+      assert.equal(frames, completed + 1, 'reduced motion submits a single poster');
     }
+    for (const layer of ['Rider parts', 'Mountain scenery', 'Signature trails', 'Snow plume', 'Snow spray', 'Contact shadows'])
+      assert.ok(layers.has(layer), layer);
+    layers.clear();
     reel.dispose();
   }
 });

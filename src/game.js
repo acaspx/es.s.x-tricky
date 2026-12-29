@@ -109,7 +109,7 @@
     taps = new Set(),
     inputClock = Run.inputClock();
   const labels = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
-  const format = new Intl.NumberFormat('en-US').format;
+  const format = Ride.format;
   const touchScreen = matchMedia('(pointer:coarse),(max-aspect-ratio:1/1)');
   let scene = 'menu',
     state,
@@ -2106,7 +2106,7 @@
       button.onclick = () => {
         variation = i;
         if (access(inspecting).open) equip('variation', i);
-        racing = false;
+        if (racing) raceFilm.restart();
         update(true);
       };
     }
@@ -2128,7 +2128,7 @@
       update();
     };
     $('signature').onclick = () => {
-      racing = false;
+      if (racing) raceFilm.restart();
       update(true);
     };
     $('raceShot').onclick = () => {

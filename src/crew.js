@@ -498,6 +498,7 @@ function batchRiders(T, scene, crew) {
     if (material.isMeshPhongMaterial) material.onBeforeCompile = snowLight;
     material.color.set(0xffffff);
     const mesh = new T.InstancedMesh(batch.geometry, material, batch.capacity);
+    mesh.name = 'Rider parts';
     mesh.castShadow = batch.shadow;
     // The pack is ordered by seat. Shadow only the prefix ending at
     // the last possible caster. Keep the full colour pass intact.
@@ -516,7 +517,7 @@ function batchRiders(T, scene, crew) {
   }
   // Paint is static for each kit. Upload colours again only when visibility
   // changes the order of instances, never just because a joint moved.
-  return function update(camera, pixels) {
+  function update(camera, pixels) {
     const scale = camera ? pixels * 0.5 * camera.projectionMatrix.elements[5] : 0;
     for (const batch of batches.values()) {
       batch.mesh.count = batch.casterEnd = 0;
@@ -556,7 +557,17 @@ function batchRiders(T, scene, crew) {
       batchRiders.upload(mesh.instanceMatrix, mesh.count);
       if (repaint) mesh.instanceColor.needsUpdate = true;
     }
+  }
+  // A menu equipment change replaces only the instance buffers and cloned
+  // paints. The rider factory still owns the shared body geometry.
+  update.dispose = () => {
+    for (const { mesh } of batches.values()) {
+      mesh.removeFromParent();
+      mesh.dispose();
+      mesh.material.dispose();
+    }
   };
+  return update;
 }
 
 // Dynamic batches are packed from zero every frame. Reuse the range record
