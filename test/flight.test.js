@@ -190,7 +190,8 @@ test('short-course saves keep rider unlocks while full-length records start fres
   assert.deepEqual(saved.records, {});
   assert.equal(saved.time + saved.score + saved.fourPeakBest, 0);
   assert.equal(saved.archives[1680].records[0].score, 7200);
-  assert.ok(Ride.roster.ids.every(id => Ride.roster.progress(id, saved).open));
+  assert.ok(Ride.roster.ids.slice(0, 5).every(id => Ride.roster.progress(id, saved).open));
+  assert.equal(Ride.roster.progress('riff', saved).open, false);
   assert.equal(saved.gear.rook.coat, 3);
   saved.time = 63;
   Ride.roster.forDistance(saved, Ride.length);

@@ -117,7 +117,7 @@ test('the four new goals pay only for contacts in their own descent', () => {
   }
 });
 
-test('every new high route fits five riders, both signatures and a full boost landing', () => {
+test('every new high route fits six riders, both signatures and a full boost landing', () => {
   for (const [i, course] of Ride.courses.entries()) {
     Ride.setCourse(i);
     const lip = Ride.features.find(f => f.sky && f.z > course.bowl.start);

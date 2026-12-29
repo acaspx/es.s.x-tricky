@@ -13,7 +13,7 @@ function until(s, predicate, controls = {}) {
   for (let i = 0; i < 1200 && !predicate(s); i++) tick(s, controls);
   assert.ok(predicate(s));
 }
-test('the five profiles have equal stat budgets, different gear, shouts, signature trajectories and unlocks', () => {
+test('the six profiles have equal stat budgets, different gear, shouts, signature trajectories and unlocks', () => {
   const opened = (records) => ids.filter((id) => progress(id, { records }).open);
   assert.deepEqual(opened({}), ['nova', 'jett']);
   assert.deepEqual(opened({ 2: { time: 70, score: 5999 } }), ['nova', 'jett', 'mika']);
@@ -26,11 +26,11 @@ test('the five profiles have equal stat budgets, different gear, shouts, signatu
   ]);
   assert.deepEqual(
     opened(JSON.parse(JSON.stringify([{ time: 72 }, { time: 64 }, { time: 60, score: 6500 }]))),
-    ids
+    ids.slice(0, 5)
   );
   assert.equal(progress('unknown', {}).open, false);
   for (const stat of ['role', 'signature', 'deck', 'color', 'calls', 'number', 'stats'])
-    assert.equal(new Set(ids.map((id) => JSON.stringify(get(id)[stat]))).size, 5);
+    assert.equal(new Set(ids.map((id) => JSON.stringify(get(id)[stat]))).size, 6);
   const paths = new Set();
   for (const id of ids) {
     assert.equal(
@@ -42,7 +42,7 @@ test('the five profiles have equal stat budgets, different gear, shouts, signatu
     assert.ok(path.every((p) => Object.values(p).every(Number.isFinite)));
     paths.add(JSON.stringify(path));
   }
-  assert.equal(paths.size, 5);
+  assert.equal(paths.size, 6);
 });
 test('speed, edge response and airtime follow ratings in solo runs and normalize for practice and online', () => {
   for (const mode of ['solo', 'practice', 'online']) {
@@ -172,7 +172,7 @@ test('signature practice handles a pre-lip press in both input schemes on all mo
   device.buttons[5] = { pressed: true };
   assert.equal(Pad.read([device]).special, true);
 });
-test('all five riders survive replay round trips and v1 links stay valid', () => {
+test('all six riders survive replay round trips and v1 links stay valid', () => {
   for (const rider of ids) {
     const s = R.practice('sprint', rider);
     s.assist = true;

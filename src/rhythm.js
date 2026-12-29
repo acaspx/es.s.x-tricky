@@ -22,6 +22,8 @@ const Rhythm = (() => {
           return { ...rest, bank: angle, flip: 0.48*k };
         case 'rook':
           return { ...rest, flip: angle, bank: -0.38*k };
+        case 'riff':
+          return { ...rest, flip: -angle, bank: -.84*k, rx: angle, y: -.34*k, z: -.22*k, lift: .25*k, spread: .14*k };
         case 'vesper':
           return { ...rest, x: -1.04*sin(angle), y: 1.05*(1-Math.cos(angle)),
             z: -0.75*k, rz: -angle, ry: -1.12*k, spread: 0.28*k, lift: 0.34*k };
@@ -36,6 +38,14 @@ const Rhythm = (() => {
         return { ...rest, bank: -angle };
       case 'rook':
         return { ...rest, flip: -angle };
+      case 'riff': {
+        // Move the board ahead of the boots before swinging it. Give the
+        // strumming hand a short hold across the chest, then reverse the catch.
+        const reach = smooth(Math.min(phase, 1 - phase) / .25);
+        const swing = smooth((phase - .12) / .30) + smooth((phase - .58) / .30);
+        return { ...rest, y: .98*k*k, z: -.64*reach, rz: PI*swing + .51*reach, rx: 1.36*reach,
+          spread: .21*k, lift: .29*k, bank: -.25*k };
+      }
       case 'vesper':
         return {
           ...rest,
@@ -96,11 +106,13 @@ const Rhythm = (() => {
         if (id === 'jett') { move.rz += 0.51 * peak; move.lift += 0.21 * peak; }
         if (id === 'mika') move.flip += 0.51 * peak;
         if (id === 'rook') move.bank -= 0.49 * peak;
+        if (id === 'riff') { move.spread += .16 * peak; move.ry = -.54 * peak; }
         if (id === 'vesper') { move.z -= 0.28 * peak; move.ry -= 0.67 * peak; }
       } else if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
       else if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
       else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * s.special) * peak; }
       else if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
+      else if (id === 'riff') move.bank -= .28 * peak;
       else if (id === 'vesper') { move.x *= 1.18; move.rx += 0.68 * peak; move.z -= 0.26 * peak; }
     }
     const attack =
@@ -144,6 +156,7 @@ const Rhythm = (() => {
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
+      (id === 'riff' ? -.23 + .35 * kick : 0) +
       -0.22 +
       (nova ? 0.37 : -0.18) * dance +
       (nova ? 0.15 : -0.17) * floating +
@@ -179,6 +192,7 @@ const Rhythm = (() => {
     return {
       id,
       variation,
+      phase: s.special || 0,
       load,
       spring,
       brace,
@@ -291,6 +305,13 @@ const Rhythm = (() => {
         case 'rook':
           return alt ? blendArm(hand, kick, d * .97, top + .34, .35)
             : blendArm(hand, kick, d * .33, top + .65 - 1.12 * clamp((-p.move.flip / (2 * PI) - .45) * 3), -.42);
+        case 'riff': {
+          if (alt) return blendArm(hand, kick, d * .87, top + .27 - .46*d, -.39);
+          const grip = smooth((kick - .75) / .21);
+          const strum = d < 0 ? .12 * sin(10 * PI * p.phase) : 0;
+          const x = d > 0 ? .44 : -.29;
+          return blendArm(hand, grip, x, p.move.y + x * Math.tan(.51) + strum, -.63);
+        }
         case 'vesper':
           return alt ? blendArm(hand, kick, d * .73, top + .42 - d * .54 * Math.cos(p.move.rz), -.25)
             : blendArm(hand, kick, d * .92, top + .28 + d * .63 * Math.cos(p.move.rz), .13);
@@ -306,6 +327,7 @@ const Rhythm = (() => {
     jett: ['#ff5217', '#ffe341', 0.91],
     mika: ['#20ffbc', '#ebff2e', 0.84],
     rook: ['#ffac12', '#ffede0', 1.36],
+    riff: ['#ff1237', '#fff6d2', 1.27],
     vesper: ['#983cff', '#ff6cff', 1.08]
   };
   function riderTrail(s, out = {}, rival = false) {
@@ -335,6 +357,7 @@ const Rhythm = (() => {
     if (line.rider === 'jett') return u % 0.27 < 0.19 ? 1 : 0.16;
     if (line.rider === 'mika') return 0.71 + 0.29 * sin(u * 29 + tip * PI);
     if (line.rider === 'vesper') return 0.6 + 0.4 * sin(u * 13 + tip * PI);
+    if (line.rider === 'riff') return .34 + .72 * Math.abs(sin(22 * u + tip * 1.6));
     if (line.rider === 'rook') return 1.18 - u * 0.33;
     return 1 - 0.8 * u * u;
   }

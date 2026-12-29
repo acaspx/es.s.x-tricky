@@ -162,7 +162,7 @@ const Showcase = (() => {
       board(c, art, gear, angle + sway * 0.25, (vertical ? -0.06 : -0.085) + 0.028 * sway, vertical);
       dirty = false;
     }
-    if (!vertical)
+    if (!vertical && el.id !== 'boardArt')
       el.onpointerdown = (e) => {
         if (!e.isPrimary || e.button !== 0) return;
         el.setPointerCapture(e.pointerId);
@@ -226,7 +226,7 @@ const Showcase = (() => {
     }
     return frames;
   }
-  // Practice normalises all five riders to the same handling. Share the
+  // Practice normalises all riders to the same handling. Share the
   // active mountain's trajectory between the home card and locker. Only the
   // interpolated copy receives the selected rig and signature variation.
   let cachedCourse, cachedFrames;
@@ -252,7 +252,7 @@ const Showcase = (() => {
     const azimuth = (close ? -2.77 + 0.86 * phase : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
     const target = close ? 0.59 + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
     const span = close ? 3.06 + 0.61 * kick + 0.72 * toss : 3.27 + 0.29 * opening;
-    const reach = s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
+    const reach = s.rider === 'riff' || s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
     const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + reach * kick);
     const lift = close ? 0.47 - 1.26 * sin(phase * PI) : 1.03 + 0.29 * opening;
     camera.fov = close ? 39 : 51;

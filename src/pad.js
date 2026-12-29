@@ -75,6 +75,32 @@ const RidePad = (() => {
       motor.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude })?.catch(() => {});
     } catch {} // Device detached or the browser has disabled rumble.
   }
-  return { read, feedback };
+  // Use the rendered rectangles so a gamepad follows the same grid at
+  // laptop and desktop widths. Prefer aligned controls over diagonals.
+  function neighbor(boxes, index, dx, dy) {
+    const here = boxes[index];
+    if (!here) return 0;
+    let best = index, distance = Infinity;
+    for (let i = 0; i < boxes.length; i++) {
+      const box = boxes[i];
+      const x = box.left - here.left + (box.width - here.width) / 2;
+      const y = box.top - here.top + (box.height - here.height) / 2;
+      const travel = x * dx + y * dy;
+      // Reject controls stacked above or below a horizontal shelf, even
+      // if one happens to have a centre a few pixels farther to the right.
+      const span = dx ? box.width + here.width : box.height + here.height;
+      if (travel < Math.max(4, span / 2 - 5)) continue;
+      const cross = Math.abs(dx ? y : x);
+      const reach = dx ? box.height + here.height : box.width + here.width;
+      const gap = Math.max(0, cross - reach / 2);
+      const cost = travel + 0.35 * cross + (gap ? 120 + 3 * gap : 0);
+      if (cost < distance) {
+        distance = cost;
+        best = i;
+      }
+    }
+    return best;
+  }
+  return { read, feedback, neighbor };
 })();
 if (typeof module !== 'undefined') module.exports = RidePad;

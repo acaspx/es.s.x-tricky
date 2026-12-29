@@ -507,13 +507,6 @@
   letter-spacing: -0.09em;
 }
 @container rider (max-width:320px) {
-  #homeStats > div {
-    grid-template-columns: 1.07em 2.4em minmax(0, 1fr) 1em;
-    gap: 0.22em;
-  }
-  #homeStats small {
-    display: none;
-  }
   #watchMove {
     gap: 0.24em;
     font-size: clamp(13px, 6.1cqw, 17px);
@@ -577,23 +570,6 @@
   }
 }
 
-#dialog .shotSwitch #signature {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-}
-#signature .pose {
-  width: 2em;
-  height: 1.62em;
-  color: var(--cyan);
-}
-#dialog .shotSwitch #signature:hover {
-  background: #173366;
-  color: var(--lime);
-}
-#dialog .shotSwitch #signature:hover .pose {
-  color: var(--lime);
-}
 #dialog .postcards button[aria-pressed='true']::before {
   background-image: linear-gradient(transparent 1%, #071935df 35%, #071935 54%, transparent 59%), var(--art);
   background-size:
@@ -601,8 +577,7 @@
     200.6% 200.5%;
 }
 
-#watchMove .pose, #signature .pose { stroke: none; color: var(--cyan); }
-#watchMove .pose.reverse, #signature .pose.reverse { scale: -1 1; }
+#watchMove .pose { stroke: none; color: var(--cyan); }
 #menu .eventCard strong { font-size: min(16cqw, 31cqh); }
 #menu .eventCard .print { width: 46%; height: 74%; right: 3%; bottom: 4%; }
 #menu #cup.shortSeries strong { font-size:min(12cqw, 29cqh); }

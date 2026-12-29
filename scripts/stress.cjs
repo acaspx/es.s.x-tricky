@@ -6,7 +6,7 @@ function pack(Ride, course) {
   Ride.setCourse(course);
   // Model a tight online pack, including the more expensive printed gear,
   // articulated opponents and shared handling. All six take the actual lip.
-  const riders = ['nova', 'jett', 'mika', 'rook', 'vesper', 'nova'].map((rider, i) => {
+  const riders = ['nova', 'jett', 'mika', 'rook', 'vesper', 'riff'].map((rider, i) => {
     const s = Ride.start('race', rider);
     s.online = true;
     s.rivals = [];

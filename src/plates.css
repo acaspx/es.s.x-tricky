@@ -1,4 +1,4 @@
-/* SkyShredX field guide. The masthead spans four panels on desktop. */
+/* SkyShredX field guide. The masthead spans three panels on desktop. */
 :root {
   --blue: #095bea;
   --paper: #e6f3ff;
@@ -17,8 +17,8 @@ body[data-view='menu'] {
   --meta: clamp(12px, 1.02vw, 24px);
   --bottom: clamp(44px, 6.7dvh, 94px);
   display: grid;
-  grid-template-columns: 2.05fr 3.96fr 2.64fr 1.35fr;
-  grid-template-rows: clamp(40px, 9.2dvh, 128px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 4.5fr) minmax(0, 2.8fr);
+  grid-template-rows: clamp(40px, 9.2dvh, 128px) minmax(0, 1fr) clamp(50px, 9.8dvh, 135px);
   padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
     max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
   gap: var(--gutter);
@@ -434,13 +434,10 @@ body[data-view='menu'] {
   font-size: 18px;
   text-transform: uppercase;
 }
-#homeStats {
-  font-size: clamp(13px, min(4.9cqw, 2.6cqh), 32px);
-}
 .pilotList {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2%;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.35%;
   line-height: 1;
 }
 .pilotList button {
@@ -512,13 +509,6 @@ body[data-view='menu'] {
   text-transform: uppercase;
 }
 #pilotStatus.locked {
-  color: var(--lime);
-}
-#dialog #signature {
-  padding: 7px 12px;
-  background: #06183dcc;
-}
-#dialog #signature:hover {
   color: var(--lime);
 }
 #lockerStats {
@@ -596,9 +586,6 @@ body[data-view='menu'] {
   }
   .pilotList .photo::before {
     top: -20%;
-  }
-  #homeStats {
-    gap: 0.22em;
   }
 }
 @container rider (max-height:270px) {
@@ -1323,8 +1310,7 @@ body[data-view='menu'] {
 .secretTrail,
 .routeMap section > button,
 #joinPanel input,
-.ghostLink,
-.stand {
+.ghostLink {
   border-radius: 8px;
 }
 #dialog .stat strong {
@@ -1505,7 +1491,7 @@ body:not(.still) #powerGauge i {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
 }
-.cupPick button, #collection button {
+.cupPick button {
   background: #183460;
   color: white;
   min-height: 44px;
@@ -1513,26 +1499,11 @@ body:not(.still) #powerGauge i {
   padding: 6px;
   font-size: clamp(16px, 3.5vw, 20px);
 }
-.cupPick button[aria-pressed=true], #collection button[aria-pressed=true] {
+.cupPick button[aria-pressed=true] {
   background: var(--lime);
   color: var(--ink);
 }
 #dialog .prize { color: var(--cyan); font-weight: bold; }
-#collection {
-  margin: 9px 0 13px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(188px,100%), 1fr));
-  gap: 6px;
-}
-#collection button {
-  background: linear-gradient(125deg, #183460 56%, color-mix(in srgb, var(--paint) 32%, #183460));
-  text-align: left;
-  min-height: 58px;
-  padding-left: 10px;
-  display: grid;
-}
-#collection button:disabled { background: #142948; opacity: 1; color: #d5e3fc; }
-#collection small { font: 14px/1.28 Arial, sans-serif; letter-spacing: 0; text-transform: none; }
 .linePlan { margin: 10px 0 19px; }
 .linePlan > div { display: grid; grid-template-columns: 1fr 1.8fr auto; align-items: center; gap: 10px;
   padding: 7px 0; font-size: 16px; }
@@ -1555,43 +1526,29 @@ body:not(.still) #powerGauge i {
 #lockerFilm[hidden] + .actionRider { display:none; }
 #pilotArt::after { background:linear-gradient(#051636b0,transparent 18%,transparent 54%,#061937c9 81%,#061937); }
 #menu #filmToggle { line-height:1; font:700 14px/1 Arial,sans-serif; padding:4px 9px; background:#04194199; color:white; border-radius:4px; }
-#filmToggle[hidden], .stand [hidden] { display:none !important; }
+#filmToggle[hidden] { display:none !important; }
 .productShot { width:100%; flex:1; min-height:0; position:relative; }
 #boardArt { width:100%; height:100%; position:absolute; inset:0; object-fit:contain; filter:drop-shadow(7px 10px 5px #05133257); }
 #menu #locker { gap:6px; }
 #menu .deckInfo { white-space:normal; overflow-wrap:anywhere; line-height:1.02; }
 #deckState { font:600 clamp(10px,1vw,16px)/1.1 var(--tabular); color:#deffff; }
 #deckState.locked { color:var(--lime); }
-.boardNav,.deckControls,.shotSwitch { display:flex; align-items:center; justify-content:center; gap:6px; }
-#menu .boardNav button,#dialog .deckControls button,#dialog .shotSwitch button {
+.boardNav,.deckControls { display:flex; align-items:center; justify-content:center; gap:6px; }
+#menu .boardNav button,#dialog .deckControls button {
   min-height:40px; padding:3px 8px; min-width:0; background:#0918389c; color:white; border-radius:6px;
 }
 #menu .boardNav button, #dialog .deckControls button:not(#deckView) {
   flex:1; font:400 30px/.78 Arial,sans-serif; padding:0 0 3px;
 }
-#menu .boardNav button:hover,#dialog .deckControls button:hover,#dialog .shotSwitch button:hover {color:var(--ink); background:var(--lime);}
-.shotSwitch { grid-row:1; margin:7px 4px; }
-#dialog .shotSwitch button { margin:0; font-size:16px; letter-spacing:.025em; }
-#lockerFilm { width:100%; height:100%; object-fit:cover; object-position:50% 44%; max-height:280px; grid-row:2; }
-#model { max-height:275px; }
-.boardStage { background:#0c2348; padding:0 8px 9px; width:100%; min-width:0; grid-row:3; text-align:center; }
+#menu .boardNav button:hover,#dialog .deckControls button:hover {color:var(--ink); background:var(--lime);}
 #inspectDeck { display:block; width:100%; height:auto; max-height:127px; object-fit:contain; touch-action:none; cursor:grab; }
 #inspectDeck:active { cursor:grabbing; }
 #dialog .deckControls #deckView { width:54%; font-size:16px; }
-#dialog #boardStatus { font: bold 14px/1.3 Arial,sans-serif; margin:9px 0; color:var(--cyan); text-transform:none; letter-spacing:0; }
-#dialog #equipDeck { width:100%; color:var(--ink); background:var(--lime); min-height:42px; }
-#dialog #equipDeck:disabled { color:var(--paper);background:#243c64;opacity:1; }
-#boards button.locked span::before { content:''; display:inline-block; margin-right:6px; width:8px; height:7px; background:currentColor; border-radius:1px; box-shadow:0 -3px 0 -1px currentColor; }
-#boards button.locked:not([aria-pressed=true]) { background:#152c51; }
-#boards button { letter-spacing:0; }
-#dialog .stand { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; min-width:0; }
-
 @media (max-aspect-ratio:6/5) {
   #menu .boardNav,#menu .productShot,#deckState { display:none; }
 }
 @media(max-width:610px) {
   .garage { display:block; }
-  #dialog .stand { margin-bottom:12px; }
   #dialog #model,#dialog #lockerFilm,#dialog #lockerFilm + .actionRider { height:clamp(140px,26dvh,230px); }
   #inspectDeck { max-height:105px; }
   #dialog #pilotStatus { min-height:1.4em; }

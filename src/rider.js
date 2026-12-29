@@ -103,6 +103,11 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const board = ([u, v, w]) => {
     if(!special) return transform([u,v,w]);
     const {rx,ry,rz}=move;
+    if (id === 'riff') {
+      const a = u*cos(ry)+w*sin(ry), z = w*cos(ry)-u*sin(ry);
+      const b = v*cos(rx)-z*sin(rx);
+      return transform([a*cos(rz)-b*sin(rz)+move.x, a*sin(rz)+b*cos(rz)+move.y, v*sin(rx)+z*cos(rx)+move.z]);
+    }
     const a=u*cos(rz)-v*sin(rz), b=u*sin(rz)+v*cos(rz);
     const z=w*cos(ry)-a*sin(ry);
     return transform([a*cos(ry)+w*sin(ry)+move.x,b*cos(rx)-z*sin(rx)+move.y,b*sin(rx)+z*cos(rx)+move.z]);
@@ -212,6 +217,13 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
     dot([0, 0], 0.195, 0.211, ink, ink);
     dot([-0.013, -0.028], 0.176, 0.169, nova ? '#f1fdff' : id==='rook' ? '#ffbc10' : id==='mika' ? '#00bca8' : dark);
+    if(id==='riff') {
+      for (let j=-3;j<=3;j++) poly([[.048*j-.09,-.07],[.048*j+.085,-.31+.016*Math.abs(j)],[.048*j+.035,-.05]],j===-1||j===2?neon:'#100c1d',ink);
+      for (const d of [-1,1]) {
+        dot([d*.18,.013],.084,.118,'#ff2041',ink);
+        dot([d*.18,.013],.045,.07,'#fff',ink);
+      }
+    }
     if(id==='jett') seg([-.171,-.081],[.23,-.081],neon,.032);
     if(id==='rook') {
       dot([0,.22],.35,.132,'#ffedcf',ink);

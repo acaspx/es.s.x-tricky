@@ -46,7 +46,7 @@ test('all nine crossings score on landing with every rider in both control modes
       }
     }
   }
-  assert.equal(total, 90);
+  assert.equal(total, 9 * 2 * Ride.roster.ids.length);
 });
 
 test('a fully boosted Last Light lands before the finish, even with a charged jump', (t) => {

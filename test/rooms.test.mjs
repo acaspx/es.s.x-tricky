@@ -211,14 +211,16 @@ test('room snapshots retain new poses and bound missing or invalid fields', asyn
   assert.equal(jump.vy, 40);
 });
 
-test('a mixed lobby preserves all five rider models and falls back safely for unknown choices', async (t) => {
+test('a mixed lobby preserves all six rider models and falls back safely for unknown choices', async (t) => {
   const { request, base } = await useServer(t);
   assert.equal((await fetch(base + '/assets/riders.webp')).headers.get('content-type'), 'image/webp');
   const host = await request({ action: 'create', rider: 'nova' });
-  for (const rider of Ride.roster.ids.slice(1)) await request({ action: 'join', rider, code: host.code });
-  const last = await request({ action: 'join', rider: 'missing', code: host.code });
+  let last;
+  for (const rider of Ride.roster.ids.slice(1)) last = await request({ action: 'join', rider, code: host.code });
+  const invalid = await request({ action: 'create', rider: 'missing' });
+  assert.equal(invalid.players[0].rider, 'nova');
   assert.deepEqual(
     last.players.map((p) => p.rider),
-    [...Ride.roster.ids, 'nova']
+    Ride.roster.ids
   );
 });

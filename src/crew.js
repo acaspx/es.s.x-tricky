@@ -38,7 +38,7 @@ function riderFactory(T, scene) {
     return g;
   }
   function mesh(parent, geometry, tint, shiny = false) {
-    const key = tint + (shiny ? 's' : 'm');
+    const key = tint + (shiny ? 's' : 'm') + (geometry === boardGeo ? 'd' : '');
     if (!paints.has(key)) {
       paints.set(
         key,
@@ -106,6 +106,7 @@ function riderFactory(T, scene) {
   function printed(image) {
     const map = new T.CanvasTexture(image);
     map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
     return new T.MeshBasicMaterial({ map });
   }
   let teamDeck;
@@ -113,7 +114,7 @@ function riderFactory(T, scene) {
     ...Object.fromEntries(
       Ride.roster.ids.map((id) => {
         const r = Ride.roster.get(id);
-        const hats = { nova: white, jett: ink, mika: 0x00bca8, rook: 0xffbc10, vesper: 0x50219a };
+        const hats = { nova: white, jett: ink, mika: 0x00bca8, rook: 0xffbc10, vesper: 0x50219a, riff: 0x120e22 };
         return [id, [r.color, r.deck, hats[id], r.trim]];
       })
     ),
@@ -132,7 +133,8 @@ function riderFactory(T, scene) {
       hero = Ride.roster.ids.includes(id),
       rook = id === 'rook',
       mika = id === 'mika',
-      vesper = id === 'vesper';
+      vesper = id === 'vesper',
+      riff = id === 'riff';
     const root = group(scene),
       pivot = group(root),
       body = group(pivot),
@@ -210,7 +212,7 @@ function riderFactory(T, scene) {
     }
     head.position.set(0.058, 0.62, -0.056);
     head.rotation.y = -0.76;
-    oval(head, 0x9e5536, 0, 0, 0, 0.16, 0.2, 0.166);
+    oval(head, riff ? 0xf5b48e : 0x9e5536, 0, 0, 0, 0.16, 0.2, 0.166);
     oval(head, ink, 0, -0.06, 0, 0.167, 0.136, 0.18);
     oval(head, hat, 0, 0.102, 0.013, 0.189, 0.173, 0.197);
     form(head, tube, hat, 0, 0.094, 0, 0.205, 0.094, 0.199);
@@ -219,7 +221,7 @@ function riderFactory(T, scene) {
     oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
     oval(
       head,
-      nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
+      riff ? 0xff0a3a : nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
       0,
       0.027,
       -0.157,
@@ -265,6 +267,26 @@ function riderFactory(T, scene) {
       }
     }
     // Permanent gear keeps the silhouette legible even in a custom jacket.
+    if (riff) {
+      // Layer the fringe on one side only, leave the red visor readable.
+      for (let i = -3; i <= 3; i++) {
+        const rake = .10 * i;
+        oval(head, i === -1 || i === 2 ? accent : hat, .047 * i, .21 - Math.abs(i) * .012,
+          -.06 + .055 * i, .055, .168, .071).rotation.set(.83, rake, -.67);
+        oval(head, i === 1 ? accent : hat, .049 * i, .125, .14, .063, .154, .084)
+          .rotation.set(-.56, rake, .44);
+      }
+      oval(head, hat, -.115, .125, -.176, .059, .16, .044).rotation.z = -.69;
+      for (const d of [-1,1]) {
+        for (const [x, radius, tint] of [[.197,.127,hat],[.224,.114,accent],[.243,.084,white],[.254,.061,ink]])
+          oval(head, tint, d*x, .006, .012, .034, radius, radius);
+        box(head, white, d*.287, .009, .012, .007, .044, .048).rotation.x = .79;
+        for (let j = 0; j < 4; j++) {
+          box(torso, j % 2 ? white : ink, d*.256,.29,.123 - .077*j,.115,.078,.078).rotation.z = -.38*d;
+          box(torso, white, d*(.055 + .061*j), -.071, .237 - j*j*.006, .03,.03,.022).rotation.z = .79;
+        }
+      }
+    }
     if (id === 'jett') {
       box(head, ink, 0, 0.134, -0.159, 0.376, 0.036, 0.208).rotation.x = 0.13;
       box(head, accent, 0, 0.16, 0.168, 0.32, 0.034, 0.04);
@@ -291,6 +313,31 @@ function riderFactory(T, scene) {
       for (const d of [-1, 1]) {
         oval(head, 0x451479, d * 0.19, -0.014, 0.002, 0.072, 0.245, 0.148);
         oval(head, white, d * 0.166, -0.047, -0.123, 0.043, 0.222, 0.055).rotation.z = d * 0.22;
+      }
+    }
+    // Sculpt the silhouette, using the same box and sphere batches as the
+    // shell. Hair, neck guards and folds keep the rider readable from behind.
+    if (hero && !ghost) {
+      if (mika) box(torso, trim, .014, .016, .245, .55, .052, .04).rotation.z = -.26;
+      for (const d of [-1, 1]) {
+        if (nova) {
+          oval(head, accent, d * .166, -.086, -.025, .047, .067, .062);
+          box(torso, white, d*.225,.25,.171,.061,.253,.074).rotation.z = -.46*d;
+        } else if (id === 'jett') {
+          box(head, trim, d*.17, .125, .067, .05, .062, .214).rotation.x = -.33;
+          box(torso, white, d*.242, .268, -.138, .048, .27, .066).rotation.z = d*.33;
+        } else if (rook) {
+          for (let i = 0; i < 4; i++)
+            oval(torso, i % 2 ? 0xffe8be : 0xfff8da, d*(.074+.08*i),.41,.285-.018*i*i,.083,.105,.079);
+        } else if (vesper) {
+          for (let i = 0; i < 2; i++)
+            box(head, i ? white : accent, d*(.094+.013*i),.158+.057*i,.334-.032*i,.216,.028,.04)
+              .rotation.set(0,.33*d,.52*d);
+        }
+        if (gear?.coat === 6) {
+          box(torso, accent, d*.217,.208,-.174,.12,.06,.06).rotation.z = d*.72;
+          box(torso, white, d*.222,.15,-.169,.123,.023,.064).rotation.z = d*.72;
+        }
       }
     }
     // Rider-specific details share the existing rigid part batches.
@@ -343,9 +390,10 @@ function riderFactory(T, scene) {
           return part;
         };
       };
-      const thigh = bone(slate, 0.164),
-        shin = bone(ink, 0.143);
-      const sleeve = bone(gear?.coat === 5 ? trim : coat, rook ? 0.159 : 0.131),
+      const lower = gear?.coat === 5 ? trim : riff ? 0x140f1f : mika ? 0x153560 : slate;
+      const thigh = bone(lower, rook ? .183 : .164),
+        shin = bone(gear?.coat === 6 ? trim : ink, rook ? .158 : .143);
+      const sleeve = bone(gear?.coat === 5 || (riff && d === 1) ? trim : coat, rook ? 0.159 : 0.131),
         forearm = bone(coat, 0.113);
       // Stripes stay on the parent limb. Reuse its solved rotation and
       // length, including the overlap allowance at each end of a segment.
@@ -358,7 +406,7 @@ function riderFactory(T, scene) {
           part.quaternion.copy(limb.quaternion);
         };
       }
-      const shinTape = hero && band(accent, .145, .56, .62);
+      const shinTape = hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .161 : .145, .56, .62);
       const wrist = hero && !ghost && band(accent, .118, .57, .60);
       const kneeBand = hero && !ghost && band(trim, .159, .66, .79);
       const stripe = band(rook ? ink : hero && d === 1 ? accent : white, rook ? .162 : .134, .4, .53);
@@ -459,7 +507,8 @@ function riderFactory(T, scene) {
       body.rotation.set(0, p.boardYaw, tailLift, 'YXZ');
       if (tilt) body.rotateOnAxis(edgeAxis, tilt);
       deck.position.set(move.x, move.y, move.z);
-      deck.rotation.set(move.rx, move.ry, move.rz);
+      // Power Chord swings in the frontal plane after rolling the base out.
+      deck.rotation.set(move.rx, move.ry, move.rz, riff ? 'ZXY' : 'XYZ');
       torso.position.set(p.hips, top, p.shift);
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
       // Look through the turn. Counter the shell roll and lead the
@@ -605,6 +654,8 @@ function batchRiders(T, scene, crew) {
   // A menu equipment change replaces only the instance buffers and cloned
   // paints. The rider factory still owns the shared body geometry.
   update.dispose = () => {
+    small.dispose();
+    medium.dispose();
     for (const { mesh } of batches.values()) {
       mesh.removeFromParent();
       mesh.dispose();

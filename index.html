@@ -7,12 +7,14 @@
     <title>SkyShredX • Arcade Snowboarding</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/riders.webp" />
+    <link rel="preload" as="image" href="assets/riff.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
     <link rel="stylesheet" href="src/plates.css" />
     <link rel="stylesheet" href="src/interface.css" />
     <link rel="stylesheet" href="src/atlas.css" />
+    <link rel="stylesheet" href="src/garage.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -47,6 +49,41 @@
         <circle fill="white" cx="22" cy="6" r="4.3"/>
         <path fill="white" d="m2 11 15 1 8-2 8 1 4 7-3 3-5-6-5 2 3 6 10 5-3 4-12-6-12 7-5-3 13-10-2-4-13-1Z"/>
         <path fill="currentColor" d="M39 2q6 2 5 7l-3 24q-1 5-7 5l3-6 3-24Z"/>
+      </symbol>
+      <symbol id="pose-riff" viewBox="0 0 48 40">
+        <circle fill="white" cx="18" cy="7" r="4.3"/>
+        <path fill="white" d="M2 5l5-2 5 8 10 1 7 7 6-4 3 4-8 7-7-4-2 4 9 8-4 4-9-9-9 6-3-4 7-8 1-7-5-1Z"/>
+        <path fill="currentColor" d="M3 24q0 6 7 5l31-17q5-3 3-9l-5 5-30 16Z"/>
+      </symbol>
+      <symbol id="pose-nova-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="23" cy="7" r="4.3"/>
+        <path fill="white" d="M3 19 14 12 27 11 39 5 42 9 30 17 28 21 42 27 39 31 23 25 10 32 7 28 18 20 17 17 6 23Z"/>
+        <path fill="currentColor" d="M3 31Q19 38 45 31L42 36Q22 42 6 36Z"/>
+      </symbol>
+      <symbol id="pose-jett-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="11" cy="9" r="4.4"/>
+        <path fill="white" d="M2 13 6 12 14 19 20 12 35 13 40 20 32 28 27 24 32 19 25 19 18 26 12 25Z"/>
+        <path fill="currentColor" d="M4 24Q15 29 42 32L46 29Q45 39 37 38L9 32Q3 30 4 24Z M23 8 32 2 31 6 42 6 42 9Z"/>
+      </symbol>
+      <symbol id="pose-mika-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="29" cy="28" r="4.4"/>
+        <path fill="white" d="M11 5 17 6 17 13 23 15 27 8 33 11 29 19 42 21 42 26 26 23 16 26 10 37 5 34 12 21 18 19 11 16Z"/>
+        <path fill="currentColor" d="M4 2 38 8 43 6Q43 12 37 13L7 8Z"/>
+      </symbol>
+      <symbol id="pose-rook-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="38" cy="21" r="4.5"/>
+        <path fill="white" d="M9 6 22 18 32 16 40 6 44 9 34 22 31 35 26 34 26 25 20 25 8 34 5 30 15 20 6 10Z"/>
+        <path fill="currentColor" d="M4 2Q9 5 9 11L7 32 3 38Z"/>
+      </symbol>
+      <symbol id="pose-vesper-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="22" cy="13" r="4.3"/>
+        <path fill="white" d="M2 14 6 11 15 18 27 18 38 9 42 12 31 23 33 29 43 28 44 33 29 36 23 27 9 37 5 33 16 24Z"/>
+        <path fill="currentColor" d="M5 1Q24 6 42 1L39 6Q23 10 9 6Z"/>
+      </symbol>
+      <symbol id="pose-riff-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="34" cy="30" r="4.3"/>
+        <path fill="white" d="M7 15 13 11 21 17 28 15 25 6 31 4 36 18 44 21 42 26 31 24 16 36 12 32 22 23 10 25 8 21 14 19Z"/>
+        <path fill="currentColor" d="M2 31 3 23 15 5Q19 0 25 3L19 8 7 28Z"/>
       </symbol>
       <symbol id="peaks" viewBox="0 0 56 32">
         <path fill="currentColor" d="M0 30 21 2l5.4 7-5 7-1-1.4L9 30zm14 0L35 1l21 29H45L35 15l-3 4 8 11z" />
@@ -92,7 +129,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1 aria-label="SkyShredX">SkyShredX</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.15.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.16.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -140,7 +177,6 @@
               >Preview</span
             >
           </button>
-          <div class="ratings" id="homeStats"></div>
         </div>
         <div class="pilotList" id="homeRiders" role="group" aria-label="Choose or preview a rider"></div>
       </section>
@@ -212,9 +248,9 @@
 
       <section class="folio utilityPlate" aria-label="Gear and controls">
         <button id="locker">
-          <span class="legend"><b>Locker</b></span>
+          <span class="legend"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="m10 4 6 5 6-5 7 4 2 10-6 1-2-5v14H9V14l-2 5-6-1L3 8Z"/><path d="M16 9v19M9 19l4-3m6 0 4 3"/></svg><b>Locker</b></span>
           <span class="productShot">
-            <canvas id="boardArt" width="220" height="800" aria-hidden="true"></canvas>
+            <canvas id="boardArt" width="680" height="202" aria-hidden="true"></canvas>
           </span>
           <span class="deckInfo"><i></i><span id="deckName">Factory</span></span>
           <span id="deckState" aria-live="polite"></span>
@@ -333,41 +369,38 @@
     </section>
     <template id="garage">
       <div id="riderPick" class="pilotList" role="group" aria-label="Choose or preview a rider"></div>
-      <div id="pilotStatus" role="status"></div>
       <div class="garage">
-        <div class="stand">
-          <canvas id="model" width="480" height="480" aria-label="Rider preview"></canvas>
-          <canvas id="lockerFilm" width="640" height="720" aria-label="Racing and signature preview" hidden></canvas>
-          <div class="shotSwitch"><button type="button" id="signature"></button>
-          <button type="button" id="raceShot">▶ Race</button></div>
-          <div class="boardStage">
-            <canvas id="inspectDeck" width="880" height="360" aria-label="Drag to rotate board"></canvas>
-            <div class="deckControls">
-              <button type="button" id="prevStyle" aria-label="Previous board">‹</button>
-              <button type="button" id="deckView">Flip board</button>
-              <button type="button" id="nextStyle" aria-label="Next board">›</button>
+        <div class="riderStage">
+          <div class="liveModel">
+            <div id="backNumber" aria-hidden="true"></div>
+            <canvas id="model" width="720" height="720" aria-label="Rider preview"></canvas>
+            <canvas id="lockerFilm" width="640" height="720" aria-label="Signature preview" hidden></canvas>
+            <div class="boardDisplay" hidden>
+              <canvas id="inspectDeck" width="1056" height="420" aria-label="Drag to rotate board"></canvas>
+              <div class="deckControls">
+                <button type="button" id="prevStyle" aria-label="Previous board">‹</button>
+                <button type="button" id="deckView">Flip board</button>
+                <button type="button" id="nextStyle" aria-label="Next board">›</button>
+              </div>
             </div>
-            <div role="status" id="boardStatus"></div>
-            <button id="equipDeck" type="button">Equip board</button>
+            <div class="riderID"><strong id="studioName"></strong><span id="studioRole"></span></div>
           </div>
+          <div id="pilotStatus" role="status"></div>
+          <div class="ratings" id="lockerStats" aria-label="Selected gear stats"></div>
         </div>
-        <div class="equipment">
-          <div class="ratings" id="lockerStats"></div>
-          <div class="kitTitle">Signature <span id="variationState"></span></div>
-          <div id="variations" role="group" aria-label="Signature move">
-            <button type="button"></button><button type="button"></button>
+        <div class="gearPane">
+          <div class="switchRow" id="sportTabs" role="group" aria-label="Customize">
+            <button type="button" data-slot="coat">Jackets</button>
+            <button type="button" data-slot="board">Boards</button>
+            <button type="button" data-slot="variation">Moves</button>
           </div>
-          <div class="kitTitle">Jacket <span id="coatName"></span></div>
-          <div id="coats" class="choices"></div>
-          <div class="kitTitle">Board <span id="badgeCount"></span></div>
-          <div id="boards"></div>
-          <div id="mastery" role="status"></div>
+          <div id="gallery" role="group" aria-label="Preview items"></div>
+          <div class="gearVerdict">
+            <div aria-live="polite"><strong id="itemTitle"></strong><span id="goalText"></span></div>
+            <button type="button" id="equipItem">Equip</button>
+          </div>
         </div>
       </div>
-      <p id="bio"></p>
-      <div class="kitTitle">Prize jackets <span id="earnedCount"></span></div>
-      <div id="collection"></div>
-      <p id="goals"></p>
     </template>
     <template id="joinPanel">
       <p>
@@ -391,6 +424,22 @@
       <p id="roomHint" role="status"></p>
     </template>
     <template id="guide">
+      <p>Your board accelerates automatically. Steer into a ramp, grab in the air and let go before landing.</p>
+      <div class="guide">
+        <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
+        <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
+        <div><b data-bind="flip"></b><span id="flipGuide">Up tucks, Down brakes. Press again in the air to flip.</span></div>
+        <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
+        <div><b data-bind="KeyC"></b><span>Hold on snow to save a combo for up to 2 s. Costs speed.</span></div>
+        <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
+        <div><b>Shift + Return</b><span>Signature · full cyan meter</span></div>
+        <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
+      </div>
+      <p class="padGuide">
+        Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, LB tail press, Start pause, Y restart offline. In
+        Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
+      </p>
+      <details><summary>Race &amp; routes</summary>
       <p>
         Beat five rivals in <b>Race</b> or chase the Trick Run targets for this mountain.
         <b id="medalTargets"></b>. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
@@ -402,16 +451,6 @@
         next turn. Look for the violet diamonds past Skyline for a hidden jump. Open <b>Challenges</b> for a daily
         goal, short ghost races and links to race friends.
       </p>
-      <div class="guide">
-        <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
-        <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
-        <div><b data-bind="flip"></b><span id="flipGuide">Up tucks, Down brakes. Press again in the air to flip.</span></div>
-        <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
-        <div><b data-bind="KeyC"></b><span>Hold on snow to save a combo for up to 2 s. Costs speed.</span></div>
-        <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
-        <div><b>Shift + Return</b><span>Signature · full cyan meter</span></div>
-        <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
-      </div>
       <p>
         Skim an orange tree pad for <b>+8 boost</b>. Clipping a trunk costs speed.
         Take the high edge of a pink bank for extra air. Follow the <b>striped ramps</b> for jumps,
@@ -431,11 +470,17 @@
         Orange ramps mark gaps. Use boost for the long jumps or steer around the striped edge. A clean trick
         beyond the far flags earns 25 extra base points per metre. Try <b>Practice lines</b> to rehearse any gap.
       </p>
-      <p>
-        Choose <b>Downhill</b> for races, <b>Freestyle</b> for tricks or <b>Peak</b> for all eight rounds.
-        Save a round to keep its result. Each rider earns jackets at one and three race wins, a board for
-        each short cup title and a champion jacket for winning Peak.
-      </p>
+      </details>
+      <details><summary>Unlock riders &amp; gear</summary>
+        <p>Choose a locked portrait to see its goal. Finish a Race on three mountains for Vesper.
+          Unlock Riff by earning Vesper and winning <b>Peak Cup</b> with three different riders.</p>
+        <p>Choose Downhill for races, Freestyle for tricks or Peak for all eight rounds. Save a round to keep it.
+          Win one and three races for jackets. Win each short Cup for a board.</p>
+        <p>In the Locker, select a jacket, board or move to preview it. Choose <b>Equip</b> to save it.
+          The Peak Cup jacket and mastery board each add one point to your rider’s lowest stat in solo runs
+          and Cups. Online races and practice use equal handling.</p>
+      </details>
+      <details><summary>Tricks &amp; combos</summary>
       <p>
         Grab just after takeoff for a <b>Quick grab</b>. Tap <b data-bind="KeyX"></b> again to switch grips.
         On the tallest jumps, hold that second grab for a <b>Tweak</b> worth 400 extra points.
@@ -478,16 +523,18 @@
           <b>98 km/h</b> to ride Skyline Express.
         </p>
       </details>
-      <p class="padGuide">
-        Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, LB tail press, Start pause, Y restart offline. In
-        Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
-      </p>
+      </details>
     </template>
     <template id="preferences">
       <div class="prefs">
-        <h3>Riding</h3>
+        <div class="switchRow" role="group" aria-label="Settings category">
+          <button aria-pressed="true">Controls</button>
+          <button aria-pressed="false">Display</button>
+          <button aria-pressed="false">Sound</button>
+        </div>
+        <section>
         <label
-          >Controls<select id="scheme">
+          >Riding mode<select id="scheme">
             <option value="assist">Assisted</option>
             <option value="manual">Manual</option>
             <option value="pro">Pro</option>
@@ -503,7 +550,14 @@
         >
         <label>Controller vibration<input id="rumble" type="checkbox" /></label>
         <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
-        <h3>Run display</h3>
+        <details id="mapping">
+          <summary>Keyboard bindings</summary>
+          <p id="keyStatus" aria-live="polite">Choose an action, then press a key. Esc cancels.</p>
+          <div id="bindings"></div>
+          <button id="resetKeys">Default keys</button>
+        </details>
+        </section>
+        <section hidden>
         <label>HUD layout<select id="hudLayout">
           <option value="standard">Standard</option>
           <option value="focus">Focus</option>
@@ -514,7 +568,6 @@
         <label>Reduce motion<input type="checkbox" id="reduced" /></label>
         <label>Show frame rate<input id="showFPS" type="checkbox" /></label>
         <label>Personal race ghost<input id="showGhost" type="checkbox" /></label>
-        <h3>Mountain</h3>
         <label
           >Lighting<select id="light">
             <option value="day">Course default</option>
@@ -529,7 +582,8 @@
             <option value="classic">Classic · 2D</option>
           </select></label
         >
-        <h3>Sound</h3>
+        </section>
+        <section hidden>
         <label>Sports announcer<input type="checkbox" id="announcer" /></label>
         <label>Voice <output id="voiceOut"></output><input id="voiceLevel" type="range" min="0" max="100" step="5" /></label>
         <label>Announcer captions<input type="checkbox" id="captions" /></label>
@@ -551,12 +605,7 @@
         <div class="previews">
           <button id="listen">Preview music</button><button id="testFX">Test effects</button><button id="testVoice">Test voice</button>
         </div>
-        <details id="mapping">
-          <summary>Keyboard bindings</summary>
-          <p id="keyStatus" aria-live="polite">Choose an action, then press a key. Esc cancels.</p>
-          <div id="bindings"></div>
-          <button id="resetKeys">Default keys</button>
-        </details>
+      </section>
       </div>
     </template>
     <audio id="music" preload="auto" loop src="assets/lift.mp3"></audio>

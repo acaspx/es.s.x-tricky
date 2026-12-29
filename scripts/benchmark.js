@@ -56,7 +56,7 @@ class MatrixDriver {
   dispose() {}
 }
 const ctx = new Proxy(
-  { createRadialGradient: () => ({ addColorStop() {} }) },
+  { createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) },
   { get: (o, k) => o[k] || (() => {}) }
 );
 const canvas = () => ({ style: {}, clientWidth: 1920, clientHeight: 1080, getContext: () => ctx });
@@ -85,6 +85,13 @@ for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
   const flight = process.argv.includes('--stress') && require('./stress.cjs')(Ride, id);
+  if (flight && process.argv.includes('--prizes')) {
+    const Locker = require('../src/locker');
+    for (const [i, seat] of flight.lineup.entries()) {
+      seat.gear = Locker.remoteKit({ rider: seat.model, board: 6, coat: 6, variation: 1 });
+      flight.riders[i].gear = seat.gear;
+    }
+  }
   const s = flight?.hero || Ride.start('race', 'nova');
   if (!flight) s.night = true;
   const track = Ghost.begin(s);

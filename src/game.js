@@ -227,7 +227,8 @@
   function winsSince(before, id) {
     return Locker.rewards(id, best)
       .filter((prize, i) => prize.open && !before[i].open)
-      .map((prize) => prize.name + (prize.slot === 'coat' ? ' jacket' : ' board'));
+      .map((prize) => prize.name + (prize.slot === 'coat' ? ' jacket' : ' board') +
+        (prize.value === 6 ? ' +1 ' + Roster.get(id).weakest : ''));
   }
   const booth = commentary(best, $('caption'));
   const outfit = () => gearFor(best.rider);
@@ -252,10 +253,12 @@
   selectCourse(best.course);
   const access = (id) => Roster.progress(id, best);
   if (!access(best.rider).open) best.rider = 'nova';
-  function ratings(host, id) {
-    const stats = Roster.get(id).stats;
-    if (host.dataset.pilot === id) return;
-    host.dataset.pilot = id;
+  function ratings(host, id, kit) {
+    const { stats } = Roster.loadout(id, kit);
+    const base = Roster.get(id).stats;
+    const key = [id, kit.coat, kit.board].join('/');
+    if (host.dataset.last === key) return;
+    host.dataset.last = key;
     host.replaceChildren();
     for (const [key, label, description] of [
       ['boost', 'Boost', 'Top boost speed'],
@@ -272,7 +275,12 @@
       row.setAttribute('aria-valuetext', stats[key] + ' out of 10');
       const dots = node('i');
       dots.setAttribute('aria-hidden', 'true');
-      for (let n = 0; n < 10; n++) dots.append(node('span', null, n < stats[key] ? 'filled' : ''));
+      for (let n = 0; n < 10; n++)
+        dots.append(node('span', null, n < base[key] ? 'filled' : n < stats[key] ? 'bonus' : ''));
+      if (stats[key] > base[key]) {
+        row.className = 'improved';
+        row.setAttribute('aria-valuetext', stats[key] + ' out of 10 including ' + (stats[key]-base[key]) + ' gear points');
+      }
       const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       const use = document.createElementNS(icon.namespaceURI, 'use');
       use.setAttribute('href', '#stat-' + key);
@@ -311,8 +319,8 @@
   }
   const updatePlates = Plates.bind(Ride, Locker);
   const reel = Showcase.film($('actionShot'), best);
-  const homeDeck = Showcase.turntable($('boardArt'), true, best);
-  const deckVisible = matchMedia('(aspect-ratio > 6/5)');
+  const homeDeck = Showcase.turntable($('boardArt'), false, best);
+  const deckVisible = matchMedia('(min-width: 760px) and (min-height: 510px)');
   let homeKit,
     browsing,
     pausedFilm = false,
@@ -360,7 +368,6 @@
     $('courseName').textContent = Ride.courses[best.course].name;
     document.body.classList.toggle('still', best.reduced);
     markRiders($('homeRiders'), best.rider);
-    ratings($('homeStats'), best.rider);
     saveProgress();
     const rounds = best.seasons[seasonKey()].length;
     $('cup').querySelector('strong').textContent = calendar().name;
@@ -663,6 +670,23 @@
     };
     scene = 'settings';
     dialog('Settings', 'Ride preferences', $('preferences').content.cloneNode(true), [['Done', menuReturn]]);
+    const sections = [...document.querySelectorAll('.prefs section')];
+    const tabs = [...document.querySelectorAll('.prefs .switchRow button')];
+    tabs.forEach((button, i) => {
+      button.onclick = () => {
+        capture = null;
+        sections.forEach((section, j) => {
+          section.hidden = i !== j;
+          tabs[j].setAttribute('aria-pressed', i === j);
+        });
+        if (i !== 2 && preview) {
+          preview = false;
+          syncAudio();
+          update();
+        }
+        $('details').scrollTop = 0;
+      };
+    });
     if (state?.challenge) {
       // A replay uses a single scheme. Keep sound, graphics, layout and
       // accessibility settings available during a timed section.
@@ -745,7 +769,7 @@
     };
     update();
     refreshBindings();
-    $('scheme').focus({ preventScroll: true });
+    ($('scheme').disabled ? tabs[0] : $('scheme')).focus({ preventScroll: true });
   }
   function refreshBindings(message = 'Choose an action, then press a key. Esc cancels.') {
     if (!$('keyStatus')) return;
@@ -1333,12 +1357,17 @@
       (prize.open ? 'Earned' : 'Winner earns') +
         ' · ' +
         prize.name +
-        (prize.slot === 'coat' ? ' jacket' : ' board'),
+        (prize.slot === 'coat' ? ' jacket · +1 ' + Roster.get(id).weakest : ' board'),
       'prize'
     );
     if (Array.isArray(unlocked) && unlocked.length)
       reward.textContent = 'New in locker · ' + unlocked.join(' + ');
     tabs.after(reward);
+    if (best.series === 'peak' && !access('riff').open) {
+      const winners = Roster.champions(best);
+      const who = winners.length ? ' · ' + winners.map(key => Roster.get(key).name).join(' + ') : '';
+      reward.after(node('p', 'Riff · ' + access('riff').hint + who, 'cupGoal'));
+    }
     const name = Roster.get(id).name;
     const lead = Cup.standings(history, id)[0].name;
     const label = event
@@ -1403,11 +1432,14 @@
     booth.call(rank === 0 ? 'win' : 'finish');
     function commit() {
       const before = Locker.rewards(id, best);
+      const wasLocked = !access('riff').open;
       if (s !== state || !Cup.save(best, s, history)) return;
       saveRoutes(s);
       saveLines(s);
       store();
-      cup(winsSince(before, id));
+      const newPrizes = winsSince(before, id);
+      if (wasLocked && access('riff').open) newPrizes.unshift('Riff unlocked');
+      cup(newPrizes);
     }
     dialog(
       labels[rank] + ' place',
@@ -2079,219 +2111,168 @@
     guide.root.addEventListener('browse', (event) => guide.step(event.detail));
   }
 
+  // Keep one gear browser. Switching riders or tabs resets the comparison
+  // to the worn item. Only Equip writes a preview back to the profile.
   function locker(inspecting = best.rider, preview = false, boardIndex) {
     scene = 'locker';
-    let stand;
-    menuReturn = () => {
+    let slot = preview ? 'variation' : boardIndex !== undefined && boardIndex !== gearFor(inspecting).board ? 'board' : 'coat';
+    let selected = slot === 'board' ? boardIndex : gearFor(inspecting)[slot];
+    let stand, inspector, film, items;
+    function close() {
       lockerFrame = undefined;
+      film?.dispose();
+      stand?.dispose();
+    }
+    menuReturn = () => {
+      close();
       browsing = undefined;
-      raceFilm.dispose();
-      stand.dispose();
       menu();
     };
-    dialog('Rider locker', 'Team SkyShredX', $('garage').content.cloneNode(true), [
+    dialog('Locker', 'Rider setup', $('garage').content.cloneNode(true), [
       ['Done', menuReturn],
-      [
-        'Practice signature',
-        () => {
-          if (!access(inspecting).open) return;
-          lockerFrame = undefined;
-          raceFilm.dispose();
-          stand.dispose();
-          start('style', false, null, 'signature');
-          lastFocus = $('locker');
-        }
-      ]
+      ['Practice signature', () => {
+        if (!access(inspecting).open) return;
+        close();
+        start('style', false, null, 'signature');
+        lastFocus = $('locker');
+      }]
     ]);
-    stand = Locker.preview($('model'), best);
-    const inspector = Showcase.turntable($('inspectDeck'), false, best);
-    const raceFilm = Showcase.film($('lockerFilm'), best);
-    let racing = preview || !access(inspecting).open;
-    let variation = gearFor(inspecting).variation;
-    for (const [i, button] of [...$('variations').children].entries()) {
-      button.onclick = () => {
-        variation = i;
-        if (access(inspecting).open) equip('variation', i);
-        if (racing) raceFilm.restart();
-        update(true);
-      };
+    const gallery = $('gallery'), tabs = $('sportTabs');
+    const boardDisplay = $('details').querySelector('.boardDisplay');
+    const stage = $('details').querySelector('.liveModel');
+    lockerFrame = ms => {
+      if (slot === 'coat') stand.draw(ms);
+      if (slot === 'board') inspector.draw(ms);
+      if (slot === 'variation') film.draw(ms, best.reduced);
+    };
+    function browseGear(dir) {
+      selected = (selected + dir + items.length) % items.length;
+      compare();
     }
-    lockerFrame = (ms) => {
-      inspector.draw(ms);
-      if (racing) raceFilm.draw(ms, best.reduced);
+    $('deckView').onclick = () => inspector.flip();
+    $('prevStyle').onclick = () => browseGear(-1);
+    $('nextStyle').onclick = () => browseGear(1);
+    $('equipItem').onclick = () => {
+      if (inspecting !== best.rider || !access(inspecting).open || !items[selected].open) return;
+      best.gear[inspecting] = { ...best.gear[inspecting], [slot]: selected };
+      store();
+      compare();
+      gallery.children[selected].focus({ preventScroll: true });
     };
-    function switchBoard(delta) {
-      const length = Locker.catalogue(inspecting, best).length;
-      boardIndex = (boardIndex + delta + length) % length;
-      update();
-    }
-    $('deckView').onclick = inspector.flip;
-    $('prevStyle').onclick = () => switchBoard(-1);
-    $('nextStyle').onclick = () => switchBoard(1);
-    $('equipDeck').onclick = () => {
-      if (!access(inspecting).open || !Locker.catalogue(inspecting, best)[boardIndex]?.open) return;
-      equip('board', boardIndex);
-      update();
-    };
-    $('signature').onclick = () => {
-      if (racing) raceFilm.restart();
-      update(true);
-    };
-    $('raceShot').onclick = () => {
-      racing = !racing;
-      raceFilm.restart();
-      update();
-    };
-    function update(show = false) {
-      const id = inspecting;
-      const list = Locker.catalogue(id, best);
-      boardIndex ??= gearFor(id).board;
-      const item = list[boardIndex],
-        gear = { ...item.kit, variation },
-        badges = best.medals[id] || [];
+    function compare() {
+      const item = items[selected], id = inspecting;
+      const worn = gearFor(id), profile = Roster.get(id);
       const { open, hint } = access(id);
-      const r = Roster.get(id);
-      $('actions').lastElementChild.disabled = !open;
-      $('actions').lastElementChild.textContent = open ? 'Practice signature' : 'Practice locked';
-      ratings($('lockerStats'), id);
-      markRiders($('riderPick'), id);
-      $('pilotStatus').classList.toggle('locked', !open);
-      $('pilotStatus').textContent =
-        r.name + ' / ' + r.role + ' · ' + (open ? 'Equipped' : 'Locked · ' + hint);
-      const active = Roster.moveFor(id, variation);
-      for (const [i, button] of [...$('variations').children].entries()) {
-        const option = Roster.moveFor(id, i);
-        button.textContent = option.signature;
-        button.setAttribute('aria-pressed', i === variation);
-        button.title = (open ? 'Equip and preview · ' : 'Preview · ') + option.move;
-      }
+      // The same catalogue as the 3D race rig, even for locked previews.
+      const demo = Locker.remoteKit({ rider: id, ...worn, [slot]: selected });
+      const bonus = selected === 6 ? ' +1 ' + profile.weakest : '';
+      const equipped = open && worn[slot] === selected;
+      const enabled = open && item.open;
+      const action = $('equipItem');
+      action.textContent = !enabled ? 'Locked' : equipped ? 'Equipped' : 'Equip';
+      action.disabled = !enabled || equipped;
+      const practice = $('actions').lastElementChild;
+      practice.disabled = !open || (slot === 'variation' && !equipped);
+      practice.textContent = !open ? 'Rider locked' : practice.disabled ? 'Equip to practice' : 'Practice signature';
+      $('itemTitle').textContent = item.name + bonus;
       const progress = Locker.mastery(id, best);
-      $('variationState').textContent = open ? 'Equipped' : 'Preview';
-      $('mastery').textContent = list.at(-1).name + ' · ' + progress.progress + '/3 · ' + progress.goal;
-      $('bio').textContent = active.signature + ' · ' + active.move;
-      const glyph = $('watchMove').querySelector('.pose').cloneNode(true);
-      glyph.classList.toggle('reverse', variation === 1);
-      const pose = glyph.querySelector('use');
-      pose.removeAttribute('id');
-      pose.setAttribute('href', '#pose-' + id);
-      $('signature').replaceChildren(glyph, active.signature);
-      $('signature').setAttribute('aria-label', 'Replay ' + active.signature);
-      $('signature').title = active.move;
-      $('model').setAttribute('aria-label', r.name + ' · ' + active.signature);
-      $('coatName').textContent = gear.coatName;
-      $('goals').textContent =
-        badges.length === 5
-          ? 'All five badges earned.'
-          : 'Badges left · ' +
-            ['Rush', 'Skyline', Ride.signatures[id], 'Race win', 'Gold']
-              .filter((b) => !badges.includes(b))
-              .map((b) => b === Ride.signatures[id] ? active.signature : b)
-              .join(' · ');
-      if (!open) $('goals').textContent = 'Preview only · Still riding as ' + Roster.get(best.rider).name;
-      $('badgeCount').textContent = open ? badges.length + ' / 5 badges' : 'Locked';
-      for (const [i, b] of [...$('coats').children].entries()) {
-        b.disabled = !open;
-        b.setAttribute('aria-pressed', i === gear.coat);
-        b.style.setProperty('--paint', Locker.kit(id, { coat: i }).color);
+      const objective = slot === 'board' && selected === 6
+        ? 'Mastery ' + progress.progress + '/3 · ' + progress.goal
+        : item.goal;
+      let tip = slot === 'board' ? 'Drag to rotate or flip the board' : 'Drag the rider to turn';
+      if (bonus) tip = 'Solo & Cup · Adds to your lowest stat';
+      if (!item.open) tip = objective;
+      if (!item.open && slot === 'board' && selected < 4) {
+        const badges = best.medals[id] || [];
+        const next = ['Rush', 'Skyline', Ride.signatures[id], 'Race win', 'Gold'].find(b => !badges.includes(b));
+        tip += ' · ' + badges.length + ' earned' + (next ? ' · Try ' + next : '');
       }
-      for (const [i, b] of [...$('boards').children].entries()) {
-        const board = list[i];
-        b.setAttribute('aria-pressed', i === boardIndex);
-        b.style.setProperty('--paint', board.kit.deck);
-        const label =
-          !open && board.open
-            ? 'Locked'
-            : board.equipped
-              ? 'Equipped'
-              : board.open
-                ? 'Available'
-                : i < Locker.decks.length
-                  ? board.goal.replace('Earn ', '')
-                  : i === 4
-                    ? 'Downhill'
-                    : i === 5 ? 'Freestyle' : 'Mastery';
-        b.classList.toggle('locked', !open || !board.open);
-        b.firstChild.textContent = board.name;
-        b.lastChild.textContent = label;
-        const requirement = !open ? 'Unlock ' + r.name : !board.open ? board.goal : label;
-        b.setAttribute('aria-label', 'Preview ' + board.name + ' · ' + requirement);
+      $('goalText').textContent = slot === 'variation' ? item.move : tip;
+      $('pilotStatus').textContent = open ? (equipped ? 'Current setup' : 'Preview') + ' · Solo & Cup stats' : hint;
+      $('pilotStatus').classList.toggle('locked', !open);
+      ratings($('lockerStats'), id, demo);
+      for (const [i, button] of [...gallery.children].entries()) {
+        const status = !open || !items[i].open ? 'Locked' : i === worn[slot] ? 'Equipped' : 'Owned';
+        button.setAttribute('aria-pressed', selected === i);
+        button.querySelector('small').textContent = status;
+        button.classList.toggle('locked', status === 'Locked');
+        button.dataset.equipped = status === 'Equipped';
+        button.setAttribute('aria-label', items[i].name + ' · ' + status + (i === 6 ? ' · +1 ' + profile.weakest : '') +
+          (!open ? ' · ' + hint : !items[i].open ? ' · ' + items[i].goal : ''));
       }
-      $('boardStatus').textContent =
-        item.name +
-        ' · ' +
-        (!open
-          ? 'Unlock ' + r.name + (!item.open ? ' · ' + item.goal : '')
-          : !item.open
-            ? item.goal
-            : item.equipped
-              ? 'Equipped'
-              : 'Available');
-      $('equipDeck').disabled = !open || !item.open || item.equipped;
-      $('equipDeck').textContent =
-        !open || !item.open ? 'Locked' : item.equipped ? 'Equipped' : 'Equip ' + item.name;
-      $('inspectDeck').setAttribute('aria-label', item.name + ' · Drag to rotate');
-      inspector.set(id, gear);
-      const rewards = Locker.rewards(id, best);
-      $('earnedCount').textContent = rewards.filter((r) => r.slot === 'coat' && r.open).length + ' / 3';
-      for (const [i, button] of [...$('collection').children].entries()) {
-        const item = rewards[i];
-        const selected = gear[item.slot] === item.value;
-        const label = item.name + (item.slot === 'coat' ? ' jacket' : ' board');
-        button.firstChild.textContent = label;
-        button.lastChild.textContent = selected ? 'Equipped' : item.open ? 'Equip' : item.goal;
-        button.style.setProperty('--paint', item.color);
-        button.disabled = !open || !item.open;
-        button.setAttribute('aria-pressed', selected);
-        button.setAttribute('aria-label', label + ' · ' + button.lastChild.textContent);
+      stage.style.setProperty('--tint', demo.color);
+      stage.style.setProperty('--neon', profile.deck);
+      if (slot === 'board') {
+        inspector ??= Showcase.turntable($('inspectDeck'), false, best);
+        inspector.set(id, demo);
+        $('inspectDeck').setAttribute('aria-label', item.name + ' · Drag to rotate');
+      } else if (slot === 'variation') {
+        film ??= Showcase.film($('lockerFilm'), best);
+        film.select(id, demo, best.course, best.light === 'night');
+        film.restart();
+        $('lockerFilm').setAttribute('aria-label', profile.name + ' · ' + item.name);
+      } else {
+        stand ??= Locker.preview($('model'), best);
+        stand.start(id, demo);
+        $('model').setAttribute('aria-label', profile.name + ' · ' + item.name + ' · Drag to turn');
       }
-      $('model').hidden = racing;
-      $('lockerFilm').hidden = !racing;
-      $('raceShot').textContent = racing ? 'Rider' : '▶ Race';
-      if (racing) {
-        stand.stop();
-        raceFilm.select(id, gear, best.course, best.light === 'night');
-      } else stand.start(id, gear, show);
     }
-    function choice(parent, name, cb) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = name;
-      b.setAttribute('aria-label', name);
-      b.onclick = () => {
-        cb();
-        update();
-      };
-      $(parent).append(b);
-      return b;
+    function populate() {
+      const id = inspecting, r = Roster.get(id);
+      markRiders($('riderPick'), id);
+      $('studioName').textContent = r.name;
+      $('studioRole').textContent = r.role;
+      $('backNumber').textContent = r.number;
+      stage.dataset.slot = gallery.dataset.slot = slot;
+      for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.slot === slot);
+      $('lockerFilm').hidden = slot !== 'variation';
+      $('model').hidden = slot !== 'coat';
+      boardDisplay.hidden = slot !== 'board';
+      items = slot === 'board' ? Locker.catalogue(id, best) :
+        slot === 'coat' ? Locker.jackets(id, best) : [0,1].map(value => {
+          const move = Roster.moveFor(id, value);
+          return { name: move.signature, move: move.move, rotation: move.rotation, open: true, value };
+        });
+      gallery.replaceChildren();
+      for (const item of items) {
+        const b = node('button');
+        b.type = 'button';
+        b.onclick = () => {
+          selected = item.value;
+          compare();
+        };
+        if (slot === 'variation') {
+          const icon = $('watchMove').querySelector('.pose').cloneNode(true);
+          icon.querySelector('use').removeAttribute('id');
+          icon.querySelector('use').setAttribute('href', Plates.glyph(id, item.value));
+          b.append(icon, node('span', item.rotation));
+        } else {
+          const art = Locker.thumbnail(document, id, slot, item.value);
+          art.setAttribute('aria-hidden', 'true');
+          b.append(art);
+        }
+        b.append(node('b', item.name), node('small'));
+        if (item.value === 6) b.append(node('em', '+1 ' + r.weakest));
+        gallery.append(b);
+      }
+      compare();
     }
-    picker($('riderPick'), (id) => {
+    for (const button of tabs.children) button.onclick = () => {
+      slot = button.dataset.slot;
+      selected = gearFor(inspecting)[slot];
+      populate();
+    };
+    picker($('riderPick'), id => {
       inspecting = id;
-      variation = gearFor(id).variation;
-      boardIndex = undefined;
+      selected = gearFor(id)[slot];
       if (access(id).open) {
         best.rider = id;
-        pausedFilm = false;
         store();
-      } else racing = true;
-      update(true);
+      }
+      populate();
     });
-    Locker.coats.forEach(([name], i) => (choice('coats', name, () => equip('coat', i)).title = name));
-    Locker.catalogue(inspecting, best).forEach(({ name }, i) =>
-      choice('boards', name, () => {
-        boardIndex = i;
-      }).append(document.createElement('span'))
-    );
-    // Board prizes are previewable in the same list as the badge unlocks.
-    Locker.rewards(inspecting, best)
-      .filter((item) => item.slot === 'coat')
-      .forEach(({ slot, value }) => {
-        choice('collection', 'Prize', () => equip(slot, value)).append(document.createElement('small'));
-      });
-    function equip(key, value) {
-      best.gear[best.rider] = { ...best.gear[best.rider], [key]: value };
-      store();
-    }
-    update(preview);
+    populate();
+    tabs.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
   }
 
   function online(message = '') {
@@ -2535,12 +2516,22 @@
     return true;
   }
 
-  function cycle(dir) {
-    const buttons = Array.from(
+  function focusables() {
+    return Array.from(
       document.querySelectorAll(
         $('overlay').hidden ? '#menu button' : '#dialog button,#dialog select,#dialog input,#dialog summary'
       )
     ).filter((el) => !el.disabled && el.getClientRects().length);
+  }
+  function moveFocus(dx, dy) {
+    if (scene !== 'menu' && scene !== 'locker') return cycle(dx || dy);
+    const buttons = focusables();
+    const current = buttons.indexOf(document.activeElement);
+    const boxes = buttons.map(button => button.getBoundingClientRect());
+    buttons[RidePad.neighbor(boxes, current, dx, dy)]?.focus();
+  }
+  function cycle(dir) {
+    const buttons = focusables();
     let i = buttons.indexOf(document.activeElement);
     if (i < 0) i = dir > 0 ? -1 : 0;
     buttons[(i + dir + buttons.length) % buttons.length].focus();
@@ -2592,22 +2583,6 @@
       e.preventDefault();
       return;
     }
-    if (
-      ['ArrowLeft', 'ArrowRight'].includes(k) &&
-      document.activeElement.matches(
-        '#deckBack,#deckNext,#locker,#prevStyle,#nextStyle,#deckView,#boards button'
-      )
-    ) {
-      e.preventDefault();
-      const left = k === 'ArrowLeft';
-      if (scene === 'menu') browse(left ? -1 : 1);
-      else if (scene === 'locker') {
-        $(left ? 'prevStyle' : 'nextStyle').click();
-        if (document.activeElement.matches('#boards button'))
-          $('boards').querySelector('[aria-pressed=true]').focus();
-      }
-      return;
-    }
     if (k === 'Tab' && !$('overlay').hidden) {
       e.preventDefault();
       cycle(e.shiftKey ? -1 : 1);
@@ -2657,8 +2632,8 @@
         else if (scene === 'ride') taps.add(key);
       }
     } else if (k === 'Enter' || k === 'Space') confirmAction();
-    else if (k === 'ArrowDown' || k === 'ArrowRight') cycle(1);
-    else if (k === 'ArrowUp' || k === 'ArrowLeft') cycle(-1);
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') moveFocus(k === 'ArrowLeft' ? -1 : 1, 0);
+    else if (k === 'ArrowUp' || k === 'ArrowDown') moveFocus(0, k === 'ArrowUp' ? -1 : 1);
   });
   window.addEventListener('keyup', (e) => {
     // A quick jump tap can start and end between two render frames.
@@ -2740,7 +2715,7 @@
           else if (adjust > 0) el.stepUp();
           else el.stepDown();
           el.dispatchEvent(new Event('input'));
-        } else cycle(nav === 'previous' ? -1 : 1);
+        } else moveFocus(adjust, adjust ? 0 : nav === 'previous' ? -1 : 1);
       }
     }
     navHeld = nav;

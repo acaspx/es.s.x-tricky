@@ -1,6 +1,6 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock three more riders and ride one of four 2,560 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova or Jett, unlock four more riders and ride one of four 2,560 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
@@ -76,13 +76,13 @@ Select any of the 24 routes on the **Trail map** to practice a short section. Cl
 
 ## Championships and gear
 
-Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. Each rider also has a mastery board. Master two routes, land a three-part combo and switch grips after an Apex in completed solo runs or saved Cup rounds. All 30 prizes are cosmetic. Equip them in the rider locker. They never change the rider ratings.
+Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. Each rider also has a mastery board. Master two routes, land a three-part combo and switch grips after an Apex in completed solo runs or saved Cup rounds. There are 36 rider-specific prizes. The Peak Cup jacket and mastery board each give +1 to the rider’s lowest base rating while equipped. Together they give +2. The other prizes change appearance only. The same Cup titles and mastery goals apply to returning players.
 
 Each mountain has three objectives above the final descent and a fourth in the new section described above. On Kestrel, land a ramp trick, carve out of a trick and finally carve out of a gap trick. Ember asks for a speed pad, two gates and a 108 km/h gap trick. On Prism, ride a rail, press and then link a press to an aerial. Whiteout builds from switching grabs to a gap trick and finally tricking both Icefall and Last Light. The Trail map records objectives across completed solo runs and saved Cup rounds. Each objective pays once per run. Trick Run awards 350, 700, 1,400 and 1,800 points respectively. The last three also give 12 boost in either mode. Practice and online runs skip these bonuses.
 
 ### Peak Cup
 
-Every rider has a separate saved season. Solo play uses the ratings on the rider panel. Ride one Race and one Trick Run per mountain, ending with a race on Whiteout Pass. The original first six round results carry forward. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
+Every rider has a separate saved season. Solo play uses the equipped ratings in the Locker. Ride one Race and one Trick Run per mountain, ending with a race on Whiteout Pass. The original first six round results carry forward. In Race, anyone still on the hill at your finish is ranked by distance. In Trick Run, beat five fixed rival scores. Matching a rival's score wins the tie.
 
 First through sixth place earn 12, 9, 7, 5, 3 and 1 point respectively. The most recent placing breaks a tie in the standings. Retry a round as often as you like before selecting **Save round** or **Save final**. The highest total wins the cup. Progress saves in this browser when local storage is available. Cup rounds leave solo records and ghosts intact.
 
@@ -109,7 +109,7 @@ The site address and internal Driftline storage keys stay unchanged so existing 
 
 Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. **Whiteout Pass** has a moving blizzard, ice towers and three gaps, with a 68 m crossing above a 12 m drop on the final approach. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
 
-The three stats run from 1 to 10. Boost controls top boost speed, Turn controls response on snow and Air controls ramp airtime. All five riders have 22 points. Online races, practice and challenges use equal handling. Existing local records count toward unlocks.
+The three stats run from 1 to 10. Boost controls top boost speed, Turn controls response on snow and Air controls ramp airtime. All six riders start with 22 points. The Locker highlights bonus points with lime diamonds. Online races, practice and challenges use equal handling. Existing local records count toward unlocks.
 
 | Rider | Boost | Turn | Air | Signature | Availability |
 | --- | ---: | ---: | ---: | --- | --- |
@@ -118,10 +118,13 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Mika 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
 | Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
 | Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
+| Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Vesper and win Peak Cup with three different riders |
+
+Riff counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riff. Check **Cup → Peak** for the winners so far.
 
 Select a portrait to see your rider carve into the first jump on the selected mountain. The card plays the signature drill with your jacket, board and move. The camera cuts from the chase view to a slower angle on the trick and returns for the landing. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
-Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. All gear is cosmetic.
+Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
 
 **Mountain mix** plays Lift Ticket on the first two mountains and Night Shift on the last two. The music softens as you enter shade. Jump from a ramp with at least 2.15 seconds of airtime to hear just wind at the apex. The track keeps playing underneath so the beat picks up as you land. Choose a specific track in Settings to keep it across mountains. Existing profiles with the former default Kickflip switch to Mountain mix once.
 
@@ -153,6 +156,8 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 ## Development
 
+The [0.16 locker and rendering review](docs/Locker-Review.md) covers six distinct riders, twelve signatures, the new prize gear benchmark and the remaining desktop frame delivery risk.
+
 The [0.13 control study](docs/Control-Study.md) covers Pro controls, edge changes, trick timing, medal targets and the six-rider performance measurements.
 
 The [desktop release review](docs/Desktop-Review.md) covers six-rider stress tests, frame delivery, gameplay balance, multiplayer and save recovery. Use `npm run stress` for the six-rider CPU replay or `npm run stress:browser` to generate the local Full 3D test page.
@@ -176,7 +181,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 | `src/cup.js` | Three championship schedules, rival targets, round results, standings and saved season validation |
 | `src/ride.js` | Deterministic course, movement, tricks, rivals and scoring at 120 steps per simulation second |
 | `rooms.mjs`, `server.mjs` and `src/online.js` | Private race protocol, standalone host and client synchronization |
-| `src/roster.js` | Rider profiles, handling, colors and record-based unlocks |
+| `src/roster.js` | Rider profiles, handling, gear bonuses and unlocks |
 | `src/print.js` | Shared procedural artwork for the banners, gates, bibs and snowboard faces |
 | `src/locker.js` and `src/booth.js` | Rider previews, gear unlocks and reactive voice calls |
 | `src/pad.js` and `src/run.js` | Controller mapping, vibration, interpolated poses, medals and mountain goals |

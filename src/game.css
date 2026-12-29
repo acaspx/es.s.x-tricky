@@ -960,40 +960,6 @@ summary:hover {
 .extra svg {
   color: #83ffff;
 }
-#dialog:has(.garage) {
-  width: min(710px, 94vw);
-}
-.garage {
-  display: grid;
-  grid-template-columns: 1.08fr 1fr;
-  gap: 24px;
-}
-.stand {
-  position: relative;
-  background:
-    radial-gradient(ellipse 34% 4% at 50% 71%, #062559ad, transparent),
-    linear-gradient(155deg, #095bea, #55cafa);
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  place-items: center;
-  overflow: hidden;
-}
-#model {
-  display: block;
-  width: 100%;
-  max-height: 258px;
-  aspect-ratio: 1;
-  object-fit: contain;
-  grid-row: 2;
-}
-#signature {
-  grid-row: 1;
-  letter-spacing: 0.065em;
-  color: #e6f3ff;
-  text-transform: uppercase;
-  font-size: 16px;
-  margin-top: 8px;
-}
 #dialog #deckView {
   display: grid;
   grid-row: 3;
@@ -1017,43 +983,6 @@ summary:hover {
   background: #113778;
   outline-offset: -3px;
 }
-#deckPreview {
-  display: block;
-  width: min(100%, 270px);
-  height: auto;
-  border-radius: 11% / 55%;
-  clip-path: polygon(
-    0 0,
-    15% 0,
-    36% 6%,
-    64% 6%,
-    85% 0,
-    100% 0,
-    100% 100%,
-    85% 100%,
-    64% 94%,
-    36% 94%,
-    15% 100%,
-    0 100%
-  );
-}
-.kitTitle {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
-  letter-spacing: 0.065em;
-  align-items: center;
-}
-.kitTitle span,
-#boards span {
-  color: #9eeeff;
-  font-size: 15px;
-}
-.choices {
-  display: flex;
-  gap: 8px;
-}
-.equipment button,
 .invite,
 #enterRoom button {
   min-height: 42px;
@@ -1062,53 +991,14 @@ summary:hover {
   padding: 7px 10px;
   letter-spacing: 0.04em;
 }
-.equipment button:hover:enabled,
 .invite:hover,
 #enterRoom button:hover {
   filter: brightness(1.13);
 }
-.equipment [aria-pressed='true'],
 .invite,
 #enterRoom button {
   background: var(--lime);
   color: var(--ink);
-}
-#boards [aria-pressed='true'] span {
-  color: #0d4184;
-}
-#coats button {
-  font-size: 0;
-  background: var(--paint);
-  margin-top: 7px;
-}
-#coats button[aria-pressed='true'] {
-  transform: scale(1.08);
-}
-#coats button[aria-pressed='true']::after {
-  content: '✓';
-  font: bold 20px/1 Arial, sans-serif;
-  color: white;
-  text-shadow: 0 1px 5px #031532;
-}
-#boards button {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 9px;
-  margin-top: 5px;
-}
-#boards button:before {
-  content: '';
-  width: 36px;
-  height: 11px;
-  border-radius: 12px;
-  transform: rotate(-12deg);
-  background:
-    linear-gradient(115deg, transparent 28%, #081837 28% 36%, transparent 36% 49%, white 49% 56%, transparent 56%),
-    var(--paint);
-}
-#boards span {
-  margin-left: auto;
 }
 button:disabled {
   cursor: default;
@@ -1189,62 +1079,6 @@ button:disabled {
   #caption {
     bottom: 28%;
     font-size: 14px;
-  }
-}
-@media (max-width: 570px), (max-height: 520px) {
-  #dialog:has(.garage) {
-    padding: 18px;
-  }
-  .garage {
-    gap: 12px;
-    grid-template-columns: 1fr 1.3fr;
-  }
-  #signature {
-    font-size: 14px;
-  }
-  #boards button {
-    gap: 4px;
-    padding: 5px;
-    font-size: 15px;
-  }
-  #boards button:before {
-    width: 18px;
-    height: 9px;
-  }
-  .kitTitle span,
-  #boards span {
-    font-size: 14px;
-    letter-spacing: 0;
-  }
-  .kitTitle {
-    font-size: 16px;
-    letter-spacing: 0;
-  }
-  #coats button {
-    padding: 0;
-  }
-}
-@media (max-width: 440px) {
-  .garage {
-    display: block;
-  }
-  .stand {
-    margin-bottom: 12px;
-  }
-  #model {
-    height: clamp(125px, 26vh, 215px);
-  }
-  #deckPreview {
-    width: min(100%, 205px);
-  }
-  #boards button {
-    min-height: 36px;
-  }
-  .kitTitle {
-    margin-top: 7px;
-  }
-  #dialog:has(.garage) h2 {
-    font-size: 31px;
   }
 }
 #caption {

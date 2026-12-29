@@ -343,12 +343,12 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   draw.dispose();
 });
 
-test('both Cup boards and all prize jackets render through the 3D race rig for every rider', () => {
+test('all prize boards and jackets render through the 3D race rig for every rider', () => {
   const Locker = require('../src/locker');
   const scene = new THREE.Scene();
   const make = riderFactory(THREE, scene);
   for (const rider of Ride.roster.ids)
-    for (const board of [4, 5])
+    for (const board of [4, 5, 6])
       for (const coat of [4, 5, 6]) {
         const kit = Locker.remoteKit({ rider, board, coat });
         const rig = make(rider, kit);
@@ -488,7 +488,7 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
   }
 });
 
-test('all five signatures stay inside both tall and wide rider cards, including Eclipse', () => {
+test('all six riders and twelve signatures stay inside both tall and wide rider cards, including Eclipse', () => {
   const Locker = require('../src/locker');
   const extent = new THREE.Box3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4();
   let frames = 0, viewportWidth;
@@ -562,4 +562,27 @@ test('all five signatures stay inside both tall and wide rider cards, including 
     layers.clear();
     reel.dispose();
   }
+});
+
+test('all prize outfits batch in the locker and release on each change', (t) => {
+  const Locker = require('../src/locker');
+  const scene = new THREE.Scene(), make = riderFactory(THREE, scene);
+  let min = Infinity, max = 0, draws = 0;
+  for (const id of Ride.roster.ids) {
+    const gear = Locker.remoteKit({ rider: id, coat: 6, board: 6 });
+    const model = make(id, gear);
+    const submit = batchRiders(THREE, scene, [model]);
+    model.pose({ rider: id, gear, spin: 2.4, time: 2 }, 2);
+    submit();
+    const objects = scene.children.filter(m => m.visible);
+    assert.equal(objects.reduce((n, m) => n + m.count, 0), model.parts.length);
+    min = Math.min(min, model.parts.length);
+    max = Math.max(max, model.parts.length);
+    draws = Math.max(draws, objects.length);
+    assert.ok(objects.length <= 8);
+    submit.dispose();
+    model.releasePrints();
+    assert.equal(scene.children.length, 0);
+  }
+  t.diagnostic(min + '–' + max + ' locker parts in up to ' + draws + ' batches');
 });

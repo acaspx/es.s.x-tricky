@@ -66,6 +66,19 @@ const Roster = (() => {
       trim: '#451479',
       deck: '#ff48bd',
       calls: ['Follow my shadow.', 'Into the night!']
+    },
+    {
+      id: 'riff',
+      name: 'Riff',
+      role: 'Park punk',
+      signature: 'Power Chord',
+      rotation: '360°',
+      move: 'Windmills the deck across his chest and strums it before the catch.',
+      stats: { boost: 5, turn: 8, air: 9 },
+      color: '#242133',
+      trim: '#ef103b',
+      deck: '#ff2041',
+      calls: ['One more encore!', 'Turn it up!']
     }
   ];
   // The second take has different choreography, with identical airtime,
@@ -75,27 +88,43 @@ const Roster = (() => {
     jett: ['Sidewinder', '720°', 'Sends the board through two long-axis rolls in a side tuck.'],
     mika: ['Wild Spin', '360°', 'Floats a reverse cartwheel with a long one-arm reach.'],
     rook: ['Avalanche', '360°', 'Throws a laid-out backflip and opens both arms for the catch.'],
-    vesper: ['Moonrise', '360°', 'Sweeps the board round the opposite shoulder in a tilted arc.']
+    vesper: ['Moonrise', '360°', 'Sweeps the board round the opposite shoulder in a tilted arc.'],
+    riff: ['Stage Dive', '720°', 'Dives through a corked flip while the board rolls once beneath him.']
   };
   function moveFor(id, choice) {
     const r = get(id);
     return choice === 1 ? r.alternate : r;
   }
   const ids = riders.map((r) => r.id);
+  // Each of the two endgame slots adds one point to the original low
+  // stat. Cache all three levels outside the 120 Hz physics loop.
+  const handling = ({ boost, turn, air }) => ({
+    boost: 39.5 + (boost - 7) * .65,
+    turn: 10.4 + (turn - 7) * .95,
+    air: 1 + (air - 7) * .012
+  });
   const profiles = new Map(
     riders.map((r, i) => {
       r.number = String(i + 1).padStart(2, '0');
       const [signature, rotation, move] = variations[r.id];
       r.alternate = { signature, rotation, move };
-      r.tuning = {
-        boost: 39.5 + (r.stats.boost - 7) * 0.65,
-        turn: 10.4 + (r.stats.turn - 7) * 0.95,
-        air: 1 + (r.stats.air - 7) * 0.012
-      };
+      r.weakest = Object.keys(r.stats).reduce((a, b) => r.stats[a] <= r.stats[b] ? a : b);
+      r.levels = [0, 1, 2].map(points => {
+        const stats = { ...r.stats, [r.weakest]: Math.min(10, r.stats[r.weakest] + points) };
+        return { stats, tuning: handling(stats) };
+      });
+      r.tuning = r.levels[0].tuning;
       return [r.id, r];
     })
   );
   const get = (id) => profiles.get(id) || riders[0];
+  function loadout(id, gear) {
+    return get(id).levels[Number(gear?.coat === 6) + Number(gear?.board === 6)];
+  }
+  function champions(best) {
+    // Peak saves use the bare rider ID. Side cups use suffixed keys.
+    return ids.filter(id => id !== 'riff' && Number.isSafeInteger(best.titles?.[id]) && best.titles[id] > 0);
+  }
   // Keep earned gear and riders across course revisions. Only compare PBs
   // and split times with other runs over the same distance.
   function forDistance(best, length) {
@@ -128,6 +157,11 @@ const Roster = (() => {
         };
       case 'vesper':
         return { open: peaks >= 3, hint: 'Finish a Race on any three mountains · ' + Math.min(3, peaks) + ' / 3' };
+      case 'riff': {
+        const won = champions(best).length;
+        const requirement = 'Win Peak Cup with 3 different riders · ' + Math.min(won, 3) + '/3';
+        return { open: peaks >= 3 && won >= 3, hint: (peaks < 3 ? 'Unlock Vesper first. ' : '') + requirement };
+      }
       default:
         return { open: id === 'nova' || id === 'jett', hint: '' };
     }
@@ -162,6 +196,6 @@ const Roster = (() => {
     Object.assign(defaults, saved);
     return true;
   }
-  return { get, moveFor, ids, progress, forDistance, restoreProfile };
+  return { get, moveFor, ids, loadout, champions, progress, forDistance, restoreProfile };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

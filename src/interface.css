@@ -696,20 +696,6 @@ body[data-view='run'] #caption {
 #dialog #actions button:only-child {
   grid-column: 1/-1;
 }
-#dialog:has(.garage) {
-  width: min(790px, 95vw);
-  padding: 18px;
-}
-#dialog .garage {
-  gap: 18px;
-}
-#dialog .stand {
-  align-self: start;
-}
-#dialog .stand :is(#model, #lockerFilm, .actionRider) {
-  height: clamp(147px, 25dvh, 235px);
-  object-fit: contain;
-}
 #dialog #lockerFilm {
   background: linear-gradient(#2256b0, #5aa4e7 54%, #e8f6ff);
 }
@@ -718,14 +704,6 @@ body[data-view='run'] #caption {
 }
 #dialog .deckControls #deckView {
   border-radius: 6px;
-}
-#boards button.locked span::before {
-  width: 13px;
-  height: 14px;
-  box-shadow: none;
-  vertical-align: -1px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8V5a3.5 3.5 0 017 0v3' fill='none' stroke='black' stroke-width='2'/%3E%3Crect x='2' y='7' width='12' height='8.5' rx='1.5'/%3E%3C/svg%3E")
-    center/contain no-repeat;
 }
 #dialog .prefs h3 {
   font-size: 18px;

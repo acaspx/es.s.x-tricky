@@ -454,7 +454,7 @@ const Ride = (() => {
   const signatures = Object.fromEntries(roster.ids.map((id) => [id, roster.get(id).signature.toUpperCase()]));
   // Shared sections (including older ghosts) and multiplayer use the same handling for everyone.
   const standard = { boost: 39.5, turn: 10.4, air: 1 };
-  const tuning = (s) => (s.practice || s.online ? standard : roster.get(s.rider).tuning);
+  const tuning = (s) => (s.practice || s.online ? standard : roster.loadout(s.rider, s.gear).tuning);
   function start(mode = 'race', rider = 'jett') {
     return {
       mode,

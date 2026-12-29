@@ -1,0 +1,246 @@
+/* SkyShredX • rider selection, equipment and common menu controls */
+[data-pilot="riff"] .photo::before {
+  background-image:url(../assets/riff.webp);
+  background-position:50% 0;
+  background-size:cover;
+  width:100%; left:0; top:-3%;
+}
+#menu .imprint h1, .pilotName strong, .eventCard strong, #dialog #heading, #studioName {
+  transform:skewX(-7deg);
+}
+#menu .imprint {
+  background:linear-gradient(117deg,transparent 64%,#ffffff36 64% 66%,transparent 66% 67%,#ffffff50 67% 67.6%,transparent 67.6%),
+    linear-gradient(100deg,#e2ff21 10%, #d3ff05 55%, #e9ff41);
+}
+#menu .riderPlate { gap: min(1.2dvh,14px); }
+#menu .riderPlate .legend { z-index:1; }
+#pilotArt { height:85cqh; mask-image:none; }
+#pilotArt #actionShot, #pilotArt .actionRider { width:100%; height:100%; }
+#pilotArt::after {
+  background:linear-gradient(#04184899, transparent 18%,transparent 60%, #071634b3 84%,#071634);
+}
+.pilotProfile { gap:.55cqh; }
+#menu .pilotName strong {
+  padding-right:.1em;
+  text-shadow: .045em .056em 0 #061633;
+}
+#menu .pilotName span { text-shadow:0 1px 5px #061633; }
+#menu #watchMove {
+  padding-block:.32em;
+  line-height:1.05;
+  text-shadow:0 1px 5px #061633;
+}
+.playMove { font-size:max(.72em, 13px); }
+.pilotList button { align-self:stretch; }
+.pilotList button[aria-pressed=true] .photo {
+  border-radius:6px 6px 2px 2px;
+  clip-path:polygon(0 0,86% 0,100% 19%,100% 100%,0 100%);
+}
+#menu #homeRiders .photo {
+  aspect-ratio:1.24;
+  width:100%;
+  max-height:10.5cqh;
+}
+#menu #homeRiders button[aria-pressed=true], #dialog #riderPick button[aria-pressed=true] {
+  box-shadow:0 0 0 2px var(--lime);
+}
+#menu #homeRiders { margin:0 2px 2px; }
+.pilotList .locked .photo::before { filter:saturate(.72) brightness(.9); }
+#menu .eventsPlate { gap:min(1dvh,14px); padding:var(--gutter); }
+#menu .eventsPlate .legend { padding: .18em .2em 0; }
+#menu .eventsPlate .legend::after { display:none; }
+#menu .events, #menu .extras { gap:var(--gutter); }
+#menu .extras button { min-height:min(5.5dvh,65px); }
+#menu .eventCard { isolation:isolate; }
+#menu .eventCard::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(120deg, transparent 58%, currentColor 58% 61%, transparent 61% 63%, currentColor 63% 76%, transparent 76%);
+  opacity:.055;
+}
+#menu .eventCard strong { transform-origin:left bottom; }
+#menu #cup { background-color:#095bea; }
+#menu .utilityPlate {
+  grid-column:1/-1; display:grid; grid-template-columns:1fr 1.28fr 1fr 1.12fr;
+  gap:var(--gutter); padding:var(--gutter); align-items:stretch;
+  background:linear-gradient(112deg, #1e70ff, #074fda 73%, #337fff);
+}
+#menu .utilityPlate button {
+  display:flex; align-items:center; justify-content:center; border-radius:8px;
+  background:#0a317688; color:white; min-height:0; font-size:clamp(15px,1.45vw,30px);
+  gap:.48em;
+}
+#menu #menuTools { min-height:0; }
+#menu #menuTools #tools { height:100%; gap:var(--gutter); }
+#menu #menuTools #tools button { font-size:clamp(18px,1.9vw,34px); }
+#menu #locker { flex-direction:row; }
+#menu #locker .legend { padding:0; gap:.46em; justify-content:center; font-size:inherit; }
+#menu #locker .legend svg { height:1.32em; width:1.32em; }
+#menu #locker .legend::after { display:none; }
+#menu #locker .productShot, #menu .boardNav, #menu .deckInfo, #menu #deckState { display:none; }
+#menu #locker:hover .deckInfo { background:none; color:inherit; }
+#menu .utilityPlate button:hover, #menu #menuTools button:hover { background:var(--lime); color:var(--ink); }
+@media(min-width:760px) and (min-height:510px) {
+  #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 8% 17% 16% 13%; }
+  #menu #locker {
+    display:grid; grid-template-columns:29% 37% minmax(0,1fr); grid-template-rows:1fr 1fr;
+    column-gap:1vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
+    background:#061b4c99;
+  }
+  #menu #locker:hover { background:#0b307c; color:white; }
+  #menu #locker .legend { grid-area:1/1/3/2; color:var(--lime); font-size:clamp(16px,1.8vw,32px); }
+  #menu #locker .productShot { grid-area:1/2/3/3; display:block; height:100%; pointer-events:none; }
+  #menu #locker .deckInfo {
+    grid-area:1/3; display:flex; align-self:end; justify-content:start; gap:.36em;
+    min-height:0; font-size:clamp(14px,1.38vw,26px);
+  }
+  #menu #locker .deckInfo i { width:.6em; height:.6em; }
+  #menu #deckState {
+    display:block; grid-area:2/3; align-self:start; margin-top:3px;
+    font:700 clamp(11px,1vw,19px)/1 var(--type); white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  #menu .boardNav { display:flex; gap:4px; }
+  #menu .boardNav button { height:100%; font:400 32px/1 Arial,sans-serif; }
+}
+@media(max-width:540px) {
+  #menu #locker .legend svg {display:none}
+  #menu #homeRiders {font-size:clamp(10px,2.5vw,13px)}
+  #menu #watchMove {gap:.25em; font-size:13px}
+  #menu #watchMove .playMove { font-size:11px }
+  #menu #watchMove .playMove svg {display:none}
+  #menu .utilityPlate button {font-size:13px}
+}
+/* One action per item. Keep the equipment grid and the live view at the
+   same height so a comparison never pushes the action out of reach. */
+#dialog {
+  background:linear-gradient(125deg,#102b58,#071736 66%,#0c2147);
+  border-radius:18px;
+}
+#dialog #heading { transform-origin:left; text-transform:uppercase; }
+#dialog #label { padding-bottom:.12em; }
+#dialog #actions button { border-radius:7px; }
+#dialog #actions button:disabled { background:#152c50; color:#95accf; }
+#dialog .switchRow {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+  margin:0; font:700 clamp(16px,2.4dvh,23px)/1 var(--type);
+}
+#dialog .switchRow button {
+  font:inherit; padding:.57em .15em; border-radius:6px;
+  color:var(--paper); background:#203d70; letter-spacing:.018em;
+}
+#dialog .switchRow button[aria-pressed=true] {
+  color:var(--ink); background:var(--lime);
+}
+#dialog .switchRow button:hover:not([aria-pressed=true]) {background:var(--blue)}
+#dialog:has(.prefs) { width:min(560px,95vw); }
+#dialog .prefs .switchRow { margin-bottom:12px; }
+#dialog #details:has(.guide) details { margin:.65em 0; }
+#dialog #details:has(.guide) summary { color:var(--cyan); cursor:pointer; padding:.25em; }
+#dialog .cupGoal { font:700 17px/1.2 var(--type); text-transform:uppercase; color:var(--cyan); margin:.45em 0; }
+#dialog:has(.garage) {
+  width:min(1100px,95vw); padding:clamp(12px,2.2dvh,26px);
+  max-height:96dvh;
+}
+#dialog:has(.garage) #label {display:none}
+#dialog:has(.garage) #heading {margin:0 0 .25em .17em; font-size:clamp(29px,4.5dvh,46px);}
+#dialog #riderPick {
+  margin:1px 3px clamp(10px,1.6dvh,22px); gap:1%; font-size:clamp(14px,2.05dvh,21px);
+}
+#dialog #riderPick button {display:grid; grid-template-columns:46% 1fr; align-items:center;}
+#dialog #riderPick .photo { width:100%; height:clamp(38px,6.9dvh,74px); aspect-ratio:auto; }
+#dialog #riderPick .locked::after,#dialog #riderPick .champion::after {left:0;right:auto;top:0;font-size:14px}
+#dialog #riderPick .photo::before {top:-10%}
+#dialog #riderPick [data-pilot=riff] .photo::before {top:0}
+#dialog .garage {
+  display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.13fr);
+  gap:clamp(12px,1.45vw,24px); text-align:left;
+}
+#dialog .riderStage { display:grid; grid-template-rows:minmax(0,1fr) auto auto; min-height:0; }
+.liveModel {
+  isolation:isolate; position:relative; overflow:hidden; min-height:clamp(189px,32dvh,410px); border-radius:10px;
+  background:
+    radial-gradient(ellipse at 50% 93%,#03113499, transparent 28%),
+    radial-gradient(ellipse at 60% 23%,color-mix(in srgb,var(--neon),white 24%),transparent 74%),
+    linear-gradient(122deg,#267dff,var(--tint));
+}
+.liveModel::after {
+  content:""; inset:0; position:absolute; pointer-events:none; z-index:1;
+  background:linear-gradient(transparent 70%, #03112a99),url('../assets/grain.svg');
+}
+#backNumber {
+  position:absolute; transform:skewX(-11deg); top:-.18em; left:-.04em;
+  font-size:clamp(160px,42dvh,480px); letter-spacing:-.09em;
+  line-height:1; color:#fff3; -webkit-text-stroke:2px #fff5;
+}
+#dialog .liveModel [hidden], .liveModel #lockerFilm[hidden]+.actionRider {display:none!important}
+#dialog .liveModel :is(#model,#lockerFilm,.actionRider) {
+  position:absolute; inset:0; width:100%; height:100%; max-height:none;
+  object-fit:contain; aspect-ratio:auto;
+}
+#dialog .liveModel #model { height:96%; touch-action:none; cursor:grab; }
+#dialog .liveModel #model:active { cursor:grabbing; }
+#dialog .liveModel #lockerFilm {background:var(--blue);}
+.riderID {position:absolute; display:flex; bottom:4%; left:4%; right:4%; align-items:end; justify-content:space-between; z-index:2; pointer-events:none}
+#studioName {font:700 clamp(32px,5.1dvh,57px)/1 var(--type); text-shadow:2px 3px 0 #081636}
+#studioRole {text-shadow:0 1px 3px var(--ink); font-size:clamp(14px,2.1dvh,20px)}
+#dialog #pilotStatus {
+  margin:.62em 0; color:var(--paper); font:700 clamp(14px,2.1dvh,20px)/1.08 var(--type);
+}
+#dialog #pilotStatus.locked {color:var(--lime)}
+#dialog #lockerStats { gap:.4em; font-size:clamp(15px,2.17dvh,22px); }
+#lockerStats .bonus { background:var(--lime); border-color:var(--lime); border-radius:1px; transform:rotate(45deg) scale(.83); }
+#lockerStats .improved b { color:var(--lime) }
+#dialog .boardDisplay {position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding-bottom:7%}
+#dialog .boardDisplay #inspectDeck { height:61%; max-height:none; width:100%; filter:drop-shadow(0 10px 4px #02173e66); }
+#dialog .boardDisplay .deckControls button {min-height:32px;flex:0 0 13%; background:var(--ink); padding:4px}
+#dialog .boardDisplay #deckView {flex:0 0 39%; font-size:16px;}
+#dialog .boardDisplay .deckControls button:not(#deckView) {flex:0 0 15%}
+.gearPane {display:grid; grid-template-rows:auto 1fr auto; gap:clamp(8px,1.35dvh,18px);min-width:0;}
+#gallery {display:grid; gap:clamp(5px, .82dvh,10px);grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));}
+#dialog #gallery button {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  padding:.28em; font-size:clamp(15px,2.16dvh,23px); line-height:1.08; min-width:0;
+  background:linear-gradient(130deg,#284b82,#1c3360);
+}
+#dialog #gallery button[aria-pressed=true] {background:#175bed;box-shadow:inset 0 0 0 2px var(--cyan)}
+#dialog #gallery button:hover {background:#234d9a}
+#gallery canvas {width:100%; height:clamp(33px,6.3dvh,72px); object-fit:contain;filter:drop-shadow(0 3px 2px #07143255)}
+#gallery small {color:#c7dbfb; font:700 clamp(11px,1.6dvh,16px)/1.25 var(--type); letter-spacing:.035em}
+#gallery [data-equipped=true] small {color:var(--lime)}
+#gallery .locked small::before {content:"";display:inline-block; width:8px;height:7px; background:currentColor;margin-right:5px;border-radius:2px;box-shadow:0 -4px 0 -2px currentColor;}
+#gallery button:nth-child(7) {
+  grid-column:1/-1; display:grid!important;
+  grid-template-columns:minmax(0,1fr) 1fr minmax(0,1fr);grid-template-rows:1fr 1fr;
+  background:linear-gradient(120deg,#27386d,#423e9a 65%,#183e7b)!important;
+}
+#gallery button:nth-child(7) canvas { grid-area:1/1/3/2; height:clamp(45px,9dvh,97px); }
+#gallery button:nth-child(7) b { align-self:end }
+#gallery button:nth-child(7) small {grid-area:2/2;align-self:start}
+#gallery button em { grid-area:1/3/3/4; margin:auto; color:var(--ink); font-style:normal; background:var(--lime); padding:.25em .6em; transform:skewX(-7deg); }
+#gallery[data-slot=variation] { grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
+#gallery .pose { width:65%; height:clamp(65px,14dvh,155px); color:var(--cyan); stroke:none; margin-bottom:1em}
+#gallery[data-slot=variation] b {font-size:1.25em;margin:.3em 0}
+.gearVerdict {display:flex;justify-content:space-between; align-items:center; gap:8px; min-height:3.4em;}
+#itemTitle {font-size:clamp(20px,3dvh,32px);line-height:1.1}
+#goalText {display:block; font:500 clamp(13px,1.75dvh,17px)/1.25 Arial,sans-serif; text-transform:none; color:#dfebff; margin-top:.2em}
+#dialog #equipItem {flex:0 0 30%; background:var(--lime); color:var(--ink); font-size:clamp(17px,2.6dvh,24px); padding:.58em .25em}
+#dialog #equipItem:disabled {color:#baccf1; background:#233b62; cursor:default}
+@media(max-width:700px) {
+  #dialog #riderPick button { display:block; }
+  #dialog .garage {grid-template-columns:minmax(0,1fr);}
+  #dialog .liveModel {min-height:220px}
+  #dialog #riderPick .photo {height:clamp(29px,9vw,58px)}
+  #dialog #riderPick {font-size:clamp(11px,2.7vw,16px);}
+  #dialog #riderPick .locked::after {font-size:11px;}
+  #dialog .gearPane {gap:9px}
+  #dialog .switchRow {position:sticky;top:0;z-index:2;padding:4px 0;background:#081b40}
+}
+@media(max-height:620px) and (min-width:701px) {
+  #dialog .liveModel {min-height:155px}
+  #dialog #gallery button {font-size:14px;padding:2px}
+  #gallery canvas {height:29px}
+  .gearVerdict {min-height:38px}
+  #dialog .switchRow button {padding:.4em}
+  #dialog #lockerStats {font-size:14px;}
+  #dialog #pilotStatus {margin:.36em 0}
+}
