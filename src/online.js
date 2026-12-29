@@ -108,7 +108,7 @@ function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnecti
       return;
     }
     lastReply = performance.now();
-    if (canRide && !canRide(data.course)) { onError('Win a Cup to unlock this mountain.'); return; }
+    if (canRide && !canRide(data.course)) { onError(data.course === 6 ? 'Finish top 3 in a solo Everest Race to unlock Saffron Rift.' : 'Win a Cup to unlock this mountain.'); return; }
     if (!data.startAt) return onLobby(info);
     refreshSeats();
     if (!player) {

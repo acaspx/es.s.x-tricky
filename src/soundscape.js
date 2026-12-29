@@ -3,8 +3,8 @@
 'use strict';
 const Soundscape = (() => {
   const ride = typeof module !== 'undefined' ? require('./ride') : Ride;
-  const playlist = ['switchback', 'sundog', 'cipher'];
-  const lead = [0, 1, 2, 0, 2, 1];
+  const playlist = ['switchback', 'sundog', 'cipher', 'sugar'];
+  const lead = [0, 1, 2, 0, 2, 1, 3];
   function track(selection, course, slot = 0) {
     if (selection === 'mountain') return playlist[((lead[course] || 0) + slot) % playlist.length];
     if (playlist.includes(selection)) return selection;
@@ -59,9 +59,108 @@ const Soundscape = (() => {
     out.steel = s.rail && !s.down ? speed * (.33 + .1 * Math.abs(s.balance)) : 0;
     out.bite = flow * bite * (1 - powder * .76);
     out.pan = Math.max(-.55, Math.min(.55, -.32 * s.lean - .16 * s.edgeChange));
-    out.rate = .62 + .37 * speed + .11 * load + .1 * ice - .08 * powder;
+    out.rate = (s.course === 6 ? .47 : .62) + .37 * speed + .11 * load + .1 * ice - .08 * powder;
     return out;
   }
   return { track, mix, surface };
 })();
 if (typeof module !== 'undefined') module.exports = Soundscape;
+
+// Two streamed songs, crossfaded on the audio clock. Keep the previous
+// deck audible until the next one actually starts, even on a slow link.
+function radioDeck(primary, advance) {
+  const decks = [primary, new Audio()], gains = [];
+  let ctx, bus, index=0, active=false, radio=true, goal=0, revision=0, pending=false, timer;
+  function attach(context, destination) {
+    ctx=context;
+    bus=ctx.createGain();
+    bus.gain.value=0;
+    bus.connect(destination);
+    for (const el of decks) {
+      const gain=ctx.createGain();
+      gain.gain.value=0;
+      el.volume=1;
+      ctx.createMediaElementSource(el).connect(gain).connect(bus);
+      gains.push(gain.gain);
+    }
+  }
+  function ramp(param, target, seconds) {
+    const now=ctx.currentTime;
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+    else {
+      const start=param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(start,now);
+    }
+    param.linearRampToValueAtTime(target,now+seconds);
+  }
+  function level(value) {
+    goal=Math.min(1,Math.max(0,value));
+    if (!active) return;
+    if (ctx) bus.gain.setTargetAtTime(goal,ctx.currentTime,.032);
+    else decks[index].volume=goal;
+  }
+  function play(url, rotate, reset=false) {
+    radio=rotate;
+    const changed=decks[index].getAttribute('src')!==url || reset;
+    if (!changed && active && !decks[index].paused) return;
+    clearTimeout(timer);
+    if (changed) index=1-index;
+    const next=decks[index], prev=decks[1-index];
+    if (next.getAttribute('src')!==url) next.src=url;
+    if (changed) next.currentTime=0;
+    if (ctx && changed) ramp(gains[index],0,.008);
+    next.loop=!radio && !ctx;
+    const token=++revision;
+    active=pending=true;
+    if (!ctx) next.volume=goal;
+    next.play().then(()=>{
+      if (token!==revision) return;
+      pending=false;
+      if (!ctx) return prev.pause();
+      const overlap=!prev.paused && !prev.ended;
+      const duration=overlap ? Math.min(1.25,Math.max(.08,prev.duration-prev.currentTime || .5)) : .38;
+      // Trim the brighter masters to within half a LU of the lead track.
+      const trim = url.endsWith('/sugar.mp3') ? .89 : url.endsWith('/sundog.mp3') ? .95 : 1;
+      ramp(gains[index],trim,duration);
+      ramp(gains[1-index],0,duration);
+      bus.gain.setTargetAtTime(goal,ctx.currentTime,.05);
+      timer=setTimeout(()=>prev.pause(),duration*1000+40);
+    }).catch(()=>{
+      if (token!==revision) return;
+      pending=false;
+      if (prev.paused || prev.ended) {active=false;return;}
+      // Keep the last stream if a new request fails mid-song.
+      index=1-index;
+      if (ctx) ramp(gains[index],1,.12);
+      else prev.volume=goal;
+      prev.loop=true;
+      radio=false;
+    });
+  }
+  function stop(hard) {
+    revision++;
+    pending=active=false;
+    clearTimeout(timer);
+    const pause=()=>decks.forEach(d=>d.pause());
+    if (!ctx || hard) {
+      if (ctx) ramp(bus.gain,0,.008);
+      pause();
+    } else {
+      ramp(bus.gain,0,.28);
+      timer=setTimeout(pause,300);
+    }
+  }
+  function end(el) {
+    if (!active || pending || el!==decks[index]) return;
+    if (radio) advance();
+    else play(el.getAttribute('src'),false,true);
+  }
+  for (const el of decks) {
+    el.onended=()=>end(el);
+    el.ontimeupdate=()=>{
+      if (ctx && el.duration>8 && el.duration-el.currentTime<1.6) end(el);
+    };
+  }
+  return {attach,play,stop,level};
+}

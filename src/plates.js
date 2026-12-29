@@ -55,7 +55,7 @@ const Plates = (() => {
       const peak = ride.courses[id];
       const art = el('peakArt');
       art.dataset.peak = id;
-      art.style.setProperty('--scene', 'url(../assets/peaks/' + id + '.webp)');
+      art.style.setProperty('--scene', 'url(../assets/peaks/view-' + id + '.webp)');
       el('conditions').textContent = peak.conditions;
       el('temperature').textContent = peak.temperature + '°C';
       el('windSpeed').textContent = String(peak.wind);
@@ -63,14 +63,14 @@ const Plates = (() => {
       el('difficulty').textContent = peak.level;
       el('weatherIcon').setAttribute(
         'd',
-        id === 1
+        id === 1 || id === 6
           ? 'M3 10H16a4 4 0 1 0-4-4M2 15h20a3 3 0 1 0-3-3M5 20h10a3 3 0 1 1-3 3'
           : 'M14 1V27M10 4l4 4 4-4M10 24l4-4 4 4M3 8l22 12M3 20L25 8M4 13l5-2-1-6M20 23l-1-6 5-2M4 15l5 2-1 6M20 5l-1 6 5 2'
       );
       el('mountains').setAttribute(
         'aria-label',
         [
-          'Change mountain',
+          'Choose course',
           peak.name,
           peak.conditions,
           peak.temperature + '°C',

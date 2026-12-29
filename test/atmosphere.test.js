@@ -22,8 +22,8 @@ test('race lights have unambiguous boundaries and leave retries, practice and on
   assert.equal(Run.signal({ ...s, online: true }, 0), '');
 });
 
-test('all six mountains keep continuous rollers and changing weather off the physics clock', () => {
-  assert.equal(Ride.courses.length, 6);
+test('all seven mountains keep continuous rollers and changing weather off the physics clock', () => {
+  assert.equal(Ride.courses.length, 7);
   for (const [i, c] of Ride.courses.entries()) {
     Ride.setCourse(i);
     let maxTurn = 0, maxDip = 0;

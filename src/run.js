@@ -111,6 +111,11 @@ const Run = (() => {
       ['rifts', 'Clear all four crevasses', 4, s => s.gaps],
       ['needles', 'Grind an aerial rail', 1, s => s.airRails],
       ['clouds', 'Trick across two gaps', 2, s => s.gapTricks]
+    ],
+    [
+      ['brass','Finish 4 grinds',4,s=>s.grinds],
+      ['wind','Clear every gap',3,s=>s.gaps],
+      ['sun','Land a super',1,s=>s.supers]
     ]
   ];
   function goals(course, completed = [], s) {
@@ -147,7 +152,8 @@ const Run = (() => {
     { gold: 55000, platinum: 132000 },
     { gold: 42000, platinum: 79000 },
     { gold: 47000, platinum: 88000 },
-    { gold: 64000, platinum: 140000 }
+    { gold: 64000, platinum: 140000 },
+    { gold: 68000, platinum: 148000 }
   ];
   function medal(score, course = 0) {
     const { gold, platinum } = targets[course];

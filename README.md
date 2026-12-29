@@ -1,8 +1,18 @@
 # SkyShredX
 
-Start with Nova, Dom or Cosmo, unlock five more riders and ride one of six 5,760 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova, Dom or Cosmo, unlock five more riders and ride one of seven 5,760 m courses. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Choose course** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
+
+## 0.27.0 · Saffron Rift
+
+Finish the first half of a Cup in the top three to earn your rider’s second prize jacket. Three race wins still unlock it too. Each round counts when you save it. The calendar shows your next event, your points gap and the rewards you can still earn.
+
+Win any Cup to open Everest Icefall. Place first, second or third in a standalone Race on Everest to unlock **Saffron Rift**, an expert sand run inspired by Liwa in the UAE. The desert has five sandstone caverns, eight route choices, three gaps and four big drops. Try the rail on the left going into the third cave.
+
+**Sun Up** starts after your first menu interaction. The menu remembers the playback position while you ride. **Sugar Rush** is the new hyperpop instrumental. It opens Mountain mix in Liwa. You can also select it in Settings → Sound.
+
+Yuna and Riley keep their existing gear, medals and replay slots. In Manual and Pro, Dom can fit an extra spin into short airtime, Monk flips faster and Riley switches grips quickly. Assisted runs, online races and practice keep standard rotation times. The camera now sits farther back, and riders hold their celebration a little longer after big landings.
 
 ## 0.26.0 · Podium
 
@@ -92,10 +102,10 @@ Once the signature bar is full, choose when to spend it.
 | --- | --- | --- |
 | Nova | Starburst | A kiss into a star split and double board spin |
 | Dom | Mach Cut | A salute into a diving roll |
-| Mika | Nine Lives | Cat paws into a double cartwheel |
+| Yuna | Nine Lives | Cat paws into a double cartwheel |
 | Monk | Fault Line | Fist tap, double flip and downward punch |
 | Elise | Midnight Sun | A crescent reach under a reverse board halo |
-| Riff | Amp Crash | Horns and a board strum before a back dive |
+| Riley | Amp Crash | Horns and a board strum before a back dive |
 | Kenneth | Levitation | Palms together, then a cross-legged float over a double board orbit |
 | Cosmo | Prism Funk | Disco point into a sideways corkscrew and a double deck spin |
 
@@ -201,7 +211,7 @@ The standalone server stores temporary seats, appearance, race updates and finis
 
 ## Mountains and locker
 
-Choose **Change mountain** and select a thumbnail, swipe the map or press left and right to preview. **Select course** confirms the destination. Back or Escape discards the preview. Gold branches are the high trick lines, cyan branches are the low boost lines and orange diamonds identify gaps. **Trail map** lets you practice either branch. The illustrated settings take inspiration from these freeride venues. The routes, conditions and difficulty grades are fictional.
+Choose **Choose course** and select a thumbnail, swipe the map or press left and right to preview. **Select course** confirms the destination. Back or Escape discards the preview. Gold branches are the high trick lines, cyan branches are the low boost lines and orange diamonds identify gaps. **Trail map** lets you practice either branch. The illustrated settings take inspiration from these freeride venues. The routes, conditions and difficulty grades are fictional.
 
 - Kestrel Ridge — [Bec des Rosses, Verbier, Switzerland](https://www.freerideworldtour.com/events/2026-yeti-xtreme-verbier/)
 - Ember Canyon — [Santa Teresa, El Colorado, Chile](https://www.freerideworldtour.com/news-videos/this-august-freeride-takes-over-el-colorado/)
@@ -219,20 +229,20 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | --- | ---: | ---: | ---: | --- | --- |
 | Nova 01 | 6 | 7 | 9 | Comet Kick · star jump with a board roll | Starter |
 | Dom 02 | 10 | 7 | 5 | Orbit Break · double horizontal board spin | Starter |
-| Mika 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
+| Yuna 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
 | Monk 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
 | Elise 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
-| Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Elise and win Peak Cup with three different riders |
+| Riley 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Elise and win Peak Cup with three different riders |
 | Kenneth 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five original mountains |
 | Cosmo 08 | 7 | 6 | 9 | Vinyl Spin · double spin below a disco point | Starter |
 
-Riff counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riff. Check **Cup → Peak** for the winners so far.
+Riley counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riley. Check **Cup → Peak** for the winners so far.
 
 Select a portrait to see your rider carve into the first jump on the selected mountain. The card plays the signature drill with your jacket, boots, board and move. The camera cuts from the chase view to a slower angle on the trick and returns for the landing. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
 Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
 
-**Mountain mix** rotates through Switchback, Sun Dog and Lift Cipher. Your mountain sets the opening track. Choose **Classic mix** for the original pair or select any track to keep it playing. The soundtrack softens in shade and drops away on long jumps. Each rider has a brief musical cue during a signature or super. Landing a super triggers the rider’s own voice. Kenneth calls out “Pura chill!”
+**Mountain mix** rotates through Switchback, Sun Dog, Lift Cipher and Sugar Rush. Your mountain sets the opening track. Choose **Classic mix** for the original pair or select any track to keep it playing. The soundtrack softens in shade and drops away on long jumps. Each rider has a brief musical cue during a signature or super. Landing a super triggers the rider’s own voice. Kenneth calls out “Pura chill!”
 
 **Mountain radio** follows the run from the summit to the lodge. The hosts react to your position at halfway, your moves and your finish. Set **Rider voices**, **Mountain radio** and **Captions** separately. The Voice slider controls both the hosts and riders. The Effects slider controls the sound of the board on packed snow, powder, ice and rails. Audio for this release was generated for the game and edited into tracks, short cues, loops and voice takes.
 
@@ -338,7 +348,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
-Run `npm run benchmark` to time two simulation steps and one scene update per sample across all six courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
+Run `npm run benchmark` to time two simulation steps and one scene update per sample across all seven courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 
 See the [course rendering notes](docs/Course-Rendering.md) for browser checks, frame captures, open-source references and device test plans.
 

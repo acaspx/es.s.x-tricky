@@ -169,6 +169,8 @@
     raceWins: {},
     lineRecords: {},
     titles: {},
+    halfway: {},
+    everestPodium: false,
     routes: {},
     mastered: {},
     mastery: {},
@@ -401,7 +403,8 @@
         ? 'Finals'
         : rounds
           ? 'Round ' + (rounds + 1) + '/' + calendarEvents().length
-          : 'Career';
+          : calendarEvents().length + ' events';
+    $('cup').style.setProperty('--cupProgress', (rounds / calendarEvents().length * 100) + '%');
     updatePlates(best, outfit());
     if (scene === 'menu') showHome();
     $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '5 rivals';
@@ -441,16 +444,14 @@
     spokeAt = state.time;
     voiceUntil = spokeAt + 2.35;
     if (!riderMic.paused) {
-      music.volume *= .31;
+      radio.level(best.musicLevel*.0019);
       crowd.volume *= .33;
     }
   }
-  music.onended = () => {
-    if (best.track === 'mountain' && !best.mute && (preview || scene === 'ride' || scene === 'count')) {
-      playIndex++;
-      syncAudio();
-    }
-  };
+  const radio = radioDeck(music, () => {
+    playIndex++;
+    syncAudio();
+  });
   function setupAudio() {
     if (!window.AudioContext || best.mute) return;
     if (ctx) {
@@ -468,10 +469,17 @@
       lowCut = ctx.createBiquadFilter();
       lowCut.type = 'highpass';
       lowCut.frequency.value = 24;
-      ctx.createMediaElementSource(music).connect(lowCut).connect(musicFilter).connect(ctx.destination);
+      radio.attach(ctx, lowCut);
+      lowCut.connect(musicFilter).connect(ctx.destination);
     }
     effectsBus = ctx.createGain();
-    effectsBus.connect(ctx.destination);
+    const safety = ctx.createDynamicsCompressor();
+    safety.threshold.value = -14;
+    safety.knee.value = 8;
+    safety.ratio.value = 4;
+    safety.attack.value = .006;
+    safety.release.value = .16;
+    effectsBus.connect(safety).connect(ctx.destination);
     if (location.protocol !== 'file:' && ctx.decodeAudioData) slopes = slopeside(ctx, effectsBus);
     // Narrow metallic resonance on a grind. The board surface is driven
     // by the same noise source as the edge, with its own envelope.
@@ -490,43 +498,58 @@
     windGain.gain.value = 0;
     filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    wind.connect(filter).connect(windGain).connect(ctx.destination);
+    wind.connect(filter).connect(windGain).connect(effectsBus);
     wind.connect(railTone).connect(railGain).connect(effectsBus);
     wind.start();
   }
 
-  // Keep the lounge independent of the radio playlist and its low-pass
-  // filter. A pointer or key unlocks playback on autoplay-restricted devices.
+  // Pre-spliced PCM loop. Keep phase across menus and stop the source
+  // during races rather than mixing a second inaudible stream.
   const lounge = $('lounge');
-  let fade, unlocked = false;
-  lounge.volume = 0;
+  let unlocked=false, loungeBus, loop, decode, offset=0, since=0, stopLoop, fallback=false;
   function syncMenuMusic() {
-    const allowed = document.body.dataset.view === 'menu' && !preview &&
+    const allowed = unlocked && document.body.dataset.view === 'menu' && !preview &&
       best.menuMusic && !best.mute && !document.hidden && !!best.musicLevel;
-    const target = allowed ? best.musicLevel * .0065 : 0;
-    clearInterval(fade);
-    if (!target && (best.mute || document.hidden || lounge.paused || !best.menuMusic)) {
-      lounge.pause();
-      lounge.volume = 0;
+    const target = allowed ? best.musicLevel * .007 : 0;
+    if (!unlocked) return;
+    if (allowed) setupAudio();
+    if (!ctx || location.protocol === 'file:' || fallback) {
+      lounge.volume = target;
+      if (allowed) lounge.play().catch(() => { unlocked = false; });
+      else lounge.pause();
       return;
     }
-    if (target && lounge.paused && unlocked) lounge.play().catch(() => { unlocked = false; });
-    const from = lounge.volume, began = performance.now();
-    if (from === target) {
-      if (!target) lounge.pause();
-      return;
+    if (!loungeBus && allowed) {
+      loungeBus = ctx.createGain();
+      loungeBus.gain.value = 0;
+      loungeBus.connect(ctx.destination);
     }
-    fade = setInterval(() => {
-      const k = Math.min(1, (performance.now() - began) / (target ? 640 : 185));
-      lounge.volume = Math.max(0, from + (target-from)*k);
-      if (k === 1) {
-        clearInterval(fade);
-        if (!target) lounge.pause();
-      }
-    }, 32);
+    if (!loungeBus) return;
+    clearTimeout(stopLoop);
+    const now = ctx.currentTime;
+    loungeBus.gain.setTargetAtTime(target,now,allowed ? .21 : best.mute || document.hidden ? .004 : .14);
+    if (allowed && !loop) {
+      if (!decode) decode = fetch(lounge.src).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+      decode.then(buffer => {
+        if (loop || !best.musicLevel || best.mute || !best.menuMusic || document.hidden || preview || document.body.dataset.view !== 'menu') return;
+        loop = ctx.createBufferSource();
+        loop.buffer = buffer;
+        loop.loop = true;
+        loop.connect(loungeBus);
+        since = ctx.currentTime;
+        loop.start(since,offset);
+      }).catch(() => { fallback = true; syncMenuMusic(); });
+    } else if (!allowed && loop) {
+      stopLoop = setTimeout(() => {
+        offset = (offset+ctx.currentTime-since)%loop.buffer.duration;
+        loop.stop();
+        loop.disconnect();
+        loop = null;
+      },700);
+    }
   }
   for (const event of ['pointerdown','keydown','click']) window.addEventListener(event, () => {
-    if (!unlocked) {
+    if (!unlocked || ctx?.state === 'suspended') {
       unlocked = true;
       syncMenuMusic();
     }
@@ -535,10 +558,8 @@
   function syncAudio() {
     syncMenuMusic();
     if (best.mute || !best.announcer) booth.stop();
-    const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute;
-    music.loop = best.track !== 'mountain';
+    const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute && !document.hidden;
     const track = 'assets/' + Soundscape.track(best.track, preview ? best.course : (state?.course ?? best.course), playIndex) + '.mp3';
-    if (music.getAttribute('src') !== track) music.src = track;
     if (scene !== 'ride' || best.mute) {
       crowd.pause();
       ovation.pause();
@@ -556,8 +577,8 @@
     const riding = !preview && (scene === 'ride' || scene === 'count');
     const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z)) : null;
     if (!level) mix.solo = 0;
-    music.volume = best.musicLevel * 0.01 * (level?.music ?? 0.75) *
-      (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31);
+    radio.level(best.musicLevel * 0.01 * (level?.music ?? 0.75) *
+      (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31));
     crowd.volume = best.effects * 0.003 * (level?.effects ?? 1);
     booth.level(level?.effects ?? 1);
     if (active && level && best.effects) {
@@ -570,9 +591,9 @@
       if (effectsBus) effectsBus.gain.setTargetAtTime(level?.effects ?? 1, ctx.currentTime, 0.012);
       if (lowCut) lowCut.frequency.setTargetAtTime(level?.bass ?? 24, ctx.currentTime, .05);
       if (musicFilter) musicFilter.frequency.setTargetAtTime(level?.cutoff ?? 18500, ctx.currentTime, 0.05);
-      music.play().catch(() => {});
+      radio.play(track,best.track==='mountain');
     } else {
-      music.pause();
+      radio.stop(best.mute || document.hidden);
       if (railGain) railGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
       if (effectsBus) effectsBus.gain.setTargetAtTime(best.mute ? 0 : 1, ctx.currentTime, 0.01);
       if (windGain) windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
@@ -614,6 +635,10 @@
   function fx(name) {
     if (scene === 'ride') {
       if (name === 'superLand') return celebrate();
+      if (name === 'apex') {
+        if (!state.events.includes('superLand')) celebrate();
+        if (!best.mute) slopes?.ovation(best.effects*.006);
+      }
       if (name === 'bail') {
         slopes?.release();
         superCue.pause();
@@ -643,7 +668,7 @@
       o = ctx.createOscillator(),
       g = ctx.createGain(),
       now = ctx.currentTime;
-    o.type = name === 'bail' ? 'sawtooth' : 'triangle';
+    o.type = ['rail','tick','set','press'].includes(name) ? 'triangle' : 'sine';
     const impact = name === 'land' ? state?.powder || 0 : 0;
     const charge = name === 'bank' ? (state?.stylePower || 0) * .01 : 0;
     o.frequency.setValueAtTime(lo * (1 + charge * .45 + impact * .28), now);
@@ -653,6 +678,12 @@
     g.gain.linearRampToValueAtTime(.00068 * priority * best.effects * (1 + .64 * impact), now + .007);
     g.gain.exponentialRampToValueAtTime(0.0001, now + t);
     o.connect(g).connect(effectsBus);
+    if (scene==='ride' && Ride.vault(state.z)) {
+      const delay=ctx.createDelay(.25), wet=ctx.createGain();
+      delay.delayTime.value=.119;
+      wet.gain.value=.19;
+      g.connect(delay).connect(wet).connect(effectsBus);
+    }
     o.start();
     o.stop(now + t + 0.01);
   }
@@ -763,7 +794,6 @@
     $('field').replaceChildren(...state.rivals.map(() => document.createElement('b')));
     accumulator = budgetStep.deferred = 0;
     previous = undefined;
-    if (!quick && !line) music.currentTime = 0;
     view(quick ? 'ride' : 'count');
     render.resize?.();
     if (!quick && !gridPose) render(state);
@@ -1170,7 +1200,7 @@
       const code = input.value.trim().split('#ride=').at(-1);
       try {
         const { course, id } = Challenges.inspect(code);
-        if (!Ride.available(course,best)) { message.textContent = 'Win a Cup to unlock Everest Icefall.'; return; }
+        if (!Ride.available(course,best)) { message.textContent = course === 6 ? 'Place top 3 on Everest in Race.' : 'Win a Cup to unlock Everest Icefall.'; return; }
         Ride.setCourse(course);
         const rival = Challenges.resolve(code);
         const line = Challenges.section(id);
@@ -1510,6 +1540,8 @@
       const label = event.mode === 'race' ? 'Race' : 'Tricks';
       const mark = result ? labels[result.order.indexOf(id)] : label;
       const item = node('div', null, result ? 'done' : i === history.length ? 'next' : '');
+      item.style.setProperty('--landscape', 'url(../assets/peaks/view-' + event.course + '.webp)');
+      if (i === history.length) item.setAttribute('aria-current', 'step');
       item.append(node('small', Ride.courses[event.course].name.split(' ')[0]), node('b', mark));
       item.title =
         Cup.title(event) +
@@ -1541,51 +1573,45 @@
       tabs.append(b);
     }
     panel.prepend(tabs);
-    const prize = Locker.rewards(id, best)[{ peak: 2, speed: 3, style: 4 }[best.series]];
-    const reward = node(
-      'p',
-      (prize.open ? 'Earned' : 'Winner earns') +
-        ' · ' +
-        prize.name +
-        (prize.slot === 'coat' ? ' jacket · +1 ' + Roster.get(id).weakest : ' board'),
-      'prize'
-    );
-    if (Array.isArray(unlocked) && unlocked.length)
-      reward.textContent = 'Unlocked · ' + unlocked.join(' + ');
-    tabs.after(reward);
-    if (best.series === 'peak' && !access('riff').open) {
-      const winners = Roster.champions(best);
-      const who = winners.length ? ' · ' + winners.map(key => Roster.get(key).name).join(' + ') : '';
-      reward.after(node('p', 'Riff · ' + access('riff').hint + who, 'cupGoal'));
+    const prizes = Locker.rewards(id, best);
+    const prize = prizes[{ peak: 2, speed: 3, style: 4 }[best.series]];
+    const halfway = calendarEvents().length / 2;
+    const path = node('div', null, 'cupPath');
+    const milestones = [
+      [prizes[1].open, 'Top 3 · Rd ' + halfway, prizes[1].name + ' jacket'],
+      [prize.open, 'Win Cup', prize.name + (prize.slot === 'coat' ? ' jacket' : ' board')],
+      [Ride.available(5, best), 'Any title', 'Everest'],
+      [Ride.available(6, best), 'Everest top 3', 'Saffron Rift']
+    ];
+    for (const [done, goal, loot] of milestones) {
+      const step = node('div', null, done ? 'earned' : '');
+      step.append(node('small', done ? '✓ Earned' : goal), node('b', loot));
+      path.append(step);
     }
+    tabs.after(path);
+    if (Array.isArray(unlocked) && unlocked.length)
+      path.after(node('p', 'Unlocked · ' + unlocked.join(' + '), 'prize'));
+    else if (best.series === 'peak' && !access('riff').open)
+      path.after(node('p', 'Riley · ' + access('riff').hint, 'cupGoal'));
     const name = Roster.get(id).name;
-    const leader = Cup.standings(history, id)[0].name;
-    const lead = leader === id ? Roster.get(id).name : leader;
-    const label = event
-      ? name + ' · Round ' + (n + 1) + ' / ' + calendarEvents().length
-      : name + ' · Final standings';
+    const ranks = Cup.standings(history, id);
+    const position = ranks.findIndex(r => r.name === id);
+    const gap = position ? ranks[0].total - ranks[position].total : ranks[0].total - ranks[1].total;
+    const label = name + (event ? ' · Round ' + (n + 1) + ' / ' + calendarEvents().length : ' · Final standings');
     const next = event
       ? Ride.courses[event.course].name + '  /  ' + Cup.title(event)
-      : leader === id
-        ? 'Champion · ' + name + ' earned the gold crown'
-        : lead + ' takes the cup';
+      : (position ? ranks[0].name : name) + ' wins the Cup';
     panel.append(node('strong', next, 'nextEvent'));
     if (event) {
-      const tip = event.scores
-        ? 'Trick target for first place · ' + format(Math.max(...event.scores)) + ' pts'
-        : 'Finish ahead of five rivals. Your place earns 12, 9, 7, 5, 3 or 1 point.';
-      panel.append(node('p', tip));
+      const tip = event.scores ? 'Beat ' + format(Math.max(...event.scores)) + ' pts' : 'Points · 12 / 9 / 7 / 5 / 3 / 1';
+      const delta = !gap ? 'Tied for first' : gap + (gap === 1 ? ' pt' : ' pts') + (position ? ' behind ' + ranks[0].name : ' ahead of ' + ranks[1].name);
+      panel.append(node('p', (n ? delta + '   ·   ' : '') + tip, 'cupSplit'));
     }
-    panel.append(tableFor(history, id));
-    panel.append(
-      node(
-        'p',
-        'Ties go to the higher finisher in the latest round. ' +
-          (best.titles[seasonKey()]
-            ? 'Cup wins · ' + best.titles[seasonKey()]
-            : 'Win the cup to crown your rider.')
-      )
-    );
+    if (n) {
+      panel.append(tableFor(history, id));
+      if (ranks.some((r,i) => i && r.total === ranks[i-1].total))
+        panel.append(node('p', 'Last round breaks ties.', 'tieHint'));
+    }
     const go = () => {
       if (!event) {
         best.seasons[seasonKey()] = [];
@@ -1616,8 +1642,8 @@
       node(
         'p',
         last
-          ? 'Save to finish the season. Retry to improve this round.'
-          : 'Save to advance. Retry leaves the standings unchanged.'
+          ? 'Save to complete the Cup.'
+          : 'Save to advance or retry for more points.'
       )
     );
     booth.call(rank === 0 ? 'win' : 'finish');
@@ -1630,7 +1656,7 @@
       saveLines(s);
       store();
       const newPrizes = winsSince(before, id);
-      if (wasLocked && access('riff').open) newPrizes.unshift('Riff unlocked');
+      if (wasLocked && access('riff').open) newPrizes.unshift('Riley unlocked');
       if (firstTitle && Ride.available(5,best)) newPrizes.unshift('Everest Icefall');
       if (last) {
         const order = Cup.standings(history,id).map(row => row.name);
@@ -1662,6 +1688,8 @@
     if (s.tour) return tourFinish(s);
     if (s.round != null) return cupFinish(s);
     const before = Locker.rewards(s.rider, best);
+    const openDunes = race && Ride.course === 5 && s.place <= 3 && !best.everestPodium;
+    if (openDunes) best.everestPodium = true;
     if (race && s.place === 1) Cup.recordWin(best, s.rider);
     saveLines(s);
     const locked = Roster.ids.filter((id) => !access(id).open);
@@ -1743,6 +1771,7 @@
     const progress = Locker.mastery(s.rider, best);
     if (progress.progress < 3) secondary.append(node('p',
       Locker.rewards(s.rider, best).at(-1).name + ' board · ' + progress.goal));
+    if (openDunes) panel.prepend(node('strong','Course unlocked · Saffron Rift','unlocked'));
     if (s.bigLandings) panel.append(node('strong', 'Apex landings · ' + s.bigLandings, 'unlocked'));
     for (const name of winsSince(before, s.rider))
       panel.prepend(node('strong', 'New in locker · ' + name, 'unlocked'));
@@ -2419,7 +2448,10 @@
     menuReturn = menu;
     const guide = Atlas.create(Ride, best, Run, () => start('tour'), format, node);
     const choose = (next) => () => {
-      if (!Ride.available(guide.current(), best)) return cup();
+      if (!Ride.available(guide.current(), best)) {
+        if (guide.current() === 6 && Ride.available(5,best)) { guide.show(5); return; }
+        return cup();
+      }
       selectCourse(guide.current());
       if (next !== menu) store();
       next();
@@ -2433,7 +2465,7 @@
     function refreshLock() {
       const locked = !Ride.available(guide.current(), best);
       const [select, practice, map] = $('actions').children;
-      select.textContent = locked ? 'Go to Cups' : 'Select course';
+      select.textContent = locked ? (guide.current() === 6 && Ride.available(5,best) ? 'View Everest' : 'Go to Cups') : 'Select course';
       practice.disabled = map.disabled = locked;
     }
     guide.root.addEventListener('preview', refreshLock);
@@ -3203,8 +3235,7 @@
         // The height envelope is already smooth. Applying an additional
         // filter here would leave audible drums playing through the apex.
         const goal = mix.music * best.musicLevel * .01 * (slopes?.duck() ?? 1) * (riderMic.paused ? 1 : .31);
-        if (mix.solo > 0) music.volume = goal;
-        else music.volume += (goal - music.volume) * Math.min(1, dt * 14);
+        radio.level(goal);
         const air = Math.min(1, mix.air * fxLevel);
         airBed.volume += (air - airBed.volume) * Math.min(1, dt * 12);
         crowd.volume = fxLevel * (riderMic.paused ? .27 : .09) * mix.effects;

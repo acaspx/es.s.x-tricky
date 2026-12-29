@@ -5,7 +5,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
   const c = context(canvas,false), sky = new Image();
-  const canyon=Ride.course===1,city=Ride.course===2,everest=Ride.course===5,storm=everest||Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
+  const dunes=Ride.course===6,canyon=dunes||Ride.course===1,city=Ride.course===2,everest=Ride.course===5,storm=everest||Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
   sky.src = Ride.sky(Ride.course, false);
   const aurora=new Image();
   aurora.src=Ride.sky(Ride.course, true);
@@ -132,6 +132,11 @@ function mountain(canvas, slowDevice=false, preview=false) {
   function pine(x, z, height, seed, padded = false) {
     const [px, py, k] = point(x, z), h = height * k, w = h * 0.52;
     if (px + w * 0.55 < 0 || px - w * 0.55 > W || py - h > H || h > H * 4) return;
+    if (padded && dunes) {
+      poly([[px-k*.64,py],[px-.46*k,py-h],[px+.24*k,py-.9*h],[px+.72*k,py]],'#8a3d32');
+      rect(px-.45*k,py-.65*h,.9*k,.25*k,'#68fffa');
+      return;
+    }
     if (padded) {
       c.drawImage(trees[seed], px - w / 2, py - h, w, h - k);
       rect(px - 0.39*k, py - 1.36*k, 0.78*k, 1.36*k, '#ff6123');
@@ -161,7 +166,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
           if(quality && width>35) rect(px+((seed+j)%4-2)*width*.14,y,width*.14,k*.72,'#182754');
         }
       }else{
-        for(const [i,col] of ['#fcfbff','#ffad74','#f87642','#b44343','#ff925b','#9c3f44','#723750'].entries()){
+        for(const [i,col] of [dunes?'#ffbf72':'#fcfbff','#ffad74','#f87642','#b44343','#ff925b','#9c3f44','#723750'].entries()){
           const radius=width*(.28+i*.038), y=top+(i===0?0:(i-1)*h*.29+.04*h);
           rect(px-radius,y,radius*2,h*(i===0?.05:.31),col);
           rect(px+.26*radius,y,radius*.74,h*(i===0?.05:.31),'#31103955');
@@ -194,8 +199,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
           Math.min(v[0][1],v[1][1],v[2][1],v[3][1]) > H+margin) return;
       poly(v,col);
     };
-    const surface=talgar?(night?"#778bd0":"#adbff0"):storm?(night?'#84aac5':'#d4eaf6'):canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff';
-    const verge=talgar?"#425895":storm?(night?'#5583a4':'#9ecadd'):night?'#6181bb':'#d1eaff';
+    const surface=dunes?(night?'#c17369':'#ffbd6e'):talgar?(night?"#778bd0":"#adbff0"):storm?(night?'#84aac5':'#d4eaf6'):canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff';
+    const verge=dunes?(night?'#772e52':'#d46d33'):talgar?"#425895":storm?(night?'#5583a4':'#9ecadd'):night?'#6181bb':'#d1eaff';
     band(-170,-11,verge);
     band(11,170,verge);
     const fork = Ride.forkAt(a) || Ride.forkAt(b);
@@ -213,10 +218,18 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
     }
-    if (quality && z - ground < 30) {
+    if (!dunes && quality && z - ground < 30) {
       const u = (shade - .5)*18;
       poly([point(u,a),point(u+.14,a),point(u-.24,b),point(u-.31,b)],'#71a3db24');
       poly([point(u+.15,a),point(u+.21,a),point(u-.2,b),point(u-.23,b)],'#ffffff80');
+    }
+    if(dunes){
+      const u=1.45*Math.sin(a*.24);
+      poly([point(-11,a),point(11,b),point(11,b+u*.17),point(-11,a+.3)],'#aa48272a');
+      for(const side of [-1,1]){
+        const crest=(z)=>point(side*33,z,11+6*Math.sin(z*.057+side)+2*Math.cos(z*.13));
+        poly([point(side*11,a),point(side*11,b),crest(b),crest(a)],side===1?'#b9502966':'#ffc26f78');
+      }
     }
     if (everest || trail.glaze.some(p=>p.start<b && p.end>a)) {
       const stride = quality || z-ground<22 ? 2 : 4;
@@ -248,10 +261,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
     for (const sign of[-1, 1]) {
       const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
       if (quality || z-ground<34) {
-        band(s * 9.8, s * 10.7, night?'#5c8bc2':'#e0f2ff');
+        band(s * 9.8, s * 10.7, dunes?'#df7a36':night?'#5c8bc2':'#e0f2ff');
         if (quality) band(s * 10.65, s * 10.74, '#8dbef5');
       }
-      poly([point(a1, a), point(a1, b), point((12 + w) * s, b, w * 0.75), point((12 + w) * s, a, w * 0.9)], s === 1 ? '#effaff' : '#a8d2ff');
+      poly([point(a1, a), point(a1, b), point((12 + w) * s, b, w * 0.75), point((12 + w) * s, a, w * 0.9)], dunes ? (s===1?'#ffca71':'#c46135') : s === 1 ? '#effaff' : '#a8d2ff');
       if(storm && z%16===0) {
         const [u,v,r]=point(s*10.98,a);
         rect(u-.085*r,v-3.2*r,.17*r,3.2*r,ink);
@@ -438,25 +451,24 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
     const accent = city?(z % 24 === 0 ? '#f447ad' : '#24e5ff'):canyon?'#ffb75b':'#7deaff';
-    const top = 16;
-    for (const s of[-1, 1]) {
-      const edge = 11.7 * s;
-      if(city||z%24===0)poly([point(edge, a), point(edge, b), point(edge, b, top), point(edge, a, top)], z % 16 === 0 ? '#21245a' : '#253176');
-      for (const h of[1.5, 9.5]) {
-        poly([point(edge, a, h), point(edge, b, h), point(edge, b, h + 0.15), point(edge, a, h + 0.15)], accent);
+    const stone=dunes ? ['#773638','#974433','#a8513a','#84372c'] :
+      canyon ? ['#59273a','#682f42','#753747'] : ['#122243','#1e3960','#253763','#193159'];
+    for(const side of [-1,1]){
+      function arc(i,at) {
+        const [x,y]=Ride.vaultPoint(side,i,at);
+        return point(x,at,y);
       }
-      for(let i=0;i<4;i++){
-        const at=z+i*2;
-        if(at<a)continue;
-        stroke(point(edge,at,3.6),point(edge,at,i?5.7:7.2),point(edge,at)[2]*.22,accent);
+      let front=arc(0,a),rear=arc(0,b);
+      for(let i=1;i<=9;i++){
+        const f=arc(i,a),r=arc(i,b);
+        poly([front,rear,r,f],stone[(i+(dunes ? Math.abs(z/8)%3 : 0))%stone.length]);
+        if(z%24===0 || !Ride.vault(z+8)) stroke(rear,r,r[2]*.29,dunes?'#ffad60':accent);
+        if(i===1 || i===4 || i===8) stroke(f,r,r[2]*.14,accent);
+        front=f; rear=r;
       }
-      poly([point(edge, b, 5), point(edge, b, top), point(6 * s, b, top)], '#12214e');
-      stroke(point(edge, b), point(edge, b, 5), point(edge, b)[2] * 0.32, accent);
-      stroke(point(edge, b, 5), point(6 * s, b, top), point(edge, b)[2] * 0.32, accent);
+      stroke(point(11.4*side,a,1),point(11.4*side,b,1),point(0,b)[2]*.17,dunes?'#76ffef':accent);
     }
-    poly([point(-11.7, a, top), point(11.7, a, top), point(11.7, b, top), point(-11.7, b, top)], '#101d47');
-    stroke(point(6, b, top), point(-6, b, top), point(0, b)[2] * 0.31, accent);
-    poly([point(-11.7, a), point(11.7, a), point(11.7, b), point(-11.7, b)], '#5575ce60');
+    poly([point(-11.7,a),point(11.7,a),point(11.7,b),point(-11.7,b)],dunes?'#61233780':'#29459660');
   }
 
   function gear(f) {
@@ -654,7 +666,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   mist.width=mist.height=64;
   const m=context(mist);
   const fade=m.createRadialGradient(32,32,0,32,32,32);
-  fade.addColorStop(0,'#fff');fade.addColorStop(1,'#ffffff00');
+  fade.addColorStop(0,dunes?'#ffc36a':'#fff');fade.addColorStop(1,dunes?'#ea782600':'#ffffff00');
   m.fillStyle=fade;
   m.fillRect(0,0,64,64);
   let lastZ = -2, lastT = 0;
@@ -678,13 +690,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const portrait = W < H;
     const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
-    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24;
+    const distance = F / (portrait ? Math.min(H * 0.122, W * 0.25) : H * 0.144) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24;
     horizon = H * (0.38 - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
     angle = Ride.sightline(s, .83) + Rhythm.lookAhead(s);
     camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
-    eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 + 1.76*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
+    eye = rise(ground) + Ride.surface(s.x,ground) + 2.94 + 2.12*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + Ride.chaseHeight(s);
     if (s.flyover) {
       camZ = ground;
       eye = rise(ground) + s.lookHeight;
@@ -765,10 +777,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
       const cut=(l,r,tint)=>poly([[from[0]+w*l,from[1]],[from[0]+w*r,from[1]],
         [to[0]+h*r,to[1]],[to[0]+h*l,to[1]]],tint);
       c.globalAlpha=.48*(1-.57*b[3]);
-      cut(-.86,.86,night?'#365390':'#83aada');
+      cut(-.86,.86,dunes?'#aa4b27':night?'#365390':'#83aada');
       const side=b[4] > 0 ? 1 : -1;
-      cut(.54*side,.86*side,'#496e9c');
-      cut(.86*side,side,'#faffff');
+      cut(.54*side,.86*side,dunes?'#8c452c':'#496e9c');
+      cut(.86*side,side,dunes?'#ffda8f':'#faffff');
       c.globalAlpha=1;
     }
     const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
@@ -864,8 +876,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     objects.sort((a, b) => b.z - a.z);
     let n = 0;
     for (let z = near + depth + 8; z >= near; z -= 4) {
-      if (z >= 576 && z < 752 && z % 8 === 0) tunnel(z);
-      if (z > camZ + 0.7 && !(z >= 576 && z < 752)) {
+      if (Ride.vault(z) && z % 8 === 0) tunnel(z);
+      if (z > camZ + 0.7 && !(Ride.vault(z))) {
         for (let side of[-1, 1]) {
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
           if (!Festival.clear(Ride.course,z) && ((canyon||city||storm)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140)))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
@@ -959,7 +971,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
           (dir * (2.9+5*splash) - s.lean * 3.5) * k,
           -Math.random() * k * (3+3*splash),
           0.14 + Math.random() * 0.2,
-          (s.rail ? (j%2 ? '#ff882c' : '#ffeabc') : s.edgeTier && j===0 ? (s.edgeTier===2 ? '#ff9922' : '#4efcff') : white),
+          (s.rail ? (j%2 ? '#ff882c' : '#ffeabc') : s.edgeTier && j===0 ? (s.edgeTier===2 ? '#ff9922' : '#4efcff') : dunes ? (j%2 ? '#ffe094' : '#d48132') : white),
           k * (0.009 + Math.random() * 0.026), !!s.rail
         ]);
       }

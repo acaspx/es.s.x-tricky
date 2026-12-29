@@ -98,7 +98,7 @@ export async function rooms(request, db, clock = Date.now) {
     for (let i = 0; i < 3; i++) {
       const code = makeCode(),
         player = seat(input, [], now);
-      const room = { code, course: option(input.course, 5), night: !!input.night, startAt: 0, players: [player] };
+      const room = { code, course: option(input.course, 6), night: !!input.night, startAt: 0, players: [player] };
       const result = await sql(
         'INSERT OR IGNORE INTO rooms(code,version,expires,body) VALUES(?,0,?,?)',
         code,

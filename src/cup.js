@@ -93,6 +93,9 @@ const Cup = (() => {
     const name = key(s.rider, id);
     if (best.seasons[name].length !== s.round || history.length !== s.round + 1) return false;
     best.seasons[name] = history;
+    if (history.length * 2 === series[id].events.length &&
+        standings(history, s.rider).slice(0, 3).some(row => row.name === s.rider))
+      (best.halfway ||= {})[s.rider] = true;
     if (s.mode === 'race' && s.place === 1) recordWin(best, s.rider);
     if (history.length === series[id].events.length && standings(history, s.rider)[0].name === s.rider)
       best.titles[name] = (best.titles[name] || 0) + 1;

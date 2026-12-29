@@ -12,8 +12,7 @@ const Ride = (() => {
     gravity = 16,
     superDuration = 2.12,
     superTime = superDuration + .12,
-    spinTime = 0.64,
-    flipTime = 0.84;
+    neutralCadence = roster.get("nova").cadence;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   // One active mountain per game window. Course geometry is shared by the
   // fixed-step simulation and both renderers, including the trick rings.
@@ -47,6 +46,16 @@ const Ride = (() => {
     return widths[i] + (z-i) * (widths[i+1]-widths[i]);
   }
   const spread = (x,z) => x + clamp(x/11,-1,1) * width(z);
+  // Arc rings follow the local grade and width. Both projections sample
+  // identical edges, including the entry slice shared with open terrain.
+  function vaultPoint(side, i, z, inset = 0) {
+    const a = Math.max(0,i-1)*Math.PI/16;
+    const rock = course===6 && i!==9 ? Math.sin(i*2.76 + z*.087 + side)*1.38 : 0;
+    const r = 21 + rock + Math.sin(z*.038)*1.7 - inset;
+    const x = side*r*Math.cos(a);
+    const y = i === 0 ? -2 : 20 + (25 + rock - inset)*Math.sin(a);
+    return [x,y];
+  }
   const forks = [
     { id: 0, start: 266, end: 458, span: 10.4 },
     { id: 1, start: 1198, end: 1330, span: 8.1 },
@@ -369,7 +378,7 @@ const Ride = (() => {
         f.z += offset;
         f.end += offset;
         if (f.type === 'jump') f.w += f.z > 1500 ? 0.15 : 0.32;
-      } else if (course === 4) {
+      } else if (course === 4 || course === 6) {
         if ((f.z >= 418 && f.z < 600) || f.z === 1245 || f.z === 1247) f.x = -f.x;
         if (f.z === 1435) f.w = 4.65;
       } else if (course === 3 || course === mountains.bonus) {
@@ -453,7 +462,7 @@ const Ride = (() => {
     add('pad', wire.start - 10, -side * 4.8, 3);
     add('rail', wire.start + 10, -side * 6, 1.8, 52);
     highRail('helix', drops[1].start + 80, drops[1].x, 117, 20);
-    add('pad', course === 5 ? 3234 : 3224, -side * 8.2, 1.7);
+    add('pad', course === 6 ? 3243 : course === 5 ? 3234 : 3224, -side * 8.2, 1.7);
     add('rail', 3234, side * 7.1, 1.65, 61);
 
     // Four rhythms in the lower section. Echo a grip across a rail,
@@ -1421,6 +1430,8 @@ const Ride = (() => {
           s.burst = 2.6;
           if (s.bigAir) {
             s.bigLandings++;
+            s.salute = .74;
+            s.expression = 1;
             if (s.superMove) {
               s.supers++;
               sound(s, 'superLand');
@@ -1567,6 +1578,9 @@ const Ride = (() => {
     }
   }
   function aerial(s, k, t) {
+    // Keep ranked rooms and practice ghosts comparable across the whole roster.
+    const [spinTime, flipTime, reachTime] = s.oldControls || s.practice || s.online || s.assist || s.legacy
+      ? neutralCadence : roster.get(s.rider).cadence;
     s.air += t;
     // Stretch the apex of big jumps, then accelerate the descent. The mapping
     // is monotone and preserves takeoff speed, total airtime and touchdown.
@@ -1613,7 +1627,7 @@ const Ride = (() => {
       // counts, once per flight, and a bail still loses the whole line.
       if (s.sky && !s.oldAir) {
         const extend = k.grab && s.swapAge >= 0.1 && !s.cork && left > 0.22;
-        s.tweak = clamp(s.tweak + t * (extend ? 4 : -8), 0, 1);
+        s.tweak = clamp(s.tweak + t * (extend ? 4 / reachTime : -8), 0, 1);
         if (s.tweak >= 1 && !s.tweaked) {
           s.tweaked = true;
           sound(s, 'ready');
@@ -1753,7 +1767,7 @@ const Ride = (() => {
       : grab && !s.signature
         ? s.oldAir ? 1 : clamp((left - 0.04) * 9, 0, 1)
         : 0;
-    s.hand += (reach - s.hand) * Math.min(1, 24 * t);
+    s.hand += (reach - s.hand) * Math.min(1, 24 * t / reachTime);
     // Cross an unused rail from above. Skyline is entered only through
     // its speed gate. Touching a rail never cancels an unfinished rotation.
     if (s.vy < 0 && !(s.cork && s.cork < 1) && !shortSuper(s) && !(s.assist && wouldBail(s)) && (s.legacy || !s.signature || s.special >= 1)) {
@@ -1861,13 +1875,33 @@ const Ride = (() => {
     const age = s.time - s.landingTime;
     return s.landingTime >= 0 && age >= 0 ? Math.max(0, 1 - age / .38) * s.powder : 0;
   }
+  // Soften the light and filter changes at each portal using the same envelope.
+  function cavernLight(z) {
+    const spans = courses[course].caverns;
+    if (!spans) return clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
+    for (let j=0;j<spans.length;j++) {
+      const span = spans[j];
+      if (z < span[0]-6) return 0;
+      if (z <= span[1]+6) {
+        const t = clamp(Math.min(z-span[0]+6,span[1]-z+6)/20,0,1);
+        return t*t*(3-2*t);
+      }
+    }
+    return 0;
+  }
+  // A high lip must not occupy the space between the tracking lens and boots.
+  function chaseHeight(s) {
+    if (s.reduced) return s.h;
+    const floor = s.air || s.rail ? s.h - .67 : s.h - .16;
+    return Math.max(floor,s.cameraH);
+  }
   function shade(z) {
     const [start, end] = courses[course].shadow;
     const [enter, exit] = courses[course].bowl.shade;
     const [a, b] = courses[course].valley;
     const [p, q] = courses[course].park.shade;
     const depth = Math.max(Math.min(z - 3720,3960 - z)/45, Math.min(z - 4910,5180 - z)/55,
-      Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
+      Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, course===6 ? cavernLight(z) : Math.min(z - 572, 756 - z) / 22,
       Math.min(z - enter, exit - z) / 34, Math.min(z - a, b - z) / 29);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
@@ -2167,7 +2201,7 @@ const Ride = (() => {
       'buffer',
       'reload'
     ])
-      s[key] = Math.max(0, s[key] - t * (key === 'squat' ? 3.8 : 1));
+      s[key] = Math.max(0, s[key] - t * (key === 'squat' ? 3.8 : key === 'salute' && s.applause > 0 && s.expression === 1 ? .58 : 1));
     if (!s.link) {
       s.chain = 0;
       s.sequence.length = s.linePoints = 0;
@@ -2757,6 +2791,10 @@ const Ride = (() => {
     courses,
     tourLength: objectives.length,
     available: mountains.available,
+    vault: z => mountains.vault(course,z),
+    vaultPoint,
+    cavernLight,
+    chaseHeight,
     iceAt,
     format,
     sky: mountains.sky,

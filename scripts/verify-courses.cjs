@@ -20,7 +20,7 @@ async function verifyMenu(page) {
     assert.equal(await page.locator('.descent g.wire').count(), 1);
     assert.equal(await page.locator('.descent .linesDown').count(), 1);
     assert.equal(await page.locator('.descent text, .descent .leader, #mountainIndex').count(), 0);
-    if (i === 5) {
+    if (i >= 5) {
       assert.equal(await page.textContent('#actions button:first-child'), 'Go to Cups');
       assert.equal(await page.locator('#actions button:disabled').count(), 2);
       await page.click('#actions button:last-child');
@@ -45,7 +45,7 @@ async function verifyMenu(page) {
       };
     });
     assert.ok(
-      preview.url.endsWith('/assets/peaks/' + i + '.webp') && preview.full && preview.animated,
+      preview.url.endsWith('/assets/peaks/view-' + i + '.webp') && preview.full && preview.animated,
       JSON.stringify(preview)
     );
   }

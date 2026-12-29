@@ -10,7 +10,7 @@ const fs = require('node:fs');
 test('saved careers retain original slots and safely default missing or invalid boots', () => {
   const {get, ids, restoreProfile} = Ride.roster;
   assert.deepEqual(ids, ['nova','jett','mika','rook','vesper','riff','zen','cosmo']);
-  assert.deepEqual(ids.map(id=>get(id).name), ['Nova','Dom','Mika','Monk','Elise','Riff','Kenneth','Cosmo']);
+  assert.deepEqual(ids.map(id=>get(id).name), ['Nova','Dom','Yuna','Monk','Elise','Riley','Kenneth','Cosmo']);
   const saved = {gear:{jett:{board:2,coat:1},vesper:{variation:1,boots:5}},rider:'jett',titles:{rook:1}};
   const data = {gear:{},rider:'nova',titles:{}};
   assert.ok(restoreProfile(data,JSON.parse(JSON.stringify(saved))));
@@ -55,9 +55,9 @@ test('Cosmo occupies the final replay rider slot with no control or variation co
   assert.equal(header.variation,1);
 });
 test('menu score and Cosmo cues have complete audio payloads', () => {
-  for(const name of ['firstchair','lines/cosmo0','supers/cosmo','stings/cosmo']) {
+  for(const name of ['sunup','sugar','ovate','lines/cosmo0','supers/cosmo','stings/cosmo']) {
     const data=fs.readFileSync(require.resolve('../assets/'+name+'.mp3'));
-    assert.ok(data.length > (name==='firstchair'?1_000_000:18000));
+    assert.ok(data.length > (['sunup','sugar'].includes(name)?1_000_000:18000));
     assert.equal(data.toString('ascii',0,3),'ID3');
   }
 });

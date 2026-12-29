@@ -102,7 +102,7 @@ test('the music follows the same shadow curve as the mountain', () => {
     const sun = Soundscape.mix(s, false);
     const shade = Soundscape.mix(s, false, {}, 1);
     assert.ok(shade.cutoff < sun.cutoff && shade.music < sun.music);
-    assert.equal(Soundscape.track('mountain', i), ['switchback', 'sundog', 'cipher', 'switchback', 'cipher', 'sundog'][i]);
+    assert.equal(Soundscape.track('mountain', i), ['switchback', 'sundog', 'cipher', 'switchback', 'cipher', 'sundog', 'sugar'][i]);
     assert.equal(Soundscape.track('kickflip', i), 'kickflip');
   }
 });

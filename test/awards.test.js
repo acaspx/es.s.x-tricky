@@ -37,7 +37,8 @@ test('all eight podium gestures are distinct with finite wrist targets', () => {
 test('every new icy apex has a dry line, historic races keep their surface and elevation', () => {
   for (const [id, course] of Ride.courses.entries()) {
     Ride.setCourse(id);
-    assert.ok(course.glaze.length >= 6);
+    if (course.caverns) assert.equal(course.glaze.length,0);
+    else assert.ok(course.glaze.length >= 6);
     for (const {side,apex} of course.glaze) {
       assert.equal(Ride.iceAt(side*4.35,apex), 1);
       assert.equal(Ride.iceAt(-side*4.35,apex), 0);

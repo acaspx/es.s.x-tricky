@@ -7,7 +7,7 @@ const Locker = require('../src/locker');
 const { neighbor } = require('../src/pad');
 const { ids, get, progress, champions, loadout } = Ride.roster;
 
-test('Riff needs Elise and three distinct saved Peak Cup winners, including previous careers', () => {
+test('Riley needs Elise and three distinct saved Peak Cup winners, including previous careers', () => {
   const best = { titles: {}, seasons: {}, raceWins: {}, records: [{ time: 60 }] };
   const unlocked = () => progress('riff', best).open;
   function win(rider, series = 'peak') {

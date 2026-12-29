@@ -424,7 +424,7 @@ const Festival = (() => {
   const districts = [
     [0x60352f,0xe28a4d,0xffdb87], [0x4c2742,0xeb5035,0xffba34],
     [0x210d53,0xff1677,0x50ffff], [0x154474,0x269aff,0xa1fffb],
-    [0x102651,0xffb326,0xffefa4], [0x17578d,0xf24723,0x86ffff]
+    [0x102651,0xffb326,0xffefa4], [0x17578d,0xf24723,0x86ffff], [0x903f32,0x12cfd1,0xffd470]
   ];
   function facade(course, o, emit) {
     const [wall, accent, light] = districts[course];
@@ -469,7 +469,7 @@ const Festival = (() => {
   }
   // A silhouette per mountain. One instanced model doubles as the source
   // for Classic's cached sprite. All structures stand beyond the fence.
-  const skylineProps=['belfry','trestle','halo','radar','pavilion','chorten'];
+  const skylineProps=['belfry','trestle','halo','radar','pavilion','chorten','oasis'];
   model('belfry',(box,bar,solid)=>{
     box(0,5,0,4.6,14,4.6,0xa36742);
     for(const d of [-1,1]){
@@ -586,25 +586,59 @@ const Festival = (() => {
       solid([[x,y],[x+.77*d,end],[x+.67*d,end-.77],[x+.07*d,y-.93]],1.5,.065,tint);
     }
   });
+  // Windcatcher with recessed vents, stepped parapets and a fan of date palms.
+  model('oasis', (box, bar, solid, face) => {
+    const clay=0xc96c44, sand=0xffbe76, shade=0x72333a;
+    box(0,3,0,10,10,8,clay);
+    box(0,8,0,10.7,.5,8.7,sand);
+    box(-1,12,0,5.6,11,5.6,0xe39456);
+    for(const y of [10.9,16.9,17.7]) box(-1,y,0,6.2,.32,6.2,sand);
+    for(let i=0; i<3; i++) {
+      const x=-2.64+i*1.64;
+      box(x,13.9,2.83,1.23,4.8,.09,shade);
+      box(1.83,13.9,x+1,.09,4.8,1.23,shade);
+      box(x,13.9,2.9,.1,4.8,.14,sand);
+    }
+    for(let j=-2;j<=2;j++) {
+      box(j*2,4.7,4.08,1.26,2.4,.17,shade);
+      box(j*2,6,4.21,1.42,.25,.44,sand);
+      box(j*2,8.63,3.8,.88,1,.68,clay);
+    }
+    box(0,2,4.18,10.2,.52,.3,teal);
+    for(const d of [-1,1]){
+      const h=d===1?10:6.5, x=6.3*d;
+      bar(x,-1,x+d,h,4,.44,0x714334);
+      for(let i=0;i<10;i++){
+        const a=i*tau/10, length=3.3+(i%3)*.35;
+        const at=(r,v,w)=>[x+d+r*cos(a)-w*sin(a),h+v,4+r*sin(a)+w*cos(a)];
+        const l=at(length*.55,.7,-.6),r=at(length*.55,.7,.6);
+        const tip=at(length,-.65+i%2,0),base=at(0,0,0);
+        face(i%2?0x276953:0x124957,base,l,tip);
+        face(i%2?0x50a858:0x34947c,base,tip,r);
+      }
+    }
+  });
   const landmarks=[
     [112,541,1095,1875,2510,3246,3630,4126,4582,5018,5622],
     [145,514,926,1570,2030,2558,2940,3566,3786,4266,4560,5136,5570],
     [125,145,165,531,805,825,845,1484,1504,1524,1986,2400,2420,2440,3210,3580,4014,4302,4322,4342,4950,5530,5550,5570],
     [126,502,976,1351,1724,2005,2370,2894,3630,4214,4566,5164,5662],
     [98,213,535,917,1080,1428,1690,1996,2280,2422,3208,3555,3725,4060,4328,4552,5118,5510,5666],
-    [113,503,820,1150,1437,1882,2360,2590,2982,3232,3566,4027,4230,4608,4974,5309,5616]
+    [113,503,820,1150,1437,1882,2360,2590,2982,3232,3566,4027,4230,4608,4974,5309,5616],
+    [119,475,816,1135,1602,2011,2548,3103,3615,4104,4567,5118,5567]
   ];
-  const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon', 'windpost'];
+  const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon', 'windpost', 'derrick'];
   const banks = [
     [1964, 2294, 2370, 2496],
     [1944, 2031, 2328, 2484],
     [1950, 1974, 1998, 2022, 2280, 2304, 2328, 2352, 2376, 2400, 2424, 2448, 2472],
     [1932, 1980, 2028, 2284, 2332, 2380, 2428, 2476, 2524],
     [1940, 1980, 2020, 2300, 2340, 2380, 2420, 2460, 2500, 2540],
-    [126,226,462,539,980,1188,1598,1690,1820,1936,1996,2040,2296,2360,2468,2520]
+    [126,226,462,539,980,1188,1598,1690,1820,1936,1996,2040,2296,2360,2468,2520],
+    [219,539,1000,1408,1672,1940,2020,2260,2480]
   ];
   for (let i=0;i<banks.length;i++) {
-    const step = [88,76,24,48,40,52][i];
+    const step = [88,76,24,48,40,52,92][i];
     for (let z=2580; z<mountains.length-20; z+=step) banks[i].push(z);
   }
   const stations = [65, 481, 882, 1172, 1420, 1638, 1858, 2004, 2320, 2506, 2658, 2886, 3080, 3268];
@@ -637,7 +671,7 @@ const Festival = (() => {
       const dir=j%2 ? 1 : -1;
       if(course===2){
         for(const sign of [-1,1]) add('halo',sign*16.9,z,9.4,0,.91);
-      }else add(skylineProps[course],dir*[16,22,17,19,21,22][course],z,0,0,1+.11*(j%3));
+      }else add(skylineProps[course],dir*[16,22,17,19,21,22,19][course],z,0,0,1+.11*(j%3));
     }
     if (!s.oldSummit) for (const o of mountains.courses[course].park.objects) {
       if (o.kind === 'roof' || !near(o.z) || s.broken?.has(o.id)) continue;
@@ -687,6 +721,7 @@ const Festival = (() => {
       }
     } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
+      if (course === 6 && mountains.vault(course,z)) continue;
       if (course === 2) {
         if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214 && z !== 3058 && z !== 3884 && z !== 4444 && z !== 5384) continue;
         const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
@@ -800,11 +835,12 @@ const Festival = (() => {
     const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
     const front = 0.5 + 0.32 * sin(z / 78 + 1.3 + outing * 1.6) + 0.18 * sin(z / 23 + outing);
     if (course === 3) return shelter * (0.62 + 0.38 * front);
-    if (course === 1) return 0;
+    if (course === 1 || course === 6) return 0;
     return (0.16 + 0.84 * front) * shelter * (course === 2 ? 0.52 : 1);
   }
   function gust(course, z, outing = 0) {
-    if (course !== 1) return weather(course, z, outing);
+    if (course !== 1 && course !== 6) return weather(course, z, outing);
+    if (course === 6 && mountains.vault(course,z)) return 0;
     return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26 + outing * 1.6));
   }
   // One layout for the batched 3D gate and its projected Classic faces.

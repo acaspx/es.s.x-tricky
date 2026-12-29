@@ -230,7 +230,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     });
     const arm = [motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch];
     const glove=Rhythm.arm(motion,sign);
-    // Riff holds the deck like a guitar. Its depth is already in board space.
+    // Riley holds the deck like a guitar. Its depth is already in board space.
     if (!(id === 'riff' && special)) glove[2]=-glove[2];
     settleWrist(rider,motion,sign,arm,glove);
     const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);

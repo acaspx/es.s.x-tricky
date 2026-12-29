@@ -46,11 +46,11 @@ test('surface textures follow contact, speed, material, pressure and turn direct
   }
 });
 
-test('each station cycles through all three tracks while pinned and classic selections stay fixed', () => {
+test('each station cycles through all four tracks while pinned and classic selections stay fixed', () => {
   for (const course of Ride.courses.keys()) {
-    const rotation = [0,1,2,3].map(i => Soundscape.track('mountain', course, i));
-    assert.equal(rotation[0], rotation[3]);
-    assert.equal(new Set(rotation).size, 3);
+    const rotation = [0,1,2,3,4].map(i => Soundscape.track('mountain', course, i));
+    assert.equal(rotation[0], rotation[4]);
+    assert.equal(new Set(rotation).size, 4);
     for (const song of rotation) {
       asset('assets/' + song + '.mp3');
       assert.equal(Soundscape.track(song, course, 2), song);
@@ -80,7 +80,7 @@ test('radio follows the actual race, gives the rider space, then calls the highl
   const radio = vm.runInNewContext(fs.readFileSync(require.resolve('../src/booth'),'utf8')+'\ncommentary',
     {Audio:Mic, Ride, setTimeout, clearTimeout})(prefs, {});
   for (const i of Ride.courses.keys()) radio.preview(i);
-  assert.deepEqual(calls, ['ridge','canyon','city','storm','lights','high']);
+  assert.deepEqual(calls, ['ridge','canyon','city','storm','lights','high','start']);
   for (const [mode,place,mid] of [['race',1,'ahead'],['race',4,'chase'],['style',1,'freestyle']]) {
     const s = Ride.start(mode);
     radio.begin(s);
@@ -128,7 +128,8 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   sampler.prepare('zen');
   sampler.prepare('zen');
   await new Promise(r=>setImmediate(r));
-  assert.equal(requests.length,7);
+  assert.equal(requests.length,8);
+  assert.ok(requests.includes("assets/ovate.mp3"));
   assert.equal(nodes.length,4);
   assert.ok(sampler.ready());
   const s = Object.assign(Ride.start(),{v:26,lean:1,edgeLoad:.8});
@@ -150,5 +151,6 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   assert.equal(nodes.length,before);
   await sampler.preview(1,assert.fail);
   assert.ok(nodes.at(-1).buffer.path.endsWith('snow/cut.mp3'));
-  assert.equal(requests.length,7);
+  assert.equal(requests.length,8);
+  assert.ok(requests.includes("assets/ovate.mp3"));
 });

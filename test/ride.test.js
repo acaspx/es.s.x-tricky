@@ -39,7 +39,7 @@ test('a charge increases airtime and releasing jump leaves the snow', () => {
 });
 
 test('a clean grab and spin score only on landing and replenish boost', () => {
-  const s = Ride.start();
+  const s = Ride.start("race", "nova");
   advance(s, 0.05, { jump: true });
   advance(s, 0.8, { grab: true, x: 1 });
   assert.equal(s.score, 0);

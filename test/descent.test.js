@@ -90,14 +90,15 @@ test('v6 ghosts keep their original forward input and v7 replays the press and t
     assert.deepEqual([replay.time, replay.score], [s.time, s.score]);
   }
 });
-test('all six lower goals pay only for contacts in their own descent', () => {
+test('all seven lower goals pay only for contacts in their own descent', () => {
   const targets = [
     s => s.z < 1961 ? .9 : s.z < 1994 ? -1.1 : .3,
     s => s.z < 1950 ? 3.8 : s.z < 2003 ? -4.1 : 4.7,
     s => s.z < 2210 ? -5.3 : -4.9,
     () => 6.65,
     () => -5.7,
-    s => s.z < 2245 ? -5 : 4.8
+    s => s.z < 2245 ? -5 : 4.8,
+    s => s.z < 1960 ? -5 : 5.2
   ];
   for (const [i, course] of Ride.courses.entries()) {
     Ride.setCourse(i);
@@ -110,7 +111,7 @@ test('all six lower goals pay only for contacts in their own descent', () => {
       const steer = Ride.clamp((targets[i](s) - s.x - s.vx * .08) / 2, -1, 1);
       Ride.tick(s, {
         ...Ride.empty(), x: s.air ? 0 : s.rail ? -1 : steer,
-        boost: i === 1 && !n, grab: !!s.air && (s.air < .04 || Ride.switchOpen(s))
+        boost: (i === 1 || i === 6) && !n, grab: !!s.air && (s.air < .04 || Ride.switchOpen(s))
       });
     }
     assert.equal(s.lineMask, 8, goal.name);
@@ -118,7 +119,7 @@ test('all six lower goals pay only for contacts in their own descent', () => {
     assert.ok(s.score >= 1800);
     const props = [];
     Festival.visit(i, { z: course.bowl.start, time: s.time }, 176, kind => props.push(kind));
-    assert.ok(props.includes(['lookout','derrick','lantern','windsock','beacon','windsock'][i]));
+    assert.ok(props.includes(['lookout','derrick','lantern','windsock','beacon','windsock','derrick'][i]));
   }
 });
 

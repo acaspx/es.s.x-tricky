@@ -25,7 +25,7 @@ function trail(s, f, r) {
   if (!r.high && s.practice) assert.equal(s.gates, 2);
 }
 
-test('all 48 routes can be mastered from the starting gate and from trail map practice', () => {
+test('all 56 routes can be mastered from the starting gate and from trail map practice', () => {
   const names = new Set();
   for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);

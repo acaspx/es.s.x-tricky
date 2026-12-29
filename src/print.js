@@ -15,7 +15,8 @@ const FieldPrint = (() => {
     ['PRISM', '#fe007f', ink, cyan],
     ['WHITEOUT', cyan, ink, '#ff602b'],
     ['TALGAR', '#162662', cyan, '#ffb846'],
-    ['EVEREST', '#0b4183', '#acffff', '#ffa330']
+    ['EVEREST', '#0b4183', '#acffff', '#ffa330'],
+    ['LIWA', '#ff6422', '#181335', '#54fff1']
   ];
   function block(c, fill, ...rect) {
     c.fillStyle = fill;

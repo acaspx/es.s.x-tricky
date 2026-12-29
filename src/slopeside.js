@@ -70,6 +70,7 @@ function slopeside(ctx, destination) {
     snow.forEach(k => load('snow/' + k, true));
     load('snow/cut');
     load('snow/hit');
+    load('ovate');
   }
   const texture = {};
   function update(s, level) {
@@ -95,14 +96,24 @@ function slopeside(ctx, destination) {
     fade(flourish, .06);
     flourish = null;
   }
+  let cheers;
+  function ovation(level) {
+    if (!buffers.has('ovate') || !level) return;
+    fade(cheers);
+    cheers = source('ovate',destination);
+    cheers.gain.value = level;
+    cheers.source.start(ctx.currentTime+.075);
+  }
   function stop() {
+    fade(cheers);
+    cheers = null;
     generation++;
     release();
     for (const node of loops.values()) smoothing(node.gain, 0, .012);
     fade(transient);
     transient = null;
   }
-  return { prepare, music, update, stop, release, impact, preview,
+  return { prepare, music, update, stop, release, impact, ovation, preview,
     ready: () => loops.size === snow.length,
     duck: () => flourish ? 1 - .8 * Math.min(1, Math.max(0, (flourish.until - ctx.currentTime) * 2)) : 1
   };

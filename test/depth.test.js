@@ -91,7 +91,7 @@ test('career gear is rider-specific and each saved result counts exactly once', 
         const prizes = Locker.rewards(rider, best);
         if (series === 'speed') {
           assert.equal(prizes[0].open, true);
-          assert.equal(prizes[1].open, round >= 2);
+          assert.equal(prizes[1].open, true); // earned at the Freestyle halfway mark
         }
       }
       assert.equal(best.titles[key], 1);

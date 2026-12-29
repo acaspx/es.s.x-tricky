@@ -113,6 +113,16 @@ const Mountains = (() => {
         [1208,1394,-5],[1489,1530,5],[1604,1830,-5],[1912,2070,5],
         [2120,2270,-5],[2280,2374,4.6],[2464,2610,-4],[2762,2842,-4.8],
         [2932,3020,5.6],[3186,3312,-4]]
+    },
+    {
+      name:'Saffron Rift', sector:'Liwa', level:'Expert', light:'Golden hour',
+      line:'Sand sea · cavern rails', conditions:'Dry wind', temperature:32, wind:39,
+      bend:z=>36*sin(z/96-1.2)+13*cos(z/42+.4)-5*sin(z/26),
+      rise:z=>(3.2*cos(z/69)+1.38*sin(z/34)+.76*cos(z/23)) * (1-ease(phase(z,2500,2610))),
+      routes:[['Falcon Crest','Sun Gate'],['Wind Flute','Salt Flat']],
+      shelf:{name:'Oasis',side:-1,start:1018,end:1154,lip:1046,span:10.7,drop:4.6},
+      gaps:[gap('Wind Cut',800,0,56,9),gap('Dune Sea',1448,5,58,11)],
+      caverns:[[560,768],[1680,1856],[2280,2448],[3704,3816],[4920,5040]]
     }
   ];
   // Each mountain teaches one skill, then asks for a harder version later.
@@ -147,6 +157,11 @@ const Mountains = (() => {
       [0,266,'Ridge lift','Land a ramp trick','air'],
       [266,785,'Blue mirror','Hold a rail press','press'],
       [785,length,'Broken glacier','Trick both middle rifts','double']
+    ],
+    [
+      [0,266,'Slip face','Ride a rail','rail'],
+      [266,785,'Amber caves','Hold a rail press','press'],
+      [785,length,'Dune sea','Land a gap trick at 108 km/h','fastGap']
     ]
   ];
   // Early, middle and finishing alternatives to the shared tutorial and
@@ -181,6 +196,10 @@ const Mountains = (() => {
     [
       ['pad',121,5.8,1.8], ['rail',375,5.1,1.5,36], ['pad',535,-5.2,1.7],
       ['jump',646,-5.1,3.1], ['rail',1117,-5.6,1.6,38], ['pad',1377,5,1.9]
+    ],
+    [
+      ['rail',87,6.9,1.8,43],['pad',386,5.2,2],['rail',549,-6.5,1.85,50],
+      ['pad',591,5.8,2.3],['rail',708,6.2,1.85,62],['jump',1115,-5.8,3.4],['pad',1414,5,2.1]
     ]
   ];
   // Preserve the approach to the last gap. Ease into a steeper pitch and a
@@ -209,6 +228,10 @@ const Mountains = (() => {
     { name:'Glass Spine', turn:21, drop:27, features:[
       ['pad',1684,-5,1.8], ['rail',1690,5.1,1.6,51], ['jump',1747,-4.9,3.15],
       ['pad',1814,4.6,1.85], ['rail',1838,-5.4,1.64,51], ['pad',1870,5,2.1]
+    ] },
+    { name:'Sunken Arch',turn:-22,drop:30,features:[
+      ['rail',1674,5.8,1.9,106],['pad',1695,-5.6,2.2],['jump',1745,-5,3.45],
+      ['pad',1806,-4.6,2.2],['rail',1824,5.4,1.9,59]
     ] }
   ];
   // Slalom gates in metres along the fall line. Leave space on the
@@ -226,7 +249,9 @@ const Mountains = (() => {
     [[134, -3.2], [210, 2.6], [467, 1.2], [546, -2], [988, 0], [1187, 2.8],
       [1617, -3.2], [1648, 2], [1680, 0], [1773, 1], [1821, -2], [1876, -2]],
     [[132,3.85],[217,-2],[464,2.5],[542,2],[989,-.7],[1188,2.6],[1622,-1.1],
-      [1649,2.7],[1673,0],[1778,3.1],[1822,-.3],[1850,2.4],[1880,-2.1]]
+      [1649,2.7],[1673,0],[1778,3.1],[1822,-.3],[1850,2.4],[1880,-2.1]],
+    [[138,3.8],[215,3.4],[465,-1.4],[529,-1.2],[982,-.1],[1180,2.4],[1613,2],
+      [1644,-3.8],[1670,0],[1745,1.4],[1823,-1.6],[1868,2.1]]
   ];
   // Lower mountain. The short routes above this point keep their original
   // terrain for shared ghosts. Each new descent has a separate pitch, fall
@@ -298,6 +323,16 @@ const Mountains = (() => {
         ['jump',2114,5.7,3.3], ['pad',2128,-5.1,2.2], ['rail',2294,-5.7,1.6,55],
         ['pad',2346,4.8,2], ['jump',2380,4.8,4.4], ['pad',2384,-5.1,2], ['pad',2494,-5.5,1.9]
       ]
+    },
+    {
+      name:'Wadi Deep',goal:'Hit two pads at 108 km/h',skill:'rocket',
+      routes:['Sandstorm','Lost City'],shade:[2280,2448],turn:28,fall:[2064,2334,51],
+      trees:[[1943,-1.5],[1976,1.8],[2015,-1.8],[2298,1.2],[2344,-1.4],[2411,-.6],[2478,-2.8],[2515,2.6]],
+      features:[
+        ['pad',1934,-5,2.3],['rail',1946,5.6,1.85,70],['pad',2024,5.2,2.35],
+        ['jump',2107,-5.6,3.95],['pad',2158,5.2,2.2],['rail',2276,-5.5,1.96,118],
+        ['pad',2329,5.4,2.4],['jump',2405,5.3,3.6],['pad',2494,-5.5,2.15]
+      ]
     }
   ];
   // Entry, exit, lateral sweep and compression in metres. The half cosine
@@ -309,7 +344,9 @@ const Mountains = (() => {
     [[210, 486, 20, 12], [517, 733, -15, 8], [986, 1246, -19, 10], [1656, 1886, 17, 9], [2264, 2540, 21, 12]],
     [[194, 430, -21, 11], [465, 744, 23, 12], [980, 1176, 13, 7], [1176, 1370, -15, 8], [1610, 1866, -18, 12], [1880, 2080, 16, 7], [2280, 2532, -20, 11]],
     [[183,461,22,12],[471,748,-25,13],[979,1180,14,8],[1190,1380,-19,9],
-      [1620,1860,21,13],[1895,2070,-14,8],[2250,2530,17,10]]
+      [1620,1860,21,13],[1895,2070,-14,8],[2250,2530,17,10]],
+    [[192,443,-24,14],[480,752,21,15],[986,1192,-16,8],[1192,1390,17,10],
+      [1610,1860,-22,14],[1872,2050,14,8],[2263,2540,22,12]]
   ];
   function sample(fn, runs, axis) {
     const table = new Float64Array(length + 385);
@@ -340,7 +377,8 @@ const Mountains = (() => {
     ['Neon Junction', 'Sky Station', 'Metro Drop', 1, 38, 45, -12, [30, -37, 18, 39, -30]],
     ['Ice Observatory', 'Ice Shelf', 'Polar Rift', -1, 42, 50, 10, [-34, -16, 41, -42, 25]],
     ['Alatau Basin', 'Gold Tram', 'Talgar Dive', 1, 46, 56, -6, [45, -39, 36, -47, 48]],
-    ['Base Camp', 'Ice Serac', 'Summit Dive', -1, 49, 60, 2, [-39,42,-40,45,-45]]
+    ['Base Camp', 'Ice Serac', 'Summit Dive', -1, 49, 60, 2, [-39,42,-40,45,-45]],
+    ['Sun Temple','Dune Wall','Wadi Plunge',1,51,55,-4,[42,24,-46,37,-41]]
   ];
   // The long runout alternates technical lines and fast shoulders.
   // Each arc is a lateral control point at 128 m intervals.
@@ -356,7 +394,9 @@ const Mountains = (() => {
     ['Midnight Bowl','Starlight','Blue Tram','Black Lake','Crown Hotel','Lunar Leap',
       [43,-38,37,-44,41,-37,-45,38,-39,35,44,-42,36,-46,39,24,-44,42]],
     ['Khumbu Cascade','Ice Bridge','High Col','Serac Field','South Face','Last Pinnacle',
-      [-44,45,-42,44,-45,43,-41,47,-39,46,-44,41,-48,43,-45,42,-46,44]]
+      [-44,45,-42,44,-45,43,-41,47,-39,46,-44,41,-48,43,-45,42,-46,44]],
+    ['Empty Quarter','High Mirage','Silk Cut','Dry River','Sand Falls','Eclipse',
+      [44,31,-45,39,46,-40,31,-42,-36,48,-38,29,-46,-23,45,-43,39,18]]
   ];
   function district(i) {
     const [name, first, last, side, upper, lower, shift, arcs] = districts[i];
@@ -366,8 +406,8 @@ const Mountains = (() => {
     const drops = [
       { name:first, start:2640 + shift, span:96, drop:upper, x:side * (1 + i * .5), w:5.7 - .34 * i },
       { name:last, start:3036 - shift, span:104, drop:lower, x:-side * (2 + i * .72), w:5.3 - .34 * i },
-      { name:crown, start:3880 + shift, span:108, drop:35 + 4*i, x:-side * (2 + .6*i), w:5 - i*.28 },
-      { name:final, start:5360 - shift, span:112, drop:40 + 4*i, x:side * (3 + .5*i), w:4.7 - i*.27 }
+      { name:crown, start:3880 + shift, span:108, drop:35 + 4*Math.min(i,5), x:-side * (2 + .6*i), w:5 - i*.28 },
+      { name:final, start:5360 - shift, span:112, drop:40 + 4*Math.min(i,5), x:side * (3 + .5*i), w:4.7 - i*.27 }
     ];
     const wire = { x:side * 5, start:2860 + shift };
     const objects = [];
@@ -430,9 +470,9 @@ const Mountains = (() => {
       [5204,5318,4],[5508,5692,-5]);
     const [lip, exit, depth] = bowl.fall;
     course.trees = glades[i].concat(bowl.trees).map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
-    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464], [1034,1174]][i];
+    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464], [1034,1174],[1680,1856]][i];
     // A second band of valley shadow, distinct from the shared tunnel.
-    course.valley = [[330, 479], [1165, 1346], [275, 436], [1508, 1660], [310, 497], [378,510]][i];
+    course.valley = [[330, 479], [1165, 1346], [275, 436], [1508, 1660], [310, 497], [378,510],[485,568]][i];
     const { bend, rise } = course;
     const { name, drop, turn, features } = finales[i];
     course.finale = { name, start: runout, features };
@@ -514,12 +554,14 @@ const Mountains = (() => {
     return historic || !g.v13Drop ? base : base+shelfFall(g,z);
   }
   function sky(course, night) {
+    if (course === 6) return "assets/peaks/sky-6.webp";
     if (course === 5) return 'assets/peaks/sky-5.webp';
     if (course === 4) return 'assets/peaks/sky-4.webp';
     if (night && course !== 3) return 'assets/aurora.png';
     return course ? 'assets/peaks/sky-' + course + '.webp' : 'assets/ridge.png';
   }
   function lighting(course, night) {
+    if (course === 6 && night) return 'Desert dusk';
     if (course === 5 && night) return 'Blue hour';
     if (course === 4 && night) return 'Midnight';
     return night ? (course === 3 ? 'Polar night' : 'Aurora') : courses[course].light;
@@ -527,10 +569,19 @@ const Mountains = (() => {
   const bonus = 5;
   // Course and cup indices are persistent. Keep the original Tour independent.
   function available(id, best) {
-    return !!courses[id] && (id !== bonus || Object.values(best.titles || {}).some(n => Number.isSafeInteger(n) && n > 0));
+    if (!courses[id]) return false;
+    if (id < bonus) return true;
+    const champion = Object.values(best.titles || {}).some(n => Number.isSafeInteger(n) && n > 0);
+    return champion && (id === bonus || best.everestPodium === true);
   }
   // The same lookup drives snow shading and grip. The feathered edge lets a
   // player recover by crossing onto the matte snow alongside the blue ice.
+  function vault(id, z) {
+    const spans = courses[id].caverns;
+    if (!spans) return z >= 576 && z < 752;
+    for (let i=0;i<spans.length;i++) if (z>=spans[i][0] && z<spans[i][1]) return true;
+    return false;
+  }
   const iceTable = new Array(length);
   for (const band of courses[bonus].ice) iceTable.fill(band, band[0], band[1]);
   // Freeze part of a bend, keeping a dry racing line on the opposite
@@ -538,6 +589,7 @@ const Mountains = (() => {
   const bends=courses.map((course,i)=>{
     const table=new Array(length);
     course.glaze=[];
+    if (i===6) return table;
     const f=course.bend;
     for(const seed of [380,862,1140,1400,1730,1970,2310,2510,2830,3240,3500,3730,4110,4320,4680,4950,5210,5600]){
       let apex=0,curve=0;
@@ -558,6 +610,7 @@ const Mountains = (() => {
     return table;
   });
   function iceAt(id, x, z, historic=false) {
+    if (id === 6) return 0;
     const patch=!historic && bends[id]?.[Math.floor(z)];
     if(patch){
       const u=(z-patch.apex)/(patch.end-patch.apex);
@@ -571,6 +624,6 @@ const Mountains = (() => {
     const fade = Math.min(1, (z - band[0]) / 6, (band[1] - z) / 6);
     return ease(fade) * ease(phase(Math.abs(x - band[2]), 1.2, 3.3)) * (1 - ease(phase(Math.abs(x), 8, 10)));
   }
-  return { bonus, available, iceAt, length, courses, descent, sky, lighting };
+  return { bonus, vault, available, iceAt, length, courses, descent, sky, lighting };
 })();
 if (typeof module !== 'undefined') module.exports = Mountains;

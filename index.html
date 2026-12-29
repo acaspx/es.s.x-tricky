@@ -152,7 +152,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.26.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.27.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -175,7 +175,7 @@
           <span class="peakSpace"></span>
           <span class="peakData"><b id="difficulty"></b></span>
           <span class="chart">
-            <span>Course map <b id="routeCount"></b></span>
+            <span>Trail <b id="routeCount"></b></span>
             <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
               <path id="trackLine" />
               <path id="trackForks" />
@@ -186,7 +186,7 @@
             </svg>
           </span>
           <span class="change"
-            ><svg><use href="#peaks" /></svg>Change mountain</span
+            ><svg><use href="#peaks" /></svg>Choose course</span
           >
         </button>
       </section>
@@ -221,7 +221,7 @@
             <i class="print" aria-hidden="true"></i>
           </button>
           <button class="eventCard" id="cup">
-            <strong>Peak Cup</strong><span id="season">Career</span>
+            <strong>Peak Cup</strong><span id="season">8 events</span>
             <i class="print" aria-hidden="true"></i>
           </button>
         </div>
@@ -517,9 +517,11 @@
       </details>
       <details><summary>Unlock riders &amp; gear</summary>
         <p>Choose a locked portrait to see its goal. Finish a Race on three mountains for Elise.
-          Unlock Riff by earning Elise and winning <b>Peak Cup</b> with three different riders.</p>
+          Unlock Riley by earning Elise and winning <b>Peak Cup</b> with three different riders.</p>
         <p>Choose Downhill for races, Freestyle for tricks or Peak for all eight rounds. Save a round to keep it.
-          Win one and three races for jackets. Win each short Cup for a board.</p>
+          Win a race for a jacket. Take a top-three spot at halfway or win three races for another.
+          Each short Cup awards a board.</p>
+        <p>Win any Cup to open <b>Everest Icefall</b>. Finish top three there in Race to unlock <b>Saffron Rift</b>.</p>
         <p>In the Locker, select a jacket, board, boot style or move to preview it. Choose <b>Equip</b> to save it.
           The Peak Cup jacket and mastery board each add one point to your rider’s lowest stat in solo runs
           and Cups. Online races and practice use equal handling.</p>
@@ -641,7 +643,7 @@
         <label>Mountain radio<input type="checkbox" id="announcer" /></label>
         <label>Rider voices<input type="checkbox" id="riderVoices" /></label>
         <label>Voice <output id="voiceOut"></output><input id="voiceLevel" type="range" min="0" max="100" step="5" /></label>
-        <label>First Chair · Menu music<input type="checkbox" id="menuMusic" /></label>
+        <label>Sun Up · Menu music<input type="checkbox" id="menuMusic" /></label>
         <label>Voice captions<input type="checkbox" id="captions" /></label>
         <label
           >Soundtrack<select id="track">
@@ -649,6 +651,7 @@
             <option value="switchback">Switchback</option>
             <option value="sundog">Sun Dog</option>
             <option value="cipher">Lift Cipher</option>
+            <option value="sugar">Sugar Rush · Hyperpop</option>
             <option value="classic">Classic mix</option>
             <option value="lift">Lift Ticket</option>
             <option value="neon">Night Shift</option>
@@ -668,7 +671,7 @@
       </section>
       </div>
     </template>
-    <audio id="lounge" loop preload="metadata" src="assets/firstchair.mp3"></audio>
+    <audio id="lounge" loop preload="metadata" src="assets/sunup.mp3"></audio>
     <audio id="music" preload="auto" src="assets/switchback.mp3"></audio>
     <audio id="airBed" preload="none" loop src="assets/alpine-air.mp3"></audio>
     <audio id="ovation" preload="metadata" src="assets/ovation.mp3"></audio>

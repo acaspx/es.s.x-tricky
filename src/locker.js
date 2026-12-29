@@ -137,7 +137,7 @@ const Locker = (() => {
     const wins = Math.max(best.raceWins?.[id] || 0, Number(!!best.medals?.[id]?.includes('Race win')));
     const open = [
       wins >= 1,
-      wins >= 3,
+      wins >= 3 || best.halfway?.[id] === true,
       !!best.titles?.[id],
       !!best.titles?.[id + ':speed'],
       !!best.titles?.[id + ':style'],
@@ -145,7 +145,7 @@ const Locker = (() => {
     ];
     const goals = [
       'Win a race',
-      Math.min(3, wins) + '/3 race wins',
+      Math.min(3, wins) + '/3 race wins or top 3 at Cup halfway',
       'Win Peak Cup',
       'Win Downhill Cup',
       'Win Freestyle Cup',

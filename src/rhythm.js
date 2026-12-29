@@ -279,13 +279,18 @@ const Rhythm = (() => {
     const crash = s.down ? sin((PI * s.down) / 0.82) : 0;
     const bend = (s.squat || 0) * (0.7 + 0.46 * (s.powder || 0));
     const dance = s.reduced || s.down || air ? 0 :
-      (s.finish ? 1 : s.expression || 1) * sin(PI * clamp((s.salute || 0) / .74)) ** 2;
+      (s.finish ? 1 : s.expression || 1) * sin(PI * clamp((s.salute || 0) / .74)) ** (s.expression === 1 ? 1.25 : 2);
     const grip = s.swapFrom && s.swapAge < 0.08 ? s.swapFrom : s.grabType;
     const side = grip === 'NOSE' || grip === 'MELON' ? 1 : -1;
     const tip = grip === 'NOSE' || grip === 'TAIL';
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const variation = s.gear?.variation ?? s.variation;
-    const move = s.superMove ? superPose(id, s.special) : signature(id, s.special, variation);
+    // Time-warp the windup and catch while keeping both feet planted at the ends.
+    const rawPhase = clamp(s.special || 0);
+    const accentTime = id === 'jett' ? .054 : id === 'rook' ? -.049 : id === 'mika' ? .043 :
+      id === 'riff' ? .032 : id === 'vesper' ? -.022 : id === 'zen' ? -.036 : id === 'cosmo' ? .061 : 0;
+    const beat = rawPhase + accentTime * sin(2 * PI * rawPhase);
+    const move = s.superMove ? superPose(id, beat) : signature(id, beat, variation);
     const accent = accents[id] || accents.nova;
     // Leave takeoff and recovery untouched, including a late emergency release.
     const u = s.special || 0;

@@ -8,16 +8,17 @@ const Atlas = (() => {
     ['Nordkette', 'Innsbruck, Austria', 'Hold a press over the city. Pop off a rail into an air trick.'],
     ['The Venue', 'Haines, Alaska', 'Save boost for the storm. Link Icefall and Last Light.'],
     ['Shymbulak', 'Almaty, Kazakhstan', 'Follow the floodlights. Land two air tricks in Medeu Bowl.'],
-    ['Mount Everest', 'Khumbu, Nepal', 'Carry speed across blue ice. Brake early or switch to white snow for grip.']
+    ['Mount Everest', 'Khumbu, Nepal', 'Carry speed across blue ice. Brake early or switch to white snow for grip.'],
+    ['Liwa','Abu Dhabi, UAE','Ride the cavern rails. Cut across the dunes before the valley drops.']
   ];
   // Distances stay in order. Expand forks and compress the cross-track
   // scale to leave a clear band for names on either side of the mountain.
   function plot(ride, id, discovered = false) {
     const mountain = ride.courses[id];
-    const y0 = [36, 57, 30, 36, 25, 77][id];
+    const y0 = [36, 57, 30, 36, 25, 77, 47][id];
     const y = (z) => y0 + ((468 - y0) * z) / ride.length;
     const bend = mountain.bend;
-    const startX = [201, 185, 200, 200, 200, 200][id];
+    const startX = [201, 185, 200, 200, 200, 200, 200][id];
     const x = (z) => 200 + 1.55 * bend(z) + (startX - 200 - 1.55 * bend(0)) * Math.max(0, 1 - z / 230);
     const paths = [],
       pins = [];
@@ -88,7 +89,12 @@ const Atlas = (() => {
       const z = ride.length * (y - begin) / (end - begin);
       let n = 0;
       for (let d = -120; d <= 120; d += 30) n += bend(Math.max(0, Math.min(ride.length, z+d))) * (5 - Math.abs(d)/30);
-      return 200 + n / 22 * Math.min(1, z/300);
+      // Keep actual bend direction, soften close hairpins and spread the
+      // major traverses across the face. The pin sampler shares this curve.
+      const u = (y-begin)/(end-begin);
+      const sweep = Math.sin(6*Math.PI*u + id*1.32) * 72 + Math.sin(3*Math.PI*u-id)*30;
+      const reach = Math.min(1,u*12,(1-u)*12);
+      return 200 + reach * 157 * Math.tanh((sweep+n/13)/133);
     };
     const dots = [];
     for (let y = begin; y < end; y += 2) dots.push(spine(y).toFixed(1) + ',' + y);
@@ -206,7 +212,7 @@ const Atlas = (() => {
       const stamps = run.goals(id, best.stamps[id]);
       const cleared = course.lines.filter((l) => best.lineRecords[id] & (1 << l.index)).length;
       details.append(
-        node('b', 'Next stamp'),
+        node('b', 'Next goal'),
         node('span', stamps.hint),
         node(
           'small',
@@ -220,12 +226,12 @@ const Atlas = (() => {
       );
       if (!stamps.next) details.firstChild.textContent = 'Stamps';
       if (!ride.available(id, best)) details.replaceChildren(
-        node('b', 'Locked  /  Bonus course'), node('span', 'Win any Cup to open Everest Icefall.')
+        node('b', 'Bonus course'), node('span', id === 6 ? 'Win a Cup, then place top 3 in an Everest Race.' : 'Win any Cup.')
       );
       const tourButton = node('button', null, 'tourTicket');
       tourButton.append(
         node('b', 'Summit Tour  ↗'),
-        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : 'Five original mountains')
+        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : 'Five mountains')
       );
       tourButton.onclick = tour;
       card.replaceChildren(meta, weather, node('p', advice), key, details, tourButton);
@@ -240,11 +246,12 @@ const Atlas = (() => {
     for (const [id, course] of ride.courses.entries()) {
       const tile = node('button');
       tile.dataset.mountain = id;
+      tile.style.setProperty('--art', 'url(../assets/peaks/view-' + id + '.webp)');
       tile.setAttribute('aria-label', 'Preview ' + course.name + ' · ' + faces[id][0] + ' · ' + course.level);
       const locked = !ride.available(id, best);
       tile.classList.toggle('lockedPeak', locked);
-      if (locked) tile.setAttribute('aria-label', 'Preview ' + course.name + ' · Win a Cup to unlock');
-      tile.append(node('b', course.name), node('span', locked ? 'Cup reward' : faces[id][0]));
+      if (locked) tile.setAttribute('aria-label', 'Preview ' + course.name + (id === 6 ? ' · Podium on Everest to unlock' : ' · Win a Cup to unlock'));
+      tile.append(node('b', course.name), node('span', locked ? id === 6 ? 'Top 3 · Everest' : 'Win Cup' : course.level));
       tile.onclick = () => show(id);
       strip.append(tile);
     }
@@ -262,7 +269,7 @@ const Atlas = (() => {
     };
     root.append(map, card, strip);
     show(best.course);
-    return { root, current, step };
+    return { root, current, step, show };
   }
   return { faces, plot, create };
 })();

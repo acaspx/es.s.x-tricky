@@ -48,7 +48,7 @@ function commentary(prefs, caption) {
     lead: 'And we’ve got a new leader!'
   };
   const openings = ['timber', 'ember', 'prism', 'whiteout', 'talgar', 'high'];
-  const summit = ['ridge','canyon','city','storm','lights','high'];
+  const summit = ['ridge','canyon','city','storm','lights','high','start'];
   let half = false, highlight = -1;
   const mic = new Audio();
   let previous, activeKey, take = 0, speaking = false;

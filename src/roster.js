@@ -31,9 +31,9 @@ const Roster = (() => {
     },
     {
       id: 'mika',
-      name: 'Mika',
+      name: 'Yuna',
       role: 'Pop slalom',
-      bio: 'Mika, 25 · An illustrator chasing the perfect line on and off the snow.',
+      bio: 'Yuna, 25 · An illustrator chasing the perfect line on and off the snow.',
       signature: 'Catwheel',
       rotation: '360°',
       move: 'Cartwheels sideways, reaching for the snow with one hand.',
@@ -72,7 +72,7 @@ const Roster = (() => {
     },
     {
       id: 'riff',
-      name: 'Riff',
+      name: 'Riley',
       role: 'Park punk',
       signature: 'Power Chord',
       rotation: '360°',
@@ -159,11 +159,18 @@ const Roster = (() => {
     riff: ['Feedback', 'Extra drive from rail transfers', 'link'],
     zen: ['Soul glide', 'Better ice grip and longer carve boosts', 'surf']
   };
+  // Seconds per spin, seconds per flip, and reach duration relative to Nova.
+  // Quicker flips trade off against spin speed and vice versa.
+  const cadence = {
+    nova: [.64, .84, 1], jett: [.565, .87, .97], mika: [.59, .815, .92],
+    rook: [.68, .736, 1.04], vesper: [.628, .78, .94], riff: [.62, .805, .89],
+    zen: [.653, .828, 1.08], cosmo: [.58, .856, 1.02]
+  };
   const profiles = new Map(
     riders.map((r, i) => {
       const [name, moveText, line] = supers[r.id];
       const [style, perk, skill] = specialties[r.id];
-      Object.assign(r, { style, perk, skill });
+      Object.assign(r, { style, perk, skill, cadence: cadence[r.id] });
       r.superMove = { name, move: moveText, line };
       r.number = String(i + 1).padStart(2, '0');
       const [signature, rotation, move] = variations[r.id];
@@ -201,7 +208,7 @@ const Roster = (() => {
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {
     const attempts = [best.records, ...Object.values(best.archives || {}).map((a) => a.records)];
-    const records = [0, 1, 2, 3, 4, 5].map((i) => ({
+    const records = [0, 1, 2, 3, 4, 5, 6].map((i) => ({
       time: attempts.some((r) => r?.[i]?.time > 0),
       score: Math.max(...attempts.map((r) => r?.[i]?.score || 0))
     }));
