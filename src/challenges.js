@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5'];
   const maxTicks = 30 * 120;
-  const version = 7;
+  const version = 8;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -25,7 +25,7 @@ const Challenges = ((ride, ghosts) => {
       'fork4',
       'fork5'
     ];
-    return { day, id: schedule[(day + 3 * course) % schedule.length], course };
+    return { day, id: schedule[(day + (course === 4 ? 2 : 3 * course)) % schedule.length], course };
   }
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
@@ -128,6 +128,17 @@ const Challenges = ((ride, ghosts) => {
   }
   function resolve(code) {
     const header = inspect(code);
+    if (header.b[0] >= 8 || header.course !== ride.course) return replay(code, header);
+    // The new compressions change edge speed. Simulate older challenge codes
+    // on the original terrain, restoring the active course even on bad input.
+    ride.setCourse(header.course, true);
+    try {
+      return legacyReplay(code, header);
+    } finally {
+      ride.setCourse(header.course);
+    }
+  }
+  function legacyReplay(code, header) {
     const { b, id } = header;
     if (id !== 'sky' || b[0] >= 3 || b[1] >= 3) return replay(code, header);
     // 0.8 and 0.9 share the v2 header. Prefer the original Skyline entry

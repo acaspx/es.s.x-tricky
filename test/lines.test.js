@@ -251,6 +251,11 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
           if (s.rail) return { x: s.press ? 0 : 1, grab: !!s.press };
           if (!s.air && s.z < 170) return { x: Ride.clamp((4.7 - s.x - s.vx * 0.08) / 1.5, -1, 1) };
         }
+        if (i === 4) return {
+          x: s.air ? 0 : Ride.clamp(-s.x, -1, 1),
+          special: s.stylePower === 100 && !!s.air && s.air < .04,
+          grab: s.stylePower < 100 && !!s.air && s.air < .04
+        };
         if (i === 3) return { x: s.air ? 0 : Ride.clamp(-s.x, -1, 1), grab: !!s.air && s.air < 0.04 };
         if (i === 2 && s.z > 770 && s.z < 900)
           return { boost: s.z > 826, x: s.air || s.rail ? 0 : Ride.clamp((-5.2 - s.x - s.vx * 0.08) / 2, -1, 1) };

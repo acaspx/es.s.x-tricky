@@ -10,6 +10,7 @@ const Festival = (() => {
     red = 0xf44824,
     amber = 0xffba3d,
     pink = 0xff539d;
+  const mountains = typeof module !== 'undefined' ? require('./courses') : Mountains;
   const models = {};
   function model(name, build) {
     const facets = [];
@@ -372,12 +373,24 @@ const Festival = (() => {
       solid([[x,-h],[x+.72,-h+.071],[x+.72,h-.071],[x,h]],0,h*1.45,i%2?snow:red);
     }
   });
-  const sentries = ['lookout', 'derrick', 'lantern', 'windpost'];
+  // Paired gold forks flank the last chutes above Almaty.
+  model('beacon', (box) => {
+    box(0, 2.7, 0, .26, 6.4, .26, ink);
+    box(0, .74, 0, .62, 1.61, .62, teal);
+    for (const d of [-1, 1]) {
+      box(d * .48, 5.78, 0, .17, 1.74, .31, amber, -d * .58);
+      box(d * .87, 6.64, 0, .48, .7, .4, ink);
+      box(d * .87, 6.64, .24, .39, .52, .12, snow);
+    }
+    box(0, 5.65, .17, .12, 1.36, .1, teal);
+  });
+  const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon'];
   const banks = [
     [1964, 2294, 2370, 2496],
     [1944, 2031, 2328, 2484],
     [1950, 1974, 1998, 2022, 2280, 2304, 2328, 2352, 2376, 2400, 2424, 2448, 2472],
-    [1932, 1980, 2028, 2284, 2332, 2380, 2428, 2476, 2524]
+    [1932, 1980, 2028, 2284, 2332, 2380, 2428, 2476, 2524],
+    [1940, 1980, 2020, 2300, 2340, 2380, 2420, 2460, 2500, 2540]
   ];
   const stations = [65, 481, 882, 1172, 1420, 1638, 1858, 2004, 2320, 2506];
   const lifts = [78, 459, 778, 1402, 1610, 1820, 2016, 2355, 2516],
@@ -396,6 +409,12 @@ const Festival = (() => {
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
+    // Reuse one instanced model rather than one dynamic light per tower.
+    for (let z = Math.max(20, 40 * Math.floor((s.z - 12) / 40) + 20); z < s.z + range; z += 40) {
+      if (!near(z) || !mountains.courses[course].lamps.has(z)) continue;
+      if (course === 4 && banks[4].includes(z)) continue;
+      for (const side of [-1, 1]) add('beacon', side * 12.35, z, 0, 0, course === 4 ? 1.18 : .82);
+    }
     for (const z of banks[course]) {
       if (!near(z)) continue;
       const d = z % 5 < 2 ? -1 : 1;
@@ -452,7 +471,7 @@ const Festival = (() => {
         }
       }
     }
-    if (course === 0)
+    if (course === 0 || course === 4)
       for (const z of lifts) {
         if (!near(z)) continue;
         add('lift', 0, z, 0);
@@ -520,16 +539,16 @@ const Festival = (() => {
   }
   // Sample weather by distance. Rendering quality and reduced motion may
   // change density but never alter the course, challenge replay or handling.
-  function weather(course, z) {
+  function weather(course, z, outing = 0) {
     const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
-    const front = 0.5 + 0.32 * sin(z / 78 + 1.3) + 0.18 * sin(z / 23);
+    const front = 0.5 + 0.32 * sin(z / 78 + 1.3 + outing * 1.6) + 0.18 * sin(z / 23 + outing);
     if (course === 3) return shelter * (0.62 + 0.38 * front);
     if (course === 1) return 0;
     return (0.16 + 0.84 * front) * shelter * (course === 2 ? 0.52 : 1);
   }
-  function gust(course, z) {
-    if (course !== 1) return weather(course, z);
-    return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26));
+  function gust(course, z, outing = 0) {
+    if (course !== 1) return weather(course, z, outing);
+    return Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28)) * (0.45 + 0.22 * sin(z / 26 + outing * 1.6));
   }
   return { models, visit, clear, weather, gust, marker };
 })();

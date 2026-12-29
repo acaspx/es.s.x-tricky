@@ -70,6 +70,7 @@ test('a real landing buys two seconds of tail press once, never boost, score or 
 test('v6 ghosts keep their original forward input and v7 replays the press and tuck', () => {
   Ride.setCourse(0);
   for (const version of [6, 7]) {
+    Ride.setCourse(0, true);
     const s = Ride.practice('sprint', 'nova');
     const log = Challenges.begin(s);
     log.bytes[0] = version;
@@ -87,12 +88,13 @@ test('v6 ghosts keep their original forward input and v7 replays the press and t
     assert.deepEqual([replay.time, replay.score], [s.time, s.score]);
   }
 });
-test('the four new goals pay only for contacts in their own descent', () => {
+test('all five lower goals pay only for contacts in their own descent', () => {
   const targets = [
     s => s.z < 1961 ? .9 : s.z < 1994 ? -1.1 : .3,
     s => s.z < 1950 ? 3.8 : s.z < 2003 ? -4.1 : 4.7,
     s => s.z < 2210 ? -5.3 : -4.9,
-    () => 6.65
+    () => 6.65,
+    () => -5.7
   ];
   for (const [i, course] of Ride.courses.entries()) {
     Ride.setCourse(i);
@@ -113,7 +115,7 @@ test('the four new goals pay only for contacts in their own descent', () => {
     assert.ok(s.score >= 1800);
     const props = [];
     Festival.visit(i, { z: course.bowl.start, time: s.time }, 176, kind => props.push(kind));
-    assert.ok(props.includes(['lookout','derrick','lantern','windsock'][i]));
+    assert.ok(props.includes(['lookout','derrick','lantern','windsock','beacon'][i]));
   }
 });
 

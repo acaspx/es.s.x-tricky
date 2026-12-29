@@ -6,16 +6,17 @@ const Atlas = (() => {
     ['Bec des Rosses', 'Verbier, Switzerland', 'Carve between the firs. Set a landing edge over Pine Falls.'],
     ['Santa Teresa', 'El Colorado, Chile', 'Ride the low gates. Carry speed across the red-rock chasms.'],
     ['Nordkette', 'Innsbruck, Austria', 'Hold a press over the city. Pop off a rail into an air trick.'],
-    ['The Venue', 'Haines, Alaska', 'Save boost for the storm. Link Icefall and Last Light.']
+    ['The Venue', 'Haines, Alaska', 'Save boost for the storm. Link Icefall and Last Light.'],
+    ['Shymbulak', 'Almaty, Kazakhstan', 'Follow the floodlights. Land two air tricks in Medeu Bowl.']
   ];
   // Distances stay in order. Expand forks and compress the cross-track
   // scale to leave a clear band for names on either side of the mountain.
   function plot(ride, id, discovered = false) {
     const mountain = ride.courses[id];
-    const y0 = [36, 57, 30, 36][id];
+    const y0 = [36, 57, 30, 36, 25][id];
     const y = (z) => y0 + ((468 - y0) * z) / ride.length;
     const bend = mountain.bend;
-    const startX = [201, 185, 200, 200][id];
+    const startX = [201, 185, 200, 200, 200][id];
     const x = (z) => 200 + 1.55 * bend(z) + (startX - 200 - 1.55 * bend(0)) * Math.max(0, 1 - z / 230);
     const paths = [],
       pins = [];
@@ -180,7 +181,7 @@ const Atlas = (() => {
       const distance = ((ride.length * ride.courses.length) / 1000).toFixed(2);
       tourButton.append(
         node('b', 'Summit Tour  ↗'),
-        node('span', best.fourPeakBest ? 'Best ' + format(best.fourPeakBest) : distance + ' km · All four')
+        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : distance + ' km · All five')
       );
       tourButton.onclick = tour;
       card.replaceChildren(meta, weather, node('p', advice), key, details, tourButton);

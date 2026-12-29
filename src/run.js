@@ -53,6 +53,9 @@ const Run = (() => {
     // half an inversion for one frame on the snow.
     if (!current.air || !old.air) out.air = current.air;
     if (!current.special) out.special = current.special;
+    // Salute is a countdown. Interpolating its reset from 0 to .74
+    // flashes the peak of a gesture a frame before its windup.
+    if (current.salute > old.salute) out.salute = current.salute;
     if (!current.cork) out.cork = current.cork;
     for (const key of turns) {
       const delta = current[key] - old[key];
@@ -96,6 +99,11 @@ const Run = (() => {
       ['crossings', 'Clear 2 gaps', 2, (s) => s.gaps],
       ['storm', 'Trick across a gap', 1, (s) => s.gapTricks],
       ['signal', 'Take the hidden line', 1, (s) => s.secrets]
+    ],
+    [
+      ['lights', 'Clear both rifts', 2, (s) => s.gaps],
+      ['silk', 'Ride the hidden line', 1, (s) => s.secrets],
+      ['showtime', 'Land a signature', 1, (s) => s.specials]
     ]
   ];
   function goals(course, completed = [], s) {
@@ -130,7 +138,8 @@ const Run = (() => {
     { gold: 25000, platinum: 70000 },
     { gold: 20000, platinum: 42000 },
     { gold: 32000, platinum: 78000 },
-    { gold: 23000, platinum: 46000 }
+    { gold: 23000, platinum: 46000 },
+    { gold: 25000, platinum: 50000 }
   ];
   function medal(score, course = 0) {
     const { gold, platinum } = targets[course];
@@ -330,7 +339,15 @@ const Run = (() => {
     if (focus || !detail || detail.startsWith('×')) return points;
     return points + '  ·  ' + detail;
   }
+  function signal(s, count) {
+    if (s.practice || s.online && s.finish || s.tour && s.tour.stage > 0) return '';
+    if (s.finish) return s.tour ? '' : 'Finish';
+    if (!s.gate) return '';
+    if (count > 0) return count > 1 ? 'Ready' : 'Set';
+    return s.time < .72 ? 'Go' : '';
+  }
   return {
+    signal,
     capture,
     present,
     goals,

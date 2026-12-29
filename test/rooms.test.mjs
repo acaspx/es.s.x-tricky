@@ -152,6 +152,7 @@ for (const [course, mountain] of Ride.courses.entries()) {
   test('six staggered seats converge on the same result at ' + mountain.name, async () => {
     const { call, setTime } = controlled();
     const host = await call({ action: 'create', course });
+    assert.equal(host.course, course);
     const players = [host];
     for (let i = 0; i < 5; i++) players.push(await call({ action: 'join', code: host.code }));
     const { startAt } = await call(as(host, 'start'));

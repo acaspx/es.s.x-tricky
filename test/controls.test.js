@@ -247,7 +247,7 @@ test('a jump tapped just before touchdown waits through compression and fires on
 
 test('six-rider combo payout and board reattachment are identical for alternate moves on all peaks', () => {
   const pack = require('../scripts/stress.cjs');
-  for (let i = 0; i < 4; i++) {
+  for (const i of Ride.courses.keys()) {
     const run = variation => {
       const replay = pack(Ride, i);
       for (const s of replay.riders) s.gear = Locker.kit(s.rider, { variation });
@@ -263,8 +263,8 @@ test('six-rider combo payout and board reattachment are identical for alternate 
   Ride.setCourse(0);
 });
 
-test('deliberate switches beat a steady tap rhythm and automatic grabs across all four courses', () => {
-  for (let course = 0; course < 4; course++) {
+test('deliberate switches beat a steady tap rhythm and automatic grabs across every course', () => {
+  for (const course of Ride.courses.keys()) {
     Ride.setCourse(course);
     const run = (interval, swap = false) => {
       const s = Ride.start('style', 'nova');

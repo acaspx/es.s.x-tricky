@@ -13,7 +13,8 @@ const FieldPrint = (() => {
     ['KESTREL', blue, ice, lime],
     ['EMBER', '#ff5627', ink, ice],
     ['PRISM', '#fe007f', ink, cyan],
-    ['WHITEOUT', cyan, ink, '#ff602b']
+    ['WHITEOUT', cyan, ink, '#ff602b'],
+    ['TALGAR', '#162662', cyan, '#ffb846']
   ];
   function block(c, fill, ...rect) {
     c.fillStyle = fill;
@@ -167,12 +168,11 @@ const FieldPrint = (() => {
   }
   function bib(c, id) {
     const r = roster.get(id);
-    block(c, ink, 0, 0, 256, 256);
-    block(c, r.deck, 6, 6, 244, 244);
-    block(c, ink, 9, 9, 238, 238);
-    emblem(c, id, 129, 105, 90, r.deck, r.trim);
-    block(c, ice, 10, 200, 236, 45);
-    type(c, id.toUpperCase() + '  /  ' + r.number, ink, 128, 219, 48, 213, 'center');
+    // Transparent die-cut print directly on the shell.
+    emblem(c, id, 128, 110, 103, ink, ice);
+    emblem(c, id, 128, 110, 89, ice, r.trim);
+    flash(c, 38, 205, 196, 44, ink);
+    type(c, id.toUpperCase() + '  /  ' + r.number, ice, 127, 223, 45, 178, 'center');
   }
   function flash(c, x, y, length, height, tint) {
     c.fillStyle = tint;

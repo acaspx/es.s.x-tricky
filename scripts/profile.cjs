@@ -25,7 +25,7 @@ async function main() {
       })
     );
     const url = 'http://127.0.0.1:' + server.address().port + '/';
-    for (const course of [0, 1, 2, 3]) {
+    for (const course of require('../src/ride').courses.keys()) {
       await page.goto(url);
       const stats = await page.evaluate(async (course) => {
         const { StatsCore } = await import('/stats-core.js');
@@ -44,7 +44,7 @@ async function main() {
         await stats.init(gl);
         const draw = createCourse(canvas, 'full', [{ id: s.rider }, ...s.rivals.map((a) => ({ id: a.name }))]);
         if (canvas.dataset.graphics !== '3D') throw Error('3D required');
-        const target = [28, 390, 820, 1405][course],
+        const target = [28, 390, 820, 1405, 1930][course],
           input = Ride.empty();
         while (s.z < target) Ride.tick(s, input);
         window.captureRun = () => draw(s);

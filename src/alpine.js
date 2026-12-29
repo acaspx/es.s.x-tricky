@@ -10,6 +10,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   const canyon = Ride.course === 1,
     city = Ride.course === 2,
     storm = Ride.course === 3,
+    talgar = Ride.course === 4,
     trail = Ride.courses[Ride.course];
   const upload = batchRiders.upload;
   const flight = {};
@@ -273,7 +274,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       0,
       1
     );
-    const shadowColor = storm ? 0x387da0 : city ? 0x887bde : canyon ? 0x9075b9 : 0x649cef;
+    const shadowColor = talgar ? 0x4657a7 : storm ? 0x387da0 : city ? 0x887bde : canyon ? 0x9075b9 : 0x649cef;
     p.tint = color(0xffffff).clone().lerp(color(shadowColor), t);
     if (storm || city || canyon) {
       // Wind lips pick up the canyon bounce and the glow from the city.
@@ -305,7 +306,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     // Striations from the passing canopy are baked once into the snow.
     const cover = Ride.shade(z);
-    if (cover) p.tint.lerp(color(0x335aa3), cover * (0.31 + 0.09 * Math.sin(z * 0.84 + x * 0.43)));
+    if (talgar) p.tint.lerp(color(0x344ca2), .55 + .17 * edge);
+    if (cover) p.tint.lerp(color(talgar ? 0x172768 : 0x244986),
+      cover * (.55 + .09 * Math.sin(z * .84 + x * .43)));
+    const pool = Ride.flood(x, z);
+    if (pool) {
+      const lamp = canyon ? 0xffdda4 : city ? (x < 0 ? 0x92faff : 0xffbcfa) :
+        talgar && x > 0 ? 0xffedc5 : 0xc9f8ff;
+      p.tint.lerp(color(lamp), pool * (.73 - t * .23));
+    }
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);
@@ -876,26 +885,37 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   // Snow keeps its own buffers for the smaller, moving shadow receiver.
   const sceneryRuns = [];
   for (const mat of [solid, lit]) {
-    const positions = [],
-      colors = [],
-      indices = [],
+    // Allocate once, retaining one draw range per visible span. WebGL 2
+    // reserves the maximum index of each integer type for primitive restart.
+    let vertices = 0, indexCount = 0;
+    for (const { batches } of orderedChunks) {
+      const data = batches.get(mat);
+      if (!data) continue;
+      vertices += data.positions.length / 3;
+      indexCount += data.indices.length;
+    }
+    const positions = new Float32Array(vertices * 3),
+      colors = new Float32Array(vertices * 3),
+      indices = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount),
       ranges = [];
+    let offset = 0, first = 0;
     for (const { start, batches } of orderedChunks) {
       const data = batches.get(mat);
       if (!data) continue;
-      const first = indices.length,
-        offset = positions.length / 3;
-      for (const index of data.indices) indices.push(offset + index);
-      for (const value of data.positions) positions.push(value);
-      for (const value of data.colors) colors.push(value);
+      const end = first + data.indices.length;
+      positions.set(data.positions, offset * 3);
+      colors.set(data.colors, offset * 3);
+      for (let j = 0; j < data.indices.length; j++) indices[first + j] = offset + data.indices[j];
       const bounds = new T.Box3().setFromArray(data.positions).expandByScalar(0.01);
-      ranges.push({ start, first, end: indices.length, bounds });
+      ranges.push({ start, first, end, bounds });
+      first = end;
+      offset += data.positions.length / 3;
       batches.delete(mat);
     }
     const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    geometry.setIndex(indices);
+    geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new T.BufferAttribute(colors, 3));
+    geometry.setIndex(new T.BufferAttribute(indices, 1));
     const mesh = new T.Mesh(geometry, mat);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
@@ -1247,11 +1267,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     scene.add(mesh);
     return mesh;
   }
+  buildProp('beacon');
   Festival.visit(Ride.course, { z: 0, time: 0, reduced: true }, 176, buildProp);
   if (!shot) Festival.visit(Ride.course, { z: trail.bowl.start, time: 0, reduced: true }, 176, buildProp);
   function scenery(kind, x, z, y, turn = 0, size = 1) {
     const mesh = props.get(kind) ?? buildProp(kind);
-    if (kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
+    if (kind === 'beacon' || kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
         kind === 'lantern' || kind === 'lookout' || kind === 'derrick') place(placement.position, x, z, y);
     else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
     if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
@@ -1439,12 +1460,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       return;
     }
     const since = s.time - s.landingTime;
-    const impact = s.landingTime >= 0 && since >= 0 ? clamp(1 - since / 0.38, 0, 1) * s.powder : 0;
+    const impact = Ride.landingPulse(s);
     const edge = s.edgeLoad + 0.75 * s.braking + 1.12 * s.looseSnow + 0.45 * s.compression;
     const n = quality === 1 ? 24 : quality ? 16 : 10;
     const cut = !s.air && !s.rail && edge > 0.05 ? Math.ceil(n * Math.min(1, edge)) : 0;
     const puff = impact > 0 ? n : 0;
-    const tint = s.night ? 0xbdeaff : white;
+    const tint = Ride.flood(s.x, s.z) > .55 ? (talgar ? 0xffedce : 0xe3ffff) :
+      s.night || talgar || Ride.shade(s.z) > .5 ? 0xa9caff : white;
     for (let i = 0; i < cut + puff; i++) {
       const burst = i >= cut,
         d = i % 2 ? 1 : -1;
@@ -1579,11 +1601,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (panorama) {
         // Move a single cached layer. Animating canvas.backgroundPosition
         // repaints the entire sky and the tint on each camera turn.
-        const wideSky = storm || (!s.night && (city || canyon));
+        const wideSky = storm || talgar || (!s.night && (city || canyon));
         skyWidth = Math.max(1.23 * w, (wideSky ? 2.5 : 1.94) * h);
         skyHeight = Math.ceil(skyWidth / (wideSky ? 3.059 : 2.33));
         panorama.hidden = false;
-        panorama.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
+        panorama.style.backgroundColor = talgar ? '#354a91' : s.night ? '#132c69' : '#c1e6fd';
         panorama.style.setProperty('--sky-tint', storm ? (s.night ? '#071c48aa' : '#5ea0ae2a') : !s.night ? 'transparent' : canyon ? '#fd541934' : city ? '#842fff32' : 'transparent');
         const image = panorama.firstElementChild;
         // Feather the bottom of the photograph into the haze on high
@@ -1621,7 +1643,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         )
       )
       .lerp(color(0x604ec5), tunnel * 0.64);
-    const weather = Festival.gust(Ride.course, z);
+    const weather = Festival.gust(Ride.course, z, s.outing);
+    if (talgar) scene.fog.color.set(s.night ? 0x162859 : 0x354a91).lerp(color(0x5549ae), tunnel * .5);
     if (storm) scene.fog.color.set(s.night ? 0x2c5070 : 0xb0d5e2).lerp(color(0x385596), tunnel * .8);
     scene.fog.near = storm ? 39 - weather * 20 : 52;
     scene.fog.far = storm ? 134 + quality * 22 - weather * 54 : 124 + quality * 52 - weather * 29;
@@ -1632,14 +1655,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
     sun.color.copy(color(s.night ? 0xe2dfff : storm ? 0xcaedff : canyon ? 0xffd2ad : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
     const cover = Ride.shade(z);
-    sun.intensity = 2.15 * (1 - cover * 0.81);
-    sky.intensity = 1.95 * (1 - cover * 0.4);
+    const pool = Ride.flood(s.x, z) * clamp(1 - s.h * .09, 0, 1);
+    if (talgar) sky.color.set(0xb0d6ff);
+    const bounce = canyon ? 0xffbe74 : city ? 0xe6acff : talgar ? 0xffdf93 : 0xbef5ff;
+    sky.groundColor.copy(color(talgar ? 0x829eff : 0xafc3ec)).lerp(color(bounce), pool * .82);
+    sun.color.lerp(color(talgar ? 0x8aaaff : 0x91bafa), (talgar ? .68 : .06) + cover * .26)
+      .lerp(color(bounce), pool * .8);
+    sun.intensity = (talgar ? 1.42 : 2.15) * (1 - cover * .77) + pool * 1.31;
+    sky.intensity = (talgar ? 1.76 : 1.95) * (1 - cover * .38) + pool * .39;
     scene.fog.color.lerp(color(0x202c60), cover * 0.61);
     if (panorama) {
       // Fade on the composited sky layer. The photo masks into this same
       // backing colour, so its horizon stays continuous on entering shade.
       if (cover || lastCover) {
-        const skyBase = s.night ? 0x132c69 : 0xc1e6fd;
+        const skyBase = talgar ? 0x354a91 : s.night ? 0x132c69 : 0xc1e6fd;
         panorama.style.backgroundColor = skyBlend.copy(color(skyBase)).lerp(color(0x132653), cover).getStyle();
       }
       lastCover = cover;
@@ -1667,7 +1696,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const focus = place(point, s.x, z, s.h + 0.06);
       shot.frame(camera, focus, angle, s);
     } else {
-      camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
+      // The grade already drives edge acceleration. Widen through a
+      // descent, tighten in shade and keep the horizon steady in the air.
+      const vista = moving ? (clamp(-(s.grade || 0) * 12, -1, 2.6) - cover * 1.8) * (1 - airborne) : 0;
+      camera.fov = (w < h ? 65 : 57) + vista + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
       const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;

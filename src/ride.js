@@ -17,9 +17,10 @@ const Ride = (() => {
   // fixed-step simulation and both renderers, including the trick rings.
   const { courses, descent } = mountains;
   let course = 0;
-  const bend = (z) => courses[course].bend(z);
+  let classicTerrain = false;
+  const bend = (z) => classicTerrain ? courses[course].classicBend(z) : courses[course].bend(z);
   const heading = (z) => (bend(z + 3) - bend(z - 3)) / 6;
-  const rise = (z) => courses[course].rise(z);
+  const rise = (z) => classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
   // Keep x in board-control space for ghosts and rooms. Project each side onto
   // its own corridor. The centre strip widens into a spine of unrideable snow.
   const forks = [
@@ -305,7 +306,8 @@ const Ride = (() => {
       };
     }
   }
-  function setCourse(id) {
+  function setCourse(id, originalTerrain = false) {
+    classicTerrain = originalTerrain === true;
     course = Number.isInteger(id) && courses[id] ? id : 0;
     bake();
     for (const f of forks) f.gates = gates(f);
@@ -322,6 +324,9 @@ const Ride = (() => {
         f.z += offset;
         f.end += offset;
         if (f.type === 'jump') f.w += f.z > 1500 ? 0.15 : 0.32;
+      } else if (course === 4) {
+        if ((f.z >= 418 && f.z < 600) || f.z === 1245 || f.z === 1247) f.x = -f.x;
+        if (f.z === 1435) f.w = 4.65;
       } else if (course === 3) {
         // Cross back and forth between the sheltered gullies and the windward ridge.
         if ((f.z >= 415 && f.z < 700) || f.z >= 1198) f.x = -f.x;
@@ -454,7 +459,9 @@ const Ride = (() => {
       flip: 0,
       hand: 0,
       done: 0,
-      challenge: 0
+      challenge: 0,
+      salute: 0,
+      expression: 0
     };
   }
 
@@ -580,6 +587,7 @@ const Ride = (() => {
       swapFrom: '',
       swapAge: 0,
       salute: 0,
+      expression: 0,
       tuck: 0,
       tuckHeld: false,
       tuckInput: empty(),
@@ -830,9 +838,11 @@ const Ride = (() => {
       s.bestLinePoints = s.linePoints;
       s.bestLine = [...s.sequence];
     }
-    if (!repeat && (s.chain >= 3 || s.ring || s.swapFrom || s.press || s.signature)) {
-      s.salute = 0.74;
-      s.applause = 1.24;
+    if (!repeat) {
+      const highlight = s.chain >= 3 || s.ring || s.swapFrom || s.press || s.signature;
+      s.salute = .74;
+      s.expression = highlight ? 1 : s.perfect ? .68 : .44;
+      if (highlight) s.applause = 1.24;
     }
     // Only banked tricks and completed grinds build signature power.
     // Scoring already accounts for rings, difficulty, repeats and chains.
@@ -859,6 +869,9 @@ const Ride = (() => {
         (repeat ? 'Repeat' : '×' + s.chain + ' chain') +
         '  /  Boost earned'
     );
+    // The electronic score cue sits above a physical impact on snow.
+    // Rail exits can bank points without a touchdown.
+    if (s.landingTime === s.time) sound(s, 'land');
     sound(s, 'bank');
     // Keep a set of different moves in this chain. Repeats cannot farm rush.
     if (!s.rush) {
@@ -1156,6 +1169,7 @@ const Ride = (() => {
         if (summitBonus) s.mastered.push(s.highLaunch.key);
         if (s.shelfLaunch) s.secretTricks++;
         if (cleared) s.gapTricks++;
+        lowerHit(s, 'twin');
         const bonus =
           (cleared ? g.bonus : 0) +
           (s.shelfLaunch ? 1200 : 0) +
@@ -1607,15 +1621,28 @@ const Ride = (() => {
     }
   }
 
+  function landingPulse(s) {
+    const age = s.time - s.landingTime;
+    return s.landingTime >= 0 && age >= 0 ? Math.max(0, 1 - age / .38) * s.powder : 0;
+  }
   function shade(z) {
     const [start, end] = courses[course].shadow;
     const [enter, exit] = courses[course].bowl.shade;
+    const [a, b] = courses[course].valley;
     const depth = Math.max(Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
-      Math.min(z - enter, exit - z) / 34);
+      Math.min(z - enter, exit - z) / 34, Math.min(z - a, b - z) / 29);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
   }
 
+  // Each pair of floodlights throws two soft elliptical pools. The
+  // radius is bounded by half the spacing, so there is one lookup per point.
+  function flood(x, z) {
+    const at = Math.floor(z / 40) * 40 + 20;
+    if (!courses[course].lamps.has(at)) return 0;
+    const a = (Math.abs(x) - 5.3) / 13, b = (z - at) / 20;
+    return Math.max(0, 1 - a * a - b * b) ** 2;
+  }
   // Sweep through the trunk plane once, even at rush speed. Height is
   // measured from the same surface that supports the tree and the board.
   function treeContact(s, lastX, lastZ, player) {
@@ -1729,7 +1756,11 @@ const Ride = (() => {
       // through the lip so a later steering correction can't snap them down.
       a.h = a.air = a.hand = a.flip = a.spin = a.special = 0;
       a.bigAir = false;
+      a.reduced = s.reduced;
+      a.salute = Math.max(0, a.salute - t);
       if (a.takeoff && a.z >= a.takeoff.end + a.flightSpan) {
+        a.salute = s.reduced ? 0 : .74;
+        a.expression = a.takeoff.sky ? .94 : .48;
         a.takeoff = null;
         a.squat = 1;
       }
@@ -2280,7 +2311,8 @@ const Ride = (() => {
     ['switches', 'Land a grab switch'],
     ['railLinks', 'Link a press to an air trick'],
     ['shortcuts', 'Finish Skyline Express'],
-    ['gapTricks', 'Land a trick across a gap']
+    ['gapTricks', 'Land a trick across a gap'],
+    ['specials', 'Land a signature']
   ];
   function summit(rider, previous = null) {
     if (previous && (!previous.finish || !previous.tour || previous.tour.stage >= courses.length - 1))
@@ -2352,6 +2384,8 @@ const Ride = (() => {
     grade,
     skyline,
     shade,
+    flood,
+    landingPulse,
     railX,
     roster,
     signatures,

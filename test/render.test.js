@@ -82,7 +82,7 @@ test('the six-rider start batches matching opaque parts without losing joints or
     riders[0].parts.length
   );
 });
-test('both render paths build all four mountains and draw day, night, tunnels, crowds and landings', () => {
+test('both render paths build all five mountains and draw day, night, tunnels, crowds and landings', () => {
   let frames = 0;
   const snow = new Map();
   class Driver {

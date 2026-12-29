@@ -74,7 +74,7 @@ async function desktopStress(pack) {
     };
   }
   write('course | frames | fps | p50 / p95 / p99 ms | >16.67 / >25 ms | signature p95 | JS p95 | mean calls / triangles');
-  for (let round = 0; round < rounds; round++) for (let course = 0; course < 4; course++) {
+  for (let round = 0; round < rounds; round++) for (let course = 0; course < Ride.courses.length; course++) {
     const replay = pack(Ride, course);
     state = replay.hero;
     best.course = course;

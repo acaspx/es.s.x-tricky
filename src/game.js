@@ -115,6 +115,8 @@
   let scene = 'menu',
     state,
     count = 0,
+    finishShot = null,
+    outing = 0,
     menuReturn,
     previous,
     accumulator = 0;
@@ -122,7 +124,7 @@
   let meter = Run.meter(),
     quality = 1,
     slowDevice = false;
-  let ctx, wind, windGain, filter, musicFilter, effectsBus, railTone, railGain;
+  let ctx, wind, windGain, filter, musicFilter, lowCut, effectsBus, railTone, railGain;
   let best = {
     time: 0,
     score: 0,
@@ -139,7 +141,7 @@
     segmentTimes: {},
     daily: {},
     discoveries: {},
-    fourPeakBest: 0,
+    fivePeakBest: 0,
     showFPS: false,
     hudLayout: 'standard',
     seasons: {},
@@ -344,6 +346,7 @@
         ? 'Available'
         : 'Locked · ' + item.goal.replace('Earn ', '');
     $('deckState').classList.toggle('locked', !item.open);
+    $('locker').classList.toggle('fitted', item.equipped);
     $('locker').style.setProperty('--paint', item.kit.deck);
     $('locker').setAttribute(
       'aria-label',
@@ -396,7 +399,12 @@
       musicFilter = ctx.createBiquadFilter();
       musicFilter.type = 'lowpass';
       musicFilter.frequency.value = 18500;
-      ctx.createMediaElementSource(music).connect(musicFilter).connect(ctx.destination);
+      // Leave the transport running. Thin the low end as the board
+      // leaves the snow and open the filter on the descent.
+      lowCut = ctx.createBiquadFilter();
+      lowCut.type = 'highpass';
+      lowCut.frequency.value = 24;
+      ctx.createMediaElementSource(music).connect(lowCut).connect(musicFilter).connect(ctx.destination);
     }
     effectsBus = ctx.createGain();
     effectsBus.connect(ctx.destination);
@@ -447,6 +455,7 @@
     if (active) {
       setupAudio();
       if (effectsBus) effectsBus.gain.setTargetAtTime(level?.effects ?? 1, ctx.currentTime, 0.012);
+      if (lowCut) lowCut.frequency.setTargetAtTime(level?.bass ?? 24, ctx.currentTime, .05);
       if (musicFilter) musicFilter.frequency.setTargetAtTime(level?.cutoff ?? 18500, ctx.currentTime, 0.05);
       music.play().catch(() => {});
     } else {
@@ -481,7 +490,8 @@
     press: [275, 690, 0.115],
     passGate: [560, 1540, 0.35],
     finish: [290, 1120, 0.54],
-    tick: [590, 590, 0.09],
+    tick: [468, 468, 0.12],
+    set: [622, 622, .13],
     start: [880, 880, 0.22]
   };
 
@@ -496,10 +506,12 @@
       g = ctx.createGain(),
       now = ctx.currentTime;
     o.type = name === 'bail' ? 'sawtooth' : 'triangle';
-    o.frequency.setValueAtTime(lo, now);
-    o.frequency.exponentialRampToValueAtTime(hi, now + t);
+    const impact = name === 'land' ? state?.powder || 0 : 0;
+    const charge = name === 'bank' ? (state?.stylePower || 0) * .01 : 0;
+    o.frequency.setValueAtTime(lo * (1 + charge * .45 + impact * .28), now);
+    o.frequency.exponentialRampToValueAtTime(hi * (1 + .56 * charge), now + t);
     g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.00068 * best.effects, now + 0.007);
+    g.gain.linearRampToValueAtTime(0.00068 * best.effects * (1 + .64 * impact), now + 0.007);
     g.gain.exponentialRampToValueAtTime(0.0001, now + t);
     o.connect(g).connect(effectsBus);
     o.start();
@@ -513,6 +525,7 @@
     capture = null;
     for (const el of [$('menu'), $('tools'), $('hud')]) el.inert = false;
     scene = name;
+    if (name === 'result' || name === 'menu') signal('');
     if (scene === 'menu' || scene === 'result') retireAfterRide();
     const home = name === 'menu';
     document.body.dataset.view = home ? 'menu' : 'run';
@@ -555,6 +568,8 @@
         : line
           ? Ride.practice(line, best.rider)
           : Ride.start(mode, best.rider));
+    finishShot = null;
+    state.outing = !live && !line ? outing++ % 4 : 0;
     state.round = round;
     if (round !== null) state.series = best.series;
     if (!live) state.gear = outfit();
@@ -577,7 +592,8 @@
     }
     recording = mode === 'race' && !live && round === null ? Ghost.begin(state) : null;
     applyOptions();
-    count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : 2.09;
+    count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : 2;
+    state.gate = !line && count > 0;
     $('hud').dataset.mode = state.mode;
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
@@ -597,7 +613,7 @@
     view(quick ? 'ride' : 'count');
     render.resize?.();
     if (!quick) render(state);
-    if (quick && !line) booth.begin();
+    if (quick && !line) booth.begin(state);
     fx(quick ? 'start' : 'tick');
     paint();
   }
@@ -1239,7 +1255,7 @@
       accumulator = budgetStep.deferred = 0;
       previous = undefined;
       syncAudio();
-      booth.begin();
+      booth.begin(state);
       graphicsForRun();
       const canvas = $('world');
       canvas.setAttribute('aria-label', mountainName() + ' downhill course');
@@ -1251,9 +1267,9 @@
     }
     view('result');
     const score = Ride.total(s);
-    const record = score > best.fourPeakBest;
+    const record = score > best.fivePeakBest;
     if (record) {
-      best.fourPeakBest = score;
+      best.fivePeakBest = score;
       store();
     }
     const cleared = tour.legs.filter((l) => l.cleared).length;
@@ -1274,7 +1290,7 @@
       ' goals · ' +
       Ride.clock(tour.legs.reduce((n, leg) => n + leg.time, 0)) +
       ' · ' +
-      (record ? 'New tour best' : 'Best ' + format(best.fourPeakBest));
+      (record ? 'New tour best' : 'Best ' + format(best.fivePeakBest));
     panel.append(summary);
     booth.call(record ? 'record' : 'finish');
     dialog(format(score) + ' pts', 'Summit Tour · ' + tourLength, panel, [
@@ -1674,6 +1690,33 @@
     if (node.hidden !== hidden) node.hidden = hidden;
   }
 
+  function signal(name) {
+    const gate = $('raceSignal');
+    if (gate.dataset.signal === name) return;
+    gate.dataset.signal = name;
+    gate.lastElementChild.textContent = name;
+    gate.hidden = !name;
+  }
+
+  // The result is final at the stripe. A separate presentation pose can
+  // coast past the arch without advancing the race clock, score or ghost.
+  function rollout(ms) {
+    const elapsed = (ms - finishShot.start) / 1000;
+    if (elapsed >= .86 || document.hidden) {
+      finishShot = null;
+      signal('');
+      finish();
+      return;
+    }
+    const frame = finishShot.pose;
+    frame.time = state.time + elapsed;
+    frame.z = state.z + state.v * (.45 * elapsed - .09 * elapsed ** 2);
+    frame.salute = frame.air || frame.down ? 0 : Math.max(0, .74 - elapsed);
+    frame.applause = 1;
+    frame.squat = state.squat * Math.max(0, 1 - elapsed * 4);
+    render(frame);
+  }
+
   let displayPose = {};
   function paint() {
     const s = state;
@@ -1855,6 +1898,7 @@
     const gauge = $('powerGauge');
     if (gauge.getAttribute('aria-valuenow') !== String(s.stylePower)) {
       gauge.setAttribute('aria-valuenow', s.stylePower);
+      gauge.dataset.tier = Math.floor(s.stylePower / 25);
       gauge.firstElementChild.style.transform = 'scaleX(' + s.stylePower / 100 + ')';
     }
     show(
@@ -1932,9 +1976,10 @@
             ? 'Boost'
             : (padActive ? 'RT' : binding('ShiftLeft')) + ' · Boost'
     );
+    signal(Run.signal(s, count));
     if (scene === 'count')
       say(
-        s.online && count > 3 ? 'Ready' : Math.ceil(count / (s.online ? 1 : 0.7)),
+        s.gate ? '' : Math.ceil(count),
         s.online
           ? 'P' + network.snapshot().me + ' · ' + mountainName()
           : s.round != null
@@ -1950,7 +1995,7 @@
                     : 'Gold · ' + format(Run.targets[s.course].gold) + ' pts'
       );
     else if (tour && s.time < 1.55 && !s.air && !s.rail) say(mountainName(), tour.goal + ' · +5,000');
-    else if (s.time < 0.64 && !line) say('Go!');
+    else if (s.time < .72 && !line) say(s.gate ? '' : 'Go!');
     else if (s.down) say(s.notice, s.note);
     else if (s.windup > 0.16 && !s.air && !s.rail)
       say('', s.pro && s.windTime
@@ -2622,7 +2667,7 @@
     else if (k === 'KeyM') mute();
     else if (k === 'KeyF') full();
     else if (k === 'Escape' || k === 'KeyP') pauseToggle();
-    else if (k === 'KeyR' && state && ['count', 'ride', 'result', 'pause'].includes(scene)) restart();
+    else if (k === 'KeyR' && state && !finishShot && ['count', 'ride', 'result', 'pause'].includes(scene)) restart();
     else if (scene === 'ride' || scene === 'count') {
       const key = resolve(k);
       if (key) {
@@ -2736,6 +2781,11 @@
     previous = ms;
     const activeState = state,
       activeScene = scene;
+    if (finishShot && scene === 'ride') {
+      rollout(ms);
+      requestAnimationFrame(frame);
+      return;
+    }
     const k = controls();
     // A controller menu action may have created a run during this frame.
     if (state !== activeState || scene !== activeScene) {
@@ -2749,14 +2799,13 @@
     if (scene === 'count') {
       inputClock.poll(k, ms);
       inputClock.advance(ms);
-      const beat = state.online ? 1 : 0.7;
-      const n = Math.ceil(count / beat);
+      const red = count > 1;
       count = Math.max(0, state.online ? -network.elapsed() : count - dt);
       if (count <= 0) {
         scene = 'ride';
         fx('start');
-        if (!state.practice) booth.begin();
-      } else if (n !== Math.ceil(count / beat)) fx('tick');
+        if (!state.practice) booth.begin(state);
+      } else if (red && count <= 1) fx('set');
       paint();
     } else if (scene === 'ride') {
       const budget = Run.frame(meter, elapsed, quality, graphics === 'full', state);
@@ -2817,9 +2866,10 @@
           Roster.moveFor(state.rider, state.gear?.variation).signature +
           ' ready. Press Shift plus Return, Special or right bumper.';
       }
+      const lastSolo = mix.solo;
       Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z));
       // Don't resume the end of a line after a long pause in the air.
-      if (mix.solo === 1 && booth.active()) booth.stop();
+      if (mix.solo === 1 && lastSolo < 1) booth.stop();
       if (!best.mute) {
         const fxLevel = best.effects * 0.01;
         // The height envelope is already smooth. Applying an additional
@@ -2833,6 +2883,7 @@
         booth.level(mix.effects);
         if (ctx) {
           const now = ctx.currentTime;
+          if (lowCut) lowCut.frequency.setTargetAtTime(mix.bass, now, .048);
           if (musicFilter) musicFilter.frequency.setTargetAtTime(mix.cutoff, now, 0.06);
           effectsBus.gain.setTargetAtTime(mix.effects, now, 0.012);
           railTone.frequency.setTargetAtTime(1200 + state.v * 24 + 340 * state.balance, now, 0.038);
@@ -2845,7 +2896,13 @@
       for (const event of state.events) fx(event);
       state.events.length = 0;
       paint();
-      if (state.finish) finish();
+      if (state.finish) {
+        if (Run.signal(state, count) === 'Finish' && !state.reduced) {
+          say('');
+          booth.stop();
+          finishShot = { start: ms, pose: { ...state, boost: false, rush: 0, surge: 0 } };
+        } else finish();
+      }
     }
     requestAnimationFrame(frame);
   }

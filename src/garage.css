@@ -74,7 +74,6 @@
 #menu #menuTools #tools button { font-size:clamp(18px,1.9vw,34px); }
 #menu #locker { flex-direction:row; }
 #menu #locker .legend { padding:0; gap:.46em; justify-content:center; font-size:inherit; }
-#menu #locker .legend svg { height:1.32em; width:1.32em; }
 #menu #locker .legend::after { display:none; }
 #menu #locker .productShot, #menu .boardNav, #menu .deckInfo, #menu #deckState { display:none; }
 #menu #locker:hover .deckInfo { background:none; color:inherit; }
@@ -82,7 +81,7 @@
 @media(min-width:760px) and (min-height:510px) {
   #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 8% 17% 16% 13%; }
   #menu #locker {
-    display:grid; grid-template-columns:29% 37% minmax(0,1fr); grid-template-rows:1fr 1fr;
+    display:grid; grid-template-columns:18% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
     column-gap:1vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
     background:#061b4c99;
   }
@@ -90,11 +89,12 @@
   #menu #locker .legend { grid-area:1/1/3/2; color:var(--lime); font-size:clamp(16px,1.8vw,32px); }
   #menu #locker .productShot { grid-area:1/2/3/3; display:block; height:100%; pointer-events:none; }
   #menu #locker .deckInfo {
-    grid-area:1/3; display:flex; align-self:end; justify-content:start; gap:.36em;
+    grid-area:1/3/3/4; display:flex; align-self:center; justify-content:start; gap:.36em;
     min-height:0; font-size:clamp(14px,1.38vw,26px);
   }
   #menu #locker .deckInfo i { width:.6em; height:.6em; }
-  #menu #deckState {
+  #menu #locker:has(.locked) .deckInfo { grid-area:1/3; align-self:end; }
+  #menu #deckState.locked {
     display:block; grid-area:2/3; align-self:start; margin-top:3px;
     font:700 clamp(11px,1vw,19px)/1 var(--type); white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis;
@@ -103,7 +103,6 @@
   #menu .boardNav button { height:100%; font:400 32px/1 Arial,sans-serif; }
 }
 @media(max-width:540px) {
-  #menu #locker .legend svg {display:none}
   #menu #homeRiders {font-size:clamp(10px,2.5vw,13px)}
   #menu #watchMove {gap:.25em; font-size:13px}
   #menu #watchMove .playMove { font-size:11px }
@@ -244,3 +243,89 @@
   #dialog #lockerStats {font-size:14px;}
   #dialog #pilotStatus {margin:.36em 0}
 }
+
+/* Speed-printed wordmark with an extended cut on the X. */
+#menu .imprint h1 {
+  position:relative;
+  font-size:min(76cqh,11cqw);
+  font-style:normal;
+  letter-spacing:-.026em;
+  color:#fff;
+  transform:skew(-13deg) scaleX(1.12);
+  paint-order:stroke fill;
+  -webkit-text-stroke:.085em #06173a;
+  text-shadow:0 .044em #4287ff, 0 .091em #081739;
+  filter:drop-shadow(-.028em .016em 0 #081739);
+}
+#menu .imprint h1 span { color:#d0f9ff; }
+#menu .imprint h1 em {
+  display:inline-block;
+  color:#46faff;
+  font-style:normal;
+  transform:scale(1.3,1.14) translateX(.05em);
+  -webkit-text-stroke:.075em #06173a;
+  margin-right:.04em;
+}
+#menu .imprint h1::before, #menu .imprint h1::after {
+  content:""; position:absolute; width:.56em; height:.39em; top:32%;
+  background:#081739; right:calc(100% + .07em);
+  clip-path:polygon(15% 7%,100% 0,100% 24%,15% 22%,0 50%,100% 37%,100% 65%,0 56%,46% 82%,100% 78%,100% 97%,46% 95%,46% 82%,0 56%,0 50%,15% 22%);
+}
+#menu .imprint h1::after { left:calc(100% + .15em); right:auto; transform:rotate(180deg); }
+@media(max-aspect-ratio: 7/5) {
+  #menu .imprint h1 { font-size:min(72cqh,9.6cqw); }
+}
+@media(max-width:660px) {
+  #menu .imprint h1::before,#menu .imprint h1::after { display:none; }
+}
+#menu #locker .deckInfo i {display:none}
+#menu #locker.fitted .deckInfo i {
+  display:inline-block; width:.42em; height:.78em;
+  border:solid var(--lime); border-width:0 .14em .14em 0;
+  transform:translateY(-.08em) rotate(42deg); border-radius:0; background:none;
+}
+#menu #locker .deckInfo {white-space:nowrap}
+#menu #locker .productShot { min-width:0; }
+#menu #boardArt { filter:drop-shadow(1px 3px 2px #0012358c); }
+/* Heads-up start rig. Geometry, words and sound all identify the active lamp. */
+#raceSignal:not([hidden]) {
+  --lamp:#ff3449; position:absolute; z-index:5; top:14%; left:50%;
+  transform:translateX(-50%); pointer-events:none; display:grid; justify-items:center;
+  font:700 clamp(38px,min(9.5vh,9vw),108px)/.94 var(--type); text-transform:uppercase;
+  gap:.1em; color:white; filter:drop-shadow(0 5px 6px #06122d55);
+}
+#raceSignal div {
+  display:flex; gap:.15em; padding:.11em .23em;
+  border-radius:1em; background:linear-gradient(#203962,#061531); box-shadow:inset 0 .026em #718ab4,0 .035em #071023;
+}
+#raceSignal i {
+  display:block; width:.44em; height:.44em; border-radius:50%; background:#253457;
+  box-shadow:0 1px #556986,inset 0 4px 5px #020921;
+}
+#raceSignal strong {
+  letter-spacing:.01em; transform:skew(-12deg); paint-order:stroke fill;
+  -webkit-text-stroke:.09em #06132b; text-shadow:0 .062em #06132b;
+}
+#raceSignal[data-signal=Set] { --lamp:#ffcc14; }
+#raceSignal[data-signal=Go] { --lamp:#45ff81; }
+#raceSignal[data-signal=Ready] i:first-child,
+#raceSignal[data-signal=Set] i:nth-child(2),
+#raceSignal[data-signal=Go] i:last-child {
+  background:radial-gradient(ellipse at 42% 29%,white 0%,var(--lamp) 48%);
+  box-shadow:0 0 .18em var(--lamp), inset 0 -.04em .06em #33041b33;
+}
+#raceSignal[data-signal=Finish] div {
+  width:3em; height:.34em; padding:0; transform:skew(-14deg);
+  border-radius:0; background:conic-gradient(white 25%,#0c1836 0 50%,white 0 75%,#0c1836 0) 0 0/.34em .34em;
+}
+#raceSignal[data-signal=Finish] i, #hud.counting:has(#raceSignal:not([hidden])) #call { display:none; }
+#hud.counting:has(#raceSignal:not([hidden])) #message { top:32%; }
+body:not(.still) #raceSignal:is([data-signal=Go],[data-signal=Finish]) strong { animation:launchMark .36s both; }
+@keyframes launchMark {
+  from { transform:skew(-15deg) scale(.66); }
+  55% { transform:skew(-12deg) scale(1.15); }
+}
+#energy #powerGauge i { background:linear-gradient(95deg,#2bddff,#61ffda); }
+#energy #powerGauge[data-tier="2"] i { background:linear-gradient(95deg,#47eaff,#defd21); }
+#energy #powerGauge[data-tier="3"] i { background:linear-gradient(95deg,#fff24a,#ff9067); }
+#energy .charged #powerGauge i { background:var(--lime) }

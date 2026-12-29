@@ -80,6 +80,24 @@ const Mountains = (() => {
         gap('Icefall', 1426, -5, 56, 10),
         gap('Last Light', 1540, 5, 68, 12)
       ]
+    },
+    {
+      name: 'Talgar Lights',
+      sector: 'Shymbulak',
+      line: 'Floodlit bowls · night transfers',
+      conditions: 'Moonlit snow',
+      temperature: -11,
+      wind: 16,
+      level: 'Expert',
+      light: 'Blue hour',
+      bend: (z) => 33 * sin(z / 74 + 0.6) + 14 * cos(z / 44) - 6 * sin(z / 30),
+      rise: (z) => 3.2 * sin(z / 54) + 1.4 * cos(z / 28),
+      routes: [
+        ['Eagle Spur', 'Gondola Run'],
+        ['Basin Line', 'Talgar Gate']
+      ],
+      shelf: { name: 'Silk Road', side: -1, start: 1018, end: 1154, lip: 1046, span: 10.2, drop: 3.6 },
+      gaps: [gap('Star Bridge', 800, 0, 50, 8), gap('Moon Rift', 1448, 5, 58, 10)]
     }
   ];
   // Each mountain teaches one skill, then asks for a harder version later.
@@ -104,6 +122,11 @@ const Mountains = (() => {
       [0, 785, 'Snow shelf', 'Land a grab switch', 'switch'],
       [785, 1380, 'Cold front', 'Land a gap trick', 'gap'],
       [1380, length, 'Storm double', 'Trick both final gaps', 'double']
+    ],
+    [
+      [0, 266, 'Cable car', 'Land a ramp trick', 'air'],
+      [266, 785, 'East traverse', 'Ride a rail', 'rail'],
+      [785, length, 'Moon valley', 'Land a gap trick', 'gap']
     ]
   ];
   // Early, middle and finishing alternatives to the shared tutorial and
@@ -129,6 +152,11 @@ const Mountains = (() => {
       ['pad', 528, -6.4, 2.65],
       ['jump', 648, 6.1, 2.45],
       ['pad', 1117, -5.2, 2.25]
+    ],
+    [
+      ['pad', 116, 5.9, 2.1], ['rail', 376, -5.4, 1.7, 36],
+      ['jump', 554, 5.8, 2.85], ['rail', 1119, -4.7, 1.8, 35],
+      ['pad', 1525, -5.4, 2.3]
     ]
   ];
   // Preserve the approach to the last gap. Ease into a steeper pitch and a
@@ -149,6 +177,10 @@ const Mountains = (() => {
     { name: 'Wind Shear', turn: -12, drop: 21, features: [
       ['pad', 1685, -6.2, 2.2], ['rail', 1692, 7.55, 1.65, 47],
       ['jump', 1726, -6.55, 2.75], ['pad', 1782, 5, 2.2], ['pad', 1860, -3, 2]
+    ] },
+    { name: 'Ice Stadium', turn: 17, drop: 23, features: [
+      ['rail', 1686, -5.8, 1.82, 48], ['pad', 1703, 5, 2.52],
+      ['jump', 1745, 4.9, 3.8], ['pad', 1804, -3, 2], ['rail', 1840, 5.2, 1.95, 49]
     ] }
   ];
   // Slalom gates in metres along the fall line. Leave space on the
@@ -162,7 +194,9 @@ const Mountains = (() => {
       [1187, 2.7], [1614, -0.7], [1639, 5.5], [1664, -3.2], [1785, -2.2], [1823, 0.8], [1853, -3.2], [1881, 1.3]],
     [[130, -2.3], [211, 0.9], [463, -2.2], [542, 3.1], [990, -1.4],
       [1185, 1.4], [1621, -1], [1645, 6.7], [1666, -3.4], [1754, 1.7],
-      [1781, -1.8], [1807, 1.2], [1832, -3.1], [1860, 2.1], [1886, 5.2]]
+      [1781, -1.8], [1807, 1.2], [1832, -3.1], [1860, 2.1], [1886, 5.2]],
+    [[134, -3.2], [210, 2.6], [467, 1.2], [546, -2], [988, 0], [1187, 2.8],
+      [1617, -3.2], [1648, 2], [1680, 0], [1773, 1], [1821, -2], [1876, -2]]
   ];
   // Lower mountain. The short routes above this point keep their original
   // terrain for shared ghosts. Each new descent has a separate pitch, fall
@@ -212,8 +246,48 @@ const Mountains = (() => {
         ['pad', 2309, 5.5, 2.2], ['rail', 2337, -7.8, 1.7, 67],
         ['jump', 2377, 7.2, 2.55], ['pad', 2472, -5.5, 2.1]
       ]
+    },
+    {
+      name: 'Medeu Bowl', goal: 'Land two air tricks', skill: 'twin',
+      routes: ['Falcon Ridge', 'City View'], shade: [1930, 2060], turn: 21, fall: [2090, 2312, 36],
+      trees: [[1940, -2], [1981, 1.4], [2020, -2.4], [2296, -3.2], [2347, -2.8],
+        [2393, 2.2], [2431, -0.8], [2486, 3.2], [2515, -2]],
+      features: [
+        ['rail', 1934, 5.8, 1.9, 52], ['pad', 1968, -5.6, 2.4], ['pad', 2036, 5.7, 2.4],
+        ['jump', 2114, -5.7, 3.8], ['pad', 2130, 5, 2.6], ['pad', 2229, 4.5, 2.3],
+        ['rail', 2294, 5.8, 1.8, 55], ['jump', 2320, -5.7, 3.4],
+        ['pad', 2412, 4.9, 2.4], ['rail', 2444, -5.9, 1.9, 52], ['pad', 2463, 3.8, 2.4], ['pad', 2508, 4.9, 2.5]
+      ]
     }
   ];
+  // Entry, exit, lateral sweep and compression in metres. The half cosine
+  // has level tangents at both ends. Keep the common tutorial and gorge intact.
+  const rollers = [
+    [[290, 480, 10, 5], [486, 673, -10, 6], [1010, 1250, 12, 6], [1660, 1890, -9, 5], [2312, 2536, 13, 7]],
+    [[254, 488, -21, 9], [492, 739, 16, 10], [1090, 1350, -21, 8], [1600, 1830, 12, 9], [2270, 2540, -17, 11]],
+    [[178, 356, 12, 5], [389, 557, -11, 5], [568, 744, 12, 6], [1140, 1336, -13, 5], [1790, 2038, 16, 8], [2262, 2460, -12, 7]],
+    [[210, 486, 20, 12], [517, 733, -15, 8], [986, 1246, -19, 10], [1656, 1886, 17, 9], [2264, 2540, 21, 12]],
+    [[194, 430, -21, 11], [465, 744, 23, 12], [980, 1176, 13, 7], [1176, 1370, -15, 8], [1610, 1866, -18, 12], [1880, 2080, 16, 7], [2280, 2532, -20, 11]]
+  ];
+  function sample(fn, runs, axis) {
+    const table = new Float64Array(length + 385);
+    for (let n = 0; n < table.length; n++) {
+      const z = n - 64;
+      let value = fn(z);
+      for (const run of runs) {
+        const [a, b] = run;
+        if (z > a && z < b)
+          value += (axis === 2 ? run[2] : -run[3]) * sin(Math.PI * (z - a) / (b - a)) ** 2;
+      }
+      table[n] = value;
+    }
+    return (z) => {
+      if (z <= 282 && runs[0][0] > 282) return fn(z);
+      const k = Math.floor(z), j = k + 64;
+      if (j < 0 || j + 1 >= table.length) return fn(z);
+      return table[j] + (z - k) * (table[j + 1] - table[j]);
+    };
+  }
   const phase = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
   const ease = (u) => u * u * (3 - 2 * u);
   const finishPhase = (z) => phase(z, runout, lower);
@@ -224,7 +298,9 @@ const Mountains = (() => {
     course.routes.push(bowl.routes);
     const [lip, exit, depth] = bowl.fall;
     course.trees = glades[i].concat(bowl.trees).map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
-    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132]][i];
+    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464]][i];
+    // A second band of valley shadow, distinct from the shared tunnel.
+    course.valley = [[330, 479], [1165, 1346], [275, 436], [1508, 1660], [310, 497]][i];
     const { bend, rise } = course;
     const { name, drop, turn, features } = finales[i];
     course.finale = { name, start: runout, features };
@@ -237,6 +313,19 @@ const Mountains = (() => {
       const u = finishPhase(z);
       return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit));
     };
+    course.classicBend = course.bend;
+    course.classicRise = course.rise;
+    course.bend = sample(course.bend, rollers[i], 2);
+    course.rise = sample(course.rise, rollers[i], 3);
+    // Mark light positions once. The road, Classic projection and live
+    // riders must see the same falloff. Leave a clean gap under the tunnel.
+    course.lamps = new Set();
+    for (let z = 20; z < length; z += 40) {
+      const inside = ([a, b]) => z > a && z < b;
+      if (z > 558 && z < 770) continue;
+      if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade))
+        course.lamps.add(z);
+    }
     course.extras = extras[i];
     lines[i].at(-1)[1] = lower;
     lines[i].push([lower, length, bowl.name, bowl.goal, bowl.skill]);
@@ -260,10 +349,12 @@ const Mountains = (() => {
     return g.drop * t * t * (3 - 2 * t);
   }
   function sky(course, night) {
+    if (course === 4) return 'assets/peaks/sky-4.webp';
     if (night && course !== 3) return 'assets/aurora.png';
     return course ? 'assets/peaks/sky-' + course + '.webp' : 'assets/ridge.png';
   }
   function lighting(course, night) {
+    if (course === 4 && night) return 'Midnight';
     return night ? (course === 3 ? 'Polar night' : 'Aurora') : courses[course].light;
   }
   return { length, courses, descent, sky, lighting };

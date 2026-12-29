@@ -141,7 +141,7 @@ const Roster = (() => {
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {
     const attempts = [best.records, ...Object.values(best.archives || {}).map((a) => a.records)];
-    const records = [0, 1, 2, 3].map((i) => ({
+    const records = [0, 1, 2, 3, 4].map((i) => ({
       time: attempts.some((r) => r?.[i]?.time > 0),
       score: Math.max(...attempts.map((r) => r?.[i]?.score || 0))
     }));

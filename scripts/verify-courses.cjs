@@ -74,7 +74,7 @@ async function verifyMenu(page) {
   await page.selectOption('#light', 'night');
   await page.click('#actions button');
   await page.reload();
-  assert.equal(await page.textContent('#courseName'), 'Whiteout Pass');
+  assert.equal(await page.textContent('#courseName'), courses.at(-1).name);
   assert.equal(await page.getAttribute('#menu', 'data-light'), 'night');
   console.log('All course images, weather animations, reduced motion, layouts and lighting settings passed');
 }

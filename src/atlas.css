@@ -1,4 +1,4 @@
-/* A single portrait map, followed by a strip of four destinations. */
+/* A single portrait map, followed by a strip of five destinations. */
 #dialog:has(.atlas) {
   --guide-gap: clamp(9px, 1.45dvh, 18px);
   --map-height: clamp(380px, calc(94dvh - 238px), 735px);
@@ -57,7 +57,7 @@
   max-width: calc(0.8 * var(--map-height));
   justify-self: center;
   touch-action: pan-y;
-  background: #17427d var(--art) var(--side) var(--row) / 200.6% 200.5%;
+  background: #17427d var(--art) var(--side) var(--row) / var(--crop, 200.6% 200.5%);
 }
 .faceMap[data-mountain='1'] {
   --fall: 0px;
@@ -232,7 +232,7 @@
 .postcards {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(4px, 1.12vw, 10px);
 }
 #dialog .postcards button {
@@ -257,7 +257,7 @@
   z-index: -1;
 }
 .postcards button::before {
-  background: var(--art) var(--side) var(--row) / 200.6% 200.5%;
+  background: var(--art) var(--side) var(--row) / var(--crop, 200.6% 200.5%);
   height: 195%;
   transition: transform 0.2s;
 }
@@ -569,7 +569,7 @@
   background-image: linear-gradient(transparent 1%, #071935df 35%, #071935 54%, transparent 59%), var(--art);
   background-size:
     100% 100%,
-    200.6% 200.5%;
+    var(--crop, 200.6% 200.5%);
 }
 
 #watchMove .pose { stroke: none; color: var(--cyan); }
@@ -585,4 +585,11 @@
 @media (max-width:640px), (max-height:500px) {
   #menu .eventCard .print { width:42%; height:67%; bottom:4%; }
   #menu .eventCard span { font-size:min(7.9cqw, 15cqh); }
+}
+
+.atlas [data-mountain='4'] {
+  --art: url(../assets/peaks/talgar.webp);
+  --side: 50%;
+  --row: 0%;
+  --crop: cover;
 }

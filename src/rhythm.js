@@ -72,11 +72,13 @@ const Rhythm = (() => {
     vesper: {width:.87, height:1.03,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03},
     riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
   };
-  const build = id => builds[id] || neutral;
   // Choreography stays independent from the rival's outfit.
   const rivals = { AZUL: 'nova', KAI: 'jett', BEA: 'mika', REX: 'rook', SOL: 'vesper' };
+  // Retain each rival's proportions from the gate to the catch. Changing
+  // skeletons on takeoff used to make the taller rivals pop at touchdown.
+  const build = id => builds[rivals[id] || id] || neutral;
   function pose(s, t = s.time || 0, nova = s.rider === 'nova', id = s.rider) {
-    if (s.bigAir && rivals[s.name]) {
+    if (!s.rider && rivals[s.name]) {
       id = rivals[s.name];
       nova = id === 'nova';
     }
@@ -102,7 +104,8 @@ const Rhythm = (() => {
       speed = s.tuck ?? Number(!!s.boost);
     const crash = s.down ? sin((PI * s.down) / 0.82) : 0;
     const bend = (s.squat || 0) * (0.7 + 0.46 * (s.powder || 0));
-    const dance = s.reduced ? 0 : sin(PI * clamp((s.salute || 0) / 0.74)) ** 2;
+    const dance = s.reduced || s.down || air ? 0 :
+      (s.finish ? 1 : s.expression || 1) * sin(PI * clamp((s.salute || 0) / .74)) ** 2;
     const grip = s.swapFrom && s.swapAge < 0.08 ? s.swapFrom : s.grabType;
     const side = grip === 'NOSE' || grip === 'MELON' ? 1 : -1;
     const tip = grip === 'NOSE' || grip === 'TAIL';
@@ -271,15 +274,20 @@ const Rhythm = (() => {
     } = p;
     const lead = d === (nova ? 1 : -1);
     // Nova opens into a two-arm salute. Jett punches twice from a low tuck.
-    const pump = nova
+    const pump = p.id === 'mika' ? dance * (lead ? .96 : -.24)
+      : p.id === 'rook' ? dance * .76
+      : p.id === 'vesper' ? dance * (lead ? -.22 : 1.04)
+      : p.id === 'riff' ? dance * (lead ? .8 : .38 + .6 * wave)
+      : nova
       ? dance * (lead ? 1 : 0.88)
       : lead
         ? dance * (0.55 + 0.45 * Math.cos(dance * 2 * Math.PI))
         : 0;
     const swing = lead ? 1 : -1;
+    const reachOut = (p.id === 'vesper' ? .16 : p.id === 'rook' ? -.26 : p.id === 'riff' ? -.13 : 0) * dance;
     const flare = rail * (0.06 * wave - 0.28 * tilt) - 0.34 * lean - 0.15 * turn;
     hand[0] =
-      hips + d * (0.79 + 0.09 * rail + 0.12 * open - 0.34 * speed - 0.16 * folded - 0.16 * pump - 0.1 * kick);
+      hips + d * (0.79 + reachOut + 0.09 * rail + 0.12 * open - 0.34 * speed - 0.16 * folded - 0.16 * pump - 0.1 * kick);
     hand[1] = top +
         0.09 +
         d * flare +

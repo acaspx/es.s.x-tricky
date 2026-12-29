@@ -185,12 +185,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       c.scale(0.42 + 0.48 * cy, 0.88);
       if(kit)c.drawImage(kit.bib,-.155,-.158,.34,.34);
       else {
-        c.fillStyle=ink;
-        c.fillRect(-.12,-.125,.25,.245);
         c.fillStyle='white';
         for(let j=-1;j<=1;j++)c.fillRect(j*.067-.02,j?-.039:-.085,.041,j?.078:.17);
       }
-      if(!kit)seg([-0.124, 0.122], [0.139, 0.122], ink, 0.023);
       c.restore();
     });
   }
@@ -212,6 +209,13 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
     dot([0, 0], 0.195, 0.211, ink, ink);
     dot([-0.013, -0.028], 0.176, 0.169, nova ? '#f1fdff' : id==='rook' ? '#ffbc10' : id==='mika' ? '#00bca8' : dark);
+    if (!hero) {
+      if (rider.name === 'AZUL') seg([-.034,-.18],[.02,-.258],color,.061);
+      if (rider.name === 'KAI') seg([-.16,-.105],[.266,-.105],'#ff5d1a',.043);
+      if (rider.name === 'BEA') dot([-.033,-.231],.073,.07,'#ff90fd',ink);
+      if (rider.name === 'SOL') for (const d of [-1,1]) dot([d*.187,.007],.049,.091,color,ink);
+      if (rider.name === 'REX') seg([-.14,-.091],[.124,-.145],'#ffce3d',.053);
+    }
     if(id==='riff') {
       for (let j=-3;j<=3;j++) poly([[.048*j-.09,-.07],[.048*j+.085,-.31+.016*Math.abs(j)],[.048*j+.035,-.05]],j===-1||j===2?neon:'#100c1d',ink);
       for (const d of [-1,1]) {

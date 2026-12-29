@@ -153,7 +153,7 @@ test('the new finishing pitches have distinct lines and safe landing space at ra
       assert.ok(s.landingZ < Ride.length - 10);
     }
   }
-  assert.equal(names.size, 4);
+  assert.equal(names.size, Ride.courses.length);
 });
 
 test('an online tow needs sustained, fresh, same-line contact and pays once per rival', () => {

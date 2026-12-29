@@ -152,7 +152,7 @@ test('the Pine Falls bypass earns no crossing and a boosted Whiteout cue survive
   const w = Object.assign(Ride.start('style', 'nova'), { z: 1460, v: 43, air: 1.2, flash: 0.8 });
   assert.equal(Ride.warning(w).name, 'Last Light');
 });
-test('all twelve objectives can be earned with actual board contacts and controls', () => {
+test('all fifteen upper objectives can be earned with actual board contacts and controls', () => {
   function approach(z, x = 0, v = 26) {
     return Object.assign(Ride.start('style', 'nova'), { z, x, v, assist: true, charge: 80 });
   }
@@ -189,6 +189,10 @@ test('all twelve objectives can be earned with actual board contacts and control
     jump: s.z > last.start - 4 && s.z < last.start - 2,
     grab: early(s)
   }));
+  Ride.setCourse(4);
+  earn(approach(18), 0, carve);
+  earn(approach(461, 5), 1, () => ({}));
+  earn(approach(765), 2, (s) => ({ grab: early(s) }));
 });
 test('legacy Prism Skyline replay still completes', () => {
   Ride.setCourse(2);

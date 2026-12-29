@@ -5,7 +5,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
   const c = context(canvas,false), sky = new Image();
-  const canyon=Ride.course===1,city=Ride.course===2,storm=Ride.course===3,trail=Ride.courses[Ride.course];
+  const canyon=Ride.course===1,city=Ride.course===2,storm=Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
   sky.src = Ride.sky(Ride.course, false);
   const aurora=new Image();
   aurora.src=Ride.sky(Ride.course, true);
@@ -181,8 +181,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
           Math.min(v[0][1],v[1][1],v[2][1],v[3][1]) > H+margin) return;
       poly(v,col);
     };
-    const surface=storm?(night?'#84aac5':'#d4eaf6'):canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff';
-    const verge=storm?(night?'#5583a4':'#9ecadd'):night?'#6181bb':'#d1eaff';
+    const surface=talgar?(night?"#778bd0":"#adbff0"):storm?(night?'#84aac5':'#d4eaf6'):canyon?(night?'#c8bcf2':'#fff3df'):city?(night?'#b5a8fc':'#e9f8ff'):night?'#93b4f9':'#f2faff';
+    const verge=talgar?"#425895":storm?(night?'#5583a4':'#9ecadd'):night?'#6181bb':'#d1eaff';
     band(-200,-11,verge);
     band(11,200,verge);
     for(const d of [-1,1]) {
@@ -198,6 +198,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
+    }
+    const spill = Ride.flood(5, a + d * .5);
+    if (spill) {
+      c.globalAlpha = .54 * spill;
+      band(-11,0,city?'#79e9ff':'#cdfaff');
+      band(0,11,city?'#ffc6ff':canyon||talgar?'#ffefc1':'#cdfaff');
+      c.globalAlpha = 1;
     }
     for (const sign of[-1, 1]) {
       const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
@@ -541,7 +548,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   m.fillStyle=fade;
   m.fillRect(0,0,64,64);
   let lastZ = -2, lastT = 0;
-  const kits = ['#08d7f6', '#ef2585', '#c69eff','#ffdc42','#ff6969'];
+  const kits = ['#0083ed', '#53e531', '#9438fa', '#ffb000', '#ff3346'];
 
   function draw(s) {
     sections.clear();
@@ -585,10 +592,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.scale(1.04, 1.04);
       c.translate(-W * 0.5, -H * 0.5);
     }
-    rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, '#cae9ff');
+    rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, talgar ? '#354a91' : '#cae9ff');
     const vista=night?aurora:sky;
     if (vista.naturalWidth) {
-      const w = Math.max(W * 1.28, H * (storm || (!night && (city || canyon)) ? 2.6 : 1.94)), h = w * vista.naturalHeight / vista.naturalWidth;
+      const w = Math.max(W * 1.28, H * (storm || talgar || (!night && (city || canyon)) ? 2.6 : 1.94)), h = w * vista.naturalHeight / vista.naturalWidth;
       const x=(W-w)*.5-angle*W*.114, y=horizon-h*(night&&!storm?.57:.65)+H*.067*fly;
       // Cache the panorama at output resolution for unrotated views. Keep the
       // original for banked shots to avoid a second resampling pass.
@@ -608,7 +615,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     if(storm&&night)rect(-W*.1,-H*.1,W*1.2,H*1.2,'#071c48aa');
     if(night&&(canyon||city))rect(-W*.1,-H*.1,W*1.2,H*1.2,canyon?'#f9693044':'#871de937');
-    const gust=Festival.gust(Ride.course,s.z);
+    const gust=Festival.gust(Ride.course,s.z,s.outing);
     const depth = storm ? Math.round((130+32*quality-54*gust)/4)*4 : 108+56*quality, limit = ground + depth, near = Math.floor(camZ / 4) * 4;
     for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
     if (s.z > length - 199) for (let i = 0; i < 20; i++) {
@@ -738,7 +745,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     while (n < objects.length) objects[n++].draw();
     const cover = Ride.shade(s.z);
     if (cover) {
-      c.globalAlpha = cover * 0.43;
+      c.globalAlpha = cover * (.43 - .22 * Ride.flood(s.x, s.z));
       rect(-0.1*W, -0.1*H, 1.2*W, 1.2*H, '#081648');
       c.globalAlpha = 1;
     }
@@ -777,7 +784,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.stroke();
     }
     if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
-      const splash=s.squat*s.powder+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;
+      const splash=Ride.landingPulse(s)+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;
       const load = s.edgeLoad + .74*s.braking + splash;
       if(load>.05 && !s.rail) {
         for(let j=0;j<(quality ? 18 : 9);j++){

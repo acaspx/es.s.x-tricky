@@ -279,13 +279,15 @@ function riderFactory(T, scene) {
         })
       );
       const bib = printed(art.bib);
+      bib.alphaTest = .42;
       prints.push(board, bib);
       const snowboard = new T.Mesh(boardGeo, board);
       snowboard.castShadow = true;
       deck.add(snowboard);
       const back = new T.Mesh(patch, bib),
         front = new T.Mesh(patch, bib);
-      back.position.set(0, 0.166, 0.302);
+      back.position.set(0, .129, .22);
+      back.scale.setScalar(.8);
       front.position.set(0, 0.171, -0.222);
       front.rotation.y = Math.PI;
       front.scale.setScalar(0.84);
@@ -298,26 +300,25 @@ function riderFactory(T, scene) {
       board.color.set(top);
       deck.add(new T.Mesh(boardGeo, board));
     }
-    // Quilted shell, hem, shoulder stripes, avalanche pack and reflective insignia.
+    // Quilted shell, hem, shoulder stripes, reflective insignia.
     oval(torso, coat, 0, 0.18, 0, 0.292, 0.356, 0.208);
     form(torso, tube, coat, 0, .142, 0, vesper ? .276 : .302, .478, .216);
     oval(torso, trim, 0, -0.073, 0, 0.315, 0.09, 0.224);
     oval(torso, coat, 0, -0.044, 0, 0.32, 0.099, 0.231);
     oval(torso, trim, 0, 0.4, 0.062, 0.3, 0.15, 0.228);
     oval(torso, coat, 0, 0.442, 0.062, 0.281, 0.126, 0.216);
-    oval(torso, ink, 0, 0.178, 0.206, 0.183, 0.225, 0.086);
-    box(torso, slate, 0, 0.153, 0.273, 0.222, 0.198, 0.033);
-    for (const d of [-1, 1]) {
-      if (hero) {
-        box(torso, ink, d * 0.157, 0.222, -0.17, 0.045, 0.38, 0.055).rotation.z = -d * 0.12;
-        box(torso, accent, d * 0.181, 0.203, 0.212, 0.022, 0.257, 0.012).rotation.z = -d * 0.104;
-      } else {
-        box(torso, white, d * 0.066, 0.181, 0.294, 0.036, 0.085, 0.009);
+    // Read a rival from the chase camera even when the nameplate is
+    // occluded. These marks share the existing rigid instance buffers.
+    if (!hero && !ghost) {
+      for (const side of [-1, 1]) {
+        box(torso, accent, side*.095, .19, .209, .22, .052, .033).rotation.z = side*.44;
+        if (id === 'SOL') box(head, trim, side*.192, .016, 0, .058, .163, .144);
+        if (id === 'REX') box(torso, ink, side*.226, .334, 0, .14, .14, .295).rotation.z = -side*.3;
       }
-      box(torso, ink, d * 0.179, 0.238, 0.17, 0.044, 0.4, 0.057).rotation.z = -d * 0.104;
+      if (id === 'KAI') box(head, hat, 0, .127, -.154, .373, .027, .236);
+      if (id === 'AZUL') box(head, accent, 0, .25, 0, .054, .081, .267).rotation.x = -.13;
+      if (id === 'BEA') oval(head, accent, 0, .298, .058, .075, .075, .075);
     }
-    if (!hero) box(torso, white, 0, 0.18, 0.294, 0.042, 0.171, 0.009);
-    box(torso, accent, 0, 0.084, 0.296, 0.181, 0.019, 0.009);
     if (gear?.coat >= 4) {
       // Reflective piping and champion epaulettes use the existing rigid batch.
       for (const side of [-1, 1]) {
@@ -388,14 +389,11 @@ function riderFactory(T, scene) {
     }
     if (hero && !ghost) {
       // High-contrast seams stay visible during a spin. Rigid parts inherit
-      // the parent transform and ride in the same box batch as the backpack.
+      // the parent transform and share the same accessory batch.
       box(torso, ink, 0, 0.344, -0.198, 0.022, 0.18, 0.027);
       box(torso, accent, 0, 0.396, -0.224, 0.035, 0.062, 0.013);
       box(head, white, 0.032, 0.056, -0.236, 0.035, 0.014, 0.01).rotation.z = 0.21;
       for (const d of [-1, 1]) {
-        box(torso, slate, d * 0.164, 0.153, -0.192, 0.073, 0.062, 0.025).rotation.z = -0.12 * d;
-        box(torso, white, d * 0.164, 0.155, -0.207, 0.041, 0.018, 0.009);
-        box(torso, accent, d * 0.165, 0.291, 0.24, 0.051, 0.047, 0.033).rotation.z = -0.21 * d;
         box(torso, trim, d * 0.257, 0.038, 0.077, 0.047, 0.146, 0.144).rotation.x = 0.27;
         box(torso, white, d * 0.264, 0.093, 0.096, 0.051, 0.013, 0.126).rotation.x = 0.27;
       }
@@ -411,12 +409,7 @@ function riderFactory(T, scene) {
       }
     }
     if (hero && !ghost) {
-      // Layer the hood over the straps. Raised storm flaps and the rear
-      // cinch change the silhouette from the chase camera, even at speed.
       for (const d of [-1, 1]) {
-        box(torso, trim, d*.122, .364, .254, .238, .083, .114).rotation.z = .27 * d;
-        box(torso, accent, d*.121, .372, .315, .19, .021, .012).rotation.z = .27 * d;
-        box(torso, ink, d*.135, .056, .224, .062, .069, .04).rotation.z = -.16 * d;
         box(head, trim, d*.125, .122, .132, .04, .046, .097).rotation.y = .56 * d;
         box(head, white, d*.087, .044, .192, .043, .011, .012).rotation.y = .48 * d;
       }
