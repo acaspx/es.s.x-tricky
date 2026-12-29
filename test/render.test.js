@@ -125,7 +125,7 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
     const classic = mountain(canvas());
     for (const z of [
       0, 64, 110, 265, 301, 362, 431, 590, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
-      1654, 1752, Ride.length - 16
+      1654, 1752, 1944, 2010, 2050, 2116, 2162, 2248, 2316, 2390, 2478, Ride.length - 16
     ]) {
       s.time = z / 26;
       s.z = z;
@@ -147,7 +147,7 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
     }
     draw.dispose();
   }
-  assert.equal(frames, 23 * Ride.courses.length);
+  assert.equal(frames, 32 * Ride.courses.length);
 });
 
 test('tiny rival details switch batches without swapping colours or simplifying the player', () => {

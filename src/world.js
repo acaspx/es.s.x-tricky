@@ -10,7 +10,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   const aurora=new Image();
   aurora.src=Ride.sky(Ride.course, true);
   let night=false;
-  const { clamp, bend, heading, rise, length } = Ride, pi = Math.PI;
+  const { clamp, bend, rise, length } = Ride, pi = Math.PI;
   let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
   let quality = 1;
   let ratio = 1, panorama, source;
@@ -468,6 +468,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   }
   for(const g of trail.gaps) roadside(g.x+(g.x>0?-1:1)*(g.w+1.8),g.start-8,g.span+' M GAP','#ff994a');
   roadside(8.3,trail.finale.start-13,trail.finale.name.toUpperCase(),lime);
+  roadside(-8.2,trail.bowl.start-12,trail.bowl.name.toUpperCase(),lime);
   roadside(-7.2,864,'← 98 KM/H',lime);
   for (let[z, t, col] of[[555, trail.lines[1].name.toUpperCase(), red], [1148, trail.lines[2].name.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
@@ -561,7 +562,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
-    angle = heading(ground + 4) * 0.83 + .9*Ride.tangent(s.x,ground);
+    angle = Ride.sightline(s, .83);
     camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
     if (preview) {

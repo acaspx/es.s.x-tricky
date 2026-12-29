@@ -250,8 +250,8 @@ const Run = (() => {
     // Gamepad button edges survive a 144 Hz frame containing zero
     // physics steps. Apply the sample at the last tick of its frame so
     // a newly polled stick cannot steer an entire stalled frame retroactively.
-    const heldPad = { x: 0, y: 0, grab: false, jump: false, boost: false, special: false };
-    const buttons = ['jump', 'boost', 'grab', 'special'];
+    const heldPad = { x: 0, y: 0, grab: false, jump: false, boost: false, special: false, butter: false };
+    const buttons = ['jump', 'boost', 'grab', 'special', 'butter'];
     let cursor = 0, left = 0, right = 0, sequence = 0, padTime = 0;
     function poll(pad, time) {
       const at = Math.max(time, padTime);
@@ -273,6 +273,7 @@ const Run = (() => {
       intent = air && Math.abs(x) >= (intent * x > 0 ? 0.27 : 0.35) ? Math.sign(x) : 0;
       step.x = l || r ? (l && (!r || left > right) ? -1 : 1) : air && !intent ? 0 : x;
       step.y = Number(down('ArrowUp')) - Number(down('ArrowDown')) || y;
+      step.butter = down('KeyC') || down('butter');
       step.grab = down('KeyX') || down('grab');
       step.jump = down('Space') || down('jump');
       step.special = down('Signature') || down('special');

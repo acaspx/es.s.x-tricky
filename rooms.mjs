@@ -2,7 +2,7 @@
 // only to join. Each client gets a separate, private seat token.
 // The standalone relay cannot import browser scripts. Keep in sync with
 // Mountains.length. The room test rides to the actual simulation finish.
-const finishDistance = 1920;
+const finishDistance = 2560;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => alphabet[b % 32]).join('');
 const lifetime = 15 * 60 * 1000,

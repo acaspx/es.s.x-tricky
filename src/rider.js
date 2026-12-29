@@ -17,11 +17,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const ink = '#091634', dark = '#15254a', mid = '#284477', light = '#3e5e91', neon = hero ? profile.deck : '#e2fe12';
   const shadow = rider.gear?.trim || (hero ? profile.trim : '#162855'), bright = rider.gear?.coat ? '#eeffff' : hero ? neon : '#f4ffff';
   const origin = motion.air ? .78 - crouch * .6 : .14;
+  const lift = !air && !rail ? .18 * abs(motion.tilt) : 0;
   const transform = ([a, b, d]) => {
     const u = cy * a - sy * d, v = sy * a + cy * d;
     b -= origin;
     const X = u * ct - b * st, Y = u * st + b * ct, Z = Y * sp + v * cp;
-    return [X, -(Y * cp - v * sp + origin) + 0.245 * Z, Z];
+    return [X, -(Y * cp - v * sp + origin + lift) + 0.245 * Z, Z];
   };
   c.save();
   c.translate(x, y);

@@ -24,10 +24,11 @@ const Ride = (() => {
   // its own corridor. The centre strip widens into a spine of unrideable snow.
   const forks = [
     { id: 0, start: 266, end: 458, span: 10.4 },
-    { id: 1, start: 1198, end: 1330, span: 8.1 }
+    { id: 1, start: 1198, end: 1330, span: 8.1 },
+    { id: 2, start: 2050, end: 2260, span: 12.4 }
   ];
   function forkAt(z) {
-    const f = z < forks[1].start ? forks[0] : forks[1];
+    const f = z < forks[1].start ? forks[0] : z < forks[2].start ? forks[1] : forks[2];
     return z >= f.start && z < f.end ? f : null;
   }
   function profile(f, z) {
@@ -38,6 +39,7 @@ const Ride = (() => {
     return x < 0 ? -1 : 1;
   }
   function highSide(f, id = course) {
+    if (f.id === 2) return id % 2 ? 1 : -1;
     return id === 1 || (id >= 2 && f.id === 1) ? 1 : -1;
   }
   function route(f, side, id = course) {
@@ -68,6 +70,13 @@ const Ride = (() => {
     return f.span * clamp(x * 3, -w, w);
   }
   const tangent = (x, z) => (offset(x, z + 1) - offset(x, z - 1)) / 2;
+  // Average over a short chord of the chosen run. The gaze leads the
+  // board further at speed without adding time lag or frame-rate dependence.
+  function sightline(s, scale) {
+    const ahead = 14 + (s.reduced ? 0 : clamp((s.v - 20) * .38, 0, 9));
+    const a = s.z - 5, b = s.z + ahead;
+    return (scale * (bend(b) - bend(a)) + .9 * (offset(s.x, b) - offset(s.x, a))) / (b - a);
+  }
   // Each 1 m sample stores a roller, cross slope and berm height. Reuse the
   // table for all board contacts, particles, scene construction and cameras.
   const terrain = new Float32Array(3 * (length + 256));
@@ -273,6 +282,28 @@ const Ride = (() => {
   // Only Trick Run draws and scores rings, but their layout always follows the ramps.
   const ramps = [],
     rings = [];
+  // Group contacts by downhill distance once per course. Stable feature
+  // order matters when a landing can reach two features on the same tick.
+  const cellSize = 64;
+  const cells = Array(Math.ceil(length / cellSize));
+  function nearby(z) {
+    return cells[clamp(Math.floor(z / cellSize), 0, cells.length - 1)];
+  }
+  function indexContacts() {
+    for (let i = 0; i < cells.length; i++) {
+      const start = i * cellSize, end = start + cellSize;
+      const entries = features.filter(f => f.z <= end && f.end + 1 >= start);
+      // Pad targeting and tree avoidance look ahead. Include the start
+      // of the last physics step for swept collisions across cell edges.
+      cells[i] = {
+        entries,
+        jumps: entries.filter(f => f.type === 'jump'),
+        rails: entries.filter(f => f.type === 'rail'),
+        pads: features.filter(f => f.type === 'pad' && f.end >= start && f.z <= end + 44),
+        trees: courses[course].trees.filter(t => t.z >= start - 2 && t.z <= end + 32)
+      };
+    }
+  }
   function setCourse(id) {
     course = Number.isInteger(id) && courses[id] ? id : 0;
     bake();
@@ -348,6 +379,10 @@ const Ride = (() => {
       add(...feature);
       if (feature[0] === 'jump') features.at(-1).sky = 'ridge';
     }
+    for (const feature of courses[course].bowl.features) {
+      add(...feature);
+      if (feature[0] === 'jump' && forkAt(feature[1])) features.at(-1).sky = 'ridge';
+    }
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
@@ -383,11 +418,12 @@ const Ride = (() => {
           y: f.gap ? (f.sky ? 16.6 : 8.3) + descent(f.gap, f.end + 26) : f.sky ? 12.6 : 7.3
         });
       }
+    indexContacts();
     return course;
   }
   setCourse(0);
 
-  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false, special: false });
+  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false, special: false, butter: false });
   const aiData = [
     ['AZUL', -5.5, 32, 0],
     ['KAI', 4.6, 29.5, 1.7],
@@ -447,6 +483,10 @@ const Ride = (() => {
       gapLaunch: null,
       crossedGap: false,
       lineMask: 0,
+      lowerHits: 0,
+      butter: false,
+      butterLeft: 0,
+      prevButter: false,
       icefall: false,
       lineFlash: 0,
       lineAward: null,
@@ -534,6 +574,8 @@ const Ride = (() => {
       swapAge: 0,
       salute: 0,
       tuck: 0,
+      tuckHeld: false,
+      tuckInput: empty(),
       grindPose: 0,
       edgeChange: 0,
       applause: 0,
@@ -644,7 +686,7 @@ const Ride = (() => {
 
   function objective(s) {
     const lines = courses[s.course].lines;
-    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : 2];
+    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : s.z < lines[3].start ? 2 : 3];
   }
 
   function warning(s) {
@@ -655,6 +697,13 @@ const Ride = (() => {
     return null;
   }
 
+  // Entries are single-use per run. Only count contacts in this sector,
+  // never stamps already earned higher up or during a practice start.
+  function lowerHit(s, skill) {
+    const bowl = courses[course].bowl;
+    if (s.z < bowl.start || s.practice || s.online || s.down || skill !== bowl.skill) return;
+    if (++s.lowerHits === 2) award(s, skill);
+  }
   function award(s, skill) {
     if (s.practice || s.online || s.down) return;
     const line = objective(s),
@@ -748,6 +797,7 @@ const Ride = (() => {
     s.chain = s.link > 0 ? Math.min(4, s.chain + (repeat ? 0 : 1)) : 1;
     s.lastTrick = key;
     s.link = 5.4;
+    s.butterLeft = repeat ? 0 : 2;
     s.maxCombo = Math.max(s.chain, s.maxCombo);
     const layers = combo?.layers || 0;
     // Flat additions after multipliers keep a single large ring from
@@ -838,7 +888,10 @@ const Ride = (() => {
     );
     award(s, 'rail');
     if (s.press) award(s, 'press');
-    if (s.press) s.presses++;
+    if (s.press) {
+      s.presses++;
+      lowerHit(s, 'duet');
+    }
     s.railLink = !!s.press && !!s.buffer;
     s.press = s.pressHeld = 0;
     if (sky) {
@@ -866,6 +919,13 @@ const Ride = (() => {
       if (f.shape === 'flight') return (1.6 + skyLip(f, x) * 1.5) * u * (0.42 + 0.58 * u);
     }
     return 1.6 * u + (classic ? 0 : skyLip(f, x) * u * u * 1.5);
+  }
+  function lipPitch(a, ramp) {
+    const f = ramp || nearby(a.z).jumps.find(r => a.z >= r.z && a.z <= r.end + 1 && Math.abs(a.x - r.x) < r.w + .25);
+    if (!f) return 0;
+    const z = clamp(a.z, f.z + .24, f.end - .24);
+    const slope = (rampHeight(f, z + .24, a.x) - rampHeight(f, z - .24, a.x)) / .48;
+    return Math.atan(slope) * clamp((a.z - f.z) / 1.8, 0, 1);
   }
   // The lanes stay clear of the gap bypass. Only a fresh input commits a
   // transfer. A held spin, a grab selection or the late carve never does.
@@ -929,6 +989,7 @@ const Ride = (() => {
     s.windup = 0;
     s.load = 0;
     s.lockJump = s.prevJump;
+    s.takeoffPitch = source === 'ramp' ? lipPitch(s) : 0;
     s.launchHeight = s.h;
     s.launchSpeed = force;
     s.vy = force;
@@ -1111,6 +1172,7 @@ const Ride = (() => {
         if (bonus && credited) s.burst = Math.max(s.burst, 0.94);
         if (chosen) {
           if (s.launchFrom === 'ramp') award(s, 'air');
+          if (s.launchFrom === 'ramp' && s.swapFrom) award(s, 'frost');
           if (s.swapFrom) award(s, 'switch');
           if (link) award(s, 'link');
           if (cleared) {
@@ -1422,10 +1484,9 @@ const Ride = (() => {
     // Cross an unused rail from above. Skyline is entered only through
     // its speed gate. Touching a rail never cancels an unfinished rotation.
     if (s.vy < 0 && !(s.cork && s.cork < 1) && !(s.assist && wouldBail(s)) && (s.legacy || !s.signature || s.special >= 1)) {
-      const rail = features.find(
+      const rail = nearby(s.z).rails.find(
         (f) =>
           !s.onShelf &&
-          f.type === 'rail' &&
           f !== skyline &&
           !(f.alternate && s.classicRoute) &&
           !s.used.has(f.id) &&
@@ -1520,7 +1581,9 @@ const Ride = (() => {
 
   function shade(z) {
     const [start, end] = courses[course].shadow;
-    const depth = Math.max(Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22);
+    const [enter, exit] = courses[course].bowl.shade;
+    const depth = Math.max(Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
+      Math.min(z - enter, exit - z) / 34);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
   }
@@ -1528,7 +1591,7 @@ const Ride = (() => {
   // Sweep through the trunk plane once, even at rush speed. Height is
   // measured from the same surface that supports the tree and the board.
   function treeContact(s, lastX, lastZ, player) {
-    for (const tree of courses[course].trees) {
+    for (const tree of nearby(s.z).trees) {
       if (lastZ >= tree.z || s.z < tree.z || s.h >= tree.h || s.rail || s.onShelf || s.down) continue;
       const offset = lastX + (s.x - lastX) * (tree.z - lastZ) / (s.z - lastZ) - tree.x;
       if (Math.abs(offset) < tree.radius) {
@@ -1545,6 +1608,7 @@ const Ride = (() => {
         announce(s, 'Pine clip', 'Speed lost', 0.7);
       } else if (player && !s.air && Math.abs(offset) < tree.radius + 0.92) {
         s.skims++;
+        lowerHit(s, 'weave');
         s.charge = Math.min(100, s.charge + 8);
         sound(s, 'passGate');
         announce(s, 'Close cut', '+8 boost', 0.72);
@@ -1584,10 +1648,13 @@ const Ride = (() => {
       a.challenge = Math.max(0, a.challenge - t);
       let target = clamp(a.lane * 0.65 + 4.25 * Math.sin(phase * 1.8) + 1.4 * Math.cos(phase * 2.9), -8, 8);
       if (a.name === 'SOL') {
-        const pad = features.find((f) => f.type === 'pad' && f.end > a.z && f.z < a.z + 44);
+        const pad = nearby(a.z).pads.find((f) => f.end > a.z && f.z < a.z + 44);
         if (pad) {
           target = pad.x;
-          if (a.z >= pad.z && Math.abs(a.x - pad.x) < pad.w) a.surge = 1.5;
+          if (a.z >= pad.z && Math.abs(a.x - pad.x) < pad.w && a.lastPad !== pad.id) {
+            a.lastPad = pad.id;
+            a.surge = 1.48;
+          }
         }
       }
       a.surge = Math.max(0, (a.surge || 0) - t);
@@ -1603,7 +1670,7 @@ const Ride = (() => {
             highSide(split);
         target = side === highSide(split) ? side * 5.4 : split.gates[a.z > split.gates[0].z ? 1 : 0].x;
       }
-      if (!s.oldPark) for (const tree of courses[course].trees) {
+      if (!s.oldPark) for (const tree of nearby(a.z).trees) {
         if (tree.z <= a.z || tree.z - a.z > 32) continue;
         if (Math.abs(target - tree.x) < 1.6 || (target - tree.x) * (a.x - tree.x) <= 0)
           target = tree.x + (a.x < tree.x ? -2.2 : 2.2);
@@ -1613,10 +1680,13 @@ const Ride = (() => {
       a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
       a.x += clamp(target - a.x, -4, 4) * 2.6 * t;
+      // Past the last crest the field has to earn the pass. Fade out
+      // catch-up, then charge the same speed cost for leaning into turns.
+      const final = clamp((a.z - courses[course].finale.start) / 240, 0, 1);
       a.v +=
         (a.pace +
           (a.surge ? 6 : a.challenge ? 4.1 : 0) +
-          clamp(gap * 0.046, -2, 3) +
+          clamp(gap * 0.046, -2, 3 * (1 - final)) - 1.4 * Math.abs(a.lean) * final +
           Math.sin(phase) * 2.5 +
           Math.sin(phase * 2.6) * 1.8 -
           a.v) *
@@ -1637,7 +1707,7 @@ const Ride = (() => {
       }
       a.squat = Math.max(0, (a.squat || 0) - 3.8 * t);
       if (!a.takeoff)
-        for (const f of ramps)
+        for (const f of nearby(a.z).jumps)
           if (!!a.onShelf === !!f.secret && a.z >= f.z && a.z < f.end && Math.abs(a.x - f.x) < f.w + 0.25) {
             a.takeoff = f;
             a.flightSpan = f.sky ? (f.gap ? 91 : 68) : f.gap ? f.gap.span + 12 : 42;
@@ -1649,6 +1719,7 @@ const Ride = (() => {
       if (a.takeoff) {
         const f = a.takeoff;
         const p = clamp((a.z - f.end) / a.flightSpan, 0, 1);
+        if (p < .15) a.takeoffPitch = lipPitch(a, f);
         const arc = f.sky ? (f.gap ? 82 : 52) : f.gap ? 38 : 14;
         a.h = rampHeight(f, a.z, a.x) * (1 - p) + arc * p * (1 - p);
         a.airLength = a.flightSpan / Math.max(18, a.v);
@@ -1674,6 +1745,16 @@ const Ride = (() => {
   function tick(s, k, t = dt) {
     if (s.finish) return;
     s.time += t;
+    // Hold a tail press to bridge a stretch of snow. It spends speed and
+    // freezes only the combo clock. No points, style power or Rush for holding.
+    const pressable = k.butter && s.link && s.butterLeft && !s.air && !s.down && !s.rail &&
+      !k.jump && !k.grab && !k.boost && !k.special && !k.y && !s.load && !s.windup &&
+      !s.rush && !s.surge && !s.boostLatch && !s.h && s.v >= 16;
+    s.butter = !!(pressable && (s.butter || !s.prevButter));
+    s.prevButter = !!k.butter;
+    const held = s.butter ? Math.min(t, s.butterLeft) : 0;
+    s.butterLeft -= held;
+    s.link = Math.max(0, s.link - (t - held));
     for (const key of [
       'windTime',
       'spinBuffer',
@@ -1695,7 +1776,6 @@ const Ride = (() => {
       'talk',
       'cooldown',
       'down',
-      'link',
       'flash',
       'burst',
       'squat',
@@ -1707,6 +1787,20 @@ const Ride = (() => {
       s.chain = 0;
       s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
+    }
+    // Forward belongs to the snow until released, even if a ramp takes
+    // the board airborne. Loading a manual jump explicitly re-arms prewind.
+    // Keep the raw pad sample intact for the recorder and for the next tick.
+    if (!s.oldTuck) {
+      if (!(k.y > 0) || (!s.air && !s.assist && k.jump)) s.tuckHeld = false;
+      else if (!s.air && !s.rail && !s.down && !k.jump && !s.prevJump && !s.windTime && !s.buffer)
+        s.tuckHeld = true;
+      if (s.tuckHeld) {
+        const b = s.tuckInput;
+        b.x = k.x; b.jump = k.jump; b.boost = k.boost;
+        b.grab = k.grab; b.special = k.special; b.butter = k.butter;
+        k = b;
+      }
     }
     const direction = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
     if (
@@ -1777,9 +1871,15 @@ const Ride = (() => {
     s.lean += (steer + prepare - s.lean) * Math.min(1, 10 * t);
     if (s.surge && !s.air && !s.rail && brake) s.surge = s.burst = 0;
     s.boost = !s.down && (s.surge > 0 || s.rush > 0 || ((s.assist ? s.boostLatch : boost) && s.charge > 0));
-    s.tuck += (Number(s.boost && !s.air && !s.rail) - s.tuck) * Math.min(1, 8 * t);
+    const straight = s.tuckHeld && !s.air && !s.rail && !s.down && !s.windup && !s.load
+      ? (1 - Math.abs(steer)) ** 2 : 0;
+    const tuck = s.boost && !s.air && !s.rail ? 1 : straight;
+    s.tuck += (tuck - s.tuck) * Math.min(1, 8 * t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
-    if (!s.rail) s.balance *= Math.max(0, 1 - 14 * t);
+    if (!s.rail) {
+      if (s.butter) s.balance += (-1 - s.balance) * Math.min(1, 12 * t);
+      else s.balance *= Math.max(0, 1 - 14 * t);
+    }
     if (s.boost && !s.rush && !s.surge) s.charge = Math.max(0, s.charge - 24 * t);
     if (!s.charge || s.down) s.boostLatch = false;
     let target = s.down
@@ -1790,7 +1890,7 @@ const Ride = (() => {
           ? tuning(s).boost
           : s.burst
             ? 37
-            : 26 - 1.4 * Math.abs(steer);
+            : 26 - 1.4 * Math.abs(steer) + 4.6 * straight * s.tuck;
     if (!s.air && !s.rail && brake && !s.down) target = 14;
     if (s.rail) target = Math.max(s.rail === skyline ? 48 : 31, target);
     const previousX = s.x,
@@ -1813,6 +1913,7 @@ const Ride = (() => {
     if (contact && !brake) {
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
     }
+    if (s.butter) target = Math.min(target, 20);
     const load = contact ? clamp((slope - s.grade) * 14, 0, 1) : 0;
     s.compression += (load - s.compression) * Math.min(1, t * 9);
     s.grade += (slope - s.grade) * Math.min(1, t * 11);
@@ -1849,6 +1950,9 @@ const Ride = (() => {
       // sheds leftover slide, including on the first frames after landing.
       let response = s.lane ? 10 : s.air ? 5.2 : tuning(s).turn;
       if (!s.air && !s.oldControls && !s.down) {
+        // Weight the downhill edge during a speed check. A short tap
+        // scrubs a slide, a held brake pivots through a tighter slalom.
+        if (brake && !s.oldTuck) response *= 1 + 0.58 * s.braking;
         if (steer * s.vx < 0) response *= 1.65;
         else if (!steer) response *= 1.33;
       }
@@ -1887,7 +1991,7 @@ const Ride = (() => {
     else if (!s.rail && !s.down && !(gap && gap === s.missedGap && insideGap(gap, s.x))) {
       s.h = 0;
       let onRamp = false;
-      for (const f of features) {
+      for (const f of nearby(s.z).entries) {
         if (s.onShelf !== !!f.secret) continue;
         if (f.alternate && s.practice && s.classicRoute) continue;
         if (f.z > s.z || f.end + 1 < s.z || s.used.has(f.id) || Math.abs(s.x - (f.type === 'rail' ? railX(f, s.z, s.oldPark) : f.x)) > f.w) continue;
@@ -1914,6 +2018,7 @@ const Ride = (() => {
         } else if (f.type === 'pad') {
           s.used.add(f.id);
           s.pads++;
+          if (s.v >= 30) lowerHit(s, 'rocket');
           award(s, 'pad');
           s.burst = 1.48;
           s.charge = Math.min(100, s.charge + 15);
@@ -2123,7 +2228,7 @@ const Ride = (() => {
     ];
   }
   function practice(id, rider) {
-    const line = /^fork[0-3]$/.test(id)
+    const line = /^fork[0-5]$/.test(id)
       ? branchLine(Number(id.at(-1)))
       : [...lines(), ...drills()].find((l) => l.id === id);
     if (!line) throw new RangeError('Unknown line');
@@ -2210,6 +2315,8 @@ const Ride = (() => {
     route,
     offset,
     tangent,
+    sightline,
+    lipPitch,
     surface,
     grade,
     skyline,

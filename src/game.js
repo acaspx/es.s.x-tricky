@@ -14,10 +14,11 @@
   const actions = {
     ArrowLeft: 'Left',
     ArrowRight: 'Right',
-    ArrowUp: 'Flip forward',
+    ArrowUp: 'Tuck / flip forward',
     ArrowDown: 'Brake / flip back',
     Space: 'Jump',
     KeyX: 'Trick / grab',
+    KeyC: 'Tail press',
     ShiftLeft: 'Boost'
   };
   const aliases = {
@@ -201,6 +202,10 @@
   }
 
   Roster.forDistance(best, Ride.length);
+  // Preserve any existing remap to C. The displaced action's old key
+  // is normally available, even when a player has swapped several keys.
+  if (!best.keys.KeyC && Object.values(best.keys).includes('KeyC'))
+    best.keys.KeyC = Object.keys(defaults).find(key => !Object.values(best.keys).includes(key));
   best.keys = { ...defaults, ...best.keys };
   if (!Object.hasOwn(Cup.series, best.series)) best.series = 'peak';
   for (const id of Roster.ids) {
@@ -635,7 +640,7 @@
     for (const [key, text] of [
       [binding('ArrowLeft') + ' ' + binding('ArrowRight'), 'Steer / Spin'],
       [binding('Space'), state.assist ? 'Jump' : 'Hold / Release'],
-      [binding('ArrowUp') + ' ' + binding('ArrowDown'), 'Flip'],
+      [binding('ArrowUp') + ' ' + binding('ArrowDown'), 'Tuck / Brake · Flip'],
       [binding('KeyX'), state.assist ? 'Auto trick' : 'Grab']
     ]) {
       const el = document.createElement('b');
@@ -773,7 +778,7 @@
             : binding(k);
     }
     $('jumpGuide').textContent = assisted ? 'Tap to jump' : pro ? 'Hold to aim, release to jump' : 'Hold to charge, release to jump';
-    if (pro) $('flipGuide').textContent = 'Aim a flip while charging. Down brakes before you charge.';
+    if (pro) $('flipGuide').textContent = 'Tuck or brake on snow. Hold Jump and aim to wind a flip.';
     $('trickGuide').textContent = assisted
       ? 'Tap for a trick, even from the snow'
       : 'Hold to grab in the air';
@@ -1486,7 +1491,7 @@
       [s.rider + ' · Badges', goals.length + ' / ' + badges.length],
       ['Gaps cleared', s.gaps + ' / ' + Ride.courses[s.course].gaps.length],
       ['Mountain stamps', stamps.saved.length + ' / 3'],
-      ['Routes mastered', best.mastered[Ride.course].length + ' / 4']
+      ['Routes mastered', best.mastered[Ride.course].length + ' / ' + Ride.forks.length * 2]
     ];
     const secondary = document.createDocumentFragment();
     for (const [index, [name, val]] of rows.entries()) {
@@ -1673,7 +1678,7 @@
                 : 'ride';
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
     hide($('keys'), !!line || padActive || !best.tips || focus || scene !== 'count');
-    hide($('scoreBox'), !s.link || (race && !s.flash));
+    hide($('scoreBox'), !s.link || (race && !s.flash && !s.butter));
 
     $('energy').classList.toggle('boosting', !!s.boost);
     hide($('hint'), (!best.tips || focus || s.time > 5) && !s.boost && s.charge > 0);
@@ -1764,7 +1769,7 @@
       !s.air &&
       !(s.lineMask & (1 << section.index)) &&
       s.z - section.start < 152
-        ? section.goal
+        ? section.goal + (section.index === 3 && s.lowerHits === 1 ? ' · 1/2' : '')
         : '';
     const prize = earned
       ? '✓ ' +
@@ -1836,7 +1841,8 @@
     );
     hide($('specialButton'), !ready);
 
-    if (s.link) show('mult', '×' + s.chain + '  ·  ' + s.link.toFixed(1) + ' s');
+    if (s.link) show('mult', '×' + s.chain + '  ·  ' +
+      (s.butter ? 'Tail press ' + s.butterLeft.toFixed(1) : s.link.toFixed(1)) + ' s');
     const progress = tour
       ? (tour.stage + s.z / Ride.length) / Ride.courses.length
       : line
@@ -1886,7 +1892,7 @@
     $('rush').classList.toggle('live', !!(s.rush || s.surge));
     show(
       'hint',
-      s.boost
+      s.tuckHeld && s.tuck > .5 && !s.boost && !s.air && !s.rail ? 'Tucked' : s.boost
         ? 'Boosting'
         : s.charge < 1
           ? 'Land tricks to refill'
@@ -2709,7 +2715,7 @@
       padActive = suppressJump = false;
       return k;
     }
-    if (pad.x || pad.y || pad.nav || pad.boost || pad.trick || pad.special) padActive = true;
+    if (pad.x || pad.y || pad.nav || pad.boost || pad.trick || pad.special || pad.butter) padActive = true;
     if (!pad.a) suppressJump = false;
     const riding = scene === 'ride' || scene === 'count';
     const nav = pad.nav;
@@ -2742,6 +2748,7 @@
     k.y = pad.vertical;
     k.jump ||= pad.a && !suppressJump;
     k.grab ||= pad.trick;
+    k.butter = pad.butter;
     k.boost ||= pad.boost;
     k.special ||= pad.special;
     return k;

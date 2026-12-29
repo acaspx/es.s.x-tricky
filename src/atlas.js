@@ -168,9 +168,9 @@ const Atlas = (() => {
         node(
           'small',
           (best.routes[id]?.length || 0) +
-            '/4 routes  ·  ' +
+            '/' + ride.forks.length * 2 + ' routes  ·  ' +
             cleared +
-            '/3 lines  ·  ' +
+            '/' + course.lines.length + ' lines  ·  ' +
             stamps.saved.length +
             '/3 stamps'
         )

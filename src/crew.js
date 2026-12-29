@@ -9,7 +9,13 @@ function snowLight(shader) {
     float sky = smoothstep(-0.6, 0.8, normal.y + normal.x * 0.3);
     outgoingLight += vec3(0.18, 0.36, 0.57) * rim * rim * (0.2 + 0.8 * sky);
     if (shininess > 10.0) {
-      float horizon = reflect(-eye, normal).y;
+      vec3 reflected = reflect(-eye, normal);
+      float horizon = reflected.y;
+      // A dark treeline below a cool sky band travels across the visor.
+      float peaks = abs(fract(reflected.x * 2.4 + reflected.z * .8) - .5) * .32;
+      float ridge = smoothstep(-.035, .035, horizon - peaks + .07);
+      outgoingLight *= .66 + .34 * ridge;
+      outgoingLight += vec3(.11, .18, .28) * ridge * (1.0 - smoothstep(.1, .9, horizon));
       outgoingLight += vec3(0.40, 0.66, 0.83) * (1.0 - smoothstep(0.01, 0.14, abs(horizon + 0.14)));
     }
     #include <opaque_fragment>`);
@@ -247,6 +253,17 @@ function riderFactory(T, scene) {
       }
     }
     if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
+    if (hero && !ghost) {
+      // Layer the hood over the straps. Raised storm flaps and the rear
+      // cinch change the silhouette from the chase camera, even at speed.
+      for (const d of [-1, 1]) {
+        box(torso, trim, d*.122, .364, .254, .238, .083, .114).rotation.z = .27 * d;
+        box(torso, accent, d*.121, .372, .315, .19, .021, .012).rotation.z = .27 * d;
+        box(torso, ink, d*.135, .056, .224, .062, .069, .04).rotation.z = -.16 * d;
+        box(head, trim, d*.125, .122, .132, .04, .046, .097).rotation.y = .56 * d;
+        box(head, white, d*.087, .044, .192, .043, .011, .012).rotation.y = .48 * d;
+      }
+    }
     // Permanent gear keeps the silhouette legible even in a custom jacket.
     if (id === 'jett') {
       box(head, ink, 0, 0.134, -0.159, 0.376, 0.036, 0.208).rotation.x = 0.13;
@@ -313,25 +330,39 @@ function riderFactory(T, scene) {
         box(boot, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
         box(boot, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
       }
+      const hand = [0, 0, 0];
       const bone = (color, radius) => {
         const part = mesh(body, tube, color);
         const direction = new V();
         return (a, b) => {
           part.position.lerpVectors(a, b, 0.5);
           direction.subVectors(b, a);
-          part.scale.set(radius, direction.length() + 0.055, radius);
-          part.quaternion.setFromUnitVectors(up, direction.normalize());
+          const length = direction.length();
+          part.scale.set(radius, length + .055, radius);
+          part.quaternion.setFromUnitVectors(up, direction.divideScalar(length || 1));
+          return part;
         };
       };
       const thigh = bone(slate, 0.164),
         shin = bone(ink, 0.143);
       const sleeve = bone(gear?.coat === 5 ? trim : coat, rook ? 0.159 : 0.131),
         forearm = bone(coat, 0.113);
-      const shinTape = hero && bone(accent, 0.145);
-      const wrist = hero && !ghost && bone(accent, 0.118);
-      const kneeBand = hero && !ghost && bone(trim, 0.159);
-      const stripe = bone(rook ? ink : hero && d === 1 ? accent : white, rook ? 0.162 : 0.134),
-        cuff = bone(trim, 0.116);
+      // Stripes stay on the parent limb. Reuse its solved rotation and
+      // length, including the overlap allowance at each end of a segment.
+      function band(color, radius, start, end) {
+        const part = mesh(body, tube, color);
+        const centre = (start + end) / 2;
+        return (limb, a, b) => {
+          part.position.lerpVectors(a, b, centre);
+          part.scale.set(radius, (limb.scale.y - .055) * (end - start) + .055, radius);
+          part.quaternion.copy(limb.quaternion);
+        };
+      }
+      const shinTape = hero && band(accent, .145, .56, .62);
+      const wrist = hero && !ghost && band(accent, .118, .57, .60);
+      const kneeBand = hero && !ghost && band(trim, .159, .66, .79);
+      const stripe = band(rook ? ink : hero && d === 1 ? accent : white, rook ? .162 : .134, .4, .53);
+      const cuff = band(trim, .116, .69, .81);
       const mitt = oval(body, vesper ? white : ink, 0, 0, 0, 0.106, 0.12, 0.1);
       const thumb = oval(body, slate, 0, 0, 0, 0.05, 0.073, 0.05);
       const knee = oval(body, slate, 0, 0, 0, 0.147, 0.144, 0.147);
@@ -354,7 +385,7 @@ function riderFactory(T, scene) {
       const joint = (length, hx, hy, hz) => {
         m.subVectors(c, a);
         const span = m.length();
-        m.normalize();
+        m.divideScalar(span || 1);
         n.set(hx, hy, hz);
         n.addScaledVector(m, -m.dot(n)).normalize();
         b.lerpVectors(a, c, 0.5).addScaledVector(
@@ -368,30 +399,28 @@ function riderFactory(T, scene) {
           .add(torso.position);
         c.set(d * (0.345 + p.move.spread), 0.174 + p.move.lift * (1 + d * 0.3), 0);
         joint(0.429, d * 0.48 + 0.37 * p.lean + 0.6 * p.counter, -0.1, -1 + d * p.counter * 0.44);
-        thigh(a, b);
-        shin(b, c);
-        if (shinTape) shinTape(m.lerpVectors(b, c, 0.56), n.lerpVectors(b, c, 0.62));
-        if (kneeBand) kneeBand(m.lerpVectors(a, b, 0.66), n.lerpVectors(a, b, 0.79));
+        const upperLeg = thigh(a, b), lowerLeg = shin(b, c);
+        if (shinTape) shinTape(lowerLeg, b, c);
+        if (kneeBand) kneeBand(upperLeg, a, b);
         knee.position.copy(b);
         boot.position.copy(c);
         boot.rotation.set(p.move.lift, -d * 0.16 - p.move.lift, d * p.move.lift);
         a.set(d * 0.242, 0.351, -0.015)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
-        c.fromArray(Rhythm.arm(p, d));
+        c.fromArray(Rhythm.arm(p, d, hand));
         // Restrict reach to keep shoulders attached while tucking and twisting.
         m.subVectors(c, a).clampLength(0.1, 0.85);
         c.copy(a).add(m);
         joint(0.405, d * 0.48, -0.9, 0.64 + 0.6 * p.reach);
-        sleeve(a, b);
-        forearm(b, c);
-        stripe(m.lerpVectors(a, b, 0.4), n.lerpVectors(a, b, 0.53));
-        cuff(m.lerpVectors(b, c, 0.69), n.lerpVectors(b, c, 0.81));
-        if (wrist) wrist(m.lerpVectors(b, c, 0.57), n.lerpVectors(b, c, 0.6));
+        const upperArm = sleeve(a, b), lowerArm = forearm(b, c);
+        stripe(upperArm, a, b);
+        cuff(lowerArm, b, c);
+        if (wrist) wrist(lowerArm, b, c);
         shoulder.position.copy(a);
         elbow.position.copy(b);
         mitt.position.copy(c);
-        mitt.quaternion.setFromUnitVectors(up, m.subVectors(c, b).normalize());
+        mitt.quaternion.copy(lowerArm.quaternion);
         thumb.position.copy(c);
         thumb.position.add(m.set(-0.078 * d, -0.015, -0.049).applyQuaternion(mitt.quaternion));
       });
@@ -407,6 +436,7 @@ function riderFactory(T, scene) {
       if (child.isMesh && !hero) child.castShadow = false;
     });
     const along = new V(0, 0, 1), strand = new V();
+    const edgeAxis = new V(1, 0, 0);
     function pose(s, t) {
       const p = Rhythm.pose(s, t, nova, id);
       const { move, top } = p;
@@ -416,12 +446,26 @@ function riderFactory(T, scene) {
       pivot.position.y = pivotHeight + Math.abs(p.tilt) * 0.092;
       body.position.y = -pivotHeight;
       pivot.rotation.set((s.flip || 0) + p.crash * 3.2 + move.flip, s.spin || 0, p.bank + move.bank, 'XYZ');
-      body.rotation.y = p.boardYaw;
+      // Bank about the length of the actual deck. Rolling the whole
+      // chassis about world Z buries a tip on a heel-side turn. A butter
+      // rotates about the rear contact patch instead of the board centre.
+      const snow = !p.air && !s.rail && !s.down && !s.special;
+      const tilt = snow ? p.bank + .24 * p.tilt : 0;
+      const tailLift = snow ? -.24 * p.tilt : 0;
+      if (snow) {
+        pivot.rotation.z = 0;
+        pivot.position.y = pivotHeight + .17 * Math.abs(Math.sin(tilt)) + .8 * Math.abs(Math.sin(tailLift));
+      }
+      body.rotation.set(0, p.boardYaw, tailLift, 'YXZ');
+      if (tilt) body.rotateOnAxis(edgeAxis, tilt);
       deck.position.set(move.x, move.y, move.z);
       deck.rotation.set(move.rx, move.ry, move.rz);
       torso.position.set(p.hips, top, p.shift);
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
-      head.rotation.set(-p.pitch * 0.62 + 0.36 * p.reach, p.head, -p.roll * 0.5);
+      // Look through the turn. Counter the shell roll and lead the
+      // shoulders with the next edge before the boots cross neutral.
+      head.rotation.set(-p.pitch * .64 + .36 * p.reach - .2 * tilt,
+        p.head - .20 * p.turn, -p.roll * .58, 'YXZ');
       for (const limb of limbs) limb(p);
       let previous;
       const clock = s.reduced ? 0 : t;

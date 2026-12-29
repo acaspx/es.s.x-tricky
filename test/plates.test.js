@@ -5,7 +5,7 @@ const Ride = require('../src/ride.js');
 const Plates = require('../src/plates.js');
 const Locker = require('../src/locker.js');
 
-test('course plates follow the selected mountain, show both forks and hide undiscovered shortcuts', () => {
+test('course plates follow the selected mountain, show all three forks and hide undiscovered shortcuts', () => {
   const tracks = new Set();
   for (let id = 0; id < Ride.courses.length; id++) {
     Ride.setCourse(id);
@@ -54,7 +54,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   const path = nodes.trackLine.d;
   assert.equal(nodes.moveName.textContent, Ride.signatures.nova);
   assert.equal(nodes.boardSpin.textContent, '360°');
-  assert.equal(nodes.courseLength.textContent, '1.92');
+  assert.equal(nodes.courseLength.textContent, '2.56');
   Ride.setCourse(2);
   best.rider = 'jett';
   best.discoveries[0] = true;

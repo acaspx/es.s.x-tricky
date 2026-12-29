@@ -318,23 +318,99 @@ const Festival = (() => {
     box(0, 5.4, 0, .44, 12.4, .44, 0x4b7494);
     for(let i = 0; i < 3; i++) box(0, 9.6 + i * .68, 0, .48, .34, .48, red);
   });
-  const stations = [65, 481, 882, 1172, 1420, 1638, 1858];
-  const lifts = [78, 459, 778, 1402, 1610, 1820],
-    arches = [98, 459, 1167, 1616],
-    wheels = [72, 493, 1140, 1602];
-  const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662, 1876, 1902];
+  // The lower slopes have a beacon line of their own. Build each silhouette
+  // once so the WebGL instance pool and Classic sprite cache stay in sync.
+  model('lookout', (box, bar, solid) => {
+    const cedar = 0x834336;
+    for (const d of [-1, 1]) {
+      box(2.1*d, 2.8, 0, .46, 8.6, 3.8, cedar);
+      bar(2*d, .1, -2*d, 4.6, 1.95, .28, ink);
+      box(2.6*d, 6.2, 0, .26, 3.1, 4.2, cedar);
+    }
+    box(0, 4.8, 0, 6.4, .58, 5, ink);
+    box(0, 6.35, 0, 5.2, 2.6, 4, cedar);
+    for (let i=-2; i<=2; i++) {
+      box(i, 6.5, 2.03, .83, 1.4, .12, amber);
+      box(i, 6.94, 2.12, .75, .38, .08, 0xffefb0);
+    }
+    solid([[-3.5,7.5],[3.5,7.5],[1,9.6],[-1,9.6]],0,5.3,ink);
+    solid([[-3.7,7.9],[3.7,7.9],[1,10],[-1,10]],0,5.4,snow);
+    box(.5,10.8,0,.15,3,.17,ink);
+    box(1.33,11.75,0,1.66,.91,.1,red);
+  });
+  model('derrick', (box, bar) => {
+    const iron = 0x6c342e;
+    for (const d of [-1,1]) {
+      bar(d*3,-2,d*1.5,13,0,.56,iron);
+      for (let i=0;i<4;i++) bar(d*(2.8-i*.31),i*3,-d*(2.5-i*.31),i*3+3,0,.29,ink);
+      box(0,12+d*.75,0,6,.27,3.6,iron);
+    }
+    for (let i=-2;i<=2;i++) box(i,12,1.6,.14,1.63,.17,ink);
+    box(0,14,0,3.8,2,3.5,iron);
+    box(0,14,1.76,3.5,.94,.1,amber);
+    box(0,15.2,0,5,.5,4.8,snow);
+  });
+  model('lantern', (box, bar, solid) => {
+    box(0,3.6,0,.38,9,.38,ink);
+    for (let j=0;j<3;j++) {
+      const y=2.9+j*2;
+      solid([[-.72,y-.52],[0,y-.97],[.72,y-.52],[.72,y+.52],[0,y+.97],[-.72,y+.52]],0,1.38,j===1?teal:pink);
+      box(-.36,y+.13,.71,.1,.55,.05,snow);
+      box(0,y-.83,0,1.25,.12,1.45,ink);
+      box(0,y+.88,0,1.5,.13,1.5,ink);
+    }
+    for (const d of [-1,1]) bar(0,7.9,d*1.3,8.5,0,.16,teal);
+  });
+  model('windpost', (box) => {
+    box(0,2,0,.18,6,.18,ink);
+    for (let j=0;j<3;j++) box(0,1+j,0,.22,.44,.22,red);
+    box(0,4.65,0,.53,.52,.55,amber);
+  });
+  model('windsock', (box, bar, solid) => {
+    for (let i=0;i<5;i++) {
+      const x=i*.72, h=.62-.071*i;
+      solid([[x,-h],[x+.72,-h+.071],[x+.72,h-.071],[x,h]],0,h*1.45,i%2?snow:red);
+    }
+  });
+  const sentries = ['lookout', 'derrick', 'lantern', 'windpost'];
+  const banks = [
+    [1964, 2294, 2370, 2496],
+    [1944, 2031, 2328, 2484],
+    [1950, 1974, 1998, 2022, 2280, 2304, 2328, 2352, 2376, 2400, 2424, 2448, 2472],
+    [1932, 1980, 2028, 2284, 2332, 2380, 2428, 2476, 2524]
+  ];
+  const stations = [65, 481, 882, 1172, 1420, 1638, 1858, 2004, 2320, 2506];
+  const lifts = [78, 459, 778, 1402, 1610, 1820, 2016, 2355, 2516],
+    arches = [98, 459, 1167, 1616, 1996, 2304, 2516],
+    wheels = [72, 493, 1140, 1602, 2000, 2468];
+  const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662, 1876, 1902, 1974, 2298, 2446, 2522, 2546];
   function clear(course, z) {
     return (course === 3 ? stations : course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);
   }
   // Double-sided wayfinding at open edges, clear of fork signs and the hidden shelf.
-  const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656, 1704, 1792, 1864];
+  const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656, 1704, 1792, 1864, 1952, 2032, 2128, 2224, 2320, 2416, 2496];
   function marker(z) {
     return stakes.includes(z);
   }
-  const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633, 1769];
+  const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633, 1769, 1967, 2214, 2420];
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
+    for (const z of banks[course]) {
+      if (!near(z)) continue;
+      const d = z % 5 < 2 ? -1 : 1;
+      if (course < 2) add(sentries[course], d * 14.8, z, 0);
+      else for (const side of [-1, 1]) {
+        const x = side * 11.96;
+        // A rolling wave of lanterns leads through the rail park. Wind
+        // direction is shared by both socks and locks in reduced motion.
+        const wake = s.reduced ? 0 : Math.max(0, 1 - Math.abs(z - s.z - 6) / 24);
+        const sway = course === 2 && !s.reduced ? .06 * sin(t * 2 + z) + .15 * wake : 0;
+        add(sentries[course], x, z, 0, -side * sway);
+        if (course === 3)
+          add('windsock', x, z, 5, .09 * sin(t * 9 + z) + .14 * cos(t * 3 + z) - .16, .94 + wake * .19);
+      }
+    }
     if (course === 3) {
       for (let i = 0; i < stations.length; i++) {
         const z = stations[i], d = i % 2 ? -1 : 1;
@@ -350,7 +426,7 @@ const Festival = (() => {
     } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
       if (course === 2) {
-        if (z !== 74 && z !== 387 && z !== 983 && z !== 1453) continue;
+        if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214) continue;
         const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
         add('airship', x, z + 12, 19 + 1.6 * cos(z + t * 0.57), 0.05 * cos(t * 0.52), 1.18);
       } else {

@@ -34,7 +34,7 @@ function apex(side, cork = true) {
 test('all riders can link Apex, a second grip and a cork into either lane on every mountain', () => {
   for (const [i] of Ride.courses.entries()) {
     Ride.setCourse(i);
-    assert.equal(Ride.features.filter(f => f.sky).length, 4);
+    assert.equal(Ride.features.filter(f => f.sky).length, 5);
     for (const rider of Ride.roster.ids) for (const assist of [true, false]) {
       const speed = flight(rider, assist, apex(-1));
       const style = flight(rider, assist, apex(1));
@@ -135,7 +135,7 @@ test('holding a second grip rewards extension only once and leaves time to cork'
 });
 
 test('the new finishing pitches have distinct lines and safe landing space at race speed', () => {
-  assert.equal(Ride.length, 1920);
+  assert.equal(Ride.length, 2560);
   const names = new Set();
   for (const [i, course] of Ride.courses.entries()) {
     Ride.setCourse(i);

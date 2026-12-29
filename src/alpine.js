@@ -288,6 +288,21 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         color(x === 0 ? 0xffffff : canyon ? 0x884b51 : city ? 0x36377c : 0x4675a9),
         Ride.profile(fork, z) * 0.86
       );
+    // Bake the changing light of the last descent into the shared vertex
+    // colours. No additional screen pass, texture lookup or light per prop.
+    if (z > trail.bowl.start) {
+      const fade = clamp((z - trail.bowl.start) / 54, 0, 1);
+      const rim = clamp((Math.abs(x) - 2) / 9, 0, 1);
+      if (city) {
+        const pool = Math.max(0, Math.cos((z - (z < 2050 ? 1950 : 2280)) * pi / 12));
+        p.tint.lerp(color(x > 0 ? 0xfa59d9 : 0x28edff), fade * pool ** 3 * rim * .53);
+      } else if (canyon) {
+        p.tint.lerp(color(0xff9960), fade * clamp(.08 - Ride.grade(x, z), 0, .42) * (.5 + .5 * rim));
+      } else {
+        const bank = Math.sin(.38 * z + x * (storm ? -.72 : .65)) * .5 + .5;
+        p.tint.lerp(color(storm ? 0x509ebd : 0x456497), fade * rim * (.07 + .28 * bank ** 3));
+      }
+    }
     // Striations from the passing canopy are baked once into the snow.
     const cover = Ride.shade(z);
     if (cover) p.tint.lerp(color(0x335aa3), cover * (0.31 + 0.09 * Math.sin(z * 0.84 + x * 0.43)));
@@ -424,8 +439,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     pine(x, z, (h - 1.24) / 1.04, true);
     box(x, z, 0.68, 0.76, 1.36, 0.76, orange, 0, solid);
     for (const band of [0.38, 1.07]) box(x, z, band, 0.79, 0.11, 0.79, white, 0, solid);
-    const base = (dx, dz) => path(x + dx, z + dz, 0.055);
-    quad(z, base(-0.76,-0.43), base(0.59,-0.4), base(1.22,1.9), base(0.15,2.2), 0x7693c2);
+    // Taper the projected canopy and follow the bank under each tree.
+    const base = (u, w) => path(x + u * 0.39 + w, z + u - w * .39, 0.055);
+    for (let j = 0; j < 3; j++) {
+      const u = j * h * .132, w = .74 - .14 * j;
+      quad(z, base(u-.28, -w), base(u-.28, w), base(u+h*.23, .15), base(u+h*.23, -.15),
+        storm ? 0x789db8 : city ? 0x887ac9 : 0x789aca);
+    }
   }
   // Rock stacks and towers are batched into the same strips as the snow.
   const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
@@ -595,7 +615,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (canyon || city || storm) {
         if (!clearing && z > 0 && z % 16 === 0) landmark(d * (19.8 + random() * 5), z, 6 + random() * 17);
         if (!clearing && z > 0 && z % 24 === 0) landmark(d * (30 + random() * 10), z + 7, 16 + random() * 26);
-        if (city && z > 140 && !clearing && z % 192 === 0 && z !== 384 && z !== 1344) {
+        if (city && z > 140 && !clearing && !Ride.forkAt(z) && z % 192 === 0 && z !== 384 && z !== 1344) {
           box(d * 11.3, z, 6, 0.6, 12, 0.6, navy);
           box(d * 11.3, z - 0.33, 6, 0.26, 12, 0.11, pink, 0, solid);
           box(d * 5.65, z, 12, 11.9, 0.8, 1.4, navy);
@@ -709,6 +729,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   // The old overhead gantry crossed the new landing arc.
   if (trail.finale.start < endZ) sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
+  if (trail.bowl.start < endZ) sign(trail.bowl.name.toUpperCase(), -8.2, trail.bowl.start - 12, 2.7, 5.6, 1.2);
   if (864 < endZ) sign('← SKYLINE  98 KM/H', -7.4, 864, 2.64, 6.8, 1.32, '#ffce00');
   for (const [z, title] of [
     [555, trail.lines[1].name.toUpperCase()],
@@ -1220,9 +1241,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     return mesh;
   }
   Festival.visit(Ride.course, { z: 0, time: 0, reduced: true }, 176, buildProp);
+  if (!shot) Festival.visit(Ride.course, { z: trail.bowl.start, time: 0, reduced: true }, 176, buildProp);
   function scenery(kind, x, z, y, turn = 0, size = 1) {
     const mesh = props.get(kind) ?? buildProp(kind);
-    if (kind.startsWith('fan') || kind === 'wave') place(placement.position, x, z, y);
+    if (kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
+        kind === 'lantern' || kind === 'lookout' || kind === 'derrick') place(placement.position, x, z, y);
     else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
     if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
     placement.rotation.z = turn;
@@ -1566,7 +1589,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
     const z = s.z,
-      angle = Math.atan(0.71 * Ride.heading(z + 4) + 0.9 * Ride.tangent(s.x, z)),
+      angle = shot ? aim(s) : Math.atan(Ride.sightline(s, .71)),
       moving = !s.reduced;
     const tunnel = clamp(Math.min(z - 572, 756 - z) / 8, 0, 1);
     if (s.night) {
@@ -1718,17 +1741,24 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
       const sign = a.x < 0 ? -1 : 1;
       const bank = (sign * (Ride.surface(a.x + 0.3 * sign, a.z) - Ride.surface(a.x, a.z))) / 0.3;
-      const onRamp = a.h > 0 && !a.rail && !a.air && a.h < 3.12;
+      // Fit the board to the actual lip, including banked kickers.
+      // Transfer attitude from the takeoff into free flight, then align
+      // with the landing face before contact instead of snapping upright.
+      const ramp = a.h > 0 && !a.rail && !a.air && a.h < 3.12 ? Ride.lipPitch(a) : 0;
+      const touch = a.air && a.airLength ? clamp(1 - Math.min(a.air, a.airLength - a.air) / .23, 0, 1) : Number(!a.air);
+      const fit = touch * touch * (3 - 2 * touch);
+      const takeoff = a.air && a.air < .23 ? a.takeoffPitch || 0 : ramp;
+      const stance = slope + takeoff;
       root.rotation.set(
-        a.air ? 0 : slope + (onRamp ? (a.h > 1.62 ? 0.31 : 0.126) : 0),
+        stance * fit,
         -yaw,
-        a.air || a.rail ? 0 : Math.atan(bank),
+        a.rail ? 0 : Math.atan(bank) * fit,
         'YXZ'
       );
       if (root.visible) pose(a, s.time);
       const heightAtFeet = !a.air && !a.rail && a.h < 3.12 ? a.h : 0;
       place(point, a.x, a.z, heightAtFeet + 0.084);
-      quaternion.setFromEuler(angles.set(-pi / 2 + slope + (onRamp ? (a.h > 1.62 ? 0.31 : 0.126) : 0), 0, 0.73 - yaw, 'XYZ'));
+      quaternion.setFromEuler(angles.set(-pi / 2 + slope + ramp, 0, 0.73 - yaw, 'XYZ'));
       if (!a.air || !Ride.gapAt(a.z)) contacts.add(point, quaternion, 2.78, 1.67, 0, a.h > 2 ? 0.42 : 1);
       if (!hero && a.z > z + 0.5 && a.z < z + 49) {
         const k = clamp((a.z - z + 5) * 0.084, 0.66, 2.6);

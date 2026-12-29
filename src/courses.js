@@ -3,7 +3,7 @@
 'use strict';
 const Mountains = (() => {
   const { sin, cos } = Math;
-  const runout = 1680, length = runout + 240;
+  const runout = 1680, lower = runout + 240, length = lower + 640;
   const courses = [
     {
       name: 'Kestrel Ridge',
@@ -164,19 +164,82 @@ const Mountains = (() => {
       [1185, 1.4], [1621, -1], [1645, 6.7], [1666, -3.4], [1754, 1.7],
       [1781, -1.8], [1807, 1.2], [1832, -3.1], [1860, 2.1], [1886, 5.2]]
   ];
-  const finishPhase = (z) => Math.max(0, Math.min(1, (z - runout) / (length - runout)));
+  // Lower mountain. The short routes above this point keep their original
+  // terrain for shared ghosts. Each new descent has a separate pitch, fall
+  // line, light transition and optional objective on the way to the finish.
+  const bowls = [
+    {
+      name: 'Cedar Hollow', goal: 'Skim two pines', skill: 'weave',
+      routes: ['Osprey Rock', 'Cedar Creek'], shade: [2280, 2465], turn: 14, fall: [2080, 2320, 16],
+      trees: [[1946, -0.4], [1977, -2.4], [2011, 1.6], [2293, -1.8], [2325, 2.1],
+        [2363, -2], [2406, 1.2], [2441, -2.4], [2481, 2.6]],
+      features: [
+        ['rail', 1938, -6.6, 2.1, 54], ['pad', 2018, 4.4, 2.6],
+        ['jump', 2106, -5.3, 3.9], ['pad', 2156, 5.4, 2.4],
+        ['rail', 2316, -6.5, 2, 59], ['jump', 2393, -5.5, 3.6], ['pad', 2482, -3.6, 2.8]
+      ]
+    },
+    {
+      name: 'Sunstrike', goal: 'Hit two pads at 108 km/h', skill: 'rocket',
+      routes: ['Cinder Wash', 'Condor Leap'], shade: [1940, 2058], turn: -24, fall: [2096, 2312, 39],
+      trees: [[1959, -3.6], [2018, 2.1], [2296, 4.1], [2332, -2.1], [2442, 2.1], [2488, -2.7]],
+      features: [
+        ['pad', 1941, 3.8, 2.6], ['pad', 1994, -4.1, 2.6], ['pad', 2041, 4.7, 2.4],
+        ['jump', 2118, 5.7, 3.4], ['pad', 2134, -5.1, 2.4],
+        ['pad', 2288, -3.6, 2.6], ['rail', 2312, 5.6, 1.9, 53],
+        ['jump', 2350, -4.3, 3.6], ['pad', 2447, -3.1, 2.5], ['pad', 2500, 4.5, 2.5]
+      ]
+    },
+    {
+      name: 'Night Market', goal: 'Press two different rails', skill: 'duet',
+      routes: ['Rooftop', 'Lantern Alley'], shade: [2276, 2378], turn: 17, fall: [2350, 2510, 17],
+      trees: [[1942, 1.6], [2008, -1.2], [2315, 1.5], [2418, -2.9], [2500, 2.8]],
+      features: [
+        ['rail', 1934, -5.3, 2, 66], ['rail', 1958, 5.5, 1.9, 58],
+        ['pad', 2042, 5.7, 2.3], ['pad', 2117, 5.5, 2.3], ['jump', 2124, -5.7, 3.25],
+        ['rail', 2296, -4.9, 2.1, 54], ['jump', 2340, 5.6, 3.4],
+        ['rail', 2394, 5.4, 2, 65], ['rail', 2396, -6, 1.9, 51], ['pad', 2491, -3.3, 2.4]
+      ]
+    },
+    {
+      name: 'Glacier Run', goal: 'Switch grabs off a ramp', skill: 'frost',
+      routes: ['Refuge', 'Cornice Drop'], shade: [2024, 2190], turn: -19, fall: [2120, 2320, 43],
+      trees: [[1941, 1.4], [1974, -1.6], [2008, 2.1], [2298, -1.3], [2330, 1.9],
+        [2366, -2.6], [2402, 2.7], [2443, -2.1], [2480, 1.4], [2514, -1.7]],
+      features: [
+        ['rail', 1939, -7.9, 1.6, 52], ['pad', 2040, -5.8, 1.9],
+        ['jump', 2110, 6.65, 2.75], ['pad', 2119, -5.4, 2.1],
+        ['pad', 2309, 5.5, 2.2], ['rail', 2337, -7.8, 1.7, 67],
+        ['jump', 2377, 7.2, 2.55], ['pad', 2472, -5.5, 2.1]
+      ]
+    }
+  ];
+  const phase = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
+  const ease = (u) => u * u * (3 - 2 * u);
+  const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
-    course.trees = glades[i].map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
+    const bowl = bowls[i];
+    course.bowl = bowl;
+    bowl.start = lower;
+    course.routes.push(bowl.routes);
+    const [lip, exit, depth] = bowl.fall;
+    course.trees = glades[i].concat(bowl.trees).map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
     course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132]][i];
     const { bend, rise } = course;
     const { name, drop, turn, features } = finales[i];
     course.finale = { name, start: runout, features };
-    course.bend = (z) => bend(z) + turn * sin(Math.PI * finishPhase(z)) ** 2;
+    course.bend = (z) => {
+      if (z <= lower) return bend(z) + turn * sin(Math.PI * finishPhase(z)) ** 2;
+      const a = Math.PI * phase(z, lower, length);
+      return bend(z) + bowl.turn * sin(a) ** 2 * sin(2 * a + i);
+    };
     course.rise = (z) => {
       const u = finishPhase(z);
-      return rise(z) - drop * u * u * (3 - 2 * u);
+      return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit));
     };
     course.extras = extras[i];
+    lines[i].at(-1)[1] = lower;
+    lines[i].push([lower, length, bowl.name, bowl.goal, bowl.skill]);
     course.lines = lines[i].map(([start, end, name, goal, skill], index) => ({
       start,
       end,
@@ -184,7 +247,7 @@ const Mountains = (() => {
       goal,
       skill,
       index,
-      points: [350, 700, 1400][index]
+      points: [350, 700, 1400, 1800][index]
     }));
   }
   function gap(name, start, x, span, drop) {

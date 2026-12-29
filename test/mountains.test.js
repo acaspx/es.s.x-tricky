@@ -90,12 +90,17 @@ test('a short landing costs one fall, the net recovers the rider, and the bypass
   for (const bypass of [false, true]) {
     const s = approach(final, 'jett', true, 14);
     if (bypass) s.x = -3;
-    for (let i = 0; i < 1800 + 120 * (Ride.length - 1680) / 10 && !s.finish; i++) {
+    // Isolate the net and its recovery. Beyond the old finish both
+    // lines can now legitimately bank points on a new ramp or rail.
+    const exit = Ride.courses[3].bowl.start;
+    for (let i = 0; i < 5000 && s.z < exit; i++) {
       Ride.tick(s, { ...Ride.empty(), y: s.air ? 0 : -1, grab: !!s.air && s.air < 0.04 });
     }
-    assert.ok(s.finish && !s.down);
+    assert.ok(s.z >= exit && !s.down);
     assert.equal(s.gaps + s.score + s.stylePower, 0);
     assert.equal(s.bails, bypass ? 0 : 1);
+    for (let i = 0; i < 5000 && !s.finish; i++) Ride.tick(s, Ride.empty());
+    assert.ok(s.finish && !s.down);
   }
 });
 

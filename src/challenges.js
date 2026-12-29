@@ -2,9 +2,9 @@
 // link. A time, a score or an achievement supplied by a link is never trusted.
 'use strict';
 const Challenges = ((ride, ghosts) => {
-  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
+  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5'];
   const maxTicks = 30 * 120;
-  const version = 6;
+  const version = 7;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -21,7 +21,9 @@ const Challenges = ((ride, ghosts) => {
       'sky',
       'fork0',
       'sprint',
-      'fork3'
+      'fork3',
+      'fork4',
+      'fork5'
     ];
     return { day, id: schedule[(day + 3 * course) % schedule.length], course };
   }
@@ -45,7 +47,7 @@ const Challenges = ((ride, ghosts) => {
     k.x = x / 127;
     k.y = y;
     if (++log.ticks > maxTicks) return;
-    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0);
+    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0) | (k.butter ? 64 : 0);
     const b = log.bytes,
       i = b.length - 3;
     if (i >= 4 && b[i] === x + 127 && b[i + 1] === flags && b[i + 2] < 255) b[i + 2]++;
@@ -68,7 +70,7 @@ const Challenges = ((ride, ghosts) => {
       (b[0] < 1 || b[0] > version) ||
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
-      !ids[b[2]] ||
+      !ids[b[2]] || (b[0] < 7 && b[2] >= 10) ||
       (b[0] < 5 ? b[3] >= 16 : b[3] >= 64 || (b[3] & 17) === 17) ||
       (b[3] & 15) >= 2 * ride.roster.ids.length
     )
@@ -89,6 +91,7 @@ const Challenges = ((ride, ghosts) => {
     s.classicRoute = b[0] < 3;
     s.oldPark = b[0] < 6;
     s.oldControls = b[0] < 5;
+    s.oldTuck = b[0] < 7;
     s.oldAir = b[0] < 4;
     if (oldSkyline) {
       s.x = -2.2;
@@ -101,7 +104,7 @@ const Challenges = ((ride, ghosts) => {
         count = b[i + 2];
       if (
         axis > 254 ||
-        flags > (s.legacy ? 31 : 63) ||
+        flags > (s.legacy ? 31 : s.oldTuck ? 63 : 127) ||
         (flags & 3) > 2 ||
         !count ||
         (ticks += count) > maxTicks
@@ -113,6 +116,7 @@ const Challenges = ((ride, ghosts) => {
       k.boost = !!(flags & 8);
       k.grab = !!(flags & 16);
       k.special = !!(flags & 32);
+      k.butter = !!(flags & 64);
       for (let j = 0; j < count; j++) {
         if (s.finish) throw Error('Trailing input');
         ride.tick(s, k);

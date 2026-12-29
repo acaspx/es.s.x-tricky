@@ -16,7 +16,7 @@ async function verifyMenu(page) {
     assert.equal(await strip.nth(i).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.faceMap').count(), 1);
     assert.equal(await page.locator('.descent g.gap').count(), course.gaps.length);
-    assert.equal(await page.locator('.descent .linesDown .high').count(), 2);
+    assert.equal(await page.locator('.descent .linesDown .high').count(), 3);
     await page.click('#actions button:first-child');
     assert.equal(await page.textContent('#courseName'), course.name);
     assert.equal(await page.textContent('#conditions'), course.conditions);

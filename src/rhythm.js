@@ -117,9 +117,13 @@ const Rhythm = (() => {
     const counter = side * tweak;
     const edge = s.edgeLoad || 0,
       brake = s.braking || 0;
+    // On snow a press shifts weight behind the rear foot. Lateral load
+    // drives the knees first, then the hips and shoulders follow the edge.
+    const press = (1 - air) * (1 - rail) * Math.max(0, -tilt);
+    const set = (1 - air) * (1 - rail) * (s.edgeLoad || 0) * lean;
     const dip =
       0.14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
-      0.087 * edge +
+      0.087 * edge + .098 * press +
       0.125 * brake +
       0.046 * (s.looseSnow || 0) +
       attack +
@@ -133,7 +137,7 @@ const Rhythm = (() => {
       0.15 * crash +
       0.05 * open;
     const top = Math.max(0.46, 0.88 - dip + 0.014 * wave);
-    const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
@@ -143,7 +147,7 @@ const Rhythm = (() => {
       -0.22 +
       (nova ? 0.37 : -0.18) * dance +
       (nova ? 0.15 : -0.17) * floating +
-      0.29 * lean +
+      0.29 * lean - .19 * set + .15 * press +
       0.2 * turn +
       0.42 * folded -
       0.32 * rail +
@@ -154,9 +158,9 @@ const Rhythm = (() => {
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
-    const shift = 0.043 + 0.08 * speed + 0.085 * folded;
+    const shift = 0.043 + 0.08 * speed + 0.085 * folded + .075 * set;
     const boardYaw =
-      0.76 - 0.56 * counter - 0.23 * offAxis -
+      0.76 + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
       (0.31 + 0.095 * edge) * lean -
       0.72 * rail -
@@ -171,7 +175,7 @@ const Rhythm = (() => {
       0.29 * kick +
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
-    const head = -0.74 - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
+    const head = -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     return {
       id,
       variation,
@@ -209,7 +213,15 @@ const Rhythm = (() => {
       nova
     };
   }
-  function arm(p, d) {
+  // The race rig supplies one persistent XYZ buffer per arm. Preview and
+  // Classic callers can still ask for a fresh point to rotate independently.
+  function blendArm(hand, weight, x, y, z) {
+    hand[0] = mix(hand[0], x, weight);
+    hand[1] = mix(hand[1], y, weight);
+    hand[2] = mix(hand[2], z, weight);
+    return hand;
+  }
+  function arm(p, d, hand = [0, 0, 0]) {
     const {
       top,
       hips,
@@ -237,11 +249,9 @@ const Rhythm = (() => {
         : 0;
     const swing = lead ? 1 : -1;
     const flare = rail * (0.06 * wave - 0.28 * tilt) - 0.34 * lean - 0.15 * turn;
-    const x =
-      hips + d * (0.79 + 0.09 * rail + 0.12 * open - 0.18 * speed - 0.16 * folded - 0.16 * pump - 0.1 * kick);
-    let hand = [
-      x,
-      top +
+    hand[0] =
+      hips + d * (0.79 + 0.09 * rail + 0.12 * open - 0.34 * speed - 0.16 * folded - 0.16 * pump - 0.1 * kick);
+    hand[1] = top +
         0.09 +
         d * flare +
         0.17 * swing +
@@ -251,16 +261,14 @@ const Rhythm = (() => {
         0.71 * pump -
         0.13 * speed -
         0.18 * folded -
-        0.16 * p.bend,
-      0.09 + d * 0.14 + 0.41 * speed + 0.24 * folded - 0.23 * turn + 0.24 * swing * floating
-    ];
-    hand[1] += 0.25 * p.spring - 0.14 * p.load + 0.14 * p.brace;
+        0.16 * p.bend;
+    hand[2] = 0.09 + d * 0.14 + 0.41 * speed + 0.24 * folded - 0.23 * turn + 0.24 * swing * floating;
+    hand[1] += .26 * d * Math.max(0, -tilt) * (1 - rail) + 0.25 * p.spring - 0.14 * p.load + 0.14 * p.brace;
     hand[2] += 0.31 * p.load - 0.18 * p.spring;
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';
-      const goal = [d * (tip ? 0.82 : 0.49), 0.108, grip === 'MELON' ? 0.165 : -0.135];
-      hand = hand.map((n, i) => mix(n, goal[i], reach));
+      if (reach) blendArm(hand, reach, d * (tip ? 0.82 : 0.49), 0.108, grip === 'MELON' ? 0.165 : -0.135);
     } else {
       // Counterbalance the hand on the rail or tip of the board.
       const extension = Math.abs(p.counter);
@@ -269,34 +277,24 @@ const Rhythm = (() => {
       hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
     }
     if (kick > 0) {
-      let target;
+      const alt = p.variation === 1;
       switch (p.id) {
         case 'nova':
-          target = [d * 0.92, top + 0.82, -0.16];
-          break;
+          return alt ? blendArm(hand, kick, d * .86, top + .37 - d * .52, .27 * d)
+            : blendArm(hand, kick, d * .92, top + .82, -.16);
         case 'jett':
-          target = [d * 0.26, top + 0.33, -d * 0.68];
-          break;
+          return alt ? blendArm(hand, kick, d * .71, top + .46 + d * .18, -.48)
+            : blendArm(hand, kick, d * .26, top + .33, -d * .68);
         case 'mika':
-          target = [d * 0.52, top + (d > 0 ? 1.15 : -0.29), d * 0.19];
-          break;
+          return alt ? blendArm(hand, kick, d * .42, top + (d < 0 ? 1.15 : -.38), -d * .24)
+            : blendArm(hand, kick, d * .52, top + (d > 0 ? 1.15 : -.29), d * .19);
         case 'rook':
-          target = [d * 0.33, top + 0.65 - 1.12 * clamp((-p.move.flip / (2 * PI) - 0.45) * 3), -0.42];
-          break;
+          return alt ? blendArm(hand, kick, d * .97, top + .34, .35)
+            : blendArm(hand, kick, d * .33, top + .65 - 1.12 * clamp((-p.move.flip / (2 * PI) - .45) * 3), -.42);
         case 'vesper':
-          target = [d * 0.92, top + 0.28 + d * 0.63 * Math.cos(p.move.rz), 0.13];
-          break;
+          return alt ? blendArm(hand, kick, d * .73, top + .42 - d * .54 * Math.cos(p.move.rz), -.25)
+            : blendArm(hand, kick, d * .92, top + .28 + d * .63 * Math.cos(p.move.rz), .13);
       }
-      if (p.variation === 1) {
-        switch (p.id) {
-          case 'nova': target = [d * 0.86, top + 0.37 - d * 0.52, 0.27 * d]; break;
-          case 'jett': target = [d * 0.71, top + 0.46 + d * 0.18, -0.48]; break;
-          case 'mika': target = [d * 0.42, top + (d < 0 ? 1.15 : -0.38), -d * 0.24]; break;
-          case 'rook': target = [d * 0.97, top + 0.34, 0.35]; break;
-          case 'vesper': target = [d * 0.73, top + 0.42 - d * 0.54 * Math.cos(p.move.rz), -0.25]; break;
-        }
-      }
-      if (target) hand = hand.map((value, i) => mix(value, target[i], kick));
     }
     return hand;
   }
