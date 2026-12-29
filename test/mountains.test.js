@@ -46,13 +46,13 @@ test('all fifteen crossings score on landing with every rider in both control mo
       }
     }
   }
-  assert.equal(total, 15 * 2 * Ride.roster.ids.length);
+  assert.equal(total, 21 * 2 * Ride.roster.ids.length);
 });
 
 test('a fully boosted Last Light lands before the finish, even with a charged jump', (t) => {
   t.after(() => Ride.setCourse(0));
   Ride.setCourse(3);
-  const final = Ride.features.filter((f) => f.gap).at(-1);
+  const final = Ride.features.filter((f) => f.gap && f.z < Ride.courses[3].bowl.start).at(-1);
   for (const rider of Ride.roster.ids) {
     for (const assist of [true, false]) {
       const s = approach(final, rider, assist, 48);
@@ -86,7 +86,7 @@ test('Whiteout leaves enough turning room to link Icefall into Last Light', (t) 
 test('a short landing costs one fall, the net recovers the rider, and the bypass stays clear', (t) => {
   t.after(() => Ride.setCourse(0));
   Ride.setCourse(3);
-  const final = Ride.features.filter((f) => f.gap).at(-1);
+  const final = Ride.features.filter((f) => f.gap && f.z < Ride.courses[3].bowl.start).at(-1);
   for (const bypass of [false, true]) {
     const s = approach(final, 'jett', true, 14);
     if (bypass) s.x = -3;
@@ -99,7 +99,7 @@ test('a short landing costs one fall, the net recovers the rider, and the bypass
     assert.ok(s.z >= exit && !s.down);
     assert.equal(s.gaps + s.score + s.stylePower, 0);
     assert.equal(s.bails, bypass ? 0 : 1);
-    for (let i = 0; i < 10000 && !s.finish; i++) Ride.tick(s, Ride.empty());
+    for (let i = 0; i < Ride.length * 120 / 16 && !s.finish; i++) Ride.tick(s, Ride.empty());
     assert.ok(s.finish && !s.down);
   }
 });

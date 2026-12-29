@@ -221,6 +221,9 @@ test('each reel lands the selected signature and inspecting all six styles never
         list.map((b) => b.kit.board),
         [0, 1, 2, 3, 4, 5, 6]
       );
+      const superClip = film.clip(Ride, id, true);
+      assert.ok(superClip.some(f => f.superMove && f.special >= .99));
+      assert.equal(superClip.at(-1).apex, 1);
       const clip = film.clip(Ride, id);
       assert.ok(clip.some((f) => f.bigAir && f.special > 0.4 && f.special < 0.6));
       assert.equal(clip.at(-1).apex, 1);

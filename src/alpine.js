@@ -36,7 +36,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   const mid = (z) => 0.71 * Ride.bend(z);
   const ground = (z) => Ride.rise(z) - 0.072 * z;
   const place = (out, x, z, y = 0) =>
-    out.set(mid(z) + x + Ride.offset(x, z), ground(z) + Ride.surface(x, z) + y, -z);
+    out.set(mid(z) + Ride.spread(x,z) + Ride.offset(x, z), ground(z) + Ride.surface(x, z) + y, -z);
   const path = (x, z, y = 0) => place(new V(), x, z, y);
   const navy = 0x091934,
     cyan = 0x39f4ff,
@@ -688,8 +688,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         if (city && z > 140 && z < trail.park.start && !clearing && !Ride.forkAt(z) && z % 192 === 0 && z !== 384 && z !== 1344) {
           box(d * 11.3, z, 6, 0.6, 12, 0.6, navy);
           box(d * 11.3, z - 0.33, 6, 0.26, 12, 0.11, pink, 0, solid);
-          box(d * 5.65, z, 12, 11.9, 0.8, 1.4, navy);
-          box(d * 5.65, z - 0.73, 12, 11.9, 0.22, 0.09, cyan, 0, solid);
+          box(d * 5.65, z, 12, 11.9 + Ride.width(z), 0.8, 1.4, navy);
+          box(d * 5.65, z - 0.73, 12, 11.9 + Ride.width(z), 0.22, 0.09, cyan, 0, solid);
         }
       } else {
         if (village && (z % 24 === 0 || z === 112) && !clearing) chalet(d * 18.5, z);
@@ -850,12 +850,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   for (const o of trail.park.objects) {
     if (o.kind !== 'roof' || o.z > endZ) continue;
     const base = path(o.x, o.z).y;
-    const vertex = ([x,z,y]) => new V(mid(z)+x, base+y-.072*(z-o.z), -z);
+    const vertex = ([x,z,y]) => new V(mid(z)+Ride.spread(x,z), base+y-.072*(z-o.z), -z);
     Festival.facade(Ride.course, o, (tint,a,b,c,d) => {
       quad(o.z, vertex(a), vertex(b), vertex(c), vertex(d), tint);
     });
   }
   if (endZ > trail.park.start) {
+    sign(trail.park.extension.name.toUpperCase(), 8, trail.park.extension.start-12, 2.7, 7.2, 1.25);
     sign(trail.park.name.toUpperCase(), 8, trail.park.start-12, 2.7, 6.3, 1.25);
     for (const d of trail.park.drops) {
       if (d.start > endZ) continue;
@@ -898,7 +899,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       continue;
     }
     const pad = f.type === 'pad';
-    const trim = f.wire ? gold : f.drop || f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? pink : f.shape === 'kicker' ? cyan : lime;
+    const trim = f.sky ? pink : f.wire ? gold : f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? gold : f.shape === 'kicker' ? cyan : lime;
     const arrows = pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
@@ -911,7 +912,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           p(right, i),
           p(right, i + 2),
           p(left, i + 2),
-          pad ? 0x0062ff : f.drop ? 0xffe1bf : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
+          pad ? 0x0062ff : f.sky ? 0xffb2d9 : f.wire ? 0xffcf62 : f.gap ? 0xffbb87 : f.secret ? 0xd6baff : 0xaacbfc
         );
       }
       for (const d of [-1, 1]) {
@@ -921,7 +922,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           p(0.85 * d, i, 0.01),
           p(0.85 * d, i + 2, 0.01),
           p(d, i + 2, 0.01),
-          pad ? cyan : navy
+          pad ? cyan : f.sky ? 0xb41667 : navy
         );
         quad(
           z,
@@ -1414,10 +1415,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (kind === 'crate' || kind === 'sapling' || kind === 'bumper' || kind === 'shard' ||
         kind === 'beacon' || kind.startsWith('fan') || kind === 'wave' || kind === 'windpost' || kind === 'windsock' ||
         kind === 'lantern' || kind === 'lookout' || kind === 'derrick') place(placement.position, x, z, y);
-    else placement.position.set(mid(z) + x, ground(z) + y + Ride.surface(0, z), -z);
+    else placement.position.set(mid(z) + Ride.spread(x,z), ground(z) + y + Ride.surface(0, z), -z);
     if (!inView(placement.position, mesh.geometry.userData.extent * size)) return;
     placement.rotation.z = turn;
     placement.scale.setScalar(size);
+    if (kind === 'stone' || kind === 'bridge' || kind === 'lift') placement.scale.x *= Ride.spread(15,z)/15;
     placement.updateMatrix();
     mesh.setMatrixAt(mesh.count++, placement.matrix);
   }
@@ -1467,7 +1469,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   };
   function moveWeather(s, z) {
     if (!flurries.count) return;
-    weatherClock.set(s.time, Ride.offset(s.x, z), Ride.surface(s.x, z) + s.h * 0.5);
+    weatherClock.set(s.time, Ride.offset(s.x, z)+Ride.spread(s.x,z)-s.x, Ride.surface(s.x, z) + s.h * 0.5);
     let changed = false;
     for (let i = 0; i < flurries.count; i++) {
       const tile = Math.floor((i * 17.19 - z) / 33);
@@ -1681,7 +1683,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   let quality = 1,
     width = 0,
     height = 0;
-  const aim = (a) => Math.atan(0.71 * Ride.heading(a.z) + Ride.tangent(a.x, a.z));
+  const aim = (a) => Math.atan(0.71 * Ride.heading(a.z) + Ride.laneTangent(a.x, a.z));
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
     bound = new T.Sphere();
@@ -1920,7 +1922,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       let bearing = angle;
       if (flight.high) {
         const ahead = z + 34;
-        const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z);
+        const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z) + Ride.spread(s.x,ahead) - Ride.spread(s.x,z);
         bearing += (Math.atan(delta / 34) - bearing) * flight.high;
       }
       orbit = bearing + sideView + Rhythm.lookAhead(s);

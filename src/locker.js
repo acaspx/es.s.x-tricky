@@ -91,7 +91,7 @@ const Locker = (() => {
   }
   function mastery(id, best) {
     const done = new Set(best.mastery?.[id]);
-    const routes = [...done].filter(k => /^[0-3]\/[0-5]$/.test(k)).length;
+    const routes = [...done].filter(k => /^[0-5]\/[0-7]$/.test(k)).length;
     const tasks = [
       [routes >= 2, 'Master ' + Math.min(2, routes) + '/2 routes'],
       [done.has('combo'), 'Land a 3-part combo'],
@@ -282,40 +282,84 @@ const Locker = (() => {
       kit: remoteKit({ rider: id, coat: worn.coat, board: item.value, variation: worn.variation })
     }));
   }
-  // Tiny shop prints use their own low-res canvases. Opening a shelf
-  // never allocates the full-size race textures for every locked item.
+  // Draw the actual deck artwork on a small cutout with a laminated
+  // sidewall and insert packs. No full race textures or GL contexts here.
   function thumbnail(doc, rider, slot, value) {
     const gear = remoteKit({ rider, [slot]: value });
-    return FieldPrint.canvas(doc, 260, 126, c => {
-      c.translate(130, 64);
+    return FieldPrint.canvas(doc, 480, 220, c => {
+      const gradient = (x,y,u,v,...stops) => {
+        const g = c.createLinearGradient(x,y,u,v);
+        stops.forEach((color,i) => g.addColorStop(i / (stops.length - 1),color));
+        return g;
+      };
+      c.translate(240,109);
+      c.lineJoin = c.lineCap = 'round';
       if (slot === 'board') {
-        c.rotate(-.24);
-        c.scale(.222, .248);
-        c.translate(-512, -96);
-        FieldPrint.outline(c, FieldPrint.shape(rider, gear.board));
+        c.rotate(-.195);
+        c.scale(.43,.54);
+        c.translate(-512,-96);
+        const shape = FieldPrint.shape(rider,gear.board);
+        for (const [y, color] of [[14,'#03112b'],[8,'#7599bd'],[4,'#eefaff'],[0,'#081e3c']]) {
+          c.save();
+          c.translate(0,y);
+          FieldPrint.outline(c,shape);
+          c.strokeStyle = color;
+          c.lineWidth = 9;
+          c.stroke();
+          c.restore();
+        }
+        FieldPrint.outline(c,shape);
         c.clip();
-        FieldPrint.deck(c, rider, gear);
+        FieldPrint.deck(c,rider,gear);
+        c.fillStyle = gradient(0,0,0,192,'#ffffffc9','#ffffff09','#00193d09','#00082d99');
+        c.fillRect(0,0,1024,192);
+        for (const center of [322,702]) for (let n=-2;n<=2;n++) for (const y of [76,116]) {
+          c.fillStyle = '#071026';
+          c.beginPath(); c.arc(center+n*17,y,5,0,Math.PI*2); c.fill();
+          c.strokeStyle = '#d9eaff'; c.lineWidth = 2; c.stroke();
+        }
+        c.fillStyle = gradient(146,0,322,82,'#fff0','#fffa','#fff0');
+        c.fillRect(0,0,1024,192);
         return;
       }
-      // Hood, contrast yoke, cuffs and a print patch at thumbnail size.
-      c.scale(.78,.78);
-      c.lineJoin = 'round';
-      const jacket = new Path2D('M-28-46Q-31-79 0-76Q33-79 28-46L60-34 91 37 63 49 41 9 47 66-47 66-41 9-63 49-91 37-60-34Z');
-      c.fillStyle = gear.color;
-      c.strokeStyle = '#0a1230';
-      c.lineWidth = 7;
-      c.stroke(jacket); c.fill(jacket);
-      c.clip(jacket);
-      c.fillStyle = gear.trim;
-      c.fillRect(-100,-76,200,31);
-      c.fillRect(-51,53,102,20);
-      c.fillRect(-96,26,46,23);
-      c.fillRect(50,26,46,23);
-      c.fillStyle = value === 6 ? '#ffd655' : value === 5 ? gear.trim : gear.deck;
-      c.fill(new Path2D('M-80-33L0-3 80-33 80-11 0 14-80-11Z'));
-      c.fillStyle = '#ffffff';
-      c.fillRect(-2,-46,4,112);
-      FieldPrint.emblem(c,rider,0,9,33,'#fff','#0a1230');
+      c.translate(0,5);
+      c.scale(1.32,1.32);
+      const ink = '#071637', trim = gear.trim;
+      const panel = (path, fill, stroke, w=2) => {
+        const p = new Path2D(path);
+        if (fill) {c.fillStyle = fill; c.fill(p);}
+        if (stroke) {c.strokeStyle = stroke; c.lineWidth = w; c.stroke(p);}
+        return p;
+      };
+      const shell = panel('M-31-49Q-37-84 0-80Q37-84 31-49L56-39Q64-36 69-19L87 35 83 42 86 49 64 57 60 49 55 46 43 13 47 61 41 68-41 68-47 61-43 13-55 46-60 49-64 57-86 49-83 42-87 35-69-19Q-64-36-56-39Z',gear.color,ink,5);
+      c.clip(shell);
+      panel('M-35-47L-33-81 34-81 35-47 0-26Z',trim);
+      panel('M-27-56Q0-78 27-56L21-43 0-32-21-43Z',gradient(0,-66,0,-28,ink,'#304568',ink),ink,3);
+      panel('M-70-44L-33-51 0-34 33-51 70-44 83-16 51-26 0-7-51-26-83-16Z',value===6?'#ffdb62':gear.deck);
+      panel('M-72-23L-51-30 0-10 51-30 72-23 78-7 53-15 0 6-53-15-78-7Z',trim);
+      panel('M-72-17L-52-23 0-2 52-23 72-17',null,'#ffffffbf',3);
+      panel('M-47 53L0 56 47 53 47 68-47 68Z',trim,ink);
+      for (const sign of [-1,1]) {
+        c.save();c.scale(sign,1);
+        panel('M47-39Q39-13 42 9L52 40 47 61 33 55 41 46 30 45 39 33 33 36Z','#06163755');
+        panel('M53 29L88 16 89 52 60 61Z',trim);
+        panel('M57 48L87 36 88 54 63 61Z',ink);
+        panel('M52-37Q38-23 44 11L56 46',null,ink,2.5);
+        panel('M63-31L68-15 62-12 74-10 76 14 67 23 81 19 84 32',null,'#fff6',3);
+        panel('M34 17L17 41',null,ink,6);
+        panel('M36 18L19 42M35 14L35 22',null,'#eefaff',2);
+        panel('M25-49L0-32 0 62 47 60',null,'#04112c99',5);
+        panel('M16-41L13-14',null,ink,4);
+        panel('M16-41L13-14',null,'white',1.7);
+        panel('M13-17V-11',null,ink,4);
+        c.restore();
+      }
+      c.fillStyle=gradient(-83,0,83,0,'#02152b68','#fff5','#07153745','#fff2','#05112d50','#fff4','#0710247a');
+      c.fillRect(-90,-85,180,165);
+      panel('M0-32V64',null,'#fff',2.3);
+      panel('M-1-32V-20',null,ink,5);
+      panel('M-1-32V-23',null,'white',2);
+      FieldPrint.emblem(c,rider,25,1,13,'#fff',ink);
     });
   }
   return { thumbnail, mastery, recordMastery, jackets, kit, coats, decks, rewards, preview, remoteKit, catalogue };

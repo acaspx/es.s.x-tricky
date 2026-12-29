@@ -190,7 +190,8 @@ const Showcase = (() => {
     for (let i = 0; i < 960 && !s.finish; i++) {
       const t = s.time;
       k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? (runout?.x > 0 ? -0.54 : -0.45) : t < 2.7 ? 0 : exitTurn;
-      k.special = !!s.air && s.air < 0.025;
+      // Preload the teaching lip so the preview shows a real catch.
+      k.special = superMove ? !s.air && s.z >= 59 && s.z < 66 : !!s.air && s.air < 0.025;
       ride.tick(s, k);
       const frame = playback.capture(s);
       Object.assign(frame, {

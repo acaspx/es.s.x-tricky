@@ -101,7 +101,7 @@ test('races reject impossible jumps in distance and agree on immutable finishes'
   setTime(startAt + 1000);
   assert.equal((await call(as(b, 'sync', { time: 1, z: Ride.length }))).players[1].z, 0);
   const riders = [a, b].map(() => ({ ...Ride.start(), online: true, rivals: [] }));
-  for (let frame = 0; frame < 135 * 120 && !riders.every((s) => s.finish); frame++) {
+  for (let frame = 0; frame < 360 * 120 && !riders.every((s) => s.finish); frame++) {
     setTime(startAt + (1000 * (frame + 1)) / 120);
     for (const [i, s] of riders.entries()) {
       Ride.tick(s, { ...Ride.empty(), boost: i === 1, grab: i === 1 });
@@ -160,7 +160,7 @@ for (const [course, mountain] of Ride.courses.entries()) {
     Ride.setCourse(course);
     try {
       const riders = players.map(() => ({ ...Ride.start(), online: true, rivals: [] }));
-      for (let frame = 0; frame < 120 * 135 && !riders.every((s) => s.finish); frame++) {
+      for (let frame = 0; frame < 120 * 360 && !riders.every((s) => s.finish); frame++) {
         setTime(startAt + (1000 * (frame + 1)) / 120);
         const updates = [];
         for (const [i, s] of riders.entries()) {

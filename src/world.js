@@ -89,7 +89,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       sample = [W * 0.5 + (bend(z) - camX - (z - ground) * angle) * k, horizon + (eye - rise(z)) * k, k];
       sections.set(z, sample);
     }
-    return [sample[0] + (x + Ride.offset(x,z)) * sample[2], sample[1] - (y + Ride.surface(x,z)) * sample[2], sample[2]];
+    return [sample[0] + (Ride.spread(x,z) + Ride.offset(x,z)) * sample[2], sample[1] - (y + Ride.surface(x,z)) * sample[2], sample[2]];
   }
   const white = '#fbfeff', ink = '#081939', blue = '#1046ac', lime = '#e1ff18', red = '#ff4c1d';
 
@@ -497,14 +497,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     function pr(u, d, up = 0) {
       return point(x + u * w, d, (pad ? 0.016 : Ride.rampHeight(f,d,x + u * w)) + up);
     }
-    const col = pad ? '#006af6' : f.wire ? '#ffba00' : f.drop || f.gap ? red : f.shape === 'bank' ? '#ff4a6e' : f.shape === 'kicker' ? '#4befff' : lime;
+    const col = pad ? '#006af6' : f.sky ? '#ff1283' : f.wire ? '#ffba00' : f.gap ? red : f.shape === 'bank' ? '#ffbd20' : f.shape === 'kicker' ? '#4befff' : lime;
     if (!pad) {
       for (const s of[-1, 1]) poly([pr(s, near), pr(s, end), point(x + s * w, end)], '#1a4980');
     }
     if (!pad) {
       for(let d=end; d>near; d-=2) for(let j=1;j<f.stops.length;j++) {
         const b=Math.max(near,d-2), left=f.stops[j-1], right=f.stops[j];
-        poly([pr(left,b),pr(right,b),pr(right,d),pr(left,d)],f.wire?'#ffcf62':f.gap||f.drop?'#ffb880':'#b1d6ff');
+        poly([pr(left,b),pr(right,b),pr(right,d),pr(left,d)],f.sky?'#ffb2d9':f.wire?'#ffcf62':f.gap?'#ffb880':'#b1d6ff');
       }
     } else poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
     for (const s of[-1, 1]) {
@@ -574,6 +574,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   for(const g of trail.gaps) roadside(g.x+(g.x>0?-1:1)*(g.w+1.8),g.start-8,g.span+' M GAP','#ff994a');
   roadside(8.3,trail.finale.start-13,trail.finale.name.toUpperCase(),lime);
   roadside(-8.2,trail.bowl.start-12,trail.bowl.name.toUpperCase(),lime);
+  roadside(8,trail.park.extension.start-12,trail.park.extension.name.toUpperCase(),lime);
   roadside(8,trail.park.start-12,trail.park.name.toUpperCase(),lime);
   for (const d of trail.park.drops) roadside(Math.sign(d.x)*9,d.start-16,d.drop+' M DROP','#ff7943');
   roadside(-7.2,864,'← 98 KM/H',lime);
@@ -671,7 +672,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     ground = s.z;
     camZ = ground - distance;
     angle = Ride.sightline(s, .83) + Rhythm.lookAhead(s);
-    camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
+    camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 + 1.76*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
     if (s.flyover) {
       camZ = ground;
@@ -769,7 +770,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
         c.save();
         c.translate(u,v);
         c.rotate(-turn);
-        c.scale(k*size,k*size);
+        const span = kind === 'stone' || kind === 'bridge' || kind === 'lift' ? Ride.spread(15,z)/15 : 1;
+        c.scale(k*size*span,k*size);
         c.globalAlpha=clamp((limit-z)*.033,0,1);
         c.drawImage(tile,-w/2,-h/2,w,h);
         c.restore();

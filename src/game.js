@@ -1244,13 +1244,13 @@
       store();
     }
     const tips = {
-      super: 'Aim straight. Press Return, RB or Special at the center ramp lip before the jump peaks.',
+      super: 'Hit Return, RB or Special on the center lip. You need 2.24 s of air to catch the board.',
       signature: 'Press Shift + Return, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
       press:
         'Stay straight until the grind starts. Hold left or right until the press locks, then jump and grab.',
       flight: 'Take the center ramp. Grab, then tap left for speed or right for points near the peak.',
-      gapTricks: 'Boost onto the orange ramp. Grab in the air and land beyond the flags.',
+      gapTricks: 'Boost onto the gap ramp. Grab in the air and land beyond the flags.',
       wire: 'Line up with the gold ramp and ride straight. Catch the suspended rail on the way down.',
       drop: 'Keep the ramp centered. Let the cliff launch you, then finish your rotation before touchdown.',
       sky: 'Aim left for the gold rail. Boost past 98 km/h and stay on until the end.'
@@ -1998,7 +1998,7 @@
     const ready = s.stylePower === 100;
     const superReady = ready && s.superPower === 100;
     const hero = Roster.get(s.rider), superMove = hero.superMove;
-    show('powerName', superReady ? superMove.name : Roster.moveFor(s.rider, s.gear?.variation).signature);
+    show('powerName', superReady || s.superMove ? superMove.name : Roster.moveFor(s.rider, s.gear?.variation).signature);
     const second = $('superGauge');
     hide(second, !ready || !!s.singleMeter);
     if (second.getAttribute('aria-valuenow') !== String(s.superPower)) {
@@ -2014,29 +2014,24 @@
     $('stylePanel').classList.toggle('charged', ready);
     $('stylePanel').classList.toggle('paid', s.styleFlash > 0);
     $('stylePanel').classList.toggle('advice', !!s.styleTipTime);
-    show('powerValue', superReady ? 'Super' : ready ? 'Ready' : s.stylePower + '%');
+    const catching = s.superMove && s.air < s.catchAt;
+    const catchText = catching ? (s.catchAt - s.air).toFixed(1) + ' s' : 'Caught';
+    show('powerValue', s.superMove ? catchText : superReady ? 'Super' : ready ? 'Ready' : s.stylePower + '%');
     const gauge = $('powerGauge');
     if (gauge.getAttribute('aria-valuenow') !== String(s.stylePower)) {
       gauge.setAttribute('aria-valuenow', s.stylePower);
       gauge.dataset.tier = Math.floor(s.stylePower / 25);
       gauge.firstElementChild.style.transform = 'scaleX(' + s.stylePower / 100 + ')';
     }
-    show(
-      'powerHint',
-      s.styleTipTime
-        ? s.styleTip
-        : s.signature
-          ? 'In flight'
-          : superReady
-            ? specialKey + ' · Ramp lip'
-          : ready
-            ? specialKey + (s.singleMeter ? '' : ' · Super ' + s.superPower + '%')
-            : s.styleFlash
-              ? '+' + s.styleGain + ' signature'
-              : best.tips
-                ? 'Land tricks to fill'
-                : ''
-    );
+    let powerHint = '';
+    if (s.styleTipTime) powerHint = s.styleTip;
+    else if (s.signature) powerHint = s.superMove ? 'Super' : 'In flight';
+    else if (superReady) powerHint = specialKey + ' · Pink lip';
+    else if (ready && s.styleFlash && s.superPower) powerHint = '+' + s.styleGain + ' super · ' + s.superPower + '%';
+    else if (ready) powerHint = specialKey + (s.singleMeter ? '' : ' · Super ' + s.superPower + '%');
+    else if (s.styleFlash) powerHint = '+' + s.styleGain + ' signature';
+    else if (best.tips) powerHint = 'Land tricks to fill';
+    show('powerHint', powerHint);
     hide($('specialButton'), !ready);
 
     if (s.link) show('mult', '×' + s.chain + '  ·  ' +
@@ -2063,7 +2058,16 @@
       }
     }
     if ($('flightReadout').hidden === flying) $('flightReadout').hidden = !flying;
-    $('message').classList.toggle('switch', best.tips && !chooseLane && (Ride.switchOpen(s) || Ride.corkOpen(s)));
+    // The bar drains from right to left. The pink marker is the last
+    // instant at which the full animation and board catch can fit.
+    const commit = flying && superReady && s.launchFrom === 'ramp' && !s.swapFrom && !s.stale;
+    const safe = commit && Ride.superWindow(s);
+    const shortAir = commit ? !safe : catching && s.airLength < s.catchAt;
+    const message = $('message').classList;
+    message.toggle('superWindow', safe);
+    message.toggle('shortAir', shortAir);
+    message.toggle('switch', best.tips && !chooseLane && !commit && (Ride.switchOpen(s) || Ride.corkOpen(s)));
+    if (safe) $('airbar').style.setProperty('--catch', 100 * Ride.superTime / s.airLength + '%');
     if (flying) {
       show('heightNow', s.h.toFixed(1));
       show('timeLeft', Math.max(0, s.airLength - s.air).toFixed(1));
@@ -2155,10 +2159,14 @@
       // separate so a direction entered for a grab never chooses a lane.
       let tip = '';
       if (best.tips) {
-        if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
+        if (catching && shortAir) tip = 'Short air · Missed catch';
+        else if (catching && !chooseLane) tip = 'Catch in ' + catchText;
+        else if (safe) tip = specialKey + ' · Super now';
+        else if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
         else if (Ride.canCarve(s)) tip = 'Tap ' + steer + ' · Carve';
         else if (left < 0.47) tip = 'Land it';
         else if (chooseLane) tip = '';
+        else if (commit) tip = 'Short air · Bail risk';
         else if (s.sky && s.swapFrom && !s.cork && !s.tweaked && s.prevGrab && left > 0.57)
           tip = 'Hold ' + trick + ' · Tweak';
         else if (Ride.corkOpen(s)) tip = 'Tap ' + trick + ' · Cork';
@@ -2167,7 +2175,7 @@
         else if (s.sky === 'gorge' && s.crossedGap && s.air < 0.38 * s.airLength && name)
           tip = 'Choose a lane at the peak';
         else if (superReady && !s.swapFrom && !s.stale)
-          tip = Ride.superWindow(s) ? specialKey + ' · Super' : 'Super saved · Next ramp';
+          tip = 'Find a pink lip';
         else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
           tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature);
         else if (!s.signature && !s.swapFrom && s.held <= 0.12)
@@ -2372,7 +2380,7 @@
       for (const [i, button] of [...gallery.children].entries()) {
         const status = !open || !items[i].open ? 'Locked' : items[i].superMove ? 'Super' : i === worn[slot] ? 'Equipped' : 'Owned';
         button.setAttribute('aria-pressed', selected === i);
-        button.querySelector('small').textContent = status;
+        button.querySelector('small').textContent = status === 'Equipped' || status === 'Super' ? status : '';
         button.classList.toggle('locked', status === 'Locked');
         button.dataset.equipped = status === 'Equipped';
         button.setAttribute('aria-label', items[i].name + ' · ' + status + (i === 6 ? ' · +1 ' + profile.weakest : '') +
@@ -2401,7 +2409,6 @@
       $('studioName').textContent = r.name;
       $('studioRole').textContent = r.role;
       $('studioRole').title = r.bio || r.role;
-      $('backNumber').textContent = r.number;
       stage.dataset.slot = gallery.dataset.slot = slot;
       for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.slot === slot);
       $('lockerFilm').hidden = slot !== 'variation';
@@ -3032,14 +3039,14 @@
         $('status').textContent = state.notice + ' ' + state.note;
       if (!wasSuper && state.superPower === 100) {
         fx('ready');
-        $('status').textContent = Roster.get(state.rider).superMove.name + ' ready. Use Special at the next ramp lip.';
+        $('status').textContent = Roster.get(state.rider).superMove.name + ' ready. Use Special at a pink ramp lip. Allow 2.24 seconds of air.';
       } else if (!wasFull && state.stylePower === 100) {
         fx('ready');
         $('status').textContent =
           state.notice +
           ' · ' +
           Roster.moveFor(state.rider, state.gear?.variation).signature +
-          ' ready. Press Return, Special or right bumper. Or land new tricks for a super.';
+          ' ready. Press Return, Special or right bumper. Or link different combos for a super.';
       }
       const lastSolo = mix.solo;
       Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z));

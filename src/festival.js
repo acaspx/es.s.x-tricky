@@ -478,7 +478,7 @@ const Festival = (() => {
   ];
   for (let i=0;i<banks.length;i++) {
     const step = [88,76,24,48,40,52][i];
-    for (let z=2580; z<3310; z+=step) banks[i].push(z);
+    for (let z=2580; z<mountains.length-20; z+=step) banks[i].push(z);
   }
   const stations = [65, 481, 882, 1172, 1420, 1638, 1858, 2004, 2320, 2506, 2658, 2886, 3080, 3268];
   const lifts = [78, 459, 778, 1402, 1610, 1820, 2016, 2355, 2516, 2610, 2810, 3002, 3272],
@@ -494,6 +494,13 @@ const Festival = (() => {
     return stakes.includes(z);
   }
   const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633, 1769, 1967, 2214, 2420, 2634, 2846, 3058, 3236];
+  stations.push(3440,3710,3912,4284,4530,4950,5150,5392,5664);
+  lifts.push(3438,3694,3812,4090,4392,4560,4928,5310,5560,5736);
+  arches.push(3432,3704,3832,4084,4396,4620,4920,5320,5550,5726);
+  wheels.push(3388,3660,3892,4188,4430,4640,5016,5180,5444,5684);
+  stands.push(3348,3544,3856,4052,4200,4412,4532,4634,4920,5068,5316,5536,5660,5690,5720,5744);
+  flight.push(3380,3570,3884,4096,4280,4444,4664,4900,5092,5296,5384,5604,5712);
+  for (let z=3360; z<mountains.length; z+=96) stakes.push(z);
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
@@ -546,7 +553,7 @@ const Festival = (() => {
     } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
       if (course === 2) {
-        if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214 && z !== 3058) continue;
+        if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214 && z !== 3058 && z !== 3884 && z !== 4444 && z !== 5384) continue;
         const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
         add('airship', x, z + 12, (z > mountains.courses[course].park.start ? 80 : 19) + 1.6 * cos(z + t * 0.57), 0.05 * cos(t * 0.52), 1.18);
       } else {

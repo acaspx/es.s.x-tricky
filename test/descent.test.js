@@ -74,6 +74,7 @@ test('v6 ghosts keep their original forward input and v7 replays the press and t
     const s = Ride.practice('sprint', 'nova');
     const log = Challenges.begin(s);
     log.bytes[0] = version;
+    s.oldLayout = true;
     s.oldEdge = true;
     s.oldTuck = version === 6;
     let pressed = false;
@@ -141,11 +142,13 @@ test('every new high route fits six riders, both signatures and a full boost lan
 
 test('old distance records are archived once without clearing the roster and route progress', () => {
   const best = { course: 0, distance: 1920, records: {}, time: 64, score: 32340, splits: [14,36,52],
-    mastered: { 0: [0,1,3] }, gear: { nova: { board: 5 } }, fourPeakBest: 76000 };
+    mastered: { 0: [0,1,3] }, gear: { nova: { board: 5 } }, fourPeakBest: 76000, fivePeakBest: 98500 };
   Roster.forDistance(best, Ride.length);
   Roster.forDistance(best, Ride.length);
   assert.equal(best.archives[1920].records[0].time, 64);
   assert.equal(best.archives[1920].fourPeakBest, 76000);
+  assert.equal(best.archives[1920].fivePeakBest, 98500);
+  assert.equal(best.fivePeakBest, 0);
   assert.equal(best.gear.nova.board, 5);
   assert.deepEqual(best.mastered[0], [0,1,3]);
   assert.deepEqual([best.score, best.time, best.fourPeakBest], [0,0,0]);

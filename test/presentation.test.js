@@ -99,7 +99,7 @@ test('platinum leaves gold career progress intact and the HUD points to the next
   assert.equal(Run.medal(5999).target, 'Bronze 6K');
   assert.equal(Run.medal(6000).title, 'Bronze run');
   assert.equal(Run.medal(12000).title, 'Silver run');
-  assert.equal(Run.medal(24999).gold, false);
-  assert.deepEqual(Run.medal(25000), { gold: true, target: 'Platinum 70K', title: 'Gold run' });
-  assert.deepEqual(Run.medal(70000), { gold: true, target: 'Platinum', title: 'Platinum run' });
+  assert.equal(Run.medal(44999).gold, false);
+  assert.deepEqual(Run.medal(45000), { gold: true, target: 'Platinum 120K', title: 'Gold run' });
+  assert.deepEqual(Run.medal(120000), { gold: true, target: 'Platinum', title: 'Platinum run' });
 });

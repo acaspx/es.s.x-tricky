@@ -871,6 +871,19 @@ body[data-view='run'] #caption {
   min-height: 1.12em;
 }
 #hud[data-phase='air'] #message.switch #note { color: var(--lime); }
+#hud[data-phase='air'] #message.superWindow :is(#timeLeft, #note) { color: #ffb6ea; }
+#hud[data-phase='air'] #message.shortAir :is(#timeLeft, #note) { color: #ffac72; }
+#message.superWindow #airbar.on { position: relative; }
+#message.superWindow #airbar.on::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: var(--catch);
+  inset-block: -3px;
+  width: 3px;
+  background: #ff5ebe;
+  box-shadow: 0 0 0 1px #360936, 0 0 6px #ff55a9;
+}
 #hud[data-phase='air'] #message #airbar.on { height: 4px; margin-top: 0.1em; }
 #hud[data-phase='air'] #hint, #hud[data-phase='air'] #powerHint { display: none; }
 @media (max-width: 760px), (max-height: 490px) {

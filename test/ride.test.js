@@ -11,7 +11,7 @@ function advance(s, seconds, keys = {}) {
 
 function play(mode, choose, rider) {
   const s = Ride.start(mode, rider);
-  while (!s.finish && s.time < 140) {
+  while (!s.finish && s.time < Ride.length / 16) {
     Ride.tick(s, { ...Ride.empty(), ...choose(s) });
     assert.ok(Math.abs(s.x) <= Ride.edge);
     assert.ok(s.h >= 0 && s.v > 0 && s.charge >= 0 && s.charge <= 100);
@@ -123,7 +123,14 @@ test('race and solo use the same slope with different scoring opportunities', ()
 test('a mixed line beats passive strategies and the CPU field', () => {
   const coast = play('race', () => ({}));
   const grab = play('race', () => ({ grab: true }));
-  const active = play('race', skilled);
+  // Target the next blue pad instead of recentering after every spin.
+  const pads = Ride.features.filter(f => f.type === 'pad').sort((a,b) => a.z-b.z);
+  const active = play('race', s => {
+    const pad = pads.find(f => f.z >= s.z);
+    const target = pad && pad.z - s.z < 80 ? pad.x : 0;
+    return { ...skilled(s), x: s.air ? 1 : Ride.clamp((target-s.x-s.vx*.08)/2,-1,1),
+      y: s.air && s.airLength - s.air > 1 ? 1 : 0 };
+  });
   assert.equal(active.place, 1);
   assert.ok(grab.place > 1 && coast.place > 1);
   assert.ok(active.time < grab.time && grab.time < coast.time);
@@ -303,7 +310,7 @@ test('best-run ghost follows the same line and does not alter race state', () =>
   }
   const saved = JSON.parse(JSON.stringify(recorded));
   assert.ok(Ghost.valid(saved));
-  assert.ok(JSON.stringify(saved).length < 50000);
+  assert.ok(JSON.stringify(saved).length < 90000);
   for (const [time, z, h, x] of samples) {
     const point = Ghost.playback(saved, time);
     assert.equal(point.rider, 'nova');

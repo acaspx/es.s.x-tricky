@@ -172,11 +172,11 @@ const Roster = (() => {
     const records = { ...best.records };
     if (best.time || best.score)
       records[best.course] = { time: best.time, score: best.score, splits: best.splits };
-    if (Object.keys(records).length || best.fourPeakBest) {
+    if (Object.keys(records).length || best.fourPeakBest || best.fivePeakBest) {
       best.archives ||= {};
-      best.archives[best.distance || 1680] = { records, fourPeakBest: best.fourPeakBest };
+      best.archives[best.distance || 1680] = { records, fourPeakBest: best.fourPeakBest, fivePeakBest: best.fivePeakBest };
     }
-    Object.assign(best, { distance: length, records: {}, time: 0, score: 0, splits: [], fourPeakBest: 0 });
+    Object.assign(best, { distance: length, records: {}, time: 0, score: 0, splits: [], fourPeakBest: 0, fivePeakBest: 0 });
   }
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {

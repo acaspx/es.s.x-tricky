@@ -116,7 +116,7 @@ for (const [id, c] of Ride.courses.entries()) {
   }
   draw(s);
   while (!s.finish && (!flight || total.length < 324)) {
-    if (s.time > 180) throw Error('Race timed out on ' + c.name);
+    if (s.time > 360) throw Error('Race timed out on ' + c.name);
     const start = performance.now();
     for (let i = 0; i < 2 && !s.finish; i++) {
       k.x = s.air ? 1 : Math.abs(s.x) > 3 ? -Math.sign(s.x) : 0;

@@ -10,6 +10,8 @@ const Ride = (() => {
     dt = 1 / 120,
     edge = 10.25,
     gravity = 16,
+    superDuration = 2.12,
+    superTime = superDuration + .12,
     spinTime = 0.64,
     flipTime = 0.84;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -23,13 +25,33 @@ const Ride = (() => {
   const rise = (z) => classicTerrain ? courses[course].classicRise(z) : courses[course].rise(z);
   // Keep x in board-control space for ghosts and rooms. Project each side onto
   // its own corridor. The centre strip widens into a spine of unrideable snow.
+  // Map normalized race lanes onto a variable-width piste. Compress
+  // around the gates and tunnel, flare into open bowls. Outside the
+  // fence translate scenery without stretching buildings.
+  const widths = new Float32Array(length + 1);
+  for (let z=0; z<=length; z++) {
+    const ease = (a,b) => {
+      const t = clamp((z-a)/(b-a),0,1);
+      return t*t*(3-2*t);
+    };
+    const open = ease(102,212) * (1-ease(465,545)+ease(750,850)) *
+      (1-ease(1050,1130)+ease(1160,1250)) * (1-ease(length-126,length-24));
+    widths[z] = open * (4.9 + 1.1 * Math.sin(z*.009) + 2.9 * ease(2520,3400));
+  }
+  function width(z) {
+    if (z <= 0 || z >= length) return 0;
+    const i = Math.floor(z);
+    return widths[i] + (z-i) * (widths[i+1]-widths[i]);
+  }
+  const spread = (x,z) => x + clamp(x/11,-1,1) * width(z);
   const forks = [
     { id: 0, start: 266, end: 458, span: 10.4 },
     { id: 1, start: 1198, end: 1330, span: 8.1 },
-    { id: 2, start: 2050, end: 2260, span: 12.4 }
+    { id: 2, start: 2050, end: 2260, span: 12.4 },
+    { id: 3, start: 4650, end: 4910, span: 14 }
   ];
   function forkAt(z) {
-    const f = z < forks[1].start ? forks[0] : z < forks[2].start ? forks[1] : forks[2];
+    const f = z < forks[1].start ? forks[0] : z < forks[2].start ? forks[1] : z < forks[3].start ? forks[2] : forks[3];
     return z >= f.start && z < f.end ? f : null;
   }
   function profile(f, z) {
@@ -40,6 +62,7 @@ const Ride = (() => {
     return x < 0 ? -1 : 1;
   }
   function highSide(f, id = course) {
+    if (f.id === 3) return courses[id].park.side;
     if (f.id === 2) return id % 2 ? 1 : -1;
     return id === 1 || (id >= 2 && f.id === 1) ? 1 : -1;
   }
@@ -71,12 +94,14 @@ const Ride = (() => {
     return f.span * clamp(x * 3, -w, w);
   }
   const tangent = (x, z) => (offset(x, z + 1) - offset(x, z - 1)) / 2;
+  // A fork rejoins tangentially even where the base piste is widening.
+  const laneTangent = (x, z) => tangent(x,z) + (spread(x,z+1) - spread(x,z-1)) / 2;
   // Average over a short chord of the chosen run. The gaze leads the
   // board further at speed without adding time lag or frame-rate dependence.
   function sightline(s, scale) {
     const ahead = 14 + (s.reduced ? 0 : clamp((s.v - 20) * .38, 0, 9));
     const a = s.z - 5, b = s.z + ahead;
-    return (scale * (bend(b) - bend(a)) + .9 * (offset(s.x, b) - offset(s.x, a))) / (b - a);
+    return (scale * (bend(b) - bend(a)) + .9 * (offset(s.x, b) - offset(s.x, a) + spread(s.x,b) - spread(s.x,a))) / (b - a);
   }
   // Each 1 m sample stores a roller, cross slope and berm height. Reuse the
   // table for all board contacts, particles, scene construction and cameras.
@@ -412,10 +437,12 @@ const Ride = (() => {
       Object.assign(add('rail', z, x, 1.5, span), { shape, airOnly:clearance });
     }
     highRail('perch', 94, -3.8, 32, 5.1);
-    for (const drop of drops) {
+    function headwall(drop) {
       Object.assign(add('jump', drop.start - 18, drop.x, drop.w, 18), { drop, sky:'drop' });
       add('pad', drop.start - 15, -Math.sign(drop.x) * 7.2, 2.3);
     }
+    headwall(drops[0]);
+    headwall(drops[1]);
     add('jump', wire.start - 14, wire.x, 3, 14).wire = true;
     highRail('cable', wire.start + 25, wire.x, 100, 5.35);
     add('pad', wire.start - 10, -side * 4.8, 3);
@@ -423,6 +450,37 @@ const Ride = (() => {
     highRail('helix', drops[1].start + 80, drops[1].x, 117, 20);
     add('pad', course === 5 ? 3234 : 3224, -side * 8.2, 1.7);
     add('rail', 3234, side * 7.1, 1.65, 61);
+
+    // Four rhythms in the lower section. Echo a grip across a rail,
+    // pick the lip over the roofs, split high/low, then cash out at speed.
+    const ext = courses[course].park.extension;
+    function pair(at, x, w, sky, rail = 0) {
+      const z = at + ext.shift;
+      const ramp = add('jump', z, x * side, w, sky ? 16 : 12);
+      if (sky) ramp.sky = 'ridge';
+      const bypass = -side * Math.sign(x);
+      if (rail) add('rail', z + 4, bypass * 5.5, 1.85, rail);
+      else add('pad', z + 2, bypass * 5.1, 2.7);
+    }
+    pair(3350, 3.5, 4.2, false, 56);
+    pair(3454, -4.5, 3.8, false);
+    pair(3560, 2.5, 4.7, true, 71);
+    pair(3722, -4, 3.5, false, 60);
+    headwall(drops[2]);
+    pair(4110, -3, 4, false);
+    pair(4220, 4, 3.7, true, 68);
+    pair(4336, -4.8, 3, false);
+    pair(4426, 5, 4, false);
+    add('rail', 4568 + ext.shift, 5.6 * side, 1.8, 47);
+    add('pad', 4576 + ext.shift, -5.5 * side, 2.45);
+    pair(4708, 5.45, 3.9, true);
+    add('rail', 4824 + ext.shift, side * 5.9, 1.7, 54);
+    pair(4940, -5, 3.8, false, 64);
+    pair(5068, 3, 4.4, true);
+    pair(5206, -4.6, 3.3, false, 62);
+    headwall(drops[3]);
+    pair(5578, -3.8, 4.4, true, 66);
+    add('pad', 5700, side * 3.3, 2.6);
     for (const f of features) {
       const fork = forkAt(f.z);
       if (!fork) continue;
@@ -646,6 +704,8 @@ const Ride = (() => {
       special: 0,
       stylePower: 0,
       superPower: 0,
+      lastSuperKey: '',
+      catchAt: 0,
       superMove: false,
       supers: 0,
       styleGain: 0,
@@ -786,7 +846,7 @@ const Ride = (() => {
 
   function objective(s) {
     const lines = courses[s.course].lines;
-    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : s.z < lines[3].start ? 2 : s.z < lines[4].start ? 3 : 4];
+    return lines[s.z < lines[1].start ? 0 : s.z < lines[2].start ? 1 : s.z < lines[3].start ? 2 : s.z < lines[4].start ? 3 : s.z < lines[5].start ? 4 : 5];
   }
 
   function warning(s) {
@@ -929,16 +989,23 @@ const Ride = (() => {
       s.expression = highlight ? 1 : s.perfect ? .68 : .44;
       if (highlight) s.applause = 1.24;
     }
-    // Only banked tricks and completed grinds build signature power.
-    // Scoring already accounts for rings, difficulty, repeats and chains.
-    // Only a fresh scoring move after filling the first bar feeds the
-    // second. Passive holds and repeated combos exit above or fail here.
+    // Keep race boost independent. Pink needs a fresh technical link.
+    // Remember the last paid key across filler moves and chain breaks.
     if (!s.signature && !s.legacy && !s.singleMeter && !repeat && s.stylePower === 100 && s.superPower < 100) {
-      const earned = 20 + 7 * Math.min(3, layers) + 4 * (s.chain - 1) + (s.perfect ? 6 : 0);
-      s.styleGain = Math.min(100 - s.superPower, earned);
-      s.superPower += s.styleGain;
-      s.styleFlash = 1.15;
-      s.styleTipTime = 0;
+      const rotation = s.directed && s.spins + s.flips >= (s.held > .12 ? 1 : 2);
+      const technical = combo ? !s.gripMiss && (layers || rotation) : s.press && s.railTime >= .3;
+      if (s.oldLayout || (s.chain >= 2 && technical && key !== s.lastSuperKey)) {
+        const earned = s.oldLayout
+          ? 20 + 7 * Math.min(3, layers) + 4 * (s.chain - 1) + (s.perfect ? 6 : 0)
+          : Math.min(34, 25 + 2 * layers + s.chain + (s.perfect ? 3 : 0));
+        s.styleGain = Math.min(100 - s.superPower, earned);
+        s.superPower += s.styleGain;
+        s.lastSuperKey = key;
+        s.styleFlash = 1.15;
+        s.styleTipTime = 0;
+      } else if (!s.practice) {
+        styleTip(s, s.chain < 2 ? 'Link another trick' : 'Mix spins or switch grabs');
+      }
     } else if (!s.signature && !s.legacy && s.stylePower < 100) {
       const earned = Math.min(58, 14 + Math.round(Math.sqrt(pts) * 0.7) + (s.perfect ? 6 : 0));
       s.styleGain = Math.min(100 - s.stylePower, repeat ? Math.floor(earned * 0.4) : earned);
@@ -1119,7 +1186,9 @@ const Ride = (() => {
     if (source === 'ramp') force *= tuning(s).air;
     if (sky) force = Math.min(gap ? 26.5 : 24, force);
     if (cliff) {
-      force = clamp(force + 4.3, 20, 25);
+      // Carry the last two, longer headwalls beyond their steepest point.
+      const lower = cliff.start > courses[course].park.extension.start;
+      force = clamp(force + (lower ? 6.9 : 4.3), lower ? 23 : 20, 25);
       s.v = Math.max(24, s.v);
     }
     if (source !== 'rail') s.railLink = false;
@@ -1205,8 +1274,9 @@ const Ride = (() => {
     const u = clamp(1 - left / 0.22, 0, 1);
     return phase + (1 - finish) * u * u * (3 - 2 * u);
   }
+  const shortSuper = s => s.superMove && s.air < s.catchAt;
   function wouldBail(s) {
-    return (s.roll > 0 && s.roll < spinCatch) || (s.pitch > 0 && s.pitch < flipCatch);
+    return shortSuper(s) || (s.roll > 0 && s.roll < spinCatch) || (s.pitch > 0 && s.pitch < flipCatch);
   }
 
   function canCarve(s) {
@@ -1234,6 +1304,7 @@ const Ride = (() => {
     s.gapLaunch = null;
     const hole = gapAt(s.z);
     const short = hole && insideGap(hole, s.x);
+    const missedCatch = shortSuper(s);
     const bail = short || wouldBail(s);
     const cleared = g && s.crossedGap && s.z >= g.end && !transfer && !bail;
     if (cleared) s.gaps++;
@@ -1260,7 +1331,10 @@ const Ride = (() => {
     s.squat = 1;
     s.reload = 0.16;
     if (short) missGap(s, hole);
-    else if (bail) impact(s);
+    else if (bail) {
+      impact(s);
+      if (missedCatch) announce(s, 'SHORT AIR', 'Go earlier or find a pink lip');
+    }
     else {
       if (s.roll >= spinCatch) s.spins++;
       if (s.pitch >= flipCatch) s.flips++;
@@ -1339,7 +1413,10 @@ const Ride = (() => {
           s.burst = 2.6;
           if (s.bigAir) {
             s.bigLandings++;
-            if (s.superMove) s.supers++;
+            if (s.superMove) {
+              s.supers++;
+              award(s, 'super');
+            }
             s.surge = s.burst = s.superMove ? 5 : 3.2;
             s.v = Math.max(s.v, 40);
             s.notice = (s.superMove ? 'SUPER · ' : 'APEX · ') + title;
@@ -1430,26 +1507,29 @@ const Ride = (() => {
     }
     s.signature = true;
     s.superMove = superMove;
-    s.bigAir = !s.legacy && !s.classicRoute && s.launchFrom === 'ramp' && left >= 1.78;
+    s.lastSuperKey = '';
+    s.catchAt = superMove && !s.oldLayout ? s.air + superTime : 0;
+    s.bigAir = superMove || (!s.legacy && !s.classicRoute && s.launchFrom === 'ramp' && left >= 1.78);
     // Long gorge jumps leave room for a switch, tweak and cork after
     // the catch. Shorter jumps still give the emote its full beat.
     const comboRoom = s.sky && left >= 3.2 ? 1.5 : .16;
-    s.moveDuration = superMove ? Math.min(left - comboRoom, 2.12) :
+    s.moveDuration = superMove ? (s.oldLayout ? Math.min(left - comboRoom, superDuration) : superDuration) :
       s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : 1.01;
     s.special = .001;
     sound(s, superMove ? 'super' : 'orbit');
   }
   function superWindow(s) {
-    if (s.air) return s.launchFrom === 'ramp' && s.airLength - s.air >= 1.78 + dt;
+    if (s.air) return s.launchFrom === 'ramp' && s.airLength - s.air >= (s.oldLayout ? 1.78 : superTime) + dt;
     return !s.rail && ramps.some(f => !!f.secret === s.onShelf && !s.used.has(f.id) &&
       s.z >= f.z - s.v * .24 && s.z < f.end && Math.abs(f.x - s.x) <= f.w);
   }
   function queueSignature(s) {
     if (s.down || s.signature) return;
     if (s.stylePower < 100) return styleTip(s, 'Land tricks to fill');
-    if (s.superPower === 100 && !superWindow(s))
+    const full = s.superPower === 100;
+    if (full && (s.air && !s.oldLayout ? s.launchFrom !== 'ramp' : !superWindow(s)))
       return styleTip(s, 'Super saved · use at ramp lip');
-    if (s.air && (s.stale || s.swapFrom || s.airLength - s.air <= 1.04 + dt))
+    if (s.air && (s.stale || s.swapFrom || ((!full || s.oldLayout) && s.airLength - s.air <= 1.04 + dt)))
       return styleTip(s, 'Next jump · try earlier');
     if (
       !s.air &&
@@ -1466,11 +1546,13 @@ const Ride = (() => {
       )
     )
       return styleTip(s, 'Find a ramp or wait');
-    // A press on snow provides its own jump, in all control schemes.
-    // Keep the input through the lip, then spend only once flight is safe.
+    // A super commits on takeoff. Ordinary ramps need a separate
+    // jump preload. Pink lips and the teaching ramp supply their own.
     s.signatureQueue = 0.82;
     s.styleTipTime = 0;
-    if (!s.air) {
+    const launchAssist = !full || s.oldLayout || s.practice?.id === 'super' ||
+      ramps.some(f => f.sky && s.z >= f.z - s.v * .24 && s.z < f.end && Math.abs(f.x - s.x) <= f.w);
+    if (!s.air && launchAssist) {
       s.buffer = 0.42;
       s.load = 1;
     }
@@ -1591,9 +1673,9 @@ const Ride = (() => {
     const requested = s.legacy
       ? s.charge >= 100 && ((k.grab && !s.prevGrab) || trickTap)
       : s.stylePower === 100 && s.signatureQueue > 0;
-    if (!s.stale && !s.swapFrom && !s.signature && requested && left > 1.04) {
+    if (!s.stale && !s.swapFrom && !s.signature && requested && ((!s.oldLayout && s.superPower === 100) || left > 1.04)) {
       const superMove = !s.legacy && s.superPower === 100;
-      if (superMove && (s.launchFrom !== 'ramp' || left < 1.78)) {
+      if (superMove && (s.launchFrom !== 'ramp' || (s.oldLayout && left < 1.78))) {
         s.signatureQueue = 0;
         styleTip(s, 'Super saved · need more air');
       } else activateSignature(s, left, superMove);
@@ -1665,7 +1747,7 @@ const Ride = (() => {
     s.hand += (reach - s.hand) * Math.min(1, 24 * t);
     // Cross an unused rail from above. Skyline is entered only through
     // its speed gate. Touching a rail never cancels an unfinished rotation.
-    if (s.vy < 0 && !(s.cork && s.cork < 1) && !(s.assist && wouldBail(s)) && (s.legacy || !s.signature || s.special >= 1)) {
+    if (s.vy < 0 && !(s.cork && s.cork < 1) && !shortSuper(s) && !(s.assist && wouldBail(s)) && (s.legacy || !s.signature || s.special >= 1)) {
       const rail = nearby(s.z).rails.find(
         (f) =>
           !s.onShelf &&
@@ -1775,7 +1857,8 @@ const Ride = (() => {
     const [enter, exit] = courses[course].bowl.shade;
     const [a, b] = courses[course].valley;
     const [p, q] = courses[course].park.shade;
-    const depth = Math.max(Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
+    const depth = Math.max(Math.min(z - 3720,3960 - z)/45, Math.min(z - 4910,5180 - z)/55,
+      Math.min(z - p, q - z) / 30, Math.min(z - start, end - z) / 26, Math.min(z - 572, 756 - z) / 22,
       Math.min(z - enter, exit - z) / 34, Math.min(z - a, b - z) / 29);
     const u = clamp(depth, 0, 1);
     return u * u * (3 - 2 * u);
@@ -2041,7 +2124,9 @@ const Ride = (() => {
     s.prevButter = !!k.butter;
     const held = s.butter ? Math.min(t, s.butterLeft) : 0;
     s.butterLeft -= held;
-    s.link = Math.max(0, s.link - (t - held));
+    // Catch the next lip before the link expires. A longer flight
+    // should never break a live chain purely because the drop is deep.
+    if (s.oldLayout || !s.air || s.launchFrom === 'flat') s.link = Math.max(0, s.link - (t - held));
     for (const key of [
       'driveTime',
       'windTime',
@@ -2281,7 +2366,10 @@ const Ride = (() => {
       const force = (heading(s.z + 6) - heading(s.z - 6)) * 5.6;
       const park = courses[course].park;
       const linedUp = s.z >= park.wire.start - 34 && s.z <= park.wire.start;
-      s.x += (s.vx - (linedUp || (s.air && s.z > park.start) ? 0 : force)) * t;
+      // Keep the initial edge response, but allow more time to cross
+      // wide pistes. Historical ghosts keep their recorded lane physics.
+      const traverse = s.oldLayout ? 1 : 1 + width(s.z) / 21;
+      s.x += (s.vx - (linedUp || (s.air && s.z > park.start) ? 0 : force)) * t / traverse;
       if (Math.abs(s.x) > edge) {
         loseDrive(s);
         s.x = Math.sign(s.x) * edge;
@@ -2570,8 +2658,8 @@ const Ride = (() => {
   }
   function practice(id, rider) {
     const line = id === 'super'
-      ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Special on the center ramp' }
-      : /^fork[0-5]$/.test(id)
+      ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Hit Special at the lip, allow 2.24 s' }
+      : /^fork[0-7]$/.test(id)
       ? branchLine(Number(id.at(-1)))
       : [...lines(), ...drills()].find((l) => l.id === id);
     if (!line) throw new RangeError('Unknown line');
@@ -2653,6 +2741,8 @@ const Ride = (() => {
       return course;
     },
     forks,
+    width,
+    spread,
     branchLine,
     drills,
     canCarve,
@@ -2664,6 +2754,7 @@ const Ride = (() => {
     route,
     offset,
     tangent,
+    laneTangent,
     sightline,
     lipPitch, lipBank,
     surface,
@@ -2676,6 +2767,7 @@ const Ride = (() => {
     roster,
     signatures,
     superWindow,
+    superTime,
     lines,
     summit,
     total,

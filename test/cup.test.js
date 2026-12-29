@@ -10,12 +10,12 @@ const steer = (s, x) => (s.air || s.rail ? 0 : Ride.clamp((x - s.x - s.vx * 0.08
 function trail(s, f, r) {
   s.assist = true;
   let previous = 0;
-  for (let i = 0; i < 16500 && !s.finish; i++) {
+  for (let i = 0; i < Ride.length * 120 / 16 && !s.finish; i++) {
     const target = s.z < f.start - 130 ? 0 : r.high ? 5 * r.side : f.gates[s.z < f.gates[0].z ? 0 : 1].x;
     Ride.tick(s, { ...Ride.empty(), x: steer(s, target), grab: !!s.air && s.air < 0.04 });
     if (s.z >= f.start && s.z < f.end) {
       assert.equal(s.route.key, r.key);
-      const world = s.x + Ride.offset(s.x, s.z);
+      const world = Ride.spread(s.x,s.z) + Ride.offset(s.x, s.z);
       if (previous) assert.ok(Math.abs(world - previous) < 0.27, 'no lateral snap');
       previous = world;
     }
@@ -25,7 +25,7 @@ function trail(s, f, r) {
   if (!r.high && s.practice) assert.equal(s.gates, 2);
 }
 
-test('all 24 routes can be mastered from the starting gate and from trail map practice', () => {
+test('all 48 routes can be mastered from the starting gate and from trail map practice', () => {
   const names = new Set();
   for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);
@@ -35,7 +35,7 @@ test('all 24 routes can be mastered from the starting gate and from trail map pr
         names.add(r.name);
         const full = Ride.start('style', 'nova');
         trail(full, f, r);
-        assert.equal(full.routes.length, 3);
+        assert.equal(full.routes.length, Ride.forks.length);
         assert.ok(full.routes.includes(r.key));
         const drill = Ride.practice(Ride.branchLine(r.key).id, 'jett');
         trail(drill, f, r);
@@ -43,8 +43,8 @@ test('all 24 routes can be mastered from the starting gate and from trail map pr
         assert.deepEqual(Run.goals(i, [], drill).earned, []);
       }
   }
-  assert.equal(names.size, 6 * Ride.courses.length);
-  assert.throws(() => Ride.branchLine(6), RangeError);
+  assert.equal(names.size, Ride.forks.length * 2 * Ride.courses.length);
+  assert.throws(() => Ride.branchLine(8), RangeError);
 });
 test('fork surfaces separate vertically and horizontally then rejoin with continuous slopes', () => {
   for (let i = 0; i < Ride.courses.length; i++) {

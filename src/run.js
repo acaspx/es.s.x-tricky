@@ -142,12 +142,12 @@ const Run = (() => {
   // Kestrel and Prism have denser chains and ring opportunities. Keep
   // Bronze and the associated rider unlock reachable on every course.
   const targets = [
-    { gold: 25000, platinum: 70000 },
-    { gold: 24000, platinum: 42000 },
-    { gold: 32000, platinum: 78000 },
-    { gold: 23000, platinum: 46000 },
-    { gold: 25000, platinum: 50000 },
-    { gold: 38000, platinum: 84000 }
+    { gold: 45000, platinum: 120000 },
+    { gold: 41000, platinum: 76000 },
+    { gold: 55000, platinum: 132000 },
+    { gold: 42000, platinum: 79000 },
+    { gold: 47000, platinum: 88000 },
+    { gold: 64000, platinum: 140000 }
   ];
   function medal(score, course = 0) {
     const { gold, platinum } = targets[course];

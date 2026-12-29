@@ -357,3 +357,19 @@
   font-size:clamp(16px,2.6dvh,30px);
 }
 #dialog:has(.ceremony) #actions { grid-template-columns:1fr; }
+
+/* Locker display lights stay dim on unavailable gear, even during a preview. */
+#dialog #gallery button {
+  position:relative;
+  min-height:0;
+  background:radial-gradient(ellipse at 50% 34%,#408bea88,transparent 72%),linear-gradient(145deg,#224e96,#112c5c);
+}
+#dialog #gallery button:hover {background:linear-gradient(128deg,#3173d5,#173676)}
+#dialog #gallery button[data-equipped=true] {box-shadow:inset 0 0 0 2px var(--lime),var(--lip)}
+#dialog #gallery button.locked {background:linear-gradient(135deg,#162d50,#0b1d3d)}
+#dialog #gallery .locked > :is(canvas,svg,b,em) {opacity:.64;filter:saturate(.52)}
+#dialog #gallery button.locked::after {top:5px;right:5px;box-shadow:0 1px 5px #010a24aa}
+#dialog #gallery button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--cyan),var(--lip)}
+#gallery small:empty {display:none}
+#gallery canvas {height:clamp(36px,8.2dvh,99px);min-height:0;flex-shrink:1;filter:drop-shadow(0 3px 3px #050f30aa)}
+#gallery button:nth-child(7):not([data-equipped=true]) b {grid-area:1/2/3/3;align-self:center}

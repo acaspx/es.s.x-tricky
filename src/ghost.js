@@ -42,7 +42,7 @@ const Ghost = (() => {
       roster.ids.includes(track.rider) &&
       Array.isArray(track.frames) &&
       track.frames.length >= stride * 2 &&
-      track.frames.length <= stride * framesPerSecond * 180 &&
+      track.frames.length <= stride * framesPerSecond * 480 &&
       track.frames.length % stride === 0 &&
       track.frames.every(Number.isFinite) &&
       (track.expression === undefined ||

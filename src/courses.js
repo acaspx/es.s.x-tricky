@@ -3,7 +3,7 @@
 'use strict';
 const Mountains = (() => {
   const { sin, cos } = Math;
-  const runout = 1680, lower = runout + 240, valley = lower + 640, length = valley + 768;
+  const runout = 1680, lower = runout + 240, valley = lower + 640, originalEnd = valley + 768, length = originalEnd + 19 * 128;
   const courses = [
     {
       name: 'Kestrel Ridge',
@@ -342,11 +342,32 @@ const Mountains = (() => {
     ['Alatau Basin', 'Gold Tram', 'Talgar Dive', 1, 46, 56, -6, [45, -39, 36, -47, 48]],
     ['Base Camp', 'Ice Serac', 'Summit Dive', -1, 49, 60, 2, [-39,42,-40,45,-45]]
   ];
+  // The long runout alternates technical lines and fast shoulders.
+  // Each arc is a lateral control point at 128 m intervals.
+  const traverses = [
+    ['Glacier Gardens','Eagle Nest','Aspen Alley','Blue Pool','Fir Lodge','Bell Tower',
+      [16,32,-12,-28,21,27,-24,8,30,-19,-28,12,21,-18,15,34,-16,8]],
+    ['Sundown Mesa','Kiln Run','Raven Spur','Lava Cut','Foundry','Red Canyon',
+      [-28,21,31,-24,17,-37,-24,32,-14,-35,25,33,-32,23,-33,-16,28,-19]],
+    ['Afterglow','Laser Loop','Light Rail','Night Market','Orbital','Tower District',
+      [29,-28,-37,32,-35,24,41,-26,31,-39,19,32,-33,-28,34,-19,-37,21]],
+    ['Crystal Sound','Eastern Cirque','Frost Line','Fjord','White Needle','Polar Base',
+      [-38,31,-36,38,17,-38,34,-39,28,43,-32,-41,34,-33,36,-39,41,-24]],
+    ['Midnight Bowl','Starlight','Blue Tram','Black Lake','Crown Hotel','Lunar Leap',
+      [43,-38,37,-44,41,-37,-45,38,-39,35,44,-42,36,-46,39,24,-44,42]],
+    ['Khumbu Cascade','Ice Bridge','High Col','Serac Field','South Face','Last Pinnacle',
+      [-44,45,-42,44,-45,43,-41,47,-39,46,-44,41,-48,43,-45,42,-46,44]]
+  ];
   function district(i) {
     const [name, first, last, side, upper, lower, shift, arcs] = districts[i];
+    const [sector, left, right, cut, crown, final, bends] = traverses[i];
+    const extension = { name:sector, start:originalEnd, routes:[left,right],
+      gap:gap(cut,4440 + shift,5 * side,44 + 4*i,7+i), arcs:[0,...bends,0], shift };
     const drops = [
       { name:first, start:2640 + shift, span:96, drop:upper, x:side * (1 + i * .5), w:5.7 - .34 * i },
-      { name:last, start:3036 - shift, span:104, drop:lower, x:-side * (2 + i * .72), w:5.3 - .34 * i }
+      { name:last, start:3036 - shift, span:104, drop:lower, x:-side * (2 + i * .72), w:5.3 - .34 * i },
+      { name:crown, start:3880 + shift, span:108, drop:35 + 4*i, x:-side * (2 + .6*i), w:5 - i*.28 },
+      { name:final, start:5360 - shift, span:112, drop:40 + 4*i, x:side * (3 + .5*i), w:4.7 - i*.27 }
     ];
     const wire = { x:side * 5, start:2860 + shift };
     const objects = [];
@@ -376,16 +397,25 @@ const Mountains = (() => {
     if (i >= 2) props.push(['bumper', 2918, 1], ['crate', 3264, -.6]);
     if (i >= 3) props.push(['sapling', 2814, -1.8], ['bumper', 3280, -6.5]);
     if (i === 4) props.push(['crate', 2950, -4.7], ['sapling', 3251, 1]);
+    props.push(['sapling',3428,6],['bumper',3530,-7],['crate',3692,-4],
+      ['sapling',3814,6],['crate',4092,7],['bumper',4212,-7.5],['sapling',4388,6],
+      ['crate',4564,-4],['bumper',4624,7],['sapling',4922,-6],['crate',5060,4],
+      ['bumper',5190,-6],['crate',5292,7.5],['sapling',5560,-7],['bumper',5680,4]);
+    if (i >= 2) props.push(['bumper',3494,-3],['crate',4150,-2],['sapling',5240,1.5]);
+    if (i >= 4) props.push(['crate',3792,1.5],['bumper',4602,1],['crate',5522,-1]);
     for (const [kind, z, x] of props) {
       const size = kind === 'sapling' ? [.78, 3.4, .8] : kind === 'crate' ? [1, 1.35, 1.7] : [.84, 2.5, 1.3];
       place(kind, z + shift * .5, side * x, ...size);
     }
-    return { name, start:valley, arcs:[0,...arcs,0], side, drops, wire, objects,
+    return { name, extension, start:valley, arcs:[0,...arcs,0], side, drops, wire, objects,
       shade:[2780 + shift, 2990 - shift] };
   }
   function slalom(park, z) {
-    const t = phase(z, valley, length) * 6, k = Math.min(5, Math.floor(t));
-    return park.arcs[k] + (park.arcs[k + 1] - park.arcs[k]) * ease(t - k);
+    const segment = z <= originalEnd ? park : park.extension;
+    const arcs = segment.arcs;
+    const t = phase(z, segment.start, segment === park ? originalEnd : length) * (arcs.length - 1);
+    const k = Math.min(arcs.length - 2, Math.floor(t));
+    return arcs[k] + (arcs[k + 1] - arcs[k]) * ease(t - k);
   }
   const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
@@ -393,7 +423,11 @@ const Mountains = (() => {
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;
-    course.routes.push(bowl.routes);
+    course.routes.push(bowl.routes, park.extension.routes);
+    course.gaps.push(park.extension.gap);
+    if (course.ice) course.ice.push([3362,3518,5],[3582,3740,-4],[3820,3850,4],
+      [4084,4232,-4],[4280,4416,5],[4552,4690,-4],[4760,4900,4],[5012,5140,-5],
+      [5204,5318,4],[5508,5692,-5]);
     const [lip, exit, depth] = bowl.fall;
     course.trees = glades[i].concat(bowl.trees).map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
     course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464], [1034,1174]][i];
@@ -411,7 +445,8 @@ const Mountains = (() => {
     course.rise = (z) => {
       const u = finishPhase(z);
       return rise(z) - drop * u * u * (3 - 2 * u) - depth * ease(phase(z, lip, exit))
-        - descent(park.drops[0], z) - descent(park.drops[1], z);
+        - descent(park.drops[0], z) - descent(park.drops[1], z)
+        - descent(park.drops[2], z) - descent(park.drops[3], z);
     };
     course.classicBend = course.bend;
     course.classicRise = course.rise;
@@ -423,13 +458,14 @@ const Mountains = (() => {
     for (let z = 20; z < length; z += 40) {
       const inside = ([a, b]) => z > a && z < b;
       if (z > 558 && z < 770) continue;
-      if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade) || inside(park.shade))
+      if (i === 4 || inside(course.valley) || inside(course.shadow) || inside(bowl.shade) || inside(park.shade) || inside([3720,3960]) || inside([4910,5180]))
         course.lamps.add(z);
     }
     course.extras = extras[i];
     lines[i].at(-1)[1] = lower;
     lines[i].push([lower, valley, bowl.name, bowl.goal, bowl.skill],
-      [valley, length, park.name, 'Land a cliff jump', 'drop']);
+      [valley, originalEnd, park.name, 'Land a cliff jump', 'drop'],
+      [originalEnd, length, park.extension.name, 'Land a super', 'super']);
     course.lines = lines[i].map(([start, end, name, goal, skill], index) => ({
       start,
       end,
@@ -437,7 +473,7 @@ const Mountains = (() => {
       goal,
       skill,
       index,
-      points: [350, 700, 1400, 1800, 2300][index]
+      points: [350, 700, 1400, 1800, 2300, 3200][index]
     }));
   }
   function gap(name, start, x, span, drop) {

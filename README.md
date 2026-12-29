@@ -1,8 +1,20 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock five more riders and ride one of six 3,328 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova or Jett, unlock five more riders and ride one of six 5,760 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
+
+## 0.23.0 · Long descents and super catches
+
+Each mountain gains 2,432 m of riding. The open bowls widen to about 37 m between the edges.
+Look for Glacier Gardens on Kestrel, Sundown Mesa on Ember, Afterglow on Prism, Crystal Sound
+on Whiteout, Midnight Bowl on Talgar and Khumbu Cascade on Everest. Every extension has a new
+gap, two roof drops and a fourth high or low route choice. Earn 3,200 Trick Run points by
+landing a super in the last sector.
+
+The Locker lights up available jackets and boards. A corner lock marks gear you can preview
+and the detail panel explains how to earn it. Previous full-run and tour records stay in the
+save by distance. Rider unlocks, equipment, titles and saved Cup progress carry over.
 
 ## 0.22.0 · Everest Icefall
 
@@ -44,9 +56,13 @@ Quick retries and practice drills skip the flight.
 Once the signature bar is full, choose when to spend it.
 
 - **One bar** — Press Return, RB or Special for your equipped signature. This spends any partial second bar too.
-- **Two bars** — Save your first bar and land different tricks or finish grinds. Use the same button at a big
-  ramp lip with at least 1.78 seconds of air. A late request saves both bars. Land the super for five seconds
-  of free boost. The bonus starts at 9,600 points before multipliers.
+- **Two bars** — Keep cyan full and chain three or four different technical landings to fill pink.
+  Try a spin with a flip, a timed grab switch or a press into a jump. The chain timer pauses in ramp
+  and rail air. Basic hops and repeating your last paid combo earn no pink charge.
+- **Super timing** — Center up at a pink lip or preload Jump on a shorter ramp. Press Return, RB or Special
+  at the lip or in the air while the bar is above the pink mark. The move takes 2.12 seconds, plus 0.12
+  to catch the board. Committing on a ramp spends both bars. If the snow arrives first, you bail.
+  On flat snow both bars stay full. Land the super for five seconds of free boost and 9,600 base points.
 - **Practice** — Open Locker → Moves, choose the pink lightning bolt and select Practice super.
   This drill starts with both bars full and leaves your equipped signature alone.
 
@@ -102,7 +118,7 @@ From **Settings** on the menu or pause screen, change the eight riding keys, gam
 - **Link across snow.** With a live combo and boost off, hold C or LB on snow. A tail press trades speed for up to two seconds off the combo clock. It pays no points. Release before the next feature. A fresh, non-repeated scoring move refills the allowance.
 - **Carve out of a landing.** Complete a trick off a ramp or rail. Release the spin direction and steer afresh as the board comes down. A clean landing carries speed into that turn for up to 0.8 seconds and extends the combo window by 0.42 seconds. Brake or steer the other way to break out.
 - **Find the violet diamonds.** Look to the right on Kestrel Ridge and Whiteout Pass and the left on Ember Canyon, Prism Heights and Talgar Lights near 1,020 m. Take the bank and land a trick off its lip for 1,200 extra base points. Finish the run to save the discovery on the trail map.
-- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has twelve goals per mountain. The daily card rotates at midnight UTC on each mountain.
+- **Race a section.** Choose **Challenges → Ghost race** for a 244 m sprint against the pacer or your own best. **All sections** has fourteen goals per mountain. The daily card rotates at midnight UTC on each mountain.
 - **Challenge a friend.** Clear a goal within 30 seconds and select **Copy ghost**. Open the link or use **Challenges → Enter a link** in another compatible copy. A link carries inputs and the starting setup. The receiving game replays the ride locally. A link to a private site still requires site access.
 
 Section records are separate from full runs. Choose Assisted, Manual or Pro before starting a challenge. The choice stays fixed for the replay.
@@ -119,30 +135,30 @@ Choose the mountain name, then **Practice lines**. Each mountain has a cliff lin
 | Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
 | Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
-| Cliff jump | Ride the orange ramp straight over the roof and land below the cliff. | Earn 500 base points for a clean clearance in practice. Check your height and airtime at the finish. |
+| Cliff jump | Ride the pink ramp straight over the roof and land below the cliff. | Earn 500 base points for a clean clearance in practice. Check your height and airtime at the finish. |
 | High wire | Line up with the gold jump and ride off without boosting. | Land on the suspended cable for a boost refill and hold the grind to score. |
-| Gap jumps | Choose a named gap. Boost straight onto the orange ramp and tap Trick in the air. Land beyond the flags. | A clean trick adds 25 base points per metre of gap. A short landing ends the chain and the rescue net gets you back on course. |
+| Gap jumps | Choose a named gap. Boost straight onto the gap ramp and tap Trick in the air. Land beyond the flags. | A clean trick adds 25 base points per metre of gap. A short landing ends the chain and the rescue net gets you back on course. |
 
 In Manual or Pro, hold Grab for the first grip. Release it and tap again in the switch window. On the rail, charge Jump and release to pop out, then start your trick. During the switch, tap left for Tail, right for Nose, up for Indy or down for Melon. A neutral tap or a repeated grip picks a different one for you. A quick tap selects the grip. Continuing to hold a direction can start a rotation.
 
-**Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights, Whiteout Pass and Talgar Lights for a 16.64 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism, land a gap trick on Whiteout and land a signature on Talgar for 5,000 bonus points each. Restarting resets the whole tour. The five-mountain tour has its own record. Earlier tour records remain in your save. Practice and tours leave career stamps, race ghosts and solo records untouched.
+**Summit Tour** links Kestrel Ridge, Ember Canyon, Prism Heights, Whiteout Pass and Talgar Lights for a 28.8 km score attack. Speed, boost, signature power and score carry between mountains. Each stage starts a fresh trick chain. Switch grips on Kestrel, link a press to an air trick on Ember, finish Skyline on Prism, land a gap trick on Whiteout and land a signature on Talgar for 5,000 bonus points each. Restarting resets the whole tour. The five-mountain tour has its own record. Earlier tour records remain in your save. Practice and tours leave career stamps, race ghosts and solo records untouched.
 
 ## Pick a line
 
-At 266 m, 1,198 m and 2,050 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
+At 266 m, 1,198 m, 2,050 m and 4,650 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
 
 - **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
 - **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
 
 After 1,920 m, each mountain has one more objective. Skim two pines in Cedar Hollow, hit two pads at 108 km/h in Sunstrike, press two rails in Night Market, land a grab switch from a ramp in Glacier Run or land two tricks in Medeu Bowl. Each pays 1,800 points in Trick Run and adds 12 boost.
 
-Select any of the 30 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
+Select any of the 48 routes on the **Trail map** to practice a short section. Clear its objective to set a practice time. Choose the opposite branch after a run to compare the two approaches. Complete a solo Race or Trick Run, or save a cup round, to mark routes explored and objectives mastered on the map. Practice records are separate.
 
 ## Championships and gear
 
 Choose **Downhill** for four races, **Freestyle** for four Trick Runs or **Peak** for all eight events. These championships retain the original four mountains to preserve saved seasons and title progress. Each rider can pursue all three cups at once. A win in a solo Race or a saved cup race earns a jacket. Three wins unlock a second one. A prior Race win badge counts as one win. Win Peak for the champion jacket, Downhill for the speed board and Freestyle for the trick board. Each rider also has a mastery board. Master two routes, land a three-part combo and switch grips after an Apex in completed solo runs or saved Cup rounds. There are 36 rider-specific prizes. The Peak Cup jacket and mastery board each give +1 to the rider’s lowest base rating while equipped. Together they give +2. The other prizes change appearance only. The same Cup titles and mastery goals apply to returning players.
 
-Each mountain has three objectives above the final descent and a fourth in the new section described above. On Kestrel, land a ramp trick, carve out of a trick and finally carve out of a gap trick. Ember asks for a speed pad, two gates and a 108 km/h gap trick. On Prism, ride a rail, press and then link a press to an aerial. Whiteout builds from switching grabs to a gap trick and finally tricking both Icefall and Last Light. Talgar asks you to land a ramp trick, grind the east traverse and land a gap trick. The Trail map records objectives across completed solo runs and saved Cup rounds. Each objective pays once per run. Trick Run awards 350, 700, 1,400 and 1,800 points respectively. The last three also give 12 boost in either mode. Practice and online runs skip these bonuses.
+Each mountain has six objectives. The last two reward a cliff landing and a super in the final sector. On Kestrel, land a ramp trick, carve out of a trick and finally carve out of a gap trick. Ember asks for a speed pad, two gates and a 108 km/h gap trick. On Prism, ride a rail, press and then link a press to an aerial. Whiteout builds from switching grabs to a gap trick and finally tricking both Icefall and Last Light. Talgar asks you to land a ramp trick, grind the east traverse and land a gap trick. The Trail map records objectives across completed solo runs and saved Cup rounds. Each objective pays once per run. Trick Run awards 350, 700, 1,400, 1,800, 2,300 and 3,200 points respectively. The last five also give 12 boost in either mode. Practice and online runs skip these bonuses.
 
 ### Peak Cup
 
@@ -172,7 +188,7 @@ Choose **Change mountain** and select a thumbnail, swipe the map or press left a
 
 The site address and internal Driftline storage keys stay unchanged so existing saves, records and challenge links remain accessible.
 
-Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. **Whiteout Pass** has a moving blizzard, ice towers and three gaps, with a 68 m crossing above a 12 m drop on the final approach. **Talgar Lights** runs above the city at blue hour, with two gaps, a hidden Silk Road traverse and seven sweeping dips. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
+Choose the mountain name on the home screen. **Kestrel Ridge** has pine forests and a mix of jumps and rails. **Ember Canyon** adds red cliffs, sweeping bends and wider jumps. **Prism Heights** weaves between illuminated towers with longer grinds. **Whiteout Pass** has a moving blizzard, ice towers and four gaps, including a 68 m crossing above a 12 m drop. **Talgar Lights** runs above the city at blue hour, with three gaps and a hidden Silk Road traverse. **Everest Icefall** adds five gaps and a slippery closing descent. Each has separate times, score records, splits and race ghosts. Complete three mountain stamps on each course. The picker shows a remaining challenge, and the results screen saves completed stamps and shows progress toward the next one. Previous records stay on Kestrel Ridge.
 
 The three stats run from 1 to 10. Boost controls top boost speed, Turn controls response on snow and Air controls ramp airtime. All six riders start with 22 points. The Locker highlights bonus points with lime diamonds. Online races, practice and challenges use equal handling. Existing local records count toward unlocks.
 
@@ -210,10 +226,10 @@ Set a new personal best in Race to record your line. The next race shows a trans
 
 - **Skyline Express** starts 882 m down the course. After the tunnel, move left and boost onto the wide gold rail at 98 km/h or faster. Stay on for the full 84 m. The blue pad on the right is another way through.
 - **Drafting** works against computer rivals and other players in an online room. Follow the same line within 8 m for about half a second for a burst and 12 boost, once per opponent. Overtake within 2.2 seconds for a draft pass. Computer rivals can counterattack.
-- **Big Air** starts a practice run with a full signature meter. Press **Shift + Enter** at the orange lip. At the peak, tap left for the blue speed landing (+20 boost) or right for the yellow style landing (+1,200 base points). You have to land a trick in the marked lane to earn either.
+- **Big Air** starts a practice run with a full signature meter. Press **Shift + Enter** at the pink lip. At the peak, tap left for the blue speed landing (+20 boost) or right for the yellow style landing (+1,200 base points). You have to land a trick in the marked lane to earn either.
 - **Tweak** a switch grab on a tall jump by holding the second **X** press for about 0.35 seconds (+400 base points). Release and tap **X** again when **Cork** appears to add an off-axis spin (+950). A fall costs the whole sequence. A fresh first grab just after takeoff earns a separate +480.
-- **Upper runout** begins at 1,680 m. Grind into the Timber Bowl jump, take the early lip at Redline Falls, link rails at Neon Transfer or choose a sheltered rail or exposed kicker at Wind Shear. Previous short-course records are archived in the existing save. Personal bests and ghosts start fresh at 3,328 m. Career progress carries over.
-- **Cliffs** start after the lower bowl. Line up with the orange jump to fly over the building. Take the blue pad to carve down the steep bypass. Timberline starts with a 28 m drop. Talgar ends with a 56 m drop. Both have a long runout for landing.
+- **Upper runout** begins at 1,680 m. Grind into the Timber Bowl jump, take the early lip at Redline Falls, link rails at Neon Transfer or choose a sheltered rail or exposed kicker at Wind Shear. Previous short-course records are archived in the existing save. Personal bests and ghosts start fresh at 5,760 m. Career progress carries over.
+- **Cliffs** start after the lower bowl. Line up with the pink jump to fly over the building. Take the blue pad to carve down the steep bypass. Timberline starts with a 28 m drop. Talgar ends with a 56 m drop. Everest reaches 60 m. Both have a long runout for landing.
 - **Suspended rails** only connect on descent. Start left on the opening jump at cruising speed, take the gold ramp between the cliffs or ride the center of the second cliff ramp. Boost can carry you beyond the catch zone. Finish rotations before board contact.
 - **Trail hazards** include wood crates, blue-banded saplings and fixed yellow pads. All crates break. Trees with blue bands break while boosting or at 32 m/s. A CPU opponent can clear a path. In online races each rider has an independent set of obstacles to keep the course identical regardless of network latency.
 - **Race tactics** matter in the extended course. Rivals launch hard, target pads and pick different routes at the headwalls. Carry a paid boost through a pad or a trick burst for extra speed. Cup race pace and trick targets are higher.
@@ -222,9 +238,16 @@ Set a new personal best in Race to record your line. The next race shows a trans
 - **Banked jumps** give more lift on the high side. Follow each rail’s curve or pop off early to set up the next feature. Your rider’s trails grow as the signature meter fills. Reduce motion switches them off.
 - **Rail transfer** rewards landing on a grind rail from above with 10 boost and a grind. Align before takeoff and complete your rotation by the time you reach the rail.
 - **Perfect pop** rewards releasing a charged manual jump in the last 2.7 m of a ramp with 35% extra base points. Hold a direction and grab for a different pose. In Trick Run, a gold ring doubles the points on a successful scoring landing. Bronze and silver start at 6,000 and 12,000. Gold and platinum vary by course. See **How to play** on the selected mountain for both targets.
-- **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late presses preserve power. A standard signature pays 2,200 base points on landing and gives a 2.6 s burst. Start early on a ramp with at least 1.78 s of airtime remaining for **Apex**. A clean landing earns 4,000 base points and 3.2 s of free boost. Brake to cancel. Holding one command across successive jumps keeps a reduced base score. Tap on takeoff, switch grips or set a landing edge to link moves. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
+- **Signature** power builds from landed tricks and completed grinds. Bigger scores, perfect takeoffs and varied combos earn more power. Wipeouts, repeated flat hops on cooldown and empty jumps earn none. Boost spends a separate reserve. With the cyan meter full, press **Shift + Return**, Return alone, gamepad **RB** or the touch **Special** button. Use it on snow, on a rail or with more than 1.04 s of air left. Late one-bar presses preserve power. A standard signature pays 2,200 base points on landing and gives a 2.6 s burst. Start early on a ramp with at least 1.78 s of airtime remaining for **Apex**. A clean landing earns 4,000 base points and 3.2 s of free boost. Brake to cancel. Holding one command across successive jumps keeps a reduced base score. Tap on takeoff, switch grips or set a landing edge to link moves. Add a second grab after the board returns for another 600 base points. Each rider can earn five badges across completed runs.
 
 ## Development
+
+### 0.23.0 gameplay checks
+
+Run **npm run check** to exercise the whole game. The grid tests include a same-lip charge
+comparison, a repeat separated by a filler trick, a late commitment and a full descent on
+each mountain with two supers earned from empty bars. Run **npm run balance** for input
+comparisons. **npm run benchmark** and **npm run stress** measure CPU update time only.
 
 ### 0.21.0 course and performance checks
 

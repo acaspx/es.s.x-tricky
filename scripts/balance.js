@@ -31,7 +31,7 @@ function simulate(mode, assist, input) {
   const s = Ride.start(mode, 'nova');
   s.assist = assist;
   for (let tick = 0; !s.finish; tick++) {
-    if (s.time > 160) throw Error('Run did not finish');
+    if (s.time > 360) throw Error('Run did not finish');
     Ride.tick(s, { ...Ride.empty(), ...input(s, tick) });
   }
   return s;

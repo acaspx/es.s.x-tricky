@@ -453,6 +453,7 @@ body[data-view='menu'] {
 .pilotList button.locked .photo::before {
   filter: saturate(0.55) brightness(0.74);
 }
+#dialog #gallery button.locked::after,
 .pilotList button.locked::after,
 .pilotList .champion::after {
   content: '';

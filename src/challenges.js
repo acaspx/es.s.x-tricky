@@ -2,9 +2,9 @@
 // link. A time, a score or an achievement supplied by a link is never trusted.
 'use strict';
 const Challenges = ((ride, ghosts) => {
-  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5'];
+  const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7'];
   const maxTicks = 30 * 120;
-  const version = 11;
+  const version = 12;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -23,7 +23,9 @@ const Challenges = ((ride, ghosts) => {
       'sprint',
       'fork3',
       'fork4',
-      'fork5'
+      'fork5',
+      'fork6',
+      'fork7'
     ];
     return { day, id: schedule[(day + (course === 4 ? 2 : course === 5 ? 7 : 3 * course)) % schedule.length], course };
   }
@@ -70,7 +72,7 @@ const Challenges = ((ride, ghosts) => {
       (b[0] < 1 || b[0] > version) ||
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
-      !ids[b[2]] || (b[0] < 7 && b[2] >= 10) ||
+      !ids[b[2]] || (b[0] < 12 && b[2] >= 12) || (b[0] < 7 && b[2] >= 10) ||
       (b[0] < 5 ? b[3] >= 16 : b[3] >= 64 || (b[3] & 17) === 17) ||
       (b[3] & 15) >= 2 * ride.roster.ids.length
     )
@@ -87,6 +89,7 @@ const Challenges = ((ride, ghosts) => {
     s.assist = assist;
     s.pro = header.pro;
     if (header.variation) s.gear = { variation: 1 };
+    s.oldLayout = b[0] < 12;
     s.singleMeter = b[0] < 9;
     s.legacy = b[0] === 1;
     s.classicRoute = b[0] < 3;

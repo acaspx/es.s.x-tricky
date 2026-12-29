@@ -57,7 +57,7 @@ test('saving a charge rewards varied scored moves, respects old rules, and spend
   const landing = (lastTrick = '', singleMeter = false, roll = 0) => {
     const s = Object.assign(Ride.start('style', 'jett'), {
       air: .999, airLength: 1, launchHeight: 0, launchSpeed: 8, h: .1,
-      spinDir: 1, spins: 1, chain: 1, stylePower: 100, link: 2, lastTrick, singleMeter, roll
+      spinDir: 1, spins: 1, flips: 1, directed: true, chain: 1, stylePower: 100, link: 2, lastTrick, singleMeter, roll
     });
     tick(s);
     return s;
@@ -78,15 +78,119 @@ test('saving a charge rewards varied scored moves, respects old rules, and spend
   assert.equal(s.superMove, false);
 });
 
-test('an early flat command or a late jump command saves both bars', () => {
+test('pink requires linked technical landings and remembers the last paid combo through filler', () => {
+  const s = Ride.start('style', 'jett');
+  s.stylePower = 100;
+  function land(spinDir, flipDir) {
+    Object.assign(s, {
+      air: .999, airLength: 1, launchHeight: 0, launchSpeed: 8, h: .1,
+      spinDir, flipDir, spins: 1, flips: Number(!!flipDir), directed: true
+    });
+    tick(s);
+    return s.superPower;
+  }
+  assert.equal(land(1, 1), 0, 'solo trick');
+  assert.equal(land(1, 0), 0, 'basic spin');
+  const first = land(1, 1);
+  assert.ok(first >= 27 && first <= 34);
+  assert.equal(land(-1, 0), first);
+  assert.equal(land(1, 1), first, 'same combo after filler');
+  const second = land(-1, 1);
+  assert.ok(second > first && second <= 68);
+  const third = land(1, -1);
+  assert.ok(third > second && third <= 100);
+  assert.equal(land(-1, -1), 100);
+});
+
+test('jump preload changes the outcome of committing both bars on the same ordinary ramp', () => {
+  for (const jump of [false, true]) {
+    const s = Object.assign(Ride.start('style', 'nova'), {
+      z: 50, v: 26, stylePower: 100, superPower: 100, assist: false
+    });
+    for (let i = 0; i < 150 && s.z < 69; i++) tick(s, { jump });
+    tick(s, { special: true });
+    until(s, a => a.superMove);
+    assert.equal(s.airLength >= s.catchAt, jump);
+    assert.equal(s.stylePower + s.superPower, 0);
+    until(s, a => !a.air);
+    assert.equal(s.bails, Number(!jump));
+    assert.equal(s.supers, Number(jump));
+    if (jump) assert.equal(s.surge, 5);
+    else assert.equal(s.notice, 'SHORT AIR');
+  }
+});
+
+test('each extension has a continuous wider piste, a new split and catchable pink lips', () => {
+  assert.equal(Ride.length, 5760);
+  assert.equal(Ride.spread(Ride.edge, 0), Ride.edge);
+  assert.ok(2 * Ride.spread(Ride.edge, 3650) > 36);
+  for (let z = 1; z <= Ride.length; z++) {
+    assert.ok(Math.abs(Ride.spread(Ride.edge,z) - Ride.spread(Ride.edge,z-1)) < .2);
+  }
+  assert.equal(Ride.spread(Ride.edge, Ride.length), Ride.edge);
+  assert.ok(Ride.forkAt(4780));
+  for (const i of Ride.courses.keys()) {
+    Ride.setCourse(i);
+    const ramps = Ride.features.filter(f => f.sky === 'ridge' && f.z > 3328);
+    assert.ok(ramps.length >= 4);
+    for (const f of ramps) {
+      const s = Object.assign(Ride.start('style', 'nova'), {
+        z: f.z - .2, x: f.x, v: 26, stylePower: 100, superPower: 100
+      });
+      tick(s, { special: true });
+      until(s, a => a.superMove);
+      assert.ok(s.airLength >= s.catchAt, [i,f.z,s.airLength,s.catchAt].join(' '));
+    }
+  }
+  Ride.setCourse(0);
+});
+
+test('a full descent can earn and land two supers on every mountain from an empty start', () => {
+  for (const [i, course] of Ride.courses.entries()) {
+    Ride.setCourse(i);
+    const s = Ride.start('style', 'nova');
+    s.assist = true;
+    // Save the first full charge. Aim for the alternating lines in
+    // the extension, then build the second charge on the way down.
+    const start = course.lines.at(-1).start;
+    const ramps = Ride.features.filter(f => f.type === 'jump' && f.z >= start).sort((a,b) => a.z-b.z);
+    let jumps = 0;
+    for (let n = 0; n < 38000 && !s.finish; n++) {
+      const ramp = ramps.find(f => f.end > s.z && !s.used.has(f.id));
+      const target = ramp && s.z > start - 78 ? ramp.x : 0;
+      const special = s.z > start && s.superPower === 100 && Ride.superWindow(s) &&
+        !!(s.air || (ramp?.sky && s.z > ramp.z));
+      const k = Ride.empty();
+      if (!s.air) k.x = Ride.clamp((target - s.x - s.vx * .08) / 2, -1, 1);
+      if (s.air && s.air < .025 && !s.signature && !special) {
+        if (s.air < .001) jumps++;
+        k.x = jumps % 2 ? 1 : -1;
+        k.y = jumps % 4 < 2 ? 1 : -1;
+      }
+      k.grab = !special && !!s.air && (s.air < .025 || Ride.switchOpen(s));
+      k.special = special;
+      Ride.tick(s, k);
+    }
+    assert.ok(s.finish && s.supers >= 2 && s.lineMask & 32, course.name);
+    assert.equal(s.bails, 0, course.name);
+  }
+  Ride.setCourse(0);
+});
+
+test('a flat command saves both bars but committing too late loses the catch and charge', () => {
   const s = Ride.practice('super', 'vesper');
   tick(s, { special: true });
   assert.equal(s.signatureQueue, 0);
+  assert.equal(s.superPower + s.stylePower, 200);
   until(s, a => a.air > .96);
   tick(s, { special: true });
-  assert.equal(s.superPower + s.stylePower, 200);
-  assert.equal(s.signature, false);
-  assert.ok(!s.events.includes('super'));
+  assert.equal(s.superPower + s.stylePower, 0);
+  assert.equal(s.moveDuration, 2.12);
+  assert.ok(s.events.includes('super'));
+  until(s, a => !a.air);
+  assert.equal(s.supers, 0);
+  assert.equal(s.bails, 1);
+  assert.equal(s.notice, 'SHORT AIR');
 });
 
 test('all rider and course combinations spend once and land clean in both control modes', () => {
