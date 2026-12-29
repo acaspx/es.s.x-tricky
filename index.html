@@ -8,6 +8,7 @@
     <link rel="preload" as="image" href="assets/skyshredx.webp" />
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/riders.webp" />
+    <link rel="preload" as="image" href="assets/residents.webp" />
     <link rel="preload" as="image" href="assets/riff.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
@@ -17,6 +18,7 @@
     <link rel="stylesheet" href="src/atlas.css" />
     <link rel="stylesheet" href="src/garage.css" />
     <link rel="stylesheet" href="src/circuit.css" />
+    <link rel="stylesheet" href="src/chrome.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -56,6 +58,15 @@
         <circle fill="white" cx="18" cy="7" r="4.3"/>
         <path fill="white" d="M2 5l5-2 5 8 10 1 7 7 6-4 3 4-8 7-7-4-2 4 9 8-4 4-9-9-9 6-3-4 7-8 1-7-5-1Z"/>
         <path fill="currentColor" d="M3 24q0 6 7 5l31-17q5-3 3-9l-5 5-30 16Z"/>
+      </symbol>
+      <symbol id="pose-cosmo" viewBox="0 0 48 40">
+        <circle fill="white" cx="21" cy="9" r="5"/><path fill="white" d="M8 11 20 16 35 1 39 5 26 20 36 28 31 32 21 24 12 31 8 27 16 20 5 15Z"/>
+        <path fill="currentColor" d="M3 34Q22 39 45 30Q43 40 9 39Z"/>
+      </symbol>
+      <symbol id="pose-cosmo-alt" viewBox="0 0 48 40">
+        <circle fill="white" cx="33" cy="10" r="5"/>
+        <path fill="white" d="M2 6L6 2 23 12 31 13 44 23 40 27 29 20 16 30 13 25 20 17Z"/>
+        <path fill="currentColor" d="M2 31Q23 38 46 22L42 30Q27 42 5 37Z"/>
       </symbol>
       <symbol id="pose-zen" viewBox="0 0 48 40">
         <circle fill="white" cx="24" cy="6" r="4.4"/>
@@ -141,7 +152,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.24.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.25.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -162,7 +173,7 @@
             <b id="windSpeed"></b>
           </span>
           <span class="peakSpace"></span>
-          <span class="peakData"><b id="difficulty"></b><b id="gapCount"></b></span>
+          <span class="peakData"><b id="difficulty"></b></span>
           <span class="chart">
             <span>Course map <b id="routeCount"></b></span>
             <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
@@ -217,8 +228,8 @@
         <div class="extras">
           <button id="bigAir" aria-label="Big Air practice">
             <svg viewBox="0 0 30 30" aria-hidden="true">
-              <path d="M2 24Q9 23 14 17V24ZM5 17Q12 2 25 9" stroke-width="2.2"/>
-              <path d="m19 11 7-2-4-6M19 17l3 3m0-3-3 3m6 3 2 2m0-2-2 2"/>
+              <path d="M2 23C13 22 20 15 22 4H28V26H2Z" stroke-width="2.7"/>
+              <path d="M12 25 24 14V25Z" fill="currentColor" stroke="none"/>
             </svg>Big Air
           </button>
           <button id="challenges">
@@ -401,7 +412,7 @@
       <div class="garage">
         <div class="riderStage">
           <div class="liveModel">
-            <canvas id="model" width="720" height="720" aria-label="Rider preview"></canvas>
+            <canvas id="model" width="960" height="960" aria-label="Rider preview"></canvas>
             <canvas id="lockerFilm" width="640" height="720" aria-label="Signature preview" hidden></canvas>
             <div class="boardDisplay" hidden>
               <canvas id="inspectDeck" width="1056" height="420" aria-label="Drag to rotate board"></canvas>
@@ -420,6 +431,7 @@
           <div class="switchRow" id="sportTabs" role="group" aria-label="Customize">
             <button type="button" data-slot="coat">Jackets</button>
             <button type="button" data-slot="board">Boards</button>
+            <button type="button" data-slot="boots">Boots</button>
             <button type="button" data-slot="variation">Moves</button>
           </div>
           <div id="gallery" role="group" aria-label="Preview items"></div>
@@ -504,11 +516,11 @@
       </p>
       </details>
       <details><summary>Unlock riders &amp; gear</summary>
-        <p>Choose a locked portrait to see its goal. Finish a Race on three mountains for Vesper.
-          Unlock Riff by earning Vesper and winning <b>Peak Cup</b> with three different riders.</p>
+        <p>Choose a locked portrait to see its goal. Finish a Race on three mountains for Elise.
+          Unlock Riff by earning Elise and winning <b>Peak Cup</b> with three different riders.</p>
         <p>Choose Downhill for races, Freestyle for tricks or Peak for all eight rounds. Save a round to keep it.
           Win one and three races for jackets. Win each short Cup for a board.</p>
-        <p>In the Locker, select a jacket, board or move to preview it. Choose <b>Equip</b> to save it.
+        <p>In the Locker, select a jacket, board, boot style or move to preview it. Choose <b>Equip</b> to save it.
           The Peak Cup jacket and mastery board each add one point to your rider’s lowest stat in solo runs
           and Cups. Online races and practice use equal handling.</p>
       </details>
@@ -629,6 +641,7 @@
         <label>Mountain radio<input type="checkbox" id="announcer" /></label>
         <label>Rider voices<input type="checkbox" id="riderVoices" /></label>
         <label>Voice <output id="voiceOut"></output><input id="voiceLevel" type="range" min="0" max="100" step="5" /></label>
+        <label>First Chair · Menu music<input type="checkbox" id="menuMusic" /></label>
         <label>Voice captions<input type="checkbox" id="captions" /></label>
         <label
           >Soundtrack<select id="track">
@@ -655,6 +668,7 @@
       </section>
       </div>
     </template>
+    <audio id="lounge" loop preload="metadata" src="assets/firstchair.mp3"></audio>
     <audio id="music" preload="auto" src="assets/switchback.mp3"></audio>
     <audio id="airBed" preload="none" loop src="assets/alpine-air.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>

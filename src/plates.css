@@ -202,12 +202,12 @@ body[data-view='menu'] {
   color: var(--cyan);
   stroke-width: 2;
 }
-.forecast span, #gapCount {
+.forecast span {
   font: 600 var(--meta)/1 var(--tabular);
   letter-spacing: -.05em;
 }
 .forecast span { padding-left: .48em; }
-.peakData, #gapCount { margin-left: auto; }
+.peakData { margin-left: auto; }
 .peakData { width: 100%; justify-content: space-between; }
 .peakData b { color: var(--lime); }
 .forecast.wind { margin-top: clamp(-13px,-.56dvh,-2px); }
@@ -413,7 +413,7 @@ body[data-view='menu'] {
 }
 .pilotList {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 1.35%;
   line-height: 1;
 }
@@ -1420,12 +1420,12 @@ body:not(.still) #powerGauge i {
 #mountains:is(:hover, :focus-visible) .change { background: var(--lime); color: var(--ink); }
 @container mountain (max-width: 180px) {
   .forecast { padding: .2em .25em; gap: .2em; }
-  .forecast span, #gapCount { font-size: 11px; }
+  .forecast span { font-size: 11px; }
   .forecast span { padding-left: .3em; }
   #mountains .change svg { display: none; }
 }
 @container mountain (max-width: 129px) {
-  .forecast svg, #gapCount { display: none; }
+  .forecast svg { display: none; }
   #mountains .forecast { font-size: 13px; }
   #mountains .change { font-size: 13px; }
 }

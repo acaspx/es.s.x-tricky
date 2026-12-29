@@ -691,7 +691,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     if (preview) {
       // Frame the same snow, features and board projections on the small
-      // card. Leave room for Vesper's overhead board toss.
+      // card. Leave room for Elise's overhead board toss.
       const toss = s.rider === 'vesper' ? highlight : 0;
       const scale = Math.min(W * .304, H * (.33 - .062 * fly - .046 * toss));
       camZ = ground - F / scale;

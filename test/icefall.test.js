@@ -74,5 +74,5 @@ test('every super returns both boots to stance after its extended silhouette',()
     for(const d of [-1,1])assert.deepEqual(Rhythm.foot(pose(1),d),Rhythm.foot(pose(0),d));
     poses.add(JSON.stringify([Rhythm.foot(pose(.48),1),Rhythm.arm(pose(.48),-1)]));
   }
-  assert.equal(poses.size,7);
+  assert.equal(poses.size,Roster.ids.length);
 });

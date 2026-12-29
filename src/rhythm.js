@@ -12,6 +12,10 @@ const Rhythm = (() => {
     if (!phase || phase >= 1) return rest;
     const k = sin(PI * phase),
       angle = 2 * PI * phase * phase * (3 - 2 * phase);
+    if (id === 'cosmo') {
+      if (variation) return { ...rest, rz: -angle, y: -.39*k, lift: .37*k, x: -.27*k, bank: .67*k, spread: .21*k };
+      return { ...rest, ry: 2*angle, y: -.27*k, rx: .38*k, spread: .26*k, lift: .42*k, bank: -.42*k };
+    }
     if (id === 'zen') {
       if (variation) return { ...rest, rx: angle, rz: -.32*k, x: .36*k, y: -.26*k, lift: .28*k, bank: -.64*k };
       const still = smooth((k - .08) / .65);
@@ -78,6 +82,16 @@ const Rhythm = (() => {
     const invert = angle => angle + .71 * sin(angle);
     const m = { ...rest };
     switch (id) {
+      case 'cosmo':
+        m.bank = -invert(turn);
+        m.flip = .52 * sin(turn);
+        m.lift = .45 * float;
+        m.spread = .36 * float;
+        m.ry = 2 * turn;
+        m.rz = .48 * sin(turn);
+        m.y = -.37 * float;
+        m.x = -.34 * sin(turn);
+        break;
       case 'zen':
         m.spread = -.5 * float;
         m.lift = .43 * float;
@@ -149,6 +163,10 @@ const Rhythm = (() => {
     const y = p.top, left = d < 0;
     const to = (w, x, h, z) => blendArm(hand, w, x, y + h, z);
     switch (p.id) {
+      case 'cosmo':
+        to(cue, .26*d, left ? .99 : .08, -.38);
+        to(main, .62*d, .38 + d*.62*sin(PI*u), .29*d);
+        break;
       case 'zen':
         to(cue, .066*d, .4, -.43);
         to(main, d*.58, .08 + .14*sin(PI*u), -.36);
@@ -193,6 +211,7 @@ const Rhythm = (() => {
     rook:   {scissor:.11, knee:.08, reach:-.18,twist:-.16,dip:.24},
     riff:   {scissor:-.36,knee:.16, reach:.14, twist:.09, dip:-.16},
     vesper: {scissor:.46, knee:-.22,reach:.38, twist:-.43,dip:.37},
+    cosmo:  {scissor:.34,knee:.26,reach:.27,twist:.57,dip:.23},
     zen:    {scissor:0,   knee:0,   reach:.22, twist:.13, dip:.04}
   };
   function foot(p, d, out = [0,0,0]) {
@@ -207,10 +226,11 @@ const Rhythm = (() => {
   const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1};
   const builds = {
     nova:   {width:.86, height:.96, legs:1.01, sleeve:.88, pants:.95, stance:.337, lean:1.08},
-    jett:   {width:1.01,height:1.01,legs:1.06, sleeve:.93, pants:.93, stance:.35,  lean:.87},
+    jett:   {width:1.12,height:1.01,legs:1.06, sleeve:1.19, pants:1.22, stance:.35,  lean:.87},
     mika:   {width:.83, height:.89, legs:.89,  sleeve:.85, pants:.89, stance:.308, lean:1.19},
     rook:   {width:1.21,height:1.10,legs:1.15, sleeve:1.19,pants:1.15,stance:.392, lean:.74},
     vesper: {width:.87, height:1.03,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03},
+    cosmo:  {width:1.02,height:1.03,legs:1.12,sleeve:1.06,pants:1.09,stance:.36,lean:1.14},
     zen:    {width:1.06,height:1.02,legs:1.04,sleeve:1.10,pants:1.04,stance:.35,lean:.97},
     riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
   };
@@ -223,6 +243,7 @@ const Rhythm = (() => {
     rook:   { drop:.095, reach:-.042, counter:.064 },
     vesper: { drop:.025, reach: .078, counter:.155 },
     riff:   { drop:.052, reach:-.064, counter:.168 },
+    cosmo:  { drop:.045, reach: .124, counter:.136 },
     zen:    { drop:.030, reach: .114, counter:.110 }
   };
   // Choreography stays independent from the rival's outfit.
@@ -471,8 +492,9 @@ const Rhythm = (() => {
       wave
     } = p;
     const lead = d === (nova ? 1 : -1);
-    // Nova opens into a two-arm salute. Jett punches twice from a low tuck.
+    // Nova opens into a two-arm salute. Dom punches twice from a low tuck.
     const pump = p.id === 'mika' ? dance * (lead ? .96 : -.24)
+      : p.id === 'cosmo' ? dance * (lead ? -.38 : 1.22)
       : p.id === 'rook' ? dance * .76
       : p.id === 'vesper' ? dance * (lead ? -.22 : 1.04)
       : p.id === 'riff' ? dance * (lead ? .8 : .38 + .6 * wave)
@@ -534,6 +556,8 @@ const Rhythm = (() => {
     if (kick > 0) {
       const alt = p.variation === 1;
       switch (p.id) {
+        case 'cosmo':
+          return blendArm(hand, kick, d * (alt ? .79 : .42), top+.38+(alt ? -.43 : .61)*d, -.38);
         case 'zen':
           return alt ? blendArm(hand, kick, .86*d, top+.34+.4*d, -.32*d)
             : blendArm(hand, kick, .56*d, top+.12, -.46);
@@ -571,6 +595,7 @@ const Rhythm = (() => {
     jett: ['#ff5217', '#ffe341', 0.91],
     mika: ['#20ffbc', '#ebff2e', 0.84],
     rook: ['#ffac12', '#ffede0', 1.36],
+    cosmo: ['#ff1e91', '#bcff15', 1.14],
     zen: ['#16ffe9', '#ffb444', 1.09],
     riff: ['#ff1237', '#fff6d2', 1.27],
     vesper: ['#983cff', '#ff6cff', 1.08]
@@ -603,6 +628,7 @@ const Rhythm = (() => {
     if (line.rider === 'jett') return u % 0.27 < 0.19 ? 1 : 0.16;
     if (line.rider === 'mika') return 0.71 + 0.29 * sin(u * 29 + tip * PI);
     if (line.rider === 'vesper') return 0.6 + 0.4 * sin(u * 13 + tip * PI);
+    if (line.rider === 'cosmo') return .66 + .32 * sin(24*u + tip*PI);
     if (line.rider === 'zen') return .7 + .29 * sin(11*u + tip*PI);
     if (line.rider === 'riff') return .34 + .72 * Math.abs(sin(22 * u + tip * 1.6));
     if (line.rider === 'rook') return 1.18 - u * 0.33;

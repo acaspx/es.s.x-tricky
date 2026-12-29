@@ -1,0 +1,97 @@
+/* Cold-rolled metal, with a light edge above each recessed control. */
+:root {
+  --brush: repeating-linear-gradient(0deg,#fff0 0 1px,#bfe6ff0d 1px 2px,#0313370c 2px 3px);
+  --nickel: linear-gradient(174deg,#ecfdff,#7895c1 18%,#c7e1ff 38%,#f7fcff 45%,#657fa6 48%,#40577e 58%,#92b2dd 80%,#eafaff);
+  --gunmetal: linear-gradient(172deg,#4c6d92,#263d61 27%,#182d50 47%,#0b1731 48%,#192f54 82%,#314e7b);
+  --machined: inset 0 1px 0 #f5ffffab,inset 0 -2px 0 #020c289c,0 1px #fff6,0 0 0 1px #00092994;
+}
+#menu {
+  background:var(--brush),linear-gradient(115deg,#212d48,#040818 28%,#0b1d37 62%,#354a66 82%,#070b1b);
+}
+#menu .folio {
+  box-shadow:0 0 0 1px #00091b,0 4px 9px #00091ba3;
+}
+#menu .folio::after {
+  box-shadow:inset 0 1.5px #dafcffcf,inset 1.5px 0 #acdcff78,inset -1.5px 0 #6385b665,inset 0 -2px #364b6d;
+}
+#menu .imprint {
+  --end:15%;
+  background:
+    linear-gradient(112deg,transparent calc(var(--end) - 1%),#fff9 calc(var(--end) - 1%),#fff var(--end),#13203b var(--end),#061437 calc(var(--end) + .46%),transparent calc(var(--end) + .46%) calc(100% - var(--end) - .5%),#081128 calc(100% - var(--end) - .5%) calc(100% - var(--end)),#e9fcff calc(100% - var(--end)) calc(100.5% - var(--end)),transparent calc(100.5% - var(--end))),
+    var(--brush),
+    linear-gradient(112deg,#fcffac,#eaff10 var(--end),transparent var(--end) calc(100% - var(--end)),#84ffff calc(100% - var(--end)),#13afef),
+    linear-gradient(115deg,#08122a 15%,#4482bb 26%,#9acbff 33%,#305480 39%,#091a3d 55%,#204e85 69%,#071636 85%);
+}
+#menu .imprint::after { height:100%;background:linear-gradient(179deg,#ffffff36,transparent 45%,#0c18321f 46%,transparent 87%,#efffff48) }
+#menu .imprint h1 {filter:drop-shadow(0 3px 2px #02051d88)}
+#menu .discipline,#menu .edition span {text-shadow:0 1px 3px #011336,0 0 8px #031635}
+#menu .eventsPlate,#menu .riderPlate,#menu .mountainPlate {
+  background:var(--brush),linear-gradient(123deg,#38537b,#0d192c 36%,#233e61 62%,#101f36 87%,#566e92);
+}
+#menu #pilotArt::after {background:linear-gradient(#07193685,transparent 16% 54%,#111c3377 72%,#101f36 96%)}
+#menu #pilotArt {mask-image:linear-gradient(black 82%,transparent)}
+#menu #pilotArt canvas {filter:saturate(1.1) contrast(1.045)}
+#menu .peakArt {mask-image:linear-gradient(black 62%,transparent 95%)}
+#menu .peakArt::after {background:linear-gradient(#061632ce,#06152e66 24%,transparent 43% 53%,#0d1c35ce 74%,#132746)}
+#menu .eventCard {box-shadow:var(--machined)}
+#menu #style {background:var(--brush),linear-gradient(154deg,#fff,#b2d0f1 22%,#f8ffff 43%,#b0c9ea 46%,#d6f1ff 80%,#99b6e3)}
+#menu #race {background:var(--brush),linear-gradient(155deg,#3a4757,#171d26 31%,#29323c 44%,#040711 46%,#171c25 78%,#303849)}
+#menu #cup {background:var(--brush),linear-gradient(155deg,#56b7ff,#005be7 31%,#2082ff 44%,#0749bf 46%,#1638a1 74%,#358ffe)}
+#menu .extras button:not(:hover,:focus-visible),#homeRiders button:not([aria-pressed=true],:hover) {
+  background:var(--brush),var(--gunmetal);box-shadow:var(--machined)
+}
+#menu #bigAir svg {height:1.25em;width:1.25em;stroke-linejoin:round}
+#menu .utilityPlate {
+  background:var(--brush),linear-gradient(118deg,#fff3,transparent 36%,#b2dfff5c 53%,transparent 69%),var(--nickel);
+  box-shadow:inset 0 2px #fff9,inset 0 -2px #172d52,0 3px #02081b;
+}
+#menu .utilityPlate button:not(:hover,:focus-visible),#menu #locker:not(:hover,:focus-visible),#menu #menuTools #tools button:not(:hover,:focus-visible) {
+  color:white;background:var(--brush),var(--gunmetal);box-shadow:var(--machined);text-shadow:0 2px #07162f;
+}
+#menu #locker:not(:hover,:focus-visible) .legend {color:var(--lime)}
+#dialog:has(.garage) {
+  background:var(--brush),linear-gradient(123deg,#395882,#0b162d 46%,#273957 78%,#0b1834);
+  box-shadow:inset 0 2px #cdefff,inset 0 -3px #546991,0 14px 44px #030817bb;
+}
+#dialog #sportTabs {grid-template-columns:repeat(4,minmax(0,1fr));font-size:clamp(14px,min(2.35dvh,2.3vw),22px)}
+#dialog :is(#sportTabs,#gallery,#riderPick) button:not([aria-pressed=true],:hover) {background:var(--gunmetal);box-shadow:var(--machined)}
+#gallery[data-slot=boots] {grid-template-rows:repeat(2,minmax(0,1fr))}
+#gallery[data-slot=boots] canvas {height:clamp(44px,9dvh,105px)}
+[data-pilot=jett] {--resident:0 0}
+[data-pilot=mika] {--resident:100% 0}
+[data-pilot=vesper] {--resident:0 100%}
+[data-pilot=cosmo] {--resident:100% 100%}
+:is(#dialog #riderPick,#menu #homeRiders) :is([data-pilot=jett],[data-pilot=mika],[data-pilot=vesper],[data-pilot=cosmo]) .photo::before {
+  width:100%;left:0;top:0;background:url(../assets/residents.webp) var(--resident) / 201% 201% no-repeat;
+}
+#dialog #riderPick {font-size:clamp(12px,1.55vw,18px)}
+#dialog #riderPick [data-pilot=zen] b {font-size:.84em}
+#menu #homeRiders {font-size:clamp(11px,min(3cqw,2.35cqh),24px)}
+#menu #homeRiders [data-pilot=zen] b {font-size:.91em}
+@media(max-aspect-ratio:6/5) {#menu .imprint {--end:18%}}
+@media(max-width:840px) {
+  #dialog #riderPick button {display:block}
+  #dialog #riderPick .photo {height:clamp(22px,7dvh,53px)}
+  #dialog #riderPick [data-pilot=zen] b {font-size:.9em}
+}
+@media(max-width:520px) {
+  #dialog #riderPick,#menu #homeRiders {font-size:clamp(9px,2.38vw,12px)}
+  #menu #homeRiders b,#dialog #riderPick b {letter-spacing:-.02em}
+  #menu #homeRiders [data-pilot=zen] b,#dialog #riderPick [data-pilot=zen] b {transform:scaleX(.86);font-size:.89em}
+  #gallery[data-slot=boots] canvas {height:46px}
+}
+/* Keep the entire boot view inside the stage as the model turns. */
+#dialog .liveModel[data-slot=boots] #model {object-fit:cover;height:100%}
+#dialog #gallery[data-slot=coat] button:nth-child(7) {
+  display:flex!important; grid-column:auto; position:relative; padding:.26em;
+}
+#dialog #gallery[data-slot=coat] button:nth-child(7) canvas {height:clamp(36px,8.2dvh,99px)}
+#dialog #gallery[data-slot=coat] button:nth-child(7) :is(b,small) {align-self:center}
+#dialog #gallery[data-slot=coat] button:nth-child(7) em {
+  position:absolute;left:4%;top:5%;font-size:.64em;padding:.18em .27em;
+}
+#menu .edition span {margin-right:2.45cqw}
+@media(max-width:540px) {
+  #menu .edition span {display:none}
+  #dialog #gallery[data-slot=coat] button:nth-child(7) canvas {height:32px}
+}

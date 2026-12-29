@@ -34,7 +34,7 @@ const Showcase = (() => {
     c.translate(w / 2, h / 2);
     c.rotate((vertical ? -PI / 2 : 0) + tilt);
     const scale = (vertical ? h : w) * 0.465;
-    c.scale(scale, scale);
+    c.scale(scale * FieldPrint.span(FieldPrint.shape(gear.rider,gear.board)) * .983, scale);
     const ca = cos(angle),
       sa = sin(angle),
       yaw = 0.17 * sin(angle + 0.42);
@@ -224,26 +224,26 @@ const Showcase = (() => {
   // Cut on takeoff and extension. Approach and runout look down the real
   // fall line. The low tracking shot faces the rider across the jump.
   // Account for the extent of each detached deck at the height of its arc.
-  const superReach = { jett:.07, mika:.21, riff:.21, vesper:.27, zen:.12 };
+  const superReach = { jett:.07, mika:.21, riff:.21, vesper:.27, zen:.12, cosmo:.16 };
   function track(camera, focus, heading, s) {
     const phase = trackingPhase(s);
     const close = phase > 0;
     const opening = smooth((s.z - 18) / 54);
     const kick = sin(PI * s.special);
     const toss = s.rider === 'vesper' ? kick : 0;
-    const azimuth = (close ? -2.77 + 0.86 * phase : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
+    const azimuth = (close ? -3.02 + 1.23 * smooth(phase) : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
     const target = close ? 0.59 + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
     const span = close ? 3.06 + 0.61 * kick + 0.72 * toss : 3.27 + 0.29 * opening;
     const reach = s.rider === 'riff' || s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
     const extra = s.superMove ? superReach[s.rider] || 0 : s.rider === 'mika' ? .055 : 0;
     const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + (reach + extra) * kick);
     const lift = close ? 0.47 - 1.26 * sin(phase * PI) : 1.03 + 0.29 * opening;
-    camera.fov = close ? 39 : 51;
+    camera.fov = close ? 42 - 7 * sin(phase * PI) : 48 + 4 * opening;
     camera.updateProjectionMatrix();
     const d = box * 0.5 * camera.projectionMatrix.elements[5];
     camera.position.set(focus.x + d * sin(azimuth), focus.y + target + lift, focus.z + d * cos(azimuth));
     camera.lookAt(focus.x, focus.y + target, focus.z);
-    camera.rotateZ(close ? 0.056 * sin(phase * 2 * PI) : -0.046 * s.lean);
+    camera.rotateZ(close ? 0.079 * sin(phase * 2 * PI) : -0.046 * s.lean);
   }
 
   function film(el, preferences) {
@@ -285,7 +285,7 @@ const Showcase = (() => {
         takeoff = frames.findIndex(f => f.air) * Ride.dt;
         touchdown = frames.findIndex(f => f.apex) * Ride.dt;
       }
-      const refit = recut || rider !== id || gear?.coat !== kit.coat || gear?.board !== kit.board;
+      const refit = recut || rider !== id || gear?.coat !== kit.coat || gear?.board !== kit.board || gear?.boots !== kit.boots;
       if (refit) {
         id = rider;
         poster = frames.findIndex(f => f.special >= (id === 'jett' ? 0.35 : 0.48)) * Ride.dt;
@@ -333,10 +333,10 @@ const Showcase = (() => {
       // Normal speed into the jump, slow motion for the board release,
       // then a real-time landing. Match the camera cuts to actual airtime.
       const duration = frames.length * Ride.dt;
-      const stretch = (touchdown - takeoff) * 0.56;
-      const clock = (max(0, (pausedAt ?? now) - start - pausedFor) / 1000 + 0.86) % (duration + stretch);
+      const stretch = (touchdown - takeoff) * 0.85;
+      const clock = (max(0, (pausedAt ?? now) - start - pausedFor) / 1000 + takeoff + .21) % (duration + stretch);
       const time = still ? poster : clock < takeoff ? clock :
-        clock > touchdown + stretch ? clock - stretch : takeoff + (clock - takeoff) / 1.56;
+        clock > touchdown + stretch ? clock - stretch : takeoff + (clock - takeoff) / 1.85;
       const index = min(frames.length - 1, Math.floor(time / Ride.dt));
       const s = playback.present(frames[index], frames[min(index + 1, frames.length - 1)], time / Ride.dt - index, buffer);
       s.rider = id;
@@ -352,8 +352,8 @@ const Showcase = (() => {
             if (resize || classic) {
               classic = null;
               stage.resize();
-              el.width = Math.round(el.clientWidth * 1.5);
-              el.height = Math.round(el.clientHeight * 1.5);
+              el.width = Math.round(el.clientWidth * 2);
+              el.height = Math.round(el.clientHeight * 2);
               resize = false;
             }
             background(s);

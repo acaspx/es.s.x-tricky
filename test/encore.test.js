@@ -7,7 +7,7 @@ const Locker = require('../src/locker');
 const { neighbor } = require('../src/pad');
 const { ids, get, progress, champions, loadout } = Ride.roster;
 
-test('Riff needs Vesper and three distinct saved Peak Cup winners, including previous careers', () => {
+test('Riff needs Elise and three distinct saved Peak Cup winners, including previous careers', () => {
   const best = { titles: {}, seasons: {}, raceWins: {}, records: [{ time: 60 }] };
   const unlocked = () => progress('riff', best).open;
   function win(rider, series = 'peak') {
@@ -32,7 +32,7 @@ test('Riff needs Vesper and three distinct saved Peak Cup winners, including pre
   assert.match(progress('riff', best).hint, /2\/3/);
   win('jett');
   assert.equal(unlocked(), false);
-  assert.match(progress('riff', best).hint, /Vesper/);
+  assert.match(progress('riff', best).hint, /Elise/);
   best.archives = { 1680: { records: [{ time: 59 }, { time: 58 }, { time: 57 }] } };
   assert.ok(progress('vesper', best).open && unlocked());
   assert.ok(progress('riff', JSON.parse(JSON.stringify(best))).open);
@@ -121,7 +121,7 @@ test('adjacent tabs win over a nearby portrait in a staggered row', () => {
   assert.equal(neighbor(tabs, 2, 0, -1), 0);
 });
 
-test('all fourteen movement icons resolve to distinct symbols in the game', () => {
+test('all sixteen movement icons resolve to distinct symbols in the game', () => {
   const html = require('node:fs').readFileSync(require.resolve('../index.html'), 'utf8');
   const { glyph } = require('../src/plates');
   const icons = new Set();
@@ -130,7 +130,7 @@ test('all fourteen movement icons resolve to distinct symbols in the game', () =
     assert.ok(html.includes('<symbol id="' + symbol + '"'), symbol);
     icons.add(symbol);
   }
-  assert.equal(icons.size, 14);
+  assert.equal(icons.size, 2 * ids.length);
 });
 
 test('Power Chord holds the neck steady for a complete strum before the catch', () => {

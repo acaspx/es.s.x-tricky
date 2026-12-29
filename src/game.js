@@ -157,6 +157,7 @@
     track: 'mountain',
     voiceLevel: 45,
     musicLevel: 75,
+    menuMusic: true,
     effects: 75,
     tips: true,
     extraTouch: false,
@@ -356,7 +357,7 @@
   }
   function showHome() {
     const kit = outfit();
-    const key = [best.rider, kit.coat, kit.board, kit.variation, best.course, best.light, best.reduced, best.graphics].join('/');
+    const key = [best.rider, kit.coat, kit.board, kit.boots, kit.variation, best.course, best.light, best.reduced, best.graphics].join('/');
     if (key !== homeKit) {
       browsing = undefined;
       pausedFilm = false;
@@ -392,7 +393,7 @@
   const cheers = {
     nova: ['Oh yeah!', 'I caught a star!'], jett: ['Crushed it!', 'See you at the bottom!'],
     mika: ['Nailed it!', 'Still got eight!'], rook: ['Shake the mountain!'],
-    vesper: ['Lights out!', 'Dead easy!'], riff: ['Turn it up!'], zen: ['Pura chill!', 'Pura chill!']
+    vesper: ['Lights out!', 'Dead easy!'], riff: ['Turn it up!'], cosmo: ['One more run!'], zen: ['Pura chill!', 'Pura chill!']
   };
   const takes = {}, riderMic = new Audio();
   function prepareLine(id) {
@@ -475,7 +476,45 @@
     wind.start();
   }
 
+  // Keep the lounge independent of the radio playlist and its low-pass
+  // filter. A pointer or key unlocks playback on autoplay-restricted devices.
+  const lounge = $('lounge');
+  let fade, unlocked = false;
+  lounge.volume = 0;
+  function syncMenuMusic() {
+    const allowed = document.body.dataset.view === 'menu' && !preview &&
+      best.menuMusic && !best.mute && !document.hidden && !!best.musicLevel;
+    const target = allowed ? best.musicLevel * .0065 : 0;
+    clearInterval(fade);
+    if (!target && (best.mute || document.hidden || lounge.paused || !best.menuMusic)) {
+      lounge.pause();
+      lounge.volume = 0;
+      return;
+    }
+    if (target && lounge.paused && unlocked) lounge.play().catch(() => { unlocked = false; });
+    const from = lounge.volume, began = performance.now();
+    if (from === target) {
+      if (!target) lounge.pause();
+      return;
+    }
+    fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - began) / (target ? 640 : 185));
+      lounge.volume = Math.max(0, from + (target-from)*k);
+      if (k === 1) {
+        clearInterval(fade);
+        if (!target) lounge.pause();
+      }
+    }, 32);
+  }
+  for (const event of ['pointerdown','keydown','click']) window.addEventListener(event, () => {
+    if (!unlocked) {
+      unlocked = true;
+      syncMenuMusic();
+    }
+  }, true);
+  document.addEventListener('visibilitychange', syncMenuMusic);
   function syncAudio() {
+    syncMenuMusic();
     if (best.mute || !best.announcer) booth.stop();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute;
     music.loop = best.track !== 'mountain';
@@ -2411,7 +2450,7 @@
     const boardDisplay = $('details').querySelector('.boardDisplay');
     const stage = $('details').querySelector('.liveModel');
     lockerFrame = ms => {
-      if (slot === 'coat') stand.draw(ms);
+      if (slot === 'coat' || slot === 'boots') stand.draw(ms);
       if (slot === 'board') inspector.draw(ms);
       if (slot === 'variation') film.draw(ms, best.reduced);
     };
@@ -2449,7 +2488,7 @@
       const objective = slot === 'board' && selected === 6
         ? 'Mastery ' + progress.progress + '/3 · ' + progress.goal
         : item.goal;
-      let tip = slot === 'board' ? 'Drag to rotate or flip the board' : 'Drag the rider to turn';
+      let tip = slot === 'board' ? FieldPrint.lengthCM(id, selected) + ' cm · Drag to rotate or flip' : 'Drag the rider to turn';
       if (bonus) tip = 'Solo & Cup · Adds to your lowest stat';
       if (!item.open) tip = objective;
       if (!item.open && slot === 'board' && selected < 4) {
@@ -2483,7 +2522,7 @@
         $('lockerFilm').setAttribute('aria-label', profile.name + ' · ' + item.name);
       } else {
         stand ??= Locker.preview($('model'), best);
-        stand.start(id, demo);
+        stand.start(id, demo, slot === 'boots');
         $('model').setAttribute('aria-label', profile.name + ' · ' + item.name + ' · Drag to turn');
       }
     }
@@ -2496,10 +2535,10 @@
       stage.dataset.slot = gallery.dataset.slot = slot;
       for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.slot === slot);
       $('lockerFilm').hidden = slot !== 'variation';
-      $('model').hidden = slot !== 'coat';
+      $('model').hidden = slot !== 'coat' && slot !== 'boots';
       boardDisplay.hidden = slot !== 'board';
       items = slot === 'board' ? Locker.catalogue(id, best) :
-        slot === 'coat' ? Locker.jackets(id, best) : [0,1].map(value => {
+        slot === 'boots' ? Locker.boots : slot === 'coat' ? Locker.jackets(id, best) : [0,1].map(value => {
           const move = Roster.moveFor(id, value);
           return { name: move.signature, move: move.move, open: true, value };
         });
@@ -2592,11 +2631,12 @@
           } else online(msg);
         }
       });
-      const { coat, board, variation } = outfit();
+      const { coat, boots, board, variation } = outfit();
       network.enter(action, {
         code,
         rider: best.rider,
         coat,
+        boots,
         board,
         variation,
         course: best.course,

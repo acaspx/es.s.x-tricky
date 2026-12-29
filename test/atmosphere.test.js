@@ -90,7 +90,7 @@ test('signature landing triggers one impact, music return and a distinct gesture
     const quiet = Soundscape.mix(s, false);
     assert.ok(quiet.edge < hit.edge && quiet.brightness < hit.brightness);
   }
-  assert.equal(gestures.size, 7);
+  assert.equal(gestures.size, Ride.roster.ids.length);
 });
 
 test('rivals keep their build through takeoff and suppress gestures in reduced motion', () => {

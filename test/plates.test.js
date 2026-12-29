@@ -66,7 +66,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.conditions.textContent, Ride.courses[0].conditions);
   assert.equal(nodes.courseNo, undefined);
   assert.equal(nodes.riderNo, undefined);
-  assert.equal(nodes.pilotName.textContent, 'Jett');
+  assert.equal(nodes.pilotName.textContent, 'Dom');
   assert.equal(nodes.pilotRole, undefined);
   assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.menu.dataset.selected, 'jett');

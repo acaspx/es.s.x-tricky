@@ -1460,7 +1460,7 @@ const Ride = (() => {
         if (credited && !transfer && !s.stale && !combo.repeated && s.launchFrom !== 'flat') {
           const perk = skill(s);
           const bonusSpeed = (perk === 'flight' && s.airLength > 2) || (perk === 'gap' && cleared) ||
-            (perk === 'link' && link) || (perk === 'combo' && combo.layers >= 2);
+            (perk === 'groove' && s.signature) || (perk === 'link' && link) || (perk === 'combo' && combo.layers >= 2);
           const difficulty = (s.perfect ? 1 : 0) + (s.edgeIntent ? 1 : 0) + (cleared || link ? 1 : 0) +
             (s.signature ? 2 : 0) + (s.superMove ? 1 : 0) + (combo.layers || 0);
           const tier = Math.min(3, difficulty);

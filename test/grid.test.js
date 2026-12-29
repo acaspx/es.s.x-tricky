@@ -239,7 +239,7 @@ test('emotes, board paths and cues are distinct, finite and return to neutral', 
     assert.ok(cue.length > 3000);
     sounds.add(cue.toString('base64'));
   }
-  assert.deepEqual([hands.size, decks.size, sounds.size], [7,7,7]);
+  assert.deepEqual([hands.size, decks.size, sounds.size], [8,8,8]);
 });
 
 test('ghost super flag does not alias jump duration, direction or a regular signature', () => {

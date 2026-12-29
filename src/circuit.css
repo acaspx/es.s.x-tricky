@@ -159,7 +159,6 @@
   color:var(--accent);font-size:clamp(13px,min(6.8cqw,19cqh),32px);
   font-style:italic;letter-spacing:.015em;white-space:nowrap;max-width:none;
 }
-#menu #gapCount {color:white}
 #menu .extras button {
   background:var(--shell);color:white;border-radius:7px 2px 7px 2px;
   font-style:italic;box-shadow:var(--lip);padding-inline:.85em;

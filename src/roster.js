@@ -17,8 +17,9 @@ const Roster = (() => {
     },
     {
       id: 'jett',
-      name: 'Jett',
-      role: 'Downhill',
+      name: 'Dom',
+      role: 'B-boy',
+      bio: 'Dom · A hip-hop DJ who takes his footwork from the cypher to the slopes.',
       signature: 'Orbit Break',
       rotation: '720°',
       move: 'Tucks low and scissors the board through two flat spins.',
@@ -31,7 +32,8 @@ const Roster = (() => {
     {
       id: 'mika',
       name: 'Mika',
-      role: 'Slalom',
+      role: 'Pop slalom',
+      bio: 'Mika, 25 · An illustrator chasing the perfect line on and off the snow.',
       signature: 'Catwheel',
       rotation: '360°',
       move: 'Cartwheels sideways, reaching for the snow with one hand.',
@@ -43,7 +45,7 @@ const Roster = (() => {
     },
     {
       id: 'rook',
-      name: 'Rook',
+      name: 'Monk',
       role: 'Big air',
       signature: 'Hammer Drop',
       rotation: '360°',
@@ -56,8 +58,9 @@ const Roster = (() => {
     },
     {
       id: 'vesper',
-      name: 'Vesper',
-      role: 'All mountain',
+      name: 'Elise',
+      role: 'Night couture',
+      bio: 'Elise, 28 · A runway stylist with a taste for moonlit ridge lines.',
       signature: 'Eclipse',
       rotation: '360°',
       move: 'Splits into a skywalk as the board traces a vertical halo.',
@@ -93,11 +96,26 @@ const Roster = (() => {
       trim: '#ed7134',
       deck: '#ffb348',
       calls: ['Pura chill!', 'Find your flow.']
+    },
+    {
+      id: 'cosmo',
+      name: 'Cosmo',
+      role: 'Disco funk',
+      bio: 'Cosmo · A vinyl collector who spins rare funk records at the summit lodge.',
+      signature: 'Vinyl Spin',
+      rotation: '720°',
+      move: 'Points skyward as the board spins like a record under his feet.',
+      stats: { boost: 7, turn: 6, air: 9 },
+      color: '#ff3373',
+      trim: '#5622bc',
+      deck: '#bafd18',
+      calls: ['Catch the groove!', 'One more run!']
     }
   ];
   // The second take has different choreography, with identical airtime,
   // catch windows and rewards. Original names remain stable badge keys.
   const variations = {
+    cosmo: ['Disco Dip', '360°', 'Tilts into a side dip as the deck flips end over end.'],
     zen: ['Soul Surf', '360°', 'Leans into a sweeping bottom turn as the deck rolls through a wave.'],
     nova: ['Solar Flare', '360°', 'Scissors her legs as the board spins flat beneath her.'],
     jett: ['Sidewinder', '720°', 'Sends the board through two long-axis rolls in a side tuck.'],
@@ -108,6 +126,7 @@ const Roster = (() => {
   };
   // Supers belong to the rider, independent of their selected signature.
   const supers = {
+    cosmo: ['Prism Funk', 'Punches the sky, corkscrews sideways and catches a double vinyl spin.', 'One more run!'],
     zen: ['Levitation', 'Joins his palms, then floats cross-legged as the board traces a double orbit.', 'Pura chill!'],
     nova: ['Starburst', 'Blows a kiss, then kicks the board through a double spin in a star split.', 'I caught a star!'],
     jett: ['Mach Cut', 'Salutes, dives into a barrel roll and fires the board through a flat spin.', 'See you at the bottom!'],
@@ -131,6 +150,7 @@ const Roster = (() => {
   // A specialty rewards a particular line. Keep base handling and gear
   // independent so moving to another jacket never changes the specialty.
   const specialties = {
+    cosmo: ['Backbeat', 'Extra drive from landed signatures', 'groove'],
     nova: ['Hang time', 'Long trick landings hold speed', 'flight'],
     jett: ['Holeshot', 'Extra drive from centered pads', 'pad'],
     mika: ['Snap turn', 'Carves charge sooner', 'edge'],
@@ -203,10 +223,10 @@ const Roster = (() => {
       case 'riff': {
         const won = champions(best).length;
         const requirement = 'Win Peak Cup with 3 different riders · ' + Math.min(won, 3) + '/3';
-        return { open: peaks >= 3 && won >= 3, hint: (peaks < 3 ? 'Unlock Vesper first. ' : '') + requirement };
+        return { open: peaks >= 3 && won >= 3, hint: (peaks < 3 ? 'Unlock Elise first. ' : '') + requirement };
       }
       default:
-        return { open: id === 'nova' || id === 'jett', hint: '' };
+        return { open: id === 'nova' || id === 'jett' || id === 'cosmo', hint: '' };
     }
   }
   function restoreProfile(defaults, saved) {

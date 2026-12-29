@@ -1,8 +1,16 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock five more riders and ride one of six 5,760 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova, Dom or Cosmo, unlock five more riders and ride one of six 5,760 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
-![Nova and Jett at Kestrel Ridge](assets/title.png)
+![Nova and Dom at Kestrel Ridge](assets/title.png)
+
+## 0.25.0 · First Chair
+
+Choose **Cosmo** from the home screen. Land Vinyl Spin or Disco Dip for extra drive, or try his sideways Prism Funk super in **Locker → Moves**. Dom, Monk and Elise keep their original career slots. Returning players keep their unlocks and records.
+
+**Locker → Jackets** adds two free outfits for each rider, a fleece-lined anorak and a shiny racing shell. **Locker → Boots** has six cosmetic styles for each rider. Drag to see the cuffs and bindings, then select **Equip**. Each rider has seven different deck outlines with their own lengths and prints. The shape and boot changes are cosmetic. The Cup jacket and mastery board still improve the rider’s weakest stat in solo and Cup events.
+
+The original instrumental **First Chair** plays after the first menu interaction. Toggle it independently in **Settings → Sound**. The volume slider and mute control also apply to it.
 
 ## 0.24.0 · Mountain radio
 
@@ -75,12 +83,13 @@ Once the signature bar is full, choose when to spend it.
 | Rider | Super | Gesture and finish |
 | --- | --- | --- |
 | Nova | Starburst | A kiss into a star split and double board spin |
-| Jett | Mach Cut | A salute into a diving roll |
+| Dom | Mach Cut | A salute into a diving roll |
 | Mika | Nine Lives | Cat paws into a double cartwheel |
-| Rook | Fault Line | Fist tap, double flip and downward punch |
-| Vesper | Midnight Sun | A crescent reach under a reverse board halo |
+| Monk | Fault Line | Fist tap, double flip and downward punch |
+| Elise | Midnight Sun | A crescent reach under a reverse board halo |
 | Riff | Amp Crash | Horns and a board strum before a back dive |
 | Kenneth | Levitation | Palms together, then a cross-legged float over a double board orbit |
+| Cosmo | Prism Funk | Disco point into a sideways corkscrew and a double deck spin |
 
 Run `node scripts/benchmark.js --stress --prizes --supers --grid` to exercise the start cameras and
 measure six simultaneous supers on each course. The benchmark covers simulation and scene preparation.
@@ -201,16 +210,17 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Rider | Boost | Turn | Air | Signature | Availability |
 | --- | ---: | ---: | ---: | --- | --- |
 | Nova 01 | 6 | 7 | 9 | Comet Kick · star jump with a board roll | Starter |
-| Jett 02 | 10 | 7 | 5 | Orbit Break · double horizontal board spin | Starter |
+| Dom 02 | 10 | 7 | 5 | Orbit Break · double horizontal board spin | Starter |
 | Mika 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
-| Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
-| Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
-| Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Vesper and win Peak Cup with three different riders |
+| Monk 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
+| Elise 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
+| Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Elise and win Peak Cup with three different riders |
 | Kenneth 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five original mountains |
+| Cosmo 08 | 7 | 6 | 9 | Vinyl Spin · double spin below a disco point | Starter |
 
 Riff counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riff. Check **Cup → Peak** for the winners so far.
 
-Select a portrait to see your rider carve into the first jump on the selected mountain. The card plays the signature drill with your jacket, board and move. The camera cuts from the chase view to a slower angle on the trick and returns for the landing. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
+Select a portrait to see your rider carve into the first jump on the selected mountain. The card plays the signature drill with your jacket, boots, board and move. The camera cuts from the chase view to a slower angle on the trick and returns for the landing. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
 Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. Browse with the arrows on the home panel or in the locker. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
 
@@ -271,7 +281,7 @@ One run of **npm run benchmark** measured 25 overruns in 31,148 samples. The max
 
 **Browser playback remains a release risk.** In the remote Chrome preview, Nova cleared Gold Tram with 53.3 m peak height and 4.08 s of air. High wire paid 1,610 points twice. On a Classic retry at 800 × 549, the reported rate was 2 FPS across 67 frames. Frame interval p95 was 633 ms, game update p95 was 3 ms and scene plus HUD p95 was 19.5 ms. The latter two measure synchronous work only and cannot explain the long intervals by themselves. Repeat on a physical desktop using Settings → Show frame rate, first in Auto and then Classic, with the same mountain, line and rider. Capture a browser performance trace to check scheduling, rasterization and presentation before attributing the stalls.
 
-**npm run check** passed 189 tests. The suite covers rooftop clearances for all seven riders, the opening bypass for CPU rivals, suspended rails, collision resets, older challenge links, the Cup, online bounds and 44 camera samples per mountain in each renderer. The scene tests validate geometry and transforms without a live GPU.
+Run **npm run check** for the full regression suite. The suite covers rooftop clearances for all eight riders, the opening bypass for CPU rivals, suspended rails, collision resets, older challenge links, the Cup, online bounds and 44 camera samples per mountain in each renderer. The scene tests validate geometry and transforms without a live GPU.
 
 The [0.18 gameplay and performance review](docs/Night-Descent.md) covers the night descent, sound, rider reactions and six-rider desktop tests.
 

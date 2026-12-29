@@ -141,7 +141,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     poly(deck, rider.gear?.deck || neon, ink, 0.014);
     if(kit) {
       // Project the flat portion as two axes, clipping the decal to the curved tips.
-      const [a,b]=board([-1,.058,-.18]), [d,e]=board([1,.058,-.18]), [g,h]=board([-1,.058,.18]);
+      const len = FieldPrint.span(FieldPrint.shape(id, rider.gear?.board));
+      const [a,b]=board([-len,.058,-.218]), [d,e]=board([len,.058,-.218]), [g,h]=board([-len,.058,.218]);
       const reverse=(d-a)*(h-b)<(e-b)*(g-a);
       c.save();
       c.clip();
@@ -180,6 +181,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
     part(knee, hip, .14*fit.pants, .15*fit.pants, mid, light, dark, 0.02);
     part([foot[0], foot[1] - 0.008, foot[2]-0.13], [foot[0], foot[1] - 0.008, foot[2]+0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
+    const shoe = rider.gear?.shoe;
+    if (shoe?.value) {
+      const cuff = foot.map((v,i)=>v+(knee[i]-v)*shoe.height);
+      part(foot,cuff,.125,.148,shoe.shell,shoe.accent,ink,-.07);
+      part(foot.map((v,i)=>v+(cuff[i]-v)*.87),cuff,.15,.15,shoe.accent,shoe.accent,ink,-.09);
+    }
     const boot = transform(foot);
     layer(boot[2] - 0.13, () => {
       seg(push(boot, -0.055, -0.045), push(boot, 0.045, -0.027), '#f0f3f6', 0.028);
@@ -276,7 +283,17 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         dot([d*.18,.013],.045,.07,'#fff',ink);
       }
     }
-    if(id==='jett') seg([-.171,-.081],[.23,-.081],neon,.032);
+    if(id==='jett') {
+      seg([-.171,-.081],[.23,-.081],neon,.032);
+      for (const d of [-1,1]) {
+        dot([d*.215,.02],.086,.113,'#ff6103',ink);
+        dot([d*.222,.02],.061,.081,ink);
+      }
+    }
+    if(id==='cosmo') {
+      for(let i=0;i<21;i++) dot([.248*sin(2.4*i),-.095-.22*abs(cos(i*2.4))],.109,.118,i%2?'#ff7118':'#c23509','#7a2108');
+      seg([-.218,-.091],[.218,-.091],neon,.06);
+    }
     if(id==='rook') {
       dot([0,.22],.35,.132,'#ffedcf',ink);
       for(const d of [-1,1])dot([d*.19,.074],.074,.138,'#ffedcf',ink);
@@ -295,7 +312,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     seg([-0.18, 0.014], [0.18, 0.014], '#030d25', 0.065);
     seg([-0.18, 0.005], [0.17, 0.005], '#446298', 0.021);
     const turn=sin(yaw+motion.head),face=cos(yaw+motion.head);
-    if (face < 0.52) {
+    if (face < .52 && id==='cosmo') {
+      for (const d of [-1,1]) dot([turn*.14+d*.098,.028],.088,.088,'#34edce','#ffb61a');
+    } else if (face < 0.52) {
       const pos = turn * 0.158;
       dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, nova || id==='vesper' || id==='mika' ? neon : '#ff7e09', ink);
       seg([pos - 0.027, 0.004], [pos + 0.031, -0.004], '#ffdd4d', 0.041);

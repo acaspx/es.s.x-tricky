@@ -1841,8 +1841,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       width = w;
       height = h;
       const ratio = Math.min(
-        shot ? Math.max(1.5, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
-        Math.sqrt((shot ? 1024 * 720 : full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        shot ? Math.max(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
+        Math.sqrt((shot ? 1560 * 1080 : full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
       );
       // setPixelRatio followed by setSize allocates the framebuffer twice.
       if (

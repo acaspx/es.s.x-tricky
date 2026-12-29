@@ -13,24 +13,24 @@ function until(s, predicate, controls = {}) {
   for (let i = 0; i < 1200 && !predicate(s); i++) tick(s, controls);
   assert.ok(predicate(s));
 }
-test('the seven profiles have equal stat budgets, different gear, shouts, signature trajectories and unlocks', () => {
+test('the eight profiles have equal stat budgets, different gear, shouts, signature trajectories and unlocks', () => {
   const opened = (records) => ids.filter((id) => progress(id, { records }).open);
-  assert.deepEqual(opened({}), ['nova', 'jett']);
-  assert.deepEqual(opened({ 2: { time: 70, score: 5999 } }), ['nova', 'jett', 'mika']);
-  assert.deepEqual(opened({ 1: { score: 6000 } }), ['nova', 'jett', 'rook']);
+  assert.deepEqual(opened({}), ['nova', 'jett', 'cosmo']);
+  assert.deepEqual(opened({ 2: { time: 70, score: 5999 } }), ['nova', 'jett', 'mika', 'cosmo']);
+  assert.deepEqual(opened({ 1: { score: 6000 } }), ['nova', 'jett', 'rook', 'cosmo']);
   assert.deepEqual(opened({ 0: { time: 70, score: 5700 }, 1: { time: 57, score: 5100 }, 2: { time: 68 } }), [
     'nova',
     'jett',
     'mika',
-    'vesper'
+    'vesper', 'cosmo'
   ]);
   assert.deepEqual(
     opened(JSON.parse(JSON.stringify([{ time: 72 }, { time: 64 }, { time: 60, score: 6500 }]))),
-    ids.slice(0, 5)
+    ids.slice(0, 5).concat('cosmo')
   );
   assert.equal(progress('unknown', {}).open, false);
   for (const stat of ['role', 'signature', 'deck', 'color', 'calls', 'number', 'stats'])
-    assert.equal(new Set(ids.map((id) => JSON.stringify(get(id)[stat]))).size, 7);
+    assert.equal(new Set(ids.map((id) => JSON.stringify(get(id)[stat]))).size, ids.length);
   const paths = new Set();
   for (const id of ids) {
     assert.equal(
@@ -42,7 +42,7 @@ test('the seven profiles have equal stat budgets, different gear, shouts, signat
     assert.ok(path.every((p) => Object.values(p).every(Number.isFinite)));
     paths.add(JSON.stringify(path));
   }
-  assert.equal(paths.size, 7);
+  assert.equal(paths.size, ids.length);
 });
 test('speed, edge response and airtime follow ratings in solo runs and normalize for practice and online', () => {
   for (const mode of ['solo', 'practice', 'online']) {

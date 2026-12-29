@@ -161,6 +161,16 @@ const FieldPrint = (() => {
           c.translate(80,-60); c.scale(.42,.42);
         }
         break;
+      case 'cosmo':
+        disk(c,0,0,94,fg);
+        for(let i=0;i<8;i++) {
+          stamp([0,-32, -22,-70, 8,-91, 24,-62]);
+          c.rotate(tau/8);
+        }
+        disk(c,0,0,49,rim);
+        disk(c,0,0,34,fg);
+        disk(c,0,0,10,rim);
+        break;
       case 'jett':
         stamp([-21,-90,78,-90,19,-18,83,-18,-52,99,-15,20,-77,20]);
         break;
@@ -321,10 +331,79 @@ const FieldPrint = (() => {
   }
   // The underside trades the fine print for a single large graphic that
   // reads during a fast rotation. Stance inserts appear only on the top.
+  // Rider-specific screen print on both tips. Preserve the binding area
+  // and the series artwork through the centre of the board.
+  function inlay(c,id,n,base,color,dark) {
+    const r = roster.get(id);
+    const inks = [color,r.color,ice,r.trim];
+    for (const d of [-1,1]) {
+      c.save();
+      c.translate(d<0 ? 0 : 1024,96);
+      c.scale(-d,base ? -1:1);
+      const end = 172+9*((n+3*d+3)%5);
+      c.beginPath();
+      c.moveTo(0,-98); c.lineTo(end+24,-98); c.lineTo(end-12,98); c.lineTo(0,98); c.clip();
+      block(c,dark,0,-98,256,196);
+      c.translate(114,0);
+      const stripe=(i)=>inks[(i+n+(base?1:0))%4];
+      if(id==='cosmo') {
+        c.scale(1,n%2 ? -1 : 1);
+        const swirl=['#fa176b','#5223a5','#ff7c18','#eaff27','#00fadb','#230640'];
+        c.rotate(n*.31);
+        for(let j=0;j<30;j++) {
+          c.beginPath(); c.moveTo(0,0);
+          c.bezierCurveTo(87,-25,-9,126,180,108);
+          c.lineWidth=6+j%2; c.strokeStyle=swirl[(j+n)%6]; c.stroke();
+          c.rotate(tau/30);
+        }
+        disk(c,0,0,41,dark);disk(c,0,0,33,color);disk(c,0,0,10,dark);
+      } else if(id==='jett') {
+        for(let i=0;i<28;i++)
+          block(c,stripe(i),i*9-125,-98,6,22+133*Math.abs(Math.cos(i*.83+n)));
+        for(let j=0;j<10;j++)disk(c,-16,29,71-j*6,j===9?color:j%2?'#23305b':dark);
+      } else if(id==='rook') {
+        for(let i=0;i<8;i++){
+          c.beginPath(); c.moveTo(113-i*26,-96);c.lineTo(63-i*26,0);c.lineTo(113-i*26,96);
+          c.strokeStyle=stripe(i); c.lineWidth=16;c.stroke();
+        }
+      } else if(id==='riff') {
+        for(let i=0;i<9;i++)for(let j=0;j<8;j++)
+          if((i+j)%2)block(c,stripe(i),-124+28*i,-104+j*26,28,26);
+        flash(c,-21,-96,43,192,r.trim);
+      } else if(id==='mika') {
+        for(let j=0;j<12;j++){
+          c.rotate(tau/12);
+          disk(c,0,69,28,j%2?color:'#ff86b8');disk(c,0,69,19,r.trim);
+          disk(c,0,69,8,ice);
+        }
+        disk(c,0,0,56,dark);
+      } else if(id==='vesper') {
+        for(let i=0;i<8;i++){
+          disk(c,-65+15*i,-25,100-i*6,stripe(i));
+          disk(c,-49+15*i,-18,96-i*6,dark);
+        }
+      } else if(id==='zen') {
+        for(let i=0;i<15;i++){
+          c.beginPath();
+          for(let x=-125;x<140;x+=4) c.lineTo(x,-108+i*16+22*Math.sin(i*.33+x*.035+n));
+          c.strokeStyle=stripe(i);c.lineWidth=8;c.stroke();
+        }
+      } else {
+        for(let i=0;i<24;i++) {
+          block(c,stripe(i),-4,23,8,125); c.rotate(tau/24);
+        }
+      }
+      if((d>0 || base) && id!=='cosmo') {
+        disk(c,0,0,51,dark);
+        emblem(c,id,0,0,43,ice,r.trim);
+      }
+      c.restore();
+    }
+  }
   function deck(c, id, gear, base = false) {
     const n = gear?.board || 0, r = roster.get(id), color = gear?.deck || r.deck;
     const dark = id === 'riff' ? '#170f20' : '#070f2a';
-    const serial = r.number + '  /  15' + (3+n);
+    const serial = r.number + '  /  ' + lengthCM(id,n) + ' CM';
     const accent = r.color;
     c.save();
     c.beginPath(); c.rect(0,0,1024,192); c.clip();
@@ -335,7 +414,10 @@ const FieldPrint = (() => {
       return;
     }
     if (base) {
+      c.save();
       basePrint(c, id, n, r.number, color, dark);
+      c.restore();
+      inlay(c,id,n,true,color,dark);
       c.restore();
       return;
     }
@@ -445,6 +527,7 @@ const FieldPrint = (() => {
         break;
       }
     }
+    inlay(c,id,n,false,color,dark);
     inserts(c);
     c.save();
     c.translate(265,95); c.rotate(-Math.PI/2);
@@ -489,7 +572,11 @@ const FieldPrint = (() => {
     type(c, base ? 'KENNETH' : 'MAREA', base ? foam : sea, 448,93,82,288,'center');
     if (!base) inserts(c);
   }
-  const shape = (id, board = 0) => id === 'zen' && board === 0 ? 7 : board;
+  const shapes = new Map();
+  const shape = (id, board = 0) => shapes.get(id)?.[board] ?? 0;
+  const lengths = [];
+  const lengthCM = (id,board=0) => lengths[shape(id,board)];
+  const span = index => (lengths[index] || 156)/156;
   const outlines = [
     // waist, taper, tail / nose length, end width, curvature, lift
     [.160, 0,    .16, .16, .13, 2,    .095], // round twin
@@ -501,13 +588,36 @@ const FieldPrint = (() => {
     [.162, 0,    .14, .14, .24, 1,    .103], // diamond twin
     [.199, .08,  .28, .51, .05, 1.5,  .10]   // Marea rounded pin
   ];
+  // Running length (cm), waist factor, taper, tail, nose, tip and
+  // upturn. Series cuts remain distinct within each rider's line.
+  const cuts = {
+    nova:   [153,1,0,1,1,0,1],
+    jett:   [158,1.065,.012,.76,.84,.2,.91],
+    mika:   [144,.965,-.019,1.32,1.16,-.09,.87],
+    rook:   [162,1.096,-.03,.81,1.06,.13,1.12],
+    vesper: [156,.93,.047,1.01,1.38,-.06,1.09],
+    riff:   [149,1.045,-.044,.69,.77,.23,.83],
+    zen:    [155,1.01,.035,1.23,1.27,-.02,1.06],
+    cosmo:  [152,1.062,-.014,1.52,1.31,-.05,1.19]
+  };
+  for(const [id,[cm,width,bias,back,front,cap,rocker]] of Object.entries(cuts)){
+    shapes.set(id,[0,-4,5,3,-2,2,4].map((offset,n)=>{
+      const index = id==='nova' ? n : id==='zen' && !n ? 7 : outlines.length;
+      lengths[index]=cm+offset;
+      if(index===outlines.length) {
+        const [w,t,l,r,e,p,h]=outlines[n];
+        outlines.push([w*width,t+bias,l*back,r*front,Math.max(.04,Math.min(.92,e+cap)),p,h*rocker]);
+      }
+      return index;
+    }));
+  }
   function section(board, x) {
     const [waist, taper, tail, nose, tip, power, lift] = outlines[board] || outlines[0];
     const u = Math.abs(x), l = x < 0 ? tail : nose;
     const k = Math.max(0, (u - 1 + l) / l);
     const w = (waist + (board === 7 ? -.018 : .036) * u * u) * (1 + taper * x);
     const radius = power === 1 ? 1 - k : Math.sqrt(Math.max(0, 1 - k ** power));
-    return { half: w * (tip + (1 - tip) * radius), rise: lift * k * k * (1 + 2 * x * taper) };
+    return { half: Math.min(w,.216) * (tip + (1 - tip) * radius), rise: lift * k * k * (1 + 2 * x * taper) };
   }
   const profiles = outlines.map((_, board) =>
     Array.from({length:49}, (_, i) => section(board, i/24-1)));
@@ -523,7 +633,7 @@ const FieldPrint = (() => {
     const points = [];
     for (const side of [-1, 1]) for (const u of [-1, -.97, -.92, -.84, -.7, -.36, 0, .36, .7, .84, .92, .97, 1]) {
       const x = -side * u, edge = section(board, x);
-      points.push([x, .048 + edge.rise, side * edge.half]);
+      points.push([x * span(board), .048 + edge.rise, side * edge.half]);
     }
     return points;
   });
@@ -566,6 +676,6 @@ const FieldPrint = (() => {
     }
     return samples.get(key);
   }
-  return { sign, pylon, bib, deck, emblem, team, canvas, sample, shape, section, outline, rims, profiles };
+  return { sign, pylon, bib, deck, emblem, team, canvas, sample, shape, span, lengthCM, section, outline, rims, profiles };
 })();
 if (typeof module !== 'undefined') module.exports = FieldPrint;

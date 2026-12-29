@@ -15,6 +15,14 @@ const Locker = (() => {
   ];
   // Rider-specific shells, trim and base graphics. Final editions also improve solo handling.
   const collection = {
+    cosmo: [
+      ['Hi-Fi', '#5c25de', '#55fbd6'],
+      ['Disco', '#ff9414', '#a51b52'],
+      ['Velour', '#04decd', '#7028c7'],
+      ['Groove', '#ff378a'],
+      ['Mirage', '#bd76ff'],
+      ['Kaleido', '#ffce24']
+    ],
     zen: [
       ['Oaxaca', '#df6431', '#1e3740'],
       ['Sea glass', '#4bdbca', '#074555'],
@@ -72,11 +80,35 @@ const Locker = (() => {
       ['Heartbreak', '#ff1844']
     ]
   };
+  // Preserve the original prize indices 4–6 when adding free silhouettes.
+  // The last two cuts use the rider's personal palette and insignia.
+  const capsule = {
+    nova:   [['Sakura','#ffabd0','#822754'], ['Nebula','#25155c','#ff3675']],
+    jett:   [['Cypher','#182c68','#ff7f12'], ['Block party','#f8400f','#151631']],
+    mika:   [['Mochi','#ffade4','#9e267b'], ['Boba','#512d87','#13efba']],
+    rook:   [['Glacier','#ecefff','#2356ad'], ['Crown','#191626','#ffc851']],
+    vesper: [['Frost','#dee8ff','#803da8'], ['After dark','#1a1030','#ec1f9f']],
+    riff:   [['Static','#ddd7cf','#141424'], ['Riot','#ac0930','#201827']],
+    zen:    [['Marigold','#fc9b2a','#ab330e'], ['Jade','#105557','#e9ae53']],
+    cosmo:  [['Paisley','#ff6433','#5738ab'], ['Strobe','#4218a6','#32f4cc']]
+  };
+  // Height is a fraction of the shin, measured from the ankle.
+  // Boot fit follows the rig without changing stance or handling.
+  const boots = [
+    ['Stock', .29, '#18203a'],
+    ['Hi-Fi', .52, '#344577', '#7cfcff'],
+    ['Polar', .61, '#eaf7ff', '#8bb5ff'],
+    ['Platform', .65, '#452065', '#fc4bb1'],
+    ['Carbon', .76, '#0f1424', '#c2ff28'],
+    ['Aurora', .82, '#604ae0', '#4fffd6']
+  ].map(([name, height, shell, accent], value) => ({name, height, shell, accent, value, open:true}));
   function jackets(id, best) {
     const prizes = rewards(id, best).filter(item => item.slot === 'coat');
     return coats.map(([name, color], value) => ({
       name, value, color: color || roster.get(id).color, open: true, goal: ''
-    })).concat(prizes);
+    })).concat(prizes, capsule[id].map(([name,color],i)=>({
+      name, color, value:i+7, open:true, goal:''
+    })));
   }
   // A set of completed objectives per rider prevents retries and repeated
   // trips through the same gate from inflating progress.
@@ -130,16 +162,20 @@ const Locker = (() => {
   }
   function kit(id, choices = {}, badges = 0, earned = []) {
     const owns = (slot, n) => earned.some((item) => item.slot === slot && item.value === n && item.open);
-    const coat = Number.isInteger(choices.coat) && (coats[choices.coat] || owns('coat', choices.coat)) ? choices.coat : 0;
+    const extra = Number.isInteger(choices.coat) && capsule[id]?.[choices.coat - 7];
+    const coat = Number.isInteger(choices.coat) && (coats[choices.coat] || extra || owns('coat', choices.coat)) ? choices.coat : 0;
     const board =
       Number.isInteger(choices.board) && (decks[choices.board]?.[2] <= badges || owns('board', choices.board)) ? choices.board : 0;
-    const jacket = coats[coat] || collection[id][coat - 4];
+    const shoe = Number.isInteger(choices.boots) && boots[choices.boots] || boots[0];
+    const jacket = coats[coat] || extra || collection[id][coat - 4];
     const base = decks[board] || collection[id][board - 1];
     const profile = roster.get(id);
     return {
       coat,
       board,
       variation: choices.variation === 1 ? 1 : 0,
+      boots: shoe.value,
+      shoe,
       coatName: jacket[0],
       boardName: id === 'zen' && !board ? 'Marea' : base[0],
       color: jacket[1] || profile.color,
@@ -183,10 +219,14 @@ const Locker = (() => {
       if (preferences.reduced) draw?.(performance.now());
     };
     canvas.onlostpointercapture = () => { grab = null; };
-    const start = (id, gear) => {
+    const start = (id, gear, focusFeet = false) => {
+      if (camera) {
+        camera.position.set(0, focusFeet ? 1.54 : 1.93, 5);
+        camera.lookAt(0, focusFeet ? .32 : .92, 0);
+      }
       if (current !== id) yaw = 0;
       current = id;
-      const key = [id, gear.coat, gear.board].join('/');
+      const key = [id, gear.coat, gear.board, gear.boots].join('/');
       if (make && outfit !== key) {
         outfit = key;
         if (model) {
@@ -197,19 +237,19 @@ const Locker = (() => {
         submit = batchRiders(T, scene, [model]);
       }
       // Leave headroom for the tall riders’ salute during a manual orbit.
-      const framing = id === 'vesper' || id === 'rook' || id === 'riff' || id === 'zen' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
+      const framing = id === 'cosmo' ? .96 : id === 'vesper' || id === 'rook' || id === 'riff' || id === 'zen' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
       const began = performance.now();
       draw = now => {
         const t = preferences.reduced ? 0 : Math.max(0, now - began) / 1000;
-        const entry = preferences.reduced ? 1 : Math.min(1, t / 0.65);
-        const turn = yaw + 2.95 + .33 * Math.sin(1.65 * t) - Math.pow(1 - entry, 3) * 1.9;
+        const entry = focusFeet || preferences.reduced ? 1 : Math.min(1, t / 0.65);
+        const turn = yaw + (focusFeet ? 2.54 : 2.95) + .33 * Math.sin(1.65 * t) - Math.pow(1 - entry, 3) * 1.9;
         const hop = Math.sin(Math.PI * entry);
-        const zoom = framing - hop * (id === 'vesper' ? .58 : .34);
+        const zoom = focusFeet ? 1.60 : framing - hop * (id === 'vesper' ? .58 : .34);
         const pose = {
           rider: id,
           time: t,
-          meditation: id === 'zen' ? entry * (.94 + .06 * Math.cos(t * 2)) : 0,
-          salute: preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
+          meditation: !focusFeet && id === 'zen' ? entry * (.94 + .06 * Math.cos(t * 2)) : 0,
+          salute: focusFeet || preferences.reduced ? 0 : Math.max(0, 0.74 - ((t + 3.35) % 4.25)),
           gear,
           spin: turn,
           lean: 0.17 * Math.sin(t * 2.1),
@@ -217,7 +257,7 @@ const Locker = (() => {
           h: hop * 0.32,
           hand: hop * 0.3,
           flip: 0,
-          squat: Math.max(0, 1 - Math.abs(t - 0.69) * 8) * entry
+          squat: focusFeet ? 0 : Math.max(0, 1 - Math.abs(t - 0.69) * 8) * entry
         };
         if (model) {
           if (camera.zoom !== zoom) {
@@ -231,7 +271,7 @@ const Locker = (() => {
         } else {
           c.setTransform(size / 480, 0, 0, size / 480, 0, 0);
           c.clearRect(0, 0, 480, 480);
-          drawRider(c, pose, 240, 240 + (156 - 48 * hop) * zoom, 181 * zoom, gear.color, true);
+          drawRider(c, pose, 240, 240 + (focusFeet ? 65 : 156 - 48 * hop) * zoom, 181 * zoom, gear.color, true);
         }
       };
       draw(began);
@@ -279,7 +319,7 @@ const Locker = (() => {
     return boards.map((item) => ({
       ...item,
       equipped: item.value === worn.board,
-      kit: remoteKit({ rider: id, coat: worn.coat, board: item.value, variation: worn.variation })
+      kit: remoteKit({ rider: id, coat: worn.coat, boots: worn.boots, board: item.value, variation: worn.variation })
     }));
   }
   // Draw the actual deck artwork on a small cutout with a laminated
@@ -294,9 +334,36 @@ const Locker = (() => {
       };
       c.translate(240,109);
       c.lineJoin = c.lineCap = 'round';
+      if (slot === 'boots') {
+        const { shell, height, accent = gear.deck } = gear.shoe;
+        const edge = '#07132b', frost = '#eefaff', h = Math.round(138*height)-17;
+        const shape = (d, fill, stroke=edge, width=4) => {
+          const path = new Path2D(d);
+          if (fill) { c.fillStyle=fill; c.fill(path); }
+          if (stroke) { c.strokeStyle=stroke; c.lineWidth=width; c.stroke(path); }
+        };
+        c.translate(0, (h-83)/2);
+        c.rotate(-.095);
+        shape('M-88 63L-80 1L-94 '+(-h)+'L2 '+(-h)+'L29 12Q44 33 91 40Q112 45 110 70L91 87H-83Z',
+          gradient(-90,8,93,57,edge,shell,shell,edge,shell,edge),edge,6);
+        shape('M-92 61L-31 57L-9 65L69 64L110 57L110 78L93 87H-90Z',value===3?accent:frost);
+        shape('M-87 80L-48 81L-29 76L-4 81H87L109 73L108 83L88 92H-84Z',edge);
+        shape('M-84 '+(-h+5)+'L5 '+(-h-5)+'L9 '+(-h+13)+'L-88 '+(-h+25)+'Z',value===2?frost:accent);
+        shape('M-78 18L-52 1L-24 31L48 34L-18 52L-47 30L-70 47Z',accent);
+        shape('M-77 '+(-h+28)+'L-42 '+(-h+25)+'L-31 5L-73 9Z',shell);
+        shape('M56 44Q93 32 106 55L70 60Z',shell);
+        for(let i=0;i<4;i++) {
+          const y = 23-i*(h+5)/4, x = 9-7*i;
+          shape('M'+x+' '+y+'l31 -7',null,edge,10);
+          shape('M'+x+' '+y+'l31 -7',null,frost,4);
+        }
+        for(let i=-4;i<=4;i++) shape('M'+(i*20)+' 81l-2 7',null,'#546a8c',4);
+        FieldPrint.emblem(c,rider,-50,9,19,frost,edge);
+        return;
+      }
       if (slot === 'board') {
         c.rotate(-.195);
-        c.scale(.43,.54);
+        c.scale(.415 * FieldPrint.span(FieldPrint.shape(rider,gear.board)),.52);
         c.translate(-512,-96);
         const shape = FieldPrint.shape(rider,gear.board);
         for (const [y, color] of [[14,'#03112b'],[8,'#7599bd'],[4,'#eefaff'],[0,'#081e3c']]) {
@@ -338,6 +405,28 @@ const Locker = (() => {
       panel('M-70-44L-33-51 0-34 33-51 70-44 83-16 51-26 0-7-51-26-83-16Z',value===6?'#ffdb62':gear.deck);
       panel('M-72-23L-51-30 0-10 51-30 72-23 78-7 53-15 0 6-53-15-78-7Z',trim);
       panel('M-72-17L-52-23 0-2 52-23 72-17',null,'#ffffffbf',3);
+      if (value===7) {
+        panel('M-60-39L-24-47 0-29 24-47 60-39 36-3 0 16-36-3Z', '#fffbef',ink);
+        panel('M-43 22H43L33 54H-33Z',trim,ink,3);
+        panel('M-32 29H32',null,'#e9efff',3);
+      } else if (value===8) {
+        panel('M-91-50H91V72H-91Z',gear.color);
+        for(const s of [-1,1]) {
+          c.save(); c.scale(s,1);
+          panel('M0-25L33-56 53-37 24-22 7 21Z',trim,ink);
+          panel('M62-38L87 12 73 18 51-32Z',gear.deck);
+          panel('M4 10L54-13V-2L3 20Z','#e2ffff');
+          c.restore();
+        }
+      } else if (value===1 || value===4) {
+        panel('M-55 40L49-32 48-9-52 65Z',trim);
+        panel('M-52 34L46-33',null,gear.deck,4);
+      } else if (value===2 || value===5) {
+        for(let y=8;y<=53;y+=14) {
+          panel('M-51 '+y+'q49 10 102 0',null,ink+'99',4);
+          panel('M-51 '+(y+2)+'q49 10 102 0',null,'#fff6',2);
+        }
+      } else if(value===3) panel('M-42-4L-25 19 0 5 25 19 42-4 53 55H-55Z',trim);
       panel('M-47 53L0 56 47 53 47 68-47 68Z',trim,ink);
       for (const sign of [-1,1]) {
         c.save();c.scale(sign,1);
@@ -362,6 +451,6 @@ const Locker = (() => {
       FieldPrint.emblem(c,rider,25,1,13,'#fff',ink);
     });
   }
-  return { thumbnail, mastery, recordMastery, jackets, kit, coats, decks, rewards, preview, remoteKit, catalogue };
+  return { boots, thumbnail, mastery, recordMastery, jackets, kit, coats, decks, rewards, preview, remoteKit, catalogue };
 })();
 if (typeof module !== 'undefined') module.exports = Locker;

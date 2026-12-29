@@ -522,7 +522,7 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
   }
 });
 
-test('all seven riders, fourteen signatures and seven supers fit both tall and wide rider cards', () => {
+test('all eight riders, sixteen signatures and eight supers fit both tall and wide rider cards', () => {
   const Locker = require('../src/locker');
   const extent = new THREE.Box3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4();
   let frames = 0, viewportWidth;
@@ -697,7 +697,7 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
   t.diagnostic(poses + ' poses with closed surfaces and outward winding');
 });
 
-test('all 49 kits share eight binding-free, sealed deck profiles and release them once', () => {
+test('all 56 kits have distinct binding-free, sealed deck profiles and release them once', () => {
   const Locker = require('../src/locker');
   const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
   const shapes = new Map(), silhouettes = new Set();
@@ -707,7 +707,7 @@ test('all 49 kits share eight binding-free, sealed deck profiles and release the
     const m = make(rider,kit);
     assert.equal(m.deck.children.length,1);
     const g = m.deck.children[0].geometry;
-    const key = rider === 'zen' && !board ? 'surf' : board;
+    const key = rider + '/' + board;
     if (!shapes.has(key)) {
       shapes.set(key,g);
       silhouettes.add(g.attributes.position.array.join(','));
@@ -720,9 +720,9 @@ test('all 49 kits share eight binding-free, sealed deck profiles and release the
     m.root.removeFromParent();
   }
   assert.equal(released,0);
-  assert.equal(silhouettes.size,8);
+  assert.equal(silhouettes.size,56);
   make.dispose();
-  assert.equal(released,8);
+  assert.equal(released,56);
 });
 
 test('the locker camera keeps the entire model visible while rotating, hopping and saluting', () => {
@@ -766,4 +766,18 @@ test('the locker camera keeps the entire model visible while rotating, hopping a
   }
   stage.dispose();
   assert.equal(card.onpointermove,null);
+});
+
+test('new shells and boots render together under a fully loaded carve', () => {
+  const Locker = require('../src/locker');
+  const make = riderFactory(THREE,new THREE.Scene());
+  for (const rider of Ride.roster.ids) for (const {value:boots} of Locker.boots) for (const coat of [7,8]) {
+    const gear = Locker.remoteKit({rider,coat,boots});
+    const m = make(rider,gear);
+    m.pose({rider,gear,lean:1,edgeLoad:1,tuck:1,squat:.8},0);
+    checkFaces(m.root.getObjectByName('Riding suit').geometry);
+    m.releasePrints();
+    m.root.removeFromParent();
+  }
+  make.dispose();
 });

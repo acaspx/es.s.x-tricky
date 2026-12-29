@@ -61,7 +61,6 @@ const Plates = (() => {
       el('windSpeed').textContent = String(peak.wind);
       el('windSpeed').title = 'Wind ' + peak.wind + ' km/h';
       el('difficulty').textContent = peak.level;
-      el('gapCount').textContent = peak.gaps.length + ' gaps';
       el('weatherIcon').setAttribute(
         'd',
         id === 1
@@ -76,8 +75,7 @@ const Plates = (() => {
           peak.conditions,
           peak.temperature + '°C',
           'Wind ' + peak.wind + ' km/h',
-          peak.level,
-          peak.gaps.length + ' gaps'
+          peak.level
         ].join(' · ')
       );
       menu.style.setProperty('--paint', gear.deck);
