@@ -80,7 +80,7 @@ test('radio follows the actual race, gives the rider space, then calls the highl
   const radio = vm.runInNewContext(fs.readFileSync(require.resolve('../src/booth'),'utf8')+'\ncommentary',
     {Audio:Mic, Ride, setTimeout, clearTimeout})(prefs, {});
   for (const i of Ride.courses.keys()) radio.preview(i);
-  assert.deepEqual(calls, ['ridge','canyon','city','storm','lights','high','start']);
+  assert.deepEqual(calls, ['ridge','canyon','city','storm','lights','high','dunes']);
   for (const [mode,place,mid] of [['race',1,'ahead'],['race',4,'chase'],['style',1,'freestyle']]) {
     const s = Ride.start(mode);
     radio.begin(s);
@@ -102,6 +102,26 @@ test('radio follows the actual race, gives the rider space, then calls the highl
     radio.stop();
     assert.deepEqual(calls.slice(old), [mid,'wall','crowded',win?'upset':'finishLine']);
   }
+  const s = Ride.start('style','cosmo');
+  s.gear = { variation: 1 };
+  radio.begin(s);
+  radio.stop();
+  const old = calls.length;
+  for (const time of [30,60]) {
+    s.time = time;
+    s.specials++;
+    s.events = ['bank','apex'];
+    if (time === 60) s.events.push('superLand');
+    radio.observe(s,false);
+    s.events = [];
+    s.time += 2;
+    radio.observe(s);
+    assert.equal(calls.length,old+time/30-1);
+    s.time += 2;
+    radio.observe(s);
+    radio.stop();
+  }
+  assert.deepEqual(calls.slice(old), ['disco','worm']);
 });
 
 test('the sampler reuses decoded loops, ducks for a super and releases all voices on stop', async () => {
@@ -129,7 +149,8 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   sampler.prepare('zen');
   sampler.prepare('zen');
   await new Promise(r=>setImmediate(r));
-  assert.equal(requests.length,8);
+  assert.equal(requests.length,11);
+  for (const cue of ['shard','surge','stomp']) assert.ok(requests.includes('assets/snow/'+cue+'.mp3'));
   assert.ok(requests.includes("assets/ovate.mp3"));
   assert.equal(nodes.length,4);
   assert.ok(sampler.ready());
@@ -148,7 +169,10 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   assert.ok(sampler.duck()<.3 && nodes.at(-1).playing);
   sampler.release();
   assert.ok(!nodes.at(-1).playing && sampler.duck()===1);
+  sampler.reward('stomp',.4,.88);
+  const cue = nodes.at(-1);
   sampler.impact('hit',.25,.83);
+  assert.ok(cue.playing && nodes.at(-1).playing);
   sampler.stop();
   for (const node of nodes) assert.equal(node.output.gain.value,0);
   const before = nodes.length;
@@ -158,6 +182,7 @@ test('the sampler reuses decoded loops, ducks for a super and releases all voice
   assert.equal(nodes.length,before);
   await sampler.preview(1,assert.fail);
   assert.ok(nodes.at(-1).buffer.path.endsWith('snow/cut.mp3'));
-  assert.equal(requests.length,8);
+  assert.equal(requests.length,11);
+  for (const cue of ['shard','surge','stomp']) assert.ok(requests.includes('assets/snow/'+cue+'.mp3'));
   assert.ok(requests.includes("assets/ovate.mp3"));
 });

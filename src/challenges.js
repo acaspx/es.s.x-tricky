@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7'];
   const maxTicks = 30 * 120;
-  const version = 14;
+  const version = 15;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -37,7 +37,7 @@ const Challenges = ((ride, ghosts) => {
     const config = Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider) +
       (s.pro && !s.assist ? 16 : 0) + (s.gear?.variation === 1 ? 32 : 0);
     return {
-      bytes: [version, s.course, id, config],
+      bytes: [14, s.course, id, config],
       ticks: 0
     };
   }
@@ -49,7 +49,9 @@ const Challenges = ((ride, ghosts) => {
     k.x = x / 127;
     k.y = y;
     if (++log.ticks > maxTicks) return;
-    const flags = (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0) | (k.butter ? 64 : 0);
+    // Keep links readable by older builds when the new action is unused.
+    if (k.arch) log.bytes[0] = version;
+    const flags = (k.arch ? 128 : 0) | (y + 1) | (k.jump ? 4 : 0) | (k.boost ? 8 : 0) | (k.grab ? 16 : 0) | (k.special ? 32 : 0) | (k.butter ? 64 : 0);
     const b = log.bytes,
       i = b.length - 3;
     if (i >= 4 && b[i] === x + 127 && b[i + 1] === flags && b[i + 2] < 255) b[i + 2]++;
@@ -111,7 +113,7 @@ const Challenges = ((ride, ghosts) => {
         count = b[i + 2];
       if (
         axis > 254 ||
-        flags > (s.legacy ? 31 : s.oldTuck ? 63 : 127) ||
+        flags > (s.legacy ? 31 : s.oldTuck ? 63 : b[0] < 15 ? 127 : 255) ||
         (flags & 3) > 2 ||
         !count ||
         (ticks += count) > maxTicks
@@ -123,6 +125,7 @@ const Challenges = ((ride, ghosts) => {
       k.boost = !!(flags & 8);
       k.grab = !!(flags & 16);
       k.special = !!(flags & 32);
+      k.arch = !!(flags & 128);
       k.butter = !!(flags & 64);
       for (let j = 0; j < count; j++) {
         if (s.finish) throw Error('Trailing input');

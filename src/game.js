@@ -38,6 +38,7 @@
     Space: 'Jump',
     KeyX: 'Trick / grab',
     KeyC: 'Tail press',
+    KeyV: 'Arch hold',
     ShiftLeft: 'Boost'
   };
   const aliases = {
@@ -228,10 +229,13 @@
   }
 
   Roster.forDistance(best, Ride.length);
-  // Preserve any existing remap to C. The displaced action's old key
-  // is normally available, even when a player has swapped several keys.
-  if (!best.keys.KeyC && Object.values(best.keys).includes('KeyC'))
-    best.keys.KeyC = Object.keys(defaults).find(key => !Object.values(best.keys).includes(key));
+  // Older saves may already use a newly added key for another action.
+  for (const key of ['KeyC', 'KeyV']) {
+    if (!best.keys[key]) {
+      const used = Object.keys(defaults).filter(k => k !== key).map(k => best.keys[k] || k);
+      best.keys[key] = used.includes(key) ? Object.keys(defaults).find(k => !used.includes(k)) : key;
+    }
+  }
   best.keys = { ...defaults, ...best.keys };
   if (!Object.hasOwn(Cup.series, best.series)) best.series = 'peak';
   for (const id of Roster.ids) {
@@ -632,12 +636,19 @@
 
   const superCue = new Audio();
   superCue.preload = 'auto';
-  function fx(name) {
+  function fx(name, charged = false) {
     if (scene === 'ride') {
+      if (name === 'bank' && !best.mute && !state.events.includes('apex')) {
+        slopes?.reward(charged ? 'surge' : 'shard',
+          best.effects*(charged ? .0042 : .0027), charged ? 1 : .91+.045*Math.min(7,state.chain));
+      }
       if (name === 'superLand') return celebrate();
       if (name === 'apex') {
         if (!state.events.includes('superLand')) celebrate();
-        if (!best.mute) slopes?.ovation(best.effects*.006);
+        if (!best.mute) {
+          slopes?.reward('stomp',best.effects*.0048,state.events.includes('superLand') ? .88 : 1.04);
+          slopes?.ovation(best.effects*.006);
+        }
       }
       if (name === 'bail') {
         slopes?.release();
@@ -2021,6 +2032,7 @@
                 : 'ride';
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
     hide($('keys'), !!line || padActive || !best.tips || focus || scene !== 'count');
+    $('scoreBox').classList.toggle('scorePulse', !s.reduced && s.flash > 0 && s.styleFlash > .75);
     hide($('scoreBox'), !s.link || (race && !s.flash && !s.butter));
 
     $('energy').classList.toggle('boosting', !!s.boost);
@@ -2208,6 +2220,7 @@
     else if (best.tips) powerHint = 'Land tricks to fill';
     show('powerHint', powerHint);
     hide($('specialButton'), !ready);
+    hide($('archButton'), !s.air || !!s.signature || !!s.swapFrom);
 
     if (s.link) show('mult', '×' + s.chain + '  ·  ' +
       (s.butter ? 'Tail press ' + s.butterLeft.toFixed(1) : s.link.toFixed(1)) + ' s');
@@ -2607,14 +2620,8 @@
           compare();
         };
         if (slot === 'variation') {
-          const icon = $('watchMove').querySelector('.pose').cloneNode(true);
-          icon.querySelector('use').removeAttribute('id');
-          if (item.superMove) {
-            b.classList.add('ultimate');
-            icon.setAttribute('viewBox', '0 0 32 32');
-          }
-          icon.querySelector('use').setAttribute('href', item.superMove ? '#bolt' : Plates.glyph(id, item.value));
-          b.append(icon);
+          if (item.superMove) b.classList.add('ultimate');
+          b.append(Plates.moveBadge(id,item.value));
         } else {
           const art = Locker.thumbnail(document, id, slot, item.value);
           art.setAttribute('aria-hidden', 'true');
@@ -3073,7 +3080,7 @@
       padActive = suppressJump = false;
       return k;
     }
-    if (pad.x || pad.y || pad.nav || pad.boost || pad.trick || pad.special || pad.butter) padActive = true;
+    if (pad.x || pad.y || pad.nav || pad.boost || pad.trick || pad.special || pad.butter || pad.arch) padActive = true;
     if (!pad.a) suppressJump = false;
     const riding = scene === 'ride' || scene === 'count';
     const nav = pad.nav;
@@ -3110,6 +3117,7 @@
     k.jump ||= pad.a && !suppressJump;
     k.grab ||= pad.trick;
     k.butter = pad.butter;
+    k.arch = pad.arch;
     k.boost ||= pad.boost;
     k.special ||= pad.special;
     return k;
@@ -3251,13 +3259,13 @@
           slopes?.update(state, fxLevel);
           const synth = slopes?.ready() ? .18 : 1;
           glide(railGain.gain, state.rail ? fxLevel * .21 * synth : 0, now, 0.027);
-          glide(windGain.gain, mix.edge * fxLevel * synth, now, 0.035);
+          glide(windGain.gain, mix.edge * fxLevel * synth * (state.air ? .36 : .78), now, 0.035);
           glide(filter.frequency, mix.brightness, now, 0.046);
         }
       }
       if (!state.practice) booth.observe(state, mix.voice && !state.signature && riderMic.paused &&
-        state.time > voiceUntil && !state.events.includes('superLand'));
-      for (const event of state.events) fx(event);
+        state.time > voiceUntil && !state.events.includes('superLand') && !state.events.includes('apex'));
+      for (const event of state.events) fx(event, !wasSuper && state.superPower === 100);
       state.events.length = 0;
       const drawStart = measure ? performance.now() : 0;
       paint();

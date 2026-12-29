@@ -37,6 +37,10 @@ const Soundscape = (() => {
     // Keep the early float subdued. Let the wind surge on re-entry.
     const freefall = s.cliff ? solo * smooth((-s.vy - 8) / 35) : 0;
     out.air = (.15 + .16 * freefall + (flying ? 0 : .07 * pitch) + solo * .73 + (flying ? 0.24 : 0) + (s.course === 3 ? 0.12 : 0)) * speed;
+    // Cap sustained hiss and let a passing gust fill the gaps between
+    // speech and music. Keep speed and freefall legible under shelter.
+    const breeze = .92 + .08*Math.sin((s.time || 0)*1.34 + (s.course || 0));
+    out.air *= .42 * breeze * (1-.74*shade) * (talking ? .63 : 1);
     out.edge = flying ? 0.016 * (1 - solo) : (s.rail ? 0.038 :
       0.035 + .046 * pressure + .11 * pressureHit + .018 * (s.compression || 0)) * speed;
     out.brightness = 320 + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -

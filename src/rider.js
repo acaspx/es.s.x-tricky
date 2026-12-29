@@ -150,7 +150,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   // Nose and tail, sidewall, die-cut deck graphic
   const rim = FieldPrint.rims[FieldPrint.shape(id, rider.gear?.board)] || FieldPrint.rims[0];
   const board = ([u, v, w]) => {
-    if(!special) return transform([u,v,w]);
+    if(!special && !motion.arch) return transform([u,v,w]);
     const {rx,ry,rz}=move;
     if (id === 'riff') {
       const a = u*cos(ry)+w*sin(ry), z = w*cos(ry)-u*sin(ry);
@@ -192,6 +192,14 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
   });
   const top = motion.top, shoulder = top + .38 * fit.height;
+  // The projected rig uses the same travelling wave and binding contacts.
+  const prone = motion.worm;
+  const spine = (upright,h,d=0) => {
+    const a=motion.pitch, u=motion.arch;
+    if (prone) return mix(upright,[motion.hips-h*sin(a),top+h*cos(a),d],prone);
+    if (u) return mix(upright,[motion.hips+d,top+.55*h,-.85*h],u);
+    return upright;
+  };
   for (const sign of[-1, 1]) {
     const foot = Rhythm.foot(motion,sign), knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     knee[0] += .065*motion.weight + .038*motion.change;
@@ -203,6 +211,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       knee[0] += .097*sign*motion.lotus;
       knee[1] += .18*motion.lotus;
     }
+    if (prone) {
+      const bent = mix(knee,[-.41,.234+.075*sin(motion.wavePhase-.85),sign*.14],prone);
+      const joint = mix(hip,[motion.hips,top,sign*.125],prone);
+      for(let i=0;i<3;i++) { knee[i]=bent[i]; hip[i]=joint[i]; }
+    }
+    if (motion.arch) knee[1]+=.33*motion.arch;
     part(foot, knee, .108*fit.pants, .125*fit.pants, dark, light, ink, 0.01);
     if(hero) {
       const a=transform(foot), b=transform(knee);
@@ -228,10 +242,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       seg(push(boot, -0.055, -0.045), push(boot, 0.045, -0.027), '#f0f3f6', 0.028);
       seg(push(boot, -0.072, 0.036), push(boot, 0.07, 0.043), mid, 0.04);
     });
-    const arm = [motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch];
+    const arm = spine([motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch],.36,sign*.22);
     const glove=Rhythm.arm(motion,sign);
     // Riley holds the deck like a guitar. Its depth is already in board space.
-    if (!(id === 'riff' && special)) glove[2]=-glove[2];
+    if (!(id === 'riff' && special)) glove[2]*=2*prone-1;
     settleWrist(rider,motion,sign,arm,glove);
     const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);
     const reach = .79*fit.height + .07*motion.reach;
@@ -248,6 +262,11 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     // Both segments now keep their length through grabs and sharp leans.
     const axis=glove.map((v,i)=>(v-arm[i])/Math.max(.00001,span));
     const hint=[sign*(.66+.1*motion.settle)-.12*motion.weight,-.68,-.86-.42*motion.reach-.17*motion.settle];
+    if (prone) {
+      hint[0] += (-.47-hint[0])*prone;
+      hint[1] += (.64-hint[1])*prone;
+      hint[2] += (sign*1.16-hint[2])*prone;
+    }
     const project=(v)=>{
       const dot=v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];
       for(let i=0;i<3;i++)v[i]-=dot*axis[i];
@@ -260,6 +279,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
     const amount=fold/Math.max(.00001,Math.hypot(...hint));
     for(let i=0;i<3;i++) elbow[i]+=hint[i]*amount;
+    if (prone) elbow[1] = Math.max(elbow[1],.14*prone);
     const contrast = rider.gear?.coat===5 || id==='riff' || (nova && sign>0);
     part(arm, elbow, .106*fit.sleeve, .096*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
     if (rider.gear?.coat >= 4) {
@@ -276,10 +296,11 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       dot(push(g, -sign * 0.068, 0.012), 0.042, 0.045, dark);
     });
   }
-  const waist = [motion.hips-.03, top - 0.1, -0.055], neck = [motion.hips-.3*motion.roll+.06, shoulder + 0.03, 0.082 + crouch * 0.22];
+  const waist = spine([motion.hips-.03, top - 0.1, -0.055],-.03);
+  const neck = spine([motion.hips-.3*motion.roll+.06, shoulder + 0.03, 0.082 + crouch * 0.22],.41);
   part(waist, neck, .238*fit.width, .247*fit.width, color, bright, shadow, 0.026);
   const emblem = transform([motion.hips-.2*motion.roll-.085, top + 0.174, -0.18]);
-  if (cy > 0.12 && cp > -0.65) {
+  if (!prone && !motion.arch && cy > 0.12 && cp > -0.65) {
     layer(emblem[2] - 0.021, () => {
       c.save();
       c.translate(emblem[0], emblem[1]);
@@ -293,13 +314,13 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       c.restore();
     });
   }
-  const hood = transform([motion.hips-.3*motion.roll+.05, shoulder + 0.005, 0.009]);
+  const hood = transform(spine([motion.hips-.3*motion.roll+.05, shoulder + 0.005, 0.009],.39));
   layer(hood[2] - 0.076, () => {
     dot(hood, 0.245, 0.134, shadow, ink, -tilt);
     seg(push(hood, -0.145, -0.015), push(hood, 0.115, 0.008), color, 0.13);
     seg(push(hood, -0.134, -0.055), push(hood, 0.035, -0.051), bright, 0.021);
   });
-  const hd = transform([motion.hips-.39*motion.roll+.093, shoulder + 0.225, 0.12 + crouch * 0.23]);
+  const hd = transform(spine([motion.hips-.39*motion.roll+.093, shoulder + 0.225, 0.12 + crouch * 0.23],.64));
   layer(hd[2] - 0.116, () => {
     c.save();
     c.translate(hd[0], hd[1]);
@@ -365,7 +386,15 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     seg([-0.18, 0.005], [0.17, 0.005], '#446298', 0.021);
     const turn=sin(yaw+motion.head),face=cos(yaw+motion.head);
     if (face < .52 && id==='cosmo') {
-      for (const d of [-1,1]) dot([turn*.14+d*.098,.028],.088,.088,'#34edce','#ffb61a');
+      const x=turn*.106;
+      dot([x,.096],.164,.131,'#ffcdb5',ink);
+      seg([x-.046,.174],[x+.046,.174],'#fff',.021);
+      for (const d of [-1,1]) {
+        dot([x+d*.045,.149],.052,.014,'#af451b');
+        for(let i=0;i<3;i++) dot([x+d*(.09+.014*i),.132+.011*(i%2)],.005,.005,'#ba683a');
+        dot([x+d*.098,.028],.088,.088,'#34edce','#ffb61a');
+        dot([x+d*.098-.02,-.006],.034,.009,'white');
+      }
     } else if (face < 0.52) {
       const pos = turn * 0.158;
       dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, nova || id==='vesper' || id==='mika' ? neon : '#ff7e09', ink);

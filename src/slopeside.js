@@ -9,7 +9,7 @@ function slopeside(ctx, destination) {
   else surface.connect(destination);
   const smoothing = (p, n, tau) => glide(p, n, ctx.currentTime, tau);
   const snow = ['pack','powder','ice','steel'];
-  let flourish, transient, cutAfter = 0, generation = 0;
+  let flourish, transient, accent, cutAfter = 0, generation = 0;
   function load(key, loop = false) {
     if (buffers.has(key)) return Promise.resolve();
     if (pending.has(key)) return pending.get(key);
@@ -65,11 +65,24 @@ function slopeside(ctx, destination) {
     current.source.onended = () => { if (transient === current) transient = null; };
     current.source.start();
   }
+  // Score accents have a separate voice. A carve or the simultaneous
+  // landing sample must not steal the attack or truncate its tail.
+  function reward(kind, level, rate=1) {
+    const key = 'snow/' + kind;
+    if (!level || !buffers.has(key)) return;
+    fade(accent);
+    const node = accent = source(key, destination);
+    node.gain.value = level;
+    node.source.playbackRate.value = rate;
+    node.source.onended = () => { if (accent === node) accent = null; };
+    node.source.start();
+  }
   function prepare(id) {
     load('stings/' + id);
     snow.forEach(k => load('snow/' + k, true));
     load('snow/cut');
     load('snow/hit');
+    for (const name of ['shard','surge','stomp']) load('snow/'+name);
     load('ovate');
   }
   const texture = {};
@@ -112,8 +125,10 @@ function slopeside(ctx, destination) {
     for (const node of loops.values()) smoothing(node.gain, 0, .012);
     fade(transient);
     transient = null;
+    fade(accent);
+    accent = null;
   }
-  return { prepare, music, update, stop, release, impact, ovation, preview,
+  return { prepare, music, update, stop, release, impact, reward, ovation, preview,
     ready: () => loops.size === snow.length,
     duck: () => flourish ? 1 - .8 * Math.min(1, Math.max(0, (flourish.until - ctx.currentTime) * 2)) : 1
   };

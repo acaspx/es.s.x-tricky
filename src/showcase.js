@@ -229,16 +229,19 @@ const Showcase = (() => {
     const opening = smooth((s.z - 18) / 54);
     const kick = sin(PI * s.special);
     const toss = s.rider === 'vesper' ? kick : 0;
-    const azimuth = (close ? -3.02 + 1.23 * smooth(phase) : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
-    const target = close ? 0.59 + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
+    const dance = s.rider === 'cosmo' && (s.superMove || s.gear?.variation === 1);
+    const arc = dance ? -3.49 + .82*smooth(phase) : -3.08 + 1.32*smooth(phase);
+    const azimuth = (close ? arc : 0.52 - 0.31 * opening + 0.16 * s.carveLean) - heading;
+    const prone = dance && s.superMove ? smooth(s.special/.23)*(1-smooth((s.special-.73)/.23)) : 0;
+    const target = close ? (.67 + (dance ? .19-.37*prone : 0)) + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
     const span = close ? 3.06 + 0.61 * kick + 0.72 * toss : 3.27 + 0.29 * opening;
     const reach = s.rider === 'riff' || s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
     const extra = s.superMove ? superReach[s.rider] || 0 : s.rider === 'mika' ? .055 : 0;
-    const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + (reach + extra) * kick);
-    const lift = close ? 0.47 - 1.26 * sin(phase * PI) : 1.03 + 0.29 * opening;
+    const box = dance && close ? max(3.01-.54*prone, 2.79/camera.aspect) : max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + (reach + extra) * kick);
+    const lift = close ? dance ? .75-.49*sin(phase*PI) : .49 - 1.13 * sin(phase * PI) : 1.03 + 0.29 * opening;
     camera.fov = close ? 42 - 7 * sin(phase * PI) : 48 + 4 * opening;
     camera.updateProjectionMatrix();
-    const d = box * 0.5 * camera.projectionMatrix.elements[5];
+    const d = box * (camera.aspect < 1 ? .53 : .515) * camera.projectionMatrix.elements[5];
     camera.position.set(focus.x + d * sin(azimuth), focus.y + target + lift, focus.z + d * cos(azimuth));
     camera.lookAt(focus.x, focus.y + target, focus.z);
     camera.rotateZ(close ? 0.079 * sin(phase * 2 * PI) : -0.046 * s.lean);
@@ -331,10 +334,13 @@ const Showcase = (() => {
       // Normal speed into the jump, slow motion for the board release,
       // then a real-time landing. Match the camera cuts to actual airtime.
       const duration = frames.length * Ride.dt;
-      const stretch = (touchdown - takeoff) * 0.85;
+      // Continuous time remap with unit-speed entry/exit. Slowest at
+      // the apex, where the direction of the next beat is easiest to read.
+      const stretch = (touchdown - takeoff) * .85;
       const clock = (max(0, (pausedAt ?? now) - start - pausedFor) / 1000 + takeoff + .21) % (duration + stretch);
+      const u = (clock-takeoff)/(touchdown + stretch - takeoff);
       const time = still ? poster : clock < takeoff ? clock :
-        clock > touchdown + stretch ? clock - stretch : takeoff + (clock - takeoff) / 1.85;
+        clock > touchdown + stretch ? clock - stretch : takeoff + u*(touchdown-takeoff) + stretch*sin(2*PI*u)/(2*PI);
       const index = min(frames.length - 1, Math.floor(time / Ride.dt));
       const s = playback.present(frames[index], frames[min(index + 1, frames.length - 1)], time / Ride.dt - index, buffer);
       s.rider = id;

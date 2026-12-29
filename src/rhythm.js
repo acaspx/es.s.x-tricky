@@ -13,7 +13,7 @@ const Rhythm = (() => {
     const k = sin(PI * phase),
       angle = 2 * PI * phase * phase * (3 - 2 * phase);
     if (id === 'cosmo') {
-      if (variation) return { ...rest, rz: -angle, y: -.39*k, lift: .37*k, x: -.27*k, bank: .67*k, spread: .21*k };
+      if (variation) return { ...rest, bank: .046*k*sin(2*angle) };
       return { ...rest, ry: 2*angle, y: -.27*k, rx: .38*k, spread: .26*k, lift: .42*k, bank: -.42*k };
     }
     if (id === 'zen') {
@@ -83,14 +83,9 @@ const Rhythm = (() => {
     const m = { ...rest };
     switch (id) {
       case 'cosmo':
-        m.bank = -invert(turn);
-        m.flip = .52 * sin(turn);
-        m.lift = .45 * float;
-        m.spread = .36 * float;
-        m.ry = 2 * turn;
-        m.rz = .48 * sin(turn);
-        m.y = -.37 * float;
-        m.x = -.34 * sin(turn);
+        // The board is a stable stage. The travelling wave lives in
+        // the skeleton so its palms never follow a spinning deck.
+        m.bank = .032 * sin(turn);
         break;
       case 'zen':
         m.spread = -.5 * float;
@@ -164,8 +159,7 @@ const Rhythm = (() => {
     const to = (w, x, h, z) => blendArm(hand, w, x, y + h, z);
     switch (p.id) {
       case 'cosmo':
-        to(cue, .26*d, left ? .99 : .08, -.38);
-        to(main, .62*d, .38 + d*.62*sin(PI*u), .29*d);
+        blendArm(hand, p.worm, .48 + .035 * sin(p.wavePhase), .108, .136 * d);
         break;
       case 'zen':
         to(cue, .066*d, .4, -.43);
@@ -219,6 +213,13 @@ const Rhythm = (() => {
     out[0] = d*(p.fit.stance+m.spread) + .09*p.extension*p.accent.dip;
     out[1] = .138 + m.lift*(1+d*.3) + p.extension*Math.max(0,d*p.accent.knee);
     out[2] = d*p.extension*p.accent.scissor - (.31-d*.064)*p.lotus;
+    if (p.worm) blendArm(out, p.worm, -.795 + .058*sin(p.wavePhase-2),
+      .365 + .195*sin(p.wavePhase-1.67), d*.132);
+    if (p.arch) {
+      // Rigid contact with both bindings, including during the release.
+      out[1] = m.y + .138 * Math.cos(m.rx);
+      out[2] = m.z + .138 * sin(m.rx);
+    }
     return out;
   }
   // Art proportions in board space. The collision capsule, turn response
@@ -295,7 +296,8 @@ const Rhythm = (() => {
     // Leave takeoff and recovery untouched, including a late emergency release.
     const u = s.special || 0;
     const hold = smooth((u-.14)/.22)*(1-smooth((u-.62)/.24));
-    const extension = hold * (s.superMove ? 1 : .79);
+    const planted = id === 'cosmo' && (s.superMove || variation === 1);
+    const extension = planted ? 0 : hold * (s.superMove ? 1 : .79);
     const whip = hold * Math.sin(2*PI*(u-.07));
     if (move !== rest && hold && id !== 'zen') {
       if (id === 'nova') { move.x += .51*whip; move.bank -= .39*hold; }
@@ -476,7 +478,66 @@ const Rhythm = (() => {
     out.dance = dance;
     out.bend = bend;
     out.nova = nova;
+    finishPose(out, s);
     return out;
+  }
+
+  // Stagger pelvis, chest and gaze. Use the simulation clock for every
+  // accent so an instant replay can seek straight to any contact pose.
+  function finishPose(p, s) {
+    const u = p.phase;
+    p.arch = !u && p.air ? smooth(s.arch || 0) : 0;
+    p.worm = p.disco = p.point = p.wavePhase = 0;
+    if (p.arch) {
+      const a = p.arch;
+      const board = p.archMove ??= { ...rest };
+      board.rx = 1.24*a;
+      board.z = .51*a;
+      board.y = .555*a;
+      p.move = board;
+      p.top = mix(p.top, .59, a);
+      p.pitch = mix(p.pitch, -.97, a);
+      p.twist = mix(p.twist, -.14, a);
+      p.shift = mix(p.shift, -.065, a);
+      p.head = mix(p.head, -.58, a);
+    }
+    if (!u) return;
+    const w = smooth(u/.225) * (1-smooth((u-.735)/.25));
+    if (p.id === 'cosmo' && p.superMove) {
+      const t = (u-.20)*PI*6.9;
+      p.worm = w;
+      p.wavePhase = t;
+      p.top = mix(p.top, .413+.126*sin(t), w);
+      p.hips = mix(p.hips, -.062+.048*sin(t-.74), w);
+      p.shift *= 1-w;
+      p.roll *= 1-w;
+      p.twist = mix(p.twist, -PI/2, w);
+      p.pitch = mix(p.pitch, -1.38+.33*sin(t+1.28), w);
+      p.head = mix(p.head, .15*sin(t+1.82), w);
+      p.boardYaw = mix(p.boardYaw, .24, w);
+      p.bank *= 1-w;
+    } else if (p.id === 'cosmo' && p.variation === 1) {
+      const beat = (u-.25)*PI*5.5;
+      p.disco = w;
+      p.point = smooth(.5+.5*Math.cos(beat));
+      p.hips = mix(p.hips, -.135*Math.cos(beat-.32), w);
+      p.top = mix(p.top, .738+.062*sin(beat+.66), w);
+      p.twist = mix(p.twist, .32*sin(beat), w);
+      p.pitch = mix(p.pitch, .04-.16*(1-p.point), w);
+      p.head = mix(p.head, -.45*Math.cos(beat+.34), w);
+      p.roll = mix(p.roll, .225*Math.cos(beat-.55), w);
+      p.boardYaw = mix(p.boardYaw, .20, w);
+      p.bank *= 1-w;
+    } else {
+      const a = p.accent;
+      const sync = (u-.08*a.twist)*PI*2;
+      const sweep = w * sin(sync);
+      p.hips += .105*a.scissor*sweep;
+      p.roll -= .38*a.dip*sweep;
+      p.twist += .37*a.twist*w*sin(sync-.46);
+      p.top += (.035 + .062*a.knee)*w*sin(sync-.68);
+      p.head -= (.095+.24*a.reach)*w*sin(sync+.74);
+    }
   }
   // The race rig supplies one persistent XYZ buffer per arm. Preview and
   // Classic callers can still ask for a fresh point to rotate independently.
@@ -591,6 +652,13 @@ const Rhythm = (() => {
       }
     }
     if (p.meditation) blendArm(hand, p.meditation, .07*d, top+.39, -.46);
+    if (p.arch) return blendArm(hand, p.arch, .51*d, top+.33+.19*d, -.83);
+    if (p.id === 'cosmo' && p.variation === 1 && kick > 0 && !p.superMove) {
+      if (d < 0) return blendArm(hand, p.disco, hips-.265, top+.04, -.18);
+      const aim = p.point;
+      return blendArm(hand, p.disco, hips-.22+.99*aim, top-.025+.997*aim,
+        -.29-.20*sin(aim*PI));
+    }
     if (p.superMove && kick > 0) return superArm(p, d, hand);
     if (kick > 0) {
       const alt = p.variation === 1;
@@ -641,14 +709,19 @@ const Rhythm = (() => {
   };
   function riderTrail(s, out = {}, rival = false) {
     const special = s.signature || s.special > 0;
-    const power = special || s.celebration > 0 ? 1 : clamp((s.stylePower || 0) / 100);
+    out.charged = !rival && s.superPower >= 100;
+    const power = out.charged || special || s.celebration > 0 ? 1 : clamp((s.stylePower || 0) / 100);
     const trick = s.air && (special || s.hand > 0.04 || s.cork || s.spin || s.flip);
     const carving = !s.air && Math.abs(s.carveLean) > 0.37 && power >= 0.5;
-    out.active = !s.reduced && !s.down && !!(trick || carving || s.celebration > 0 || (s.rail && s.press));
+    out.active = !s.reduced && !s.down && !!(out.charged || trick || carving || s.celebration > 0 || (s.rail && s.press));
     out.rider = s.rider || rivals[s.name] || 'nova';
     out.colors = trails[out.rider] || trails.nova;
     out.duration = 0.135 + 0.175 * power;
     out.width = (0.038 + 0.052 * power) * out.colors[2] * (carving ? 0.71 : 1);
+    if (out.charged) {
+      out.duration = .40;
+      out.width *= 1.32 + .145 * sin(7*(s.time || 0));
+    }
     if (s.superMove) out.width *= 1 + .58 * sin(PI * s.special) ** 2;
     out.power = power;
     out.length = 0.97 + 1.52 * power;

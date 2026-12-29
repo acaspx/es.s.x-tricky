@@ -57,13 +57,30 @@
 #dialog :is(#sportTabs,#gallery,#riderPick) button:not([aria-pressed=true],:hover) {background:var(--gunmetal);box-shadow:var(--machined)}
 #gallery[data-slot=boots] {grid-template-rows:repeat(2,minmax(0,1fr))}
 #gallery[data-slot=boots] canvas {height:clamp(44px,9dvh,105px)}
-[data-pilot=jett] {--resident:0 0}
-[data-pilot=mika] {--resident:100% 0}
-[data-pilot=vesper] {--resident:0 100%}
-[data-pilot=cosmo] {--resident:100% 100%}
-:is(#dialog #riderPick,#menu #homeRiders) :is([data-pilot=jett],[data-pilot=mika],[data-pilot=vesper],[data-pilot=cosmo]) .photo::before {
-  width:100%;left:0;top:0;background:url(../assets/residents.webp) var(--resident) / 201% 201% no-repeat;
+[data-pilot] {--portraits:url(../assets/faces-a.webp)}
+:is([data-pilot=vesper],[data-pilot=riff],[data-pilot=zen],[data-pilot=cosmo]) {--portraits:url(../assets/faces-b.webp)}
+:is([data-pilot=nova],[data-pilot=vesper]) {--tile:0 0}
+:is([data-pilot=jett],[data-pilot=riff]) {--tile:100% 0}
+:is([data-pilot=mika],[data-pilot=zen]) {--tile:0 100%}
+:is([data-pilot=rook],[data-pilot=cosmo]) {--tile:100% 100%}
+:is(#dialog #riderPick,#menu #homeRiders) [data-pilot] .photo {container-type:size}
+:is(#dialog #riderPick,#menu #homeRiders) [data-pilot] .photo::before {
+  width:max(100%,150cqh);height:auto;aspect-ratio:1.5;left:50%;top:50%;
+  transform:translate(-50%,-50%);background:var(--portraits) var(--tile) / 201% 201% no-repeat;
 }
+#menu .eventCard strong {
+  --rim:#030e2c; --bounce:#00ccff;
+  paint-order:stroke fill; -webkit-text-stroke:.081em var(--rim);
+  text-shadow:0 .039em var(--rim),-.035em .072em var(--rim),-.057em .092em var(--bounce),-.05em .132em .14em #04062191;
+}
+#menu #race strong {--bounce:#89ad02}
+#menu #style strong {--rim:#fbffff;--bounce:#459bd6}
+#hud #touch #archButton {
+  position:absolute;left:0;bottom:calc(100% + 7px);
+  height:clamp(36px,7dvh,58px);width:clamp(62px,14vw,106px);
+  background:var(--gunmetal);color:#92faff;box-shadow:var(--machined)
+}
+#hud #touch #archButton.active {color:#001333;background:#75f6ff}
 #dialog #riderPick {font-size:clamp(12px,1.55vw,18px)}
 #dialog #riderPick [data-pilot=zen] b {font-size:.84em}
 #menu #homeRiders {font-size:clamp(11px,min(3cqw,2.35cqh),24px)}
@@ -142,4 +159,20 @@
   border-radius:2px 10px 2px 10px;
   box-shadow:-.25em 0 var(--cyan),0 .18em .5em #02173652;
   font-weight:900;padding:.5em .8em;max-width:87vw;
+}
+
+#hud #touch div:has(#specialButton:not([hidden])) #archButton {bottom:calc(100% + clamp(66px,10dvh,91px))}
+
+#dialog #gallery[data-slot=variation] canvas.pose {
+  width:min(100%,21dvh);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto .25em
+}
+@media(prefers-reduced-motion:no-preference) {
+  #hud #scoreBox.scorePulse #mult {
+    animation:scoreKick .37s cubic-bezier(.2,.7,.28,1);display:inline-block;transform-origin:left;
+  }
+  @keyframes scoreKick {
+    0% {transform:translateY(.14em) scale(.87)}
+    36% {transform:translateY(-.05em) scale(1.14);color:var(--flash);text-shadow:0 0 .44em var(--flash)}
+    100% {transform:none}
+  }
 }

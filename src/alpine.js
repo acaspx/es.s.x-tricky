@@ -36,6 +36,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   sun.castShadow = true;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, sun, sun.target);
+  if (shot) {
+    // Separate the jacket and hair from bright skies. Never compile an
+    // additional light variant on the racing renderer.
+    const rim = new T.DirectionalLight(canyon ? 0xffae95 : 0x86eaff, .86);
+    rim.position.set(-6,3,-7);
+    scene.add(rim);
+  }
   const mid = (z) => 0.71 * Ride.bend(z);
   const ground = (z) => Ride.rise(z) - 0.072 * z;
   const place = (out, x, z, y = 0) =>
@@ -1587,10 +1594,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   const weatherParams = new T.Vector3(trail.wind / 3.6, storm ? 6 : canyon ? 0.48 : 2, storm ? 1.12 : canyon ? 1.48 : 0.45);
   const size = new Float32Array(capacity * 2);
   for (let i = 0; i < capacity; i++) {
-    size[i * 2] = 0.022 + 0.008 * (i % 4);
-    size[i * 2 + 1] = (storm ? 0.17 : canyon ? 0.135 : 0.048) + 0.03 * (i % 5);
+    const seed = (i*.618033989)%1;
+    const radius = .021 + .071*seed*seed;
+    size[i*2] = radius;
+    size[i*2+1] = radius*(1+(storm ? 1.35 : canyon ? 1.95 : .33)*((i*.3687)%1));
   }
-  flurries.geometry.setAttribute('flakeSize', new T.InstancedBufferAttribute(size, 2));
+  field.setAttribute('flakeSize', new T.InstancedBufferAttribute(size, 2));
+  // Billboard after view transformation. Gust phases are integrated in
+  // position, so the velocity never steps at a wrap or on a camera cut.
   flurries.material.onBeforeCompile = (shader) => {
     shader.uniforms.weatherClock = { value: weatherClock };
     shader.uniforms.weatherParams = { value: weatherParams };
@@ -1598,18 +1609,35 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       uniform vec3 weatherClock, weatherParams;
       attribute vec2 flakeSize;
       attribute vec3 flakeOrigin;
+      varying vec3 vCrystal;
     ` + shader.vertexShader.replace('#include <begin_vertex>', `
       float i = float(gl_InstanceID);
       float t = weatherClock.x;
-      float angle = weatherParams.z;
-      if (weatherParams.y > 5.0) angle += 0.11 * sin(i + t);
+      float seed = fract(i*.7548777);
+      float phase = i*2.39996 + t*(.63+seed);
+      float gust = .53*sin(.81*t+.09*flakeOrigin.z)+.28*sin(phase);
+      float angle = weatherParams.z + .38*gust + .26*cos(phase);
+      float drift = weatherParams.x*t*(.45+.39*seed)+gust;
+      float fall = weatherParams.y*t*(.52+.83*fract(i*.5731));
+      vec2 centre = mod(vec2(i*5.538+drift,i*9.86-fall+.14*cos(phase)),vec2(28.,16.));
+      vec3 transformed = vec3(centre + weatherClock.yz - vec2(14.,0.),0.) + flakeOrigin;
+    `).replace('#include <project_vertex>', `
+      vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
+      float depth = -mvPosition.z;
+      float fade = smoothstep(.8,3.1,depth)*(1.-smoothstep(23.,30.,depth));
+      vCrystal = vec3(position.xy*2., fade*(.78+.22*sin(phase*2.)));
       float c = cos(angle), sn = sin(angle);
-      vec2 local = mat2(c, sn, -sn, c) * (position.xy * flakeSize);
-      float wind = t * weatherParams.x * (0.64 + 0.04 * mod(i, 7.0));
-      local.x += mod(i * 5.538 + wind, 28.0) - 14.0;
-      local.y += mod(i * 9.86 - t * weatherParams.y, 16.0);
-      vec3 transformed = vec3(local + weatherClock.yz, position.z) + flakeOrigin;
+      mvPosition.xy += mat2(c,sn,-sn,c) * (position.xy*flakeSize);
+      gl_Position = projectionMatrix * mvPosition;
     `);
+    shader.fragmentShader = 'varying vec3 vCrystal;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', `
+        #include <color_fragment>
+        float dist2 = dot(vCrystal.xy,vCrystal.xy);
+        float halo = 1.-smoothstep(.04,1.,dist2);
+        float core = 1.-smoothstep(.01,.39,dist2);
+        diffuseColor.a *= vCrystal.z * (.44*halo+.56*core);
+      `);
   };
   function moveWeather(s, z) {
     if (!field.instanceCount) return;
@@ -1808,32 +1836,50 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   }
+  // Orbit speed, height, eccentricity and lobes. Reuse the same nine
+  // billboards for charge, release and the landing ring.
+  const halos = {
+    nova:[4.3,.61,.80,2],jett:[-6,.24,1.02,3],mika:[3.6,.82,.68,2],
+    rook:[-2.6,.32,1.18,1],vesper:[2.8,.73,.91,1],riff:[6.1,.57,.83,4],
+    zen:[-1.9,.18,1.10,2],cosmo:[5,.54,.83,3]
+  };
+  const spectrum = [0xff319b,0xff8436,0xfff74c,0xA2ff26,0x00ffd3,0x08bdff,0x924aff,0xff58ef];
   function edgeLight(s) {
     glow.count = 0;
     const active = s.air && s.signature && s.special > 0 && s.special < 1;
-    if (!s.reduced && !s.down && !s.flyover && (active || s.rail || s.edgeTier)) {
+    const charged = s.superPower >= 100;
+    const landing = !s.air && s.applause > 1.25;
+    const aura = charged || active || landing;
+    if (!s.reduced && !s.down && !s.flyover && (aura || s.rail || s.edgeTier)) {
       place(point, s.x, s.z, s.h);
-      const n = active ? (s.superMove ? 9 : 6) : 1;
-      const power = active ? Math.sin(Math.PI*s.special)**.55 : 1;
+      const n = !aura ? 1 : active && !s.superMove ? 6 : 9;
+      const power = active ? Math.sin(Math.PI*s.special)**.55 :
+        landing ? (s.applause-1.25)/.75 : .68+.11*Math.sin(s.time*6);
+      const profile = halos[s.rider] || halos.nova;
       for (let i=0; i<n; ++i) {
         spark.position.copy(point);
-        const t = 2.4*i + 4.2*s.time;
-        if (active) {
-          spark.position.y += .94 + (i ? .91*Math.sin(t*1.2) : 0);
+        let r = s.rail ? .98 : .67;
+        let tint = s.rail ? 0xffac39 : s.edgeTier===2 ? 0xff8522 : cyan;
+        if (aura) {
+          const a = 2*pi*i/(n-1) + profile[0]*s.time;
+          const span = profile[2]*(landing ? 1+2.4*(1-power) : active ? 1.14 : .94);
+          spark.position.y += landing ? .23 : active ? .86 : .59;
           if (i) {
-            spark.position.x += Math.sin(t)*.87;
-            spark.position.z += Math.cos(t)*.87;
+            if (!landing) spark.position.y += profile[1]*Math.sin(a*profile[3]+s.time*1.3);
+            spark.position.x += Math.sin(a)*span;
+            spark.position.z += Math.cos(a)*span;
           }
+          r = power*(i ? landing ? 1.42 : active ? .94 : .47 :
+            active ? (s.superMove ? 4.6 : 3.42) : 2.6);
+          tint = s.rider==='cosmo' && i ? spectrum[i-1] : i%2 ? style.color : style.deck;
         } else {
           spark.position.y += .072;
           spark.position.z += .24;
         }
-        const r = active ? power * (i ? 1.22 : s.superMove ? 4.8 : 3.64) : s.rail ? .98 : .67;
-        spark.scale.set(r,active ? r : .62*r,1);
+        spark.scale.set(r,aura && !landing ? r : .62*r,1);
         spark.matrix.compose(spark.position, camera.quaternion, spark.scale);
         glow.setMatrixAt(i,spark.matrix);
-        glow.setColorAt(i,color(active ? (i%2 ? style.color : style.deck) :
-          s.rail ? 0xffac39 : s.edgeTier===2 ? 0xff8522 : cyan));
+        glow.setColorAt(i,color(tint));
         glow.count++;
       }
     }
@@ -1959,8 +2005,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       width = w;
       height = h;
       const ratio = Math.min(
-        shot ? Math.max(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
-        Math.sqrt((shot ? 1560 * 1080 : full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        shot ? Math.max(2.25, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
+        Math.sqrt((shot ? 1920 * 1200 : full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
       );
       // setPixelRatio followed by setSize allocates the framebuffer twice.
       if (
@@ -2030,7 +2076,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     scene.fog.far += altitude * (204 - scene.fog.far);
     scene.fog.near += 14 * altitude;
     paint.color.set(s.night ? 0xdbdeff : white);
-    field.instanceCount = moving ? Math.round((storm ? 210 + quality * 330 : 58 + quality * 122) * weather) : 0;
+    const exposure = clamp(weather*(1-tunnel),0,1);
+    field.instanceCount = moving ? Math.round((storm ? 210 + quality * 330 : 58 + quality * 122)*exposure) : 0;
     flurries.visible = field.instanceCount > 0;
     moveWeather(s, z);
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);

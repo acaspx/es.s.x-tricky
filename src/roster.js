@@ -115,7 +115,7 @@ const Roster = (() => {
   // The second take has different choreography, with identical airtime,
   // catch windows and rewards. Original names remain stable badge keys.
   const variations = {
-    cosmo: ['Disco Dip', '360°', 'Tilts into a side dip as the deck flips end over end.'],
+    cosmo: ['Disco Dip', 'GROOVE', 'Dips across the hips, then points skyward on the beat.'],
     zen: ['Soul Surf', '360°', 'Leans into a sweeping bottom turn as the deck rolls through a wave.'],
     nova: ['Solar Flare', '360°', 'Scissors her legs as the board spins flat beneath her.'],
     jett: ['Sidewinder', '720°', 'Sends the board through two long-axis rolls in a side tuck.'],
@@ -126,7 +126,7 @@ const Roster = (() => {
   };
   // Supers belong to the rider, independent of their selected signature.
   const supers = {
-    cosmo: ['Prism Funk', 'Punches the sky, corkscrews sideways and catches a double vinyl spin.', 'One more run!'],
+    cosmo: ['Prism Funk', 'Plants both palms and rolls a full-body worm down the board.', 'One more run!'],
     zen: ['Levitation', 'Joins his palms, then floats cross-legged as the board traces a double orbit.', 'Pura chill!'],
     nova: ['Starburst', 'Blows a kiss, then kicks the board through a double spin in a star split.', 'I caught a star!'],
     jett: ['Mach Cut', 'Salutes, dives into a barrel roll and fires the board through a flat spin.', 'See you at the bottom!'],

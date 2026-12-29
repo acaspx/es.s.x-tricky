@@ -17,6 +17,7 @@ const source = (name) => fs.readFileSync(path.join(__dirname, '../src', name + '
 const thread = process.argv.includes('--thread');
 if (thread && !process.threadCpuUsage) throw Error('--thread requires Node with process.threadCpuUsage()');
 const carve = process.argv.includes('--carve');
+const leader = process.argv.includes('--cosmo') ? 'cosmo' : 'nova';
 const uploads = process.argv.includes('--uploads');
 const versions = new WeakMap();
 let full = 0, submitted = 0;
@@ -94,7 +95,7 @@ console.log(
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
   Ride.setCourse(id);
-  const flight = (carve || process.argv.includes('--stress')) && require('./stress.cjs')(Ride, id, carve || process.argv.includes('--supers'), carve);
+  const flight = (carve || process.argv.includes('--stress')) && require('./stress.cjs')(Ride, id, carve || process.argv.includes('--supers'), carve, leader);
   if (flight && process.argv.includes('--prizes')) {
     const Locker = require('../src/locker');
     for (const [i, seat] of flight.lineup.entries()) {
@@ -102,7 +103,7 @@ for (const [id, c] of Ride.courses.entries()) {
       flight.riders[i].gear = seat.gear;
     }
   }
-  const s = flight?.hero || Ride.start('race', 'nova');
+  const s = flight?.hero || Ride.start('race', leader);
   if (!flight) s.night = true;
   const track = Ghost.begin(s);
   const draw = alpine(canvas(), { isContextLost: () => true }, flight?.lineup || [

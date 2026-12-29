@@ -7,9 +7,8 @@
     <title>SkyShredX • Arcade Snowboarding</title>
     <link rel="preload" as="image" href="assets/skyshredx.webp" />
     <link rel="icon" href="assets/mark.svg" />
-    <link rel="preload" as="image" href="assets/riders.webp" />
-    <link rel="preload" as="image" href="assets/residents.webp" />
-    <link rel="preload" as="image" href="assets/riff.webp" />
+    <link rel="preload" as="image" href="assets/faces-a.webp" />
+    <link rel="preload" as="image" href="assets/faces-b.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
@@ -152,7 +151,7 @@
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.27.1</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.28.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -392,6 +391,7 @@
         </div>
         <div>
           <button id="specialButton" data-key="Signature" hidden>Special</button>
+          <button id="archButton" data-key="KeyV" hidden>Arch</button>
           <button id="trickButton" data-key="KeyX">Trick</button
           ><button class="complex" data-key="ArrowUp">Tuck / Flip</button><button data-key="ShiftLeft">Boost</button
           ><button class="complex" data-key="Space">Jump</button>
@@ -470,6 +470,7 @@
         <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
         <div><b data-bind="flip"></b><span id="flipGuide">Up tucks, Down brakes. Press again in the air to flip.</span></div>
         <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
+        <div><b data-bind="KeyV"></b><span>Hold in air to kick the board behind you. LT on controller.</span></div>
         <div><b data-bind="KeyC"></b><span>Hold on snow to save a combo for up to 2 s. Costs speed.</span></div>
         <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
         <div><b>Shift + Return</b><span>Signature or super · charged meter</span></div>

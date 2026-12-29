@@ -34,7 +34,12 @@ const Ghost = (() => {
   function record(track, s) {
     if (s.time * framesPerSecond + 0.00001 < track.frames.length / stride) return;
     track.expression?.push(pack(s));
-    for (let i = 0; i < stride; i++) track.frames.push(Math.round(s[fields[i]] * scales[i]));
+    // The two grips are mutually exclusive. Use the sign to preserve
+    // the full 12 Hz analog fade without widening legacy samples.
+    for (let i = 0; i < stride; i++) {
+      const value = i === 6 && s.arch ? -s.arch : s[fields[i]];
+      track.frames.push(Math.round(value * scales[i]));
+    }
   }
   function valid(track) {
     return (
@@ -68,6 +73,8 @@ const Ghost = (() => {
       if (i >= 7 && diff < -0.5) diff = 0;
       pose[fields[i]] = a + diff * weight;
     }
+    pose.arch = Math.max(0, -pose.hand);
+    pose.hand = Math.max(0, pose.hand);
     if (track.expression) {
       const a = track.expression[start / stride],
         b = track.expression[next / stride];

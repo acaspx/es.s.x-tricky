@@ -541,7 +541,7 @@ const Ride = (() => {
   }
   setCourse(0);
 
-  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false, special: false, butter: false });
+  const empty = () => ({ x: 0, y: 0, jump: false, boost: false, grab: false, arch: false, special: false, butter: false });
   const aiData = [
     ['AZUL', -5.5, 32, 0],
     ['KAI', 4.6, 29.5, 1.7],
@@ -604,6 +604,9 @@ const Ride = (() => {
       laneLandings: 0,
       cork: 0,
       corks: 0,
+      arch: 0,
+      arched: false,
+      arches: 0,
       tweaks: 0,
       tweak: 0,
       tweaked: false,
@@ -902,19 +905,20 @@ const Ride = (() => {
     // multiply a neutral assisted switch if the first grip met the lip,
     // the player aimed it, or they committed to an extended grip.
     const timed = !s.assist || s.directed || s.signature || s.lipGrab ||
-      s.gripAtLip || s.aimedSwitch || s.tweaked || link || lane || s.edgeIntent;
+      s.gripAtLip || s.arched || s.aimedSwitch || s.tweaked || link || lane || s.edgeIntent;
     const cleanSwitch = !!s.swapFrom && !s.gripMiss && timed;
-    const layers = Number(cleanSwitch) + Number(s.tweaked) + Number(s.cork >= 1 && cleanSwitch) +
+    const layers = Number(cleanSwitch) + Number(s.tweaked || (s.arched && s.directed && !s.signature)) + Number(s.cork >= 1 && cleanSwitch) +
       Number(mixed) + Number(!!link) + Number(!!(s.signature && cleanSwitch)) +
       Number(!!(lane || s.edgeIntent));
     if (!s.directed && !s.signature) key = 'grab' + (cleanSwitch ? '>' + s.grabType : '') +
       (s.tweaked ? '|tweak' : '') + (s.cork && cleanSwitch ? '|cork' : '');
+    if (s.arched && !s.signature) key += '|arch';
     if (link) key += '|press';
     if (lane || s.edgeIntent) key += lane ? '|lane' + lane : '|carve' + s.edgeIntent;
     const offBeat = s.assist && !timed && key === 'grab' && (s.gripMiss || !!s.swapFrom);
     const repeated = key === s.lastAirMove || !!offBeat;
     s.lastAirMove = key;
-    return { key, layers, repeated, basicRepeat: repeated && key === 'grab' };
+    return { key, layers, repeated, basicRepeat: repeated && (key === 'grab' || key === 'grab|arch') };
   }
 
   function bank(s, title, base, key, passive = false, combo = null) {
@@ -1171,6 +1175,8 @@ const Ride = (() => {
     s.sky = sky;
     s.peak = s.cork = s.lane = s.tweak = 0;
     s.spinBuffer = s.flipBuffer = 0;
+    s.arch = 0;
+    s.arched = false;
     s.tweaked = false;
     s.corkDir = 0;
     s.directed = s.gripMiss = false;
@@ -1266,7 +1272,7 @@ const Ride = (() => {
     sound(s, 'swap');
   }
   function names(s) {
-    const base = trickName(s) + (s.tweaked ? ' TWEAK' : '');
+    const base = [trickName(s), s.arched && !s.signature && 'ARCH'].filter(Boolean).join(' + ') + (s.tweaked ? ' TWEAK' : '');
     return s.cork ? base + ' → CORK' : base;
   }
   function trickName(s) {
@@ -1305,7 +1311,7 @@ const Ride = (() => {
       s.airLength - s.air <= (s.assist ? 0.45 : 0.29) &&
       !s.roll &&
       !s.pitch &&
-      (s.spins || s.flips || s.held > 0.12 || s.signature)
+      (s.spins || s.flips || s.held > 0.12 || s.arched || s.signature)
     );
   }
   // A failed crossing costs one impact. The rescue net carries the board
@@ -1377,6 +1383,7 @@ const Ride = (() => {
           (summitBonus ? 700 : 0) +
           (quickGrab ? 480 : 0) +
           (lane > 0 ? 1200 : 0) +
+          (s.arched && !s.signature ? 360 : 0) +
           (s.tweaked ? 400 : 0) +
           (s.cork ? 950 : 0) +
           (s.swapFrom ? 600 : 0) +
@@ -1391,7 +1398,7 @@ const Ride = (() => {
           (s.tweaked ? '|tweak' : '') + (s.cork ? '|cork' : '');
         const priorRushes = s.rushes;
         const chosen =
-          !s.launchFrom || s.committed || s.signature || s.swapFrom || lane || s.edgeIntent || link || s.perfect;
+          !s.launchFrom || s.committed || s.arched || s.signature || s.swapFrom || lane || s.edgeIntent || link || s.perfect;
         const combo = landing(s, identity, link, lane, chosen);
         const credited = !combo.basicRepeat && (chosen || s.practice);
         const previousBonus = s.comboBonus;
@@ -1409,7 +1416,7 @@ const Ride = (() => {
                   ? 'High line +700'
                   : link
                     ? 'Rail to air'
-                    : 'Grab switch') +
+                    : s.arched && !s.signature ? 'Arch' : 'Grab switch') +
             '  /  ×' +
             s.chain;
         if (bonus && credited) s.burst = Math.max(s.burst, 0.94);
@@ -1454,6 +1461,7 @@ const Ride = (() => {
           if (!lane && !s.swapFrom && !cleared && !summitBonus && !link && !s.shelfLaunch)
             s.note = '+' + format(s.points) + '  /  Quick grab +480';
         }
+        if (s.arched && !s.signature) s.arches++;
         if (s.tweaked) s.tweaks++;
         if (s.cork) s.corks++;
         if (lane) {
@@ -1503,6 +1511,8 @@ const Ride = (() => {
     }
     s.sky = '';
     s.lane = s.cork = s.tweak = 0;
+    s.arch = 0;
+    s.arched = false;
     s.tweaked = false;
     s.edgeIntent = 0;
     s.shelfLaunch = false;
@@ -1658,7 +1668,8 @@ const Ride = (() => {
       s.queueTrick = 0;
       s.autoGrab = true;
     }
-    const grab = k.grab || (s.assist && s.autoGrab && left > 0.1);
+    const arch = k.arch && !k.grab && !s.signature && !s.swapFrom && left > .225;
+    const grab = k.grab || (!arch && !s.arch && s.assist && s.autoGrab && left > 0.1);
     // A direction used to choose the second grip needn't also commit an
     // accidental rotation. Continuing to hold it still works.
     const selecting = (s.cork && s.cork < 1) || s.switchBuffer > 0 || (s.swapFrom && s.swapAge < 0.16);
@@ -1755,6 +1766,13 @@ const Ride = (() => {
       const turn = s.cork * s.cork * (3 - 2 * s.cork);
       s.spin = s.corkDir * Math.PI * 2 * turn;
       s.flip = -0.83 * Math.sin(2 * Math.PI * turn);
+    }
+    // One deliberate extension per jump. Keep both bindings on the
+    // deck and reserve the last 225 ms for a smooth landing recovery.
+    s.arch = s.signature ? 0 : clamp(s.arch + t * (arch ? 3.1 : -5.8), 0, 1);
+    if (s.arch >= 1 && !s.arched) {
+      s.arched = true;
+      styleTip(s, 'Arch +360');
     }
     if (grab && !s.signature) {
       if (!s.held && !s.swapFrom) s.grabType = flip ? 'NOSE' : spin < 0 ? 'TAIL' : 'INDY';
@@ -2219,7 +2237,7 @@ const Ride = (() => {
       if (s.tuckHeld) {
         const b = s.tuckInput;
         b.x = k.x; b.jump = k.jump; b.boost = k.boost;
-        b.grab = k.grab; b.special = k.special; b.butter = k.butter;
+        b.grab = k.grab; b.arch = k.arch; b.special = k.special; b.butter = k.butter;
         k = b;
       }
     }

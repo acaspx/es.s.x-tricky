@@ -32,6 +32,7 @@ const RidePad = (() => {
       trick: down(2),
       special: down(5),
       butter: down(4),
+      arch: trigger(6) > (same && previous.arch ? .25 : .36),
       retry: down(3),
       start: down(9),
       back: down(8),

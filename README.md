@@ -4,6 +4,16 @@ Start with Nova, Dom or Cosmo, unlock five more riders and ride one of seven 5,7
 
 ![Nova and Dom at Kestrel Ridge](assets/title.png)
 
+## 0.28.0 · Prism Funk
+
+Choose Cosmo in **Locker → Moves**. Disco Dip hits two skyward points. Prism Funk rolls a wave from his shoulders to his heels along the deck. Use **Practice Super** to see the full move. Every rider gets a new portrait, a fitted silhouette, move illustrations, updated previews and glowing trails at full charge.
+
+Hold **V**, **LT** or **Arch** in the air to kick both bindings behind you. Reach full extension and land to bank 360 base points. Short taps and wipeouts earn none. The new hold works in replays, online races and challenges. Older challenge links still work.
+
+The mountain radio reacts to clean runs, late passes and big moves. New landing sounds, quieter wind and drifting flakes change with the run. Reduced motion suppresses the charged trails.
+
+See the [motion and performance review](docs/Prism-Funk.md) for replay checks and the six-rider benchmark.
+
 ## 0.27.1 · Frame pacing
 
 This update reduces work during hard edge changes and six-rider landings across all seven courses. It keeps the Full graphics settings, the existing 120 Hz physics and the same rider silhouettes. Turn on **Show frame rate** to see separate carving and super landing timings in the run report. The [frame pacing report](docs/Frame-Pacing.md) covers the before-and-after tests and the remaining display performance risk.
@@ -28,7 +38,7 @@ Auto can switch to Classic during the countdown if the device repeatedly stalls.
 
 ## 0.25.0 · First Chair
 
-Choose **Cosmo** from the home screen. Land Vinyl Spin or Disco Dip for extra drive, or try his sideways Prism Funk super in **Locker → Moves**. Dom, Monk and Elise keep their original career slots. Returning players keep their unlocks and records.
+Choose **Cosmo** from the home screen. Land Vinyl Spin or Disco Dip for extra drive, or try his Prism Funk worm in **Locker → Moves**. Dom, Monk and Elise keep their original career slots. Returning players keep their unlocks and records.
 
 **Locker → Jackets** adds two free outfits for each rider, a fleece-lined anorak and a shiny racing shell. **Locker → Boots** has six cosmetic styles for each rider. Drag to see the cuffs and bindings, then select **Equip**. Each rider has seven different deck outlines with their own lengths and prints. The shape and boot changes are cosmetic. The Cup jacket and mastery board still improve the rider’s weakest stat in solo and Cup events.
 
@@ -111,7 +121,7 @@ Once the signature bar is full, choose when to spend it.
 | Elise | Midnight Sun | A crescent reach under a reverse board halo |
 | Riley | Amp Crash | Horns and a board strum before a back dive |
 | Kenneth | Levitation | Palms together, then a cross-legged float over a double board orbit |
-| Cosmo | Prism Funk | Disco point into a sideways corkscrew and a double deck spin |
+| Cosmo | Prism Funk | Two waves down the deck with planted palms and a heel kick |
 
 Run `node scripts/benchmark.js --stress --prizes --supers --grid` to exercise the start cameras and
 measure six simultaneous supers on each course. The benchmark covers simulation and scene preparation.
@@ -139,6 +149,7 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 | Tuck / brake on snow, flip in air | Up / down or W / S | Stick or D-pad vertically |
 | Jump | Space | A |
 | Trick or grab | X | X |
+| Arch hold | V | Left trigger |
 | Boost | Shift | Right trigger |
 | Tail press on snow | C | Left bumper |
 | Signature | Shift + Return or Return | Right bumper |
@@ -147,7 +158,7 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 
 In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
 
-From **Settings** on the menu or pause screen, change the eight riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
+From **Settings** on the menu or pause screen, change the nine riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 
 ## Challenges and hidden lines
 

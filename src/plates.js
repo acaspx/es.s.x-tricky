@@ -112,6 +112,76 @@ const Plates = (() => {
   function glyph(id, variation) {
     return '#pose-' + id + (variation === 1 ? '-alt' : '');
   }
-  return { plot, bind, glyph };
+  // Snapshot the actual grip, deck, silhouette and suit rather than
+  // maintaining a second pose catalogue. Only painted on locker changes.
+  const samples = {
+    nova:[.38,.42,.53], jett:[.36,.59,.42], mika:[.37,.65,.38],
+    rook:[.48,.41,.54], vesper:[.58,.44,.62], riff:[.55,.36,.58],
+    zen:[.48,.64,.46], cosmo:[.40,.61,.54]
+  };
+  function moveBadge(id, index) {
+    const art = document.createElement('canvas');
+    art.setAttribute('aria-hidden','true');
+    art.className = 'pose';
+    art.width = art.height = 360;
+    const c = art.getContext('2d');
+    const style = Roster.get(id);
+    const special = samples[id][index], superMove = index === 2;
+    const s = { rider:id, air:.9, airLength:1.8, time:1, special, bigAir:true,
+      gear:Locker.kit(id,{variation:index%2}), signature:true, superMove };
+    const p = Rhythm.pose(s);
+    const tint = superMove ? '#ff62be' : style.deck;
+    const ink = '#060e29';
+    c.translate(180,180);
+    const halo = c.createRadialGradient(0,-12,0,0,0,163);
+    halo.addColorStop(0,style.color);
+    halo.addColorStop(.81,ink);
+    halo.addColorStop(1,'#08122e00');
+    c.fillStyle = halo;
+    c.fillRect(-175,-175,350,350);
+    const metal = c.createLinearGradient(0,-148,0,148);
+    [tint,'#fff',style.color,'#8aa4e4','#fff',tint].forEach((color,i)=>metal.addColorStop(i/5,color));
+    const arc = (r,a,b,w,color) => {
+      c.beginPath();
+      c.arc(0,0,r,a,b);
+      c.lineWidth=w; c.strokeStyle=color; c.stroke();
+    };
+    const turn = index===1 ? -.92 : .41;
+    arc(137,0,Math.PI*2,6,ink);
+    arc(137,0,Math.PI*2,2,metal);
+    for (let j=0;j<2;j++) {
+      const a=turn+j*Math.PI;
+      arc(144,a,a+2.17,8,metal);
+      arc(151,a,a+.94,2,'#fff');
+      for(let k=0;k<4;k++) arc(144,a+2.23+.13*k,a+2.30+.13*k,6,tint);
+    }
+    c.save();
+    c.rotate(index===1 ? .13 : -.16);
+    c.shadowColor='#021026';
+    c.shadowBlur=6;
+    c.shadowOffsetY=4;
+    s.spin = Math.PI + (index===0 ? -.34 : .17) - p.boardYaw;
+    const size = id==='vesper' || id==='riff' ? 87 : superMove && id==='cosmo' ? 132 : 104;
+    drawRider(c,s,0, size*(p.worm ? .29 : .76),size,style.color,true);
+    c.restore();
+    for(let i=0;i<(superMove?3:1);i++) {
+      c.save();
+      c.rotate(turn-.98+i*2.25);
+      c.translate(143,0);
+      c.rotate(.67);
+      c.fillStyle='#fff';
+      c.shadowColor=tint;
+      c.shadowBlur=10;
+      c.beginPath();
+      for(let k=0;k<8;k++){
+        const r=k%2 ? 6 : 24;
+        c.lineTo(r*Math.cos(k*Math.PI/4),r*Math.sin(k*Math.PI/4));
+      }
+      c.fill();
+      c.restore();
+    }
+    return art;
+  }
+  return { plot, bind, glyph, moveBadge };
 })();
 if (typeof module !== 'undefined') module.exports = Plates;

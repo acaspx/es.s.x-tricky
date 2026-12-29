@@ -660,6 +660,19 @@ function mountain(canvas, slowDevice=false, preview=false) {
   function trailTips(s, tips, x, y, k, slot, reduced) {
     const rival = slot !== 0;
     const active = !reduced && Rhythm.riderTrail(s, ribbon, rival);
+    if (active && ribbon.charged) {
+      c.save();
+      c.globalCompositeOperation='lighter';
+      for(let i=0;i<6;i++) {
+        const t=i*pi/3+now*ribbon.colors[2]*4;
+        c.fillStyle=ribbon.colors[i%2];
+        c.globalAlpha=.52;
+        c.beginPath();
+        c.arc(x+.92*k*Math.cos(t),y-k*(.68+.66*Math.sin(2*t+now)),.041*k,0,2*pi);
+        c.fill();
+      }
+      c.restore();
+    }
     traces[slot](now, active, tips[0], tips[tips.length/2-1], (a,b,fade,head) => {
       for (let i=0; i<2; i++) {
         const start=i?a.b:a.a, end=i?b.b:b.a, pulse=Rhythm.pulse(ribbon,fade,i);
@@ -940,16 +953,21 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     if(!s.reduced) {
       const count=gust*(storm?(quality?300:150):(quality?96:42));
-      c.beginPath();
-      for (let j=0;j<count;j++) {
-        const a=(rand(j)*W+W+now*(14+j%27)*trail.wind/6)%W;
-        const b=(rand(-j)*H+now*(53+j%48)*(storm?1.5:canyon?.18:1))%H;
-        c.moveTo(a,b);
-        c.lineTo(a+(storm?10+j%9:canyon?7:1),b+(storm?5+j%3:canyon?1:2+j%3));
+      c.fillStyle=canyon?'#ffe7a7':'#ffffff';
+      for (let band=0;band<3;band++) {
+        c.beginPath();
+        c.globalAlpha=.31+.2*band;
+        for (let j=band;j<count;j+=3) {
+          const phase=j*2.4+now*(.69+rand(j));
+          const a=(rand(j)*W+W+now*(14+j%27)*trail.wind/6+12*Math.sin(phase))%W;
+          const b=(rand(-j)*H+H+now*(43+j%64)*(storm?1.5:canyon?.18:1)+5*Math.cos(phase))%H;
+          const r=(.63+.45*band)*(.69+.55*rand(j+172));
+          c.moveTo(a+r,b);
+          c.arc(a,b,r,0,2*pi);
+        }
+        c.fill();
       }
-      c.lineWidth=storm?1.45:1.8;
-      c.strokeStyle=canyon?'#ffe7a7a6':'#ffffffbd';
-      c.stroke();
+      c.globalAlpha=1;
     }
     if (!s.reduced && s.branchSnow) {
       const hit=s.branchSnow, t=s.time-hit.time;

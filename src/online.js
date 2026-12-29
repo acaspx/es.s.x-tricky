@@ -44,6 +44,7 @@ function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnecti
       superMove,
       onShelf,
       tweak,
+      arch,
       airLength,
       cork,
       corkDir,
@@ -74,6 +75,7 @@ function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnecti
       superMove,
       onShelf,
       tweak,
+      arch,
       airLength,
       cork,
       corkDir,
@@ -222,7 +224,7 @@ function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnecti
       a.h = !p.air && a.air ? height : a.h + (height - a.h) * mix;
       const phase = p.special && p.air ? Math.min(1, p.special + extrapolate / (p.moveDuration || 1.38)) : 0;
       a.special = phase ? Math.max(a.special || 0, phase) : 0;
-      for (const key of ['x', 'hand', 'lean', 'cork', 'tweak', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
+      for (const key of ['x', 'hand', 'lean', 'cork', 'tweak', 'arch', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
         const last = a[key] ?? 0;
         a[key] = key === 'cork' && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
       }

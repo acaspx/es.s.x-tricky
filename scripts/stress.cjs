@@ -2,11 +2,11 @@
 // page. No benchmark hooks, debug URLs or scripted inputs ship to players.
 'use strict';
 
-function pack(Ride, course, supers = false, carve = false) {
+function pack(Ride, course, supers = false, carve = false, leader = 'nova') {
   Ride.setCourse(course);
   // Model a tight online pack, including the more expensive printed gear,
   // articulated opponents and shared handling. All six take the actual lip.
-  const riders = ['nova', 'jett', 'mika', 'rook', 'vesper', supers && course % 2 === 0 ? 'zen' : 'riff'].map((rider, i) => {
+  const riders = [leader, 'jett', 'mika', 'rook', 'vesper', supers && course % 2 === 0 ? 'zen' : 'riff'].map((rider, i) => {
     const s = Ride.start('race', rider);
     s.online = true;
     s.rivals = [];
