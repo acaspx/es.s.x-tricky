@@ -80,7 +80,6 @@ const Plates = (() => {
           peak.gaps.length + ' gaps'
         ].join(' · ')
       );
-      el('mountainIndex').textContent = String(id + 1).padStart(2, '0') + ' / ' + String(ride.courses.length).padStart(2, '0');
       menu.style.setProperty('--paint', gear.deck);
       menu.dataset.light = best.light;
       menu.dataset.selected = best.rider;

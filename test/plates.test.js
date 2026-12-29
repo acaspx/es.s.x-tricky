@@ -71,7 +71,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.menu.dataset.selected, 'jett');
   assert.equal(nodes.menu.dataset.rider, undefined);
-  assert.equal(nodes.mountainIndex.textContent, '01 / 05');
+  assert.equal(nodes.mountainIndex, undefined);
   assert.equal(nodes.raceNumber, undefined);
   assert.equal(nodes.menu.style['--team'], Ride.roster.get('jett').color);
   assert.equal(nodes.menu.style['--flash'], Ride.roster.get('jett').deck);
@@ -103,7 +103,7 @@ test('mountain previews preserve the active run and chart every real branch, gap
     assert.equal(pins.filter(p => p.kind === 'wire').length, 1);
     assert.equal(pins.filter((p) => p.kind === 'gap').length, course.gaps.length);
     for (const gap of course.gaps)
-      assert.ok(pins.some((p) => p.label === gap.name + ' · ' + gap.span + ' m'));
+      assert.ok(pins.some((p) => p.label === gap.name));
     for (const fork of Ride.forks)
       for (const side of [-1, 1]) {
         const r = Ride.route(fork, side, id);

@@ -57,9 +57,6 @@
   content:""; width:.85em; height:.86em; transform:skew(-22deg);
   background:linear-gradient(90deg,var(--lime) 0 45%,transparent 45% 58%,var(--lime) 58% 80%,transparent 80% 90%,var(--lime) 90%);
 }
-#mountains .stageIndex {
-  color:var(--cyan); font:italic 700 .95em/1 var(--type);letter-spacing:.04em;
-}
 #mountains #courseName {
   transform:skew(-9deg);transform-origin:left bottom;
   text-shadow:.032em .056em #031231,0 .07em .22em #00102da1;
@@ -202,7 +199,7 @@
   #menu .pilotName strong {font-size:min(15cqw,9.6cqh)}
 }
 @container mountain (max-width:215px) {
-  #mountains .change::after,#mountains .stageIndex {display:none}
+  #mountains .change::after {display:none}
 }
 @container mountain (max-height:375px) {
   #mountains #courseName {font-size:min(16cqw,9.3cqh)}
@@ -340,3 +337,23 @@
   body:not(.still) #hud.superFlight:not([data-layout=focus]) #speedLines {opacity:.75}
 }
 @keyframes seat {from {translate:1.3em 0;opacity:.3} to {translate:0 0;opacity:1}}
+
+#dialog:has(.ceremony) { width:min(94vw,112dvh,1000px); }
+#dialog .ceremony { width:100%; position:relative; isolation:isolate; }
+#dialog .ceremony canvas {
+  position:static;
+  display:block;
+  width:100%;
+  height:auto;
+  background:#1c3478 url(../assets/chalet.webp) center top / cover;
+  border-radius:12px;
+}
+#dialog .ceremony strong {
+  display:block;
+  padding:.42em;
+  color:var(--lime);
+  text-align:center;
+  letter-spacing:.045em;
+  font-size:clamp(16px,2.6dvh,30px);
+}
+#dialog:has(.ceremony) #actions { grid-template-columns:1fr; }

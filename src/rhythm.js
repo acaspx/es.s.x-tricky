@@ -73,6 +73,9 @@ const Rhythm = (() => {
     const through = (start, end) => smooth((u - start) / (end - start));
     const float = through(.1, .34) * (1 - through(.68, .94));
     const turn = 2 * PI * through(.18, .90);
+    // Pause briefly upside down, then accelerate into the catch.
+    // This time warp preserves both end angles and monotonic rotation.
+    const invert = angle => angle + .71 * sin(angle);
     const m = { ...rest };
     switch (id) {
       case 'zen':
@@ -94,7 +97,7 @@ const Rhythm = (() => {
         m.bank = -.62 * sin(turn);
         break;
       case 'jett':
-        m.flip = 2 * PI * through(.19, .83);
+        m.flip = invert(2 * PI * through(.19, .83));
         m.bank = -.87 * float;
         m.ry = -2 * PI * through(.33, .83);
         m.spread = -.13 * float;
@@ -103,7 +106,7 @@ const Rhythm = (() => {
         m.x = .42 * sin(turn);
         break;
       case 'mika':
-        m.bank = -2 * turn;
+        m.bank = -invert(2 * turn);
         m.flip = .52 * sin(turn);
         m.rx = -turn;
         m.lift = .37 * float;
@@ -111,7 +114,7 @@ const Rhythm = (() => {
         m.spread = .18 * float;
         break;
       case 'rook':
-        m.flip = -2 * turn;
+        m.flip = -invert(2 * turn);
         m.bank = .58 * sin(turn);
         m.spread = -.11 * float;
         m.y = m.lift = .23 * float;
@@ -181,6 +184,24 @@ const Rhythm = (() => {
     }
     return hand;
   }
+  // Lead with the shoulders, hold a distinct silhouette near the apex,
+  // fold back into the catch. Local targets are shared by both renderers.
+  const accents = {
+    nova:   {scissor:.42, knee:.21, reach:.33, twist:.36, dip:-.26},
+    jett:   {scissor:-.47,knee:.26, reach:.17, twist:-.49,dip:.32},
+    mika:   {scissor:.31, knee:-.19,reach:.27, twist:.29, dip:-.43},
+    rook:   {scissor:.11, knee:.08, reach:-.18,twist:-.16,dip:.24},
+    riff:   {scissor:-.36,knee:.16, reach:.14, twist:.09, dip:-.16},
+    vesper: {scissor:.46, knee:-.22,reach:.38, twist:-.43,dip:.37},
+    zen:    {scissor:0,   knee:0,   reach:.22, twist:.13, dip:.04}
+  };
+  function foot(p, d, out = [0,0,0]) {
+    const m = p.move;
+    out[0] = d*(p.fit.stance+m.spread) + .09*p.extension*p.accent.dip;
+    out[1] = .138 + m.lift*(1+d*.3) + p.extension*Math.max(0,d*p.accent.knee);
+    out[2] = d*p.extension*p.accent.scissor - (.31-d*.064)*p.lotus;
+    return out;
+  }
   // Art proportions in board space. The collision capsule, turn response
   // and scoring are deliberately independent of the silhouette.
   const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1};
@@ -244,6 +265,19 @@ const Rhythm = (() => {
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const variation = s.gear?.variation ?? s.variation;
     const move = s.superMove ? superPose(id, s.special) : signature(id, s.special, variation);
+    const accent = accents[id] || accents.nova;
+    // Leave takeoff and recovery untouched, including a late emergency release.
+    const u = s.special || 0;
+    const hold = smooth((u-.14)/.22)*(1-smooth((u-.62)/.24));
+    const extension = hold * (s.superMove ? 1 : .79);
+    const whip = hold * Math.sin(2*PI*(u-.07));
+    if (move !== rest && hold && id !== 'zen') {
+      if (id === 'nova') { move.x += .51*whip; move.bank -= .39*hold; }
+      if (id === 'jett') { move.z -= .32*hold; move.rz += .82*whip; }
+      if (id === 'mika') { move.rz += .81*whip; move.y -= .21*hold; move.z -= .31*hold; }
+      if (id === 'rook') { move.rx += .6*hold; move.bank -= .52*whip; }
+      if (id === 'vesper') move.bank += .61*hold;
+    }
     const poseBeat = s.superMove ? kick * kick : 0;
     const lotus = id === 'zen' ? Math.max(0, -move.spread * 2) : 0;
     // Ease into the rider's extended apex pose, then return to the deck
@@ -289,6 +323,10 @@ const Rhythm = (() => {
       smooth(((s.v || 0) - 6) / 21);
     const arc = drive * Math.max(-1, Math.min(1, .7 * (s.carveLean || 0) + .3 * lean));
     const pressure = arc * arc;
+    const contact = (1-rail)*(1-air)*smooth(((s.v||0)-6)/21);
+    const skid = (s.ice || 0)*contact*lean;
+    const shiftEdge = turn*drive*(1-.45*(s.ice||0));
+    const railSet = rail * tilt;
     const dip =
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -309,7 +347,7 @@ const Rhythm = (() => {
     const fit = build(id);
     const restHeight = Math.max(.46, .88 - dip + .014 * wave);
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
-    const hips = .055 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
@@ -321,20 +359,20 @@ const Rhythm = (() => {
       -0.22 +
       (nova ? 0.37 : -0.18) * dance +
       (nova ? 0.15 : -0.17) * floating +
-      0.29 * lean - .19 * set + .15 * press +
+      -.32*railSet + accent.twist*hold + .12*shiftEdge + .29 * lean - .19 * set + .15 * press +
       0.2 * turn +
       0.42 * folded -
       0.32 * rail +
       0.47 * side * reach;
     const roll =
-      -.057 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
+      accent.dip*hold - .12*shiftEdge - .084 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
       (nova ? -0.41 : -0.28) * lean * fit.lean -
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
     const shift = 0.043 + 0.08 * speed + 0.085 * folded + .075 * set;
     const boardYaw =
-      0.76 + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
+      .76 + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
       (0.31 + 0.095 * edge) * lean -
       0.72 * rail -
@@ -343,7 +381,7 @@ const Rhythm = (() => {
       0.19 * folded;
     const bank =
       -1.05 * offAxis - 0.32 * counter - (s.sky && s.lane ? 0.19 * s.lane * clamp(Math.abs(s.vx || 0) / 10) : 0) +
-      -(0.24 + 0.09 * edge) * lean -
+      .082*skid - (.24 + .108 * edge) * lean -
       0.24 * tilt -
       0.51 * side * reach +
       0.29 * kick +
@@ -355,6 +393,7 @@ const Rhythm = (() => {
       variation,
       fit,
       arc,
+      accent, extension, shiftEdge,
       reachBias: pressure * stance.reach,
       lotus,
       meditation: id === 'zen' ? s.meditation || dance : 0,
@@ -454,8 +493,10 @@ const Rhythm = (() => {
     // Drop the inside glove and sweep the trailing hand through the edge
     // change. The grab blend below retains final control of contact.
     hand[0] += d * p.reachBias;
-    hand[1] -= .13 * Math.max(0, d * p.arc);
+    hand[1] -= .22 * Math.max(0, d * p.arc) + d*.11*p.shiftEdge;
     hand[2] += .115 * d * p.arc;
+    hand[1] -= .32 * d * rail * tilt;
+    hand[2] += .23 * d * rail * tilt;
     // Vary the reach of a neutral carve before blending to an absolute
     // grab or signature target. A short rider can still reach the same tip.
     hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);
@@ -467,7 +508,8 @@ const Rhythm = (() => {
     } else {
       // Counterbalance the hand on the rail or tip of the board.
       const extension = Math.abs(p.counter);
-      hand[0] += d * (0.34 * extension - 0.26 * p.coil);
+      hand[1] += p.accent.dip*reach;
+      hand[0] += d * (p.accent.reach*reach + 0.34 * extension - 0.26 * p.coil);
       hand[1] += (nova ? 0.68 : 0.41) * reach + 0.20 * extension - 0.38 * p.coil;
       hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
     }
@@ -610,6 +652,6 @@ const Rhythm = (() => {
     const slope = smooth((-(s.grade || 0)-.24)/.68) * (1-smooth(s.h/6));
     return Math.max(cliff, slope);
   }
-  return { plunge, build, pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
+  return { plunge, build, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

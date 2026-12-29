@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5'];
   const maxTicks = 30 * 120;
-  const version = 10;
+  const version = 11;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -25,7 +25,7 @@ const Challenges = ((ride, ghosts) => {
       'fork4',
       'fork5'
     ];
-    return { day, id: schedule[(day + (course === 4 ? 2 : 3 * course)) % schedule.length], course };
+    return { day, id: schedule[(day + (course === 4 ? 2 : course === 5 ? 7 : 3 * course)) % schedule.length], course };
   }
   function begin(s) {
     const id = ids.indexOf(s.practice?.id);
@@ -92,6 +92,7 @@ const Challenges = ((ride, ghosts) => {
     s.classicRoute = b[0] < 3;
     s.oldPark = b[0] < 6;
     s.oldSummit = b[0] < 10;
+    s.oldEdge = b[0] < 11;
     s.oldControls = b[0] < 5;
     s.oldTuck = b[0] < 7;
     s.oldAir = b[0] < 4;

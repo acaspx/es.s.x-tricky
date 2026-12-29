@@ -666,8 +666,7 @@ function riderFactory(T, scene) {
         a.set(d * .131, -.018, .015).multiply(torso.scale)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
-        c.set(d * (fit.stance + p.move.spread), .138 + p.move.lift * (1 + d * .3), 0);
-        if (p.lotus) c.z -= (.31 - d*.064)*p.lotus;
+        c.fromArray(Rhythm.foot(p,d,hand));
         joint(.416 * fit.legs, d * (.48 + p.lotus*1.8) + .37 * p.lean + .13 * p.arc + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
         if (suit) suit.sweep(first, a, b, c);
         else {
@@ -677,7 +676,7 @@ function riderFactory(T, scene) {
           knee.position.copy(b);
         }
         boot.position.copy(c);
-        boot.rotation.set(p.move.lift, -d * 0.16 - p.move.lift, d * p.move.lift);
+        boot.rotation.set(p.move.lift - .66*c.z, -d * 0.16 - p.move.lift, d * p.move.lift);
         a.set(d * .237, .335, -.015).multiply(torso.scale)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);

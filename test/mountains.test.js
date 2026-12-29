@@ -30,7 +30,7 @@ function jump(s, ramp, boosted = false) {
   assert.ok(s.score >= ramp.gap.bonus && s.stylePower > 0, label);
 }
 
-test('all eleven crossings score on landing with every rider in both control modes', (t) => {
+test('all fifteen crossings score on landing with every rider in both control modes', (t) => {
   t.after(() => Ride.setCourse(0));
   let total = 0;
   for (const [id, course] of Ride.courses.entries()) {
@@ -46,7 +46,7 @@ test('all eleven crossings score on landing with every rider in both control mod
       }
     }
   }
-  assert.equal(total, 11 * 2 * Ride.roster.ids.length);
+  assert.equal(total, 15 * 2 * Ride.roster.ids.length);
 });
 
 test('a fully boosted Last Light lands before the finish, even with a charged jump', (t) => {

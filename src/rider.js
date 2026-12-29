@@ -134,9 +134,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   });
   const top = motion.top, shoulder = top + .38 * fit.height;
   for (const sign of[-1, 1]) {
-    const foot = [sign * (fit.stance + move.spread), .16 + move.lift*(1+sign*.3), -0.01], knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    const foot = Rhythm.foot(motion,sign), knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     if (motion.lotus) {
-      foot[2] -= (.31-sign*.064)*motion.lotus;
+      knee[2] -= .15*motion.lotus;
       knee[0] += .097*sign*motion.lotus;
       knee[1] += .18*motion.lotus;
     }
@@ -153,7 +153,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       });
     }
     part(knee, hip, .14*fit.pants, .15*fit.pants, mid, light, dark, 0.02);
-    part([foot[0], foot[1] - 0.008, -0.13], [foot[0], foot[1] - 0.008, 0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
+    part([foot[0], foot[1] - 0.008, foot[2]-0.13], [foot[0], foot[1] - 0.008, foot[2]+0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
     const boot = transform(foot);
     layer(boot[2] - 0.13, () => {
       seg(push(boot, -0.055, -0.045), push(boot, 0.045, -0.027), '#f0f3f6', 0.028);
@@ -161,7 +161,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     });
     const arm = [motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch];
     const glove=Rhythm.arm(motion,sign);
-    glove[2]=-glove[2];
+    // Riff holds the deck like a guitar. Its depth is already in board space.
+    if (!(id === 'riff' && special)) glove[2]=-glove[2];
     const elbow=mix(arm,glove,.52);
     elbow[0]+=sign*(.1+.09*hand);
     elbow[1]-=.1+.07*motion.speed;

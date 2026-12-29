@@ -1,7 +1,7 @@
 'use strict';
 // One request in flight per tab. Times are on the simulation clock, so a
 // dropped snapshot costs a little smoothness, never a missed input.
-function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
+function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnection }) {
   let info = null,
     token = '',
     timer,
@@ -108,6 +108,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       return;
     }
     lastReply = performance.now();
+    if (canRide && !canRide(data.course)) { onError('Win a Cup to unlock this mountain.'); return; }
     if (!data.startAt) return onLobby(info);
     refreshSeats();
     if (!player) {

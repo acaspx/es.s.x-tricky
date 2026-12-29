@@ -188,9 +188,19 @@ test('all seven riders survive replay round trips and v1 links stay valid', () =
     assert.equal(target.track.rider, rider);
     assert.ok(Ghost.valid(target.track));
     if (['nova', 'jett'].includes(rider)) {
-      log.bytes[0] = 1;
-      log.bytes[5] &= 31;
-      assert.equal(C.resolve(C.encode(log)).time, s.time);
+      // Record the v1 controls on their original physics and terrain.
+      R.setCourse(0, true);
+      const prior = Object.assign(R.practice('sprint', rider), { assist:true, legacy:true, oldEdge:true, oldSummit:true,
+        oldControls:true, oldTuck:true, oldAir:true, oldPark:true, classicRoute:true, singleMeter:true });
+      const old = C.begin(prior);
+      old.bytes[0] = 1;
+      while (!prior.finish && prior.time < 30) {
+        const k = R.empty();
+        C.input(old, k);
+        R.tick(prior, k);
+      }
+      R.setCourse(0);
+      assert.equal(C.resolve(C.encode(old)).time, prior.time);
     }
   }
 });

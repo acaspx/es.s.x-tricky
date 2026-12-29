@@ -82,7 +82,7 @@ test('the six-rider start batches matching opaque parts without losing joints or
     riders[0].parts.length
   );
 });
-test('both render paths build all five mountains and draw day, night, tunnels, crowds and landings', () => {
+test('both render paths build all six mountains and draw day, night, tunnels, crowds and landings', () => {
   let frames = 0;
   const snow = new Map();
   class Driver {
@@ -321,7 +321,7 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   s.z += 1;
   s.time += 0.04;
   draw(s);
-  assert.equal(tracks.geometry.drawRange.count, 6);
+  assert.equal(tracks.geometry.drawRange.count, 18); // channel and two lips
   s.time = s.z = 0;
   draw(s);
   assert.equal(tracks.visible, false);
@@ -347,6 +347,13 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
     s.special += 1 / 60;
     draw(s);
   }
+  const aura = scene.getObjectByName('Edge light');
+  assert.equal(aura.count,6);
+  assert.ok(aura.instanceMatrix.array.every(Number.isFinite));
+  s.superMove = true;
+  draw(s);
+  assert.equal(aura.count,9);
+  s.superMove = false;
   assert.ok(ribbon.visible);
   const pos = ribbon.geometry.attributes.position;
   assert.ok(ribbon.geometry.drawRange.count > 0 && ribbon.geometry.drawRange.count <= pos.count);
@@ -365,7 +372,7 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   assert.ok(pos.array.every(Number.isFinite));
   s.reduced = true;
   draw(s);
-  assert.ok(!ribbon.visible && !smoke.visible);
+  assert.ok(!ribbon.visible && !smoke.visible && !aura.visible);
   draw.dispose();
 });
 
@@ -514,7 +521,7 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
   }
 });
 
-test('all six riders and twelve signatures stay inside both tall and wide rider cards, including Eclipse', () => {
+test('all seven riders, fourteen signatures and seven supers fit both tall and wide rider cards', () => {
   const Locker = require('../src/locker');
   const extent = new THREE.Box3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4();
   let frames = 0, viewportWidth;
@@ -567,14 +574,14 @@ test('all six riders and twelve signatures stay inside both tall and wide rider 
     viewportWidth = width;
     const target = { ...canvas(), clientWidth: width, clientHeight: 440, after() {} };
     const reel = film(target, { graphics: 'full' });
-    for (const id of Ride.roster.ids) for (const variation of [0, 1]) {
+    for (const id of Ride.roster.ids) for (const variation of [0, 1, 2]) {
       extent.makeEmpty();
       const start = frames;
-      reel.select(id, Locker.kit(id, { variation }), 0, false);
-      for (let ms = 0; ms < 6600; ms += 60) reel.draw(ms);
+      reel.select(id, Locker.kit(id, { variation: variation % 2 }), 0, false, variation === 2);
+      for (let ms = 0; ms < 6600; ms += 30) reel.draw(ms);
       assert.ok(frames > start + 100, id);
       assert.ok(Math.max(...extent.max.toArray().slice(0, 2), -extent.min.x, -extent.min.y) < 1,
-        id + ' at ' + width + ' ' + JSON.stringify(extent));
+        id + ' variation ' + variation + ' at ' + width + ' ' + JSON.stringify(extent));
       const completed = frames;
       reel.draw(6700, false, true);
       assert.equal(frames, completed, 'paused card submits no new frames');

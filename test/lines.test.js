@@ -236,7 +236,7 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
   let s = Ride.summit('nova');
   s.assist = true;
   let points = 0;
-  for (let i = 0; i < Ride.courses.length; i++) {
+  for (let i = 0; i < Ride.tourLength; i++) {
     assert.equal(Ride.course, i);
     assert.equal(s.used.size, 0);
     assert.equal(s.time + s.z + s.score, 0);
@@ -267,7 +267,7 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
     assert.equal(s.tour.legs.length, i + 1);
     assert.equal(Ride.total(s), points);
     assert.equal(Run.goals(i, [], s).earned.length, 0);
-    if (i < Ride.courses.length - 1) {
+    if (i < Ride.tourLength - 1) {
       const last = s;
       s = Ride.summit('nova', last);
       assert.equal(s.v, last.v);

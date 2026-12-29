@@ -36,7 +36,7 @@ const Soundscape = (() => {
     out.edge = flying ? 0.016 * (1 - solo) : (s.rail ? 0.038 :
       0.035 + .046 * pressure + .11 * pressureHit + .018 * (s.compression || 0)) * speed;
     out.brightness = 320 + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -
-      250 * s.looseSnow + (s.rail ? 2400 : 0) + (s.boost ? 460 : 0);
+      250 * s.looseSnow + (s.rail ? 2400 : 0) + (s.boost ? 460 : 0) + (s.ice || 0)*870 + (s.driveTime ? 315 : 0);
     out.effects = 1 - solo;
     return out;
   }

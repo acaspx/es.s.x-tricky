@@ -7,16 +7,17 @@ const Atlas = (() => {
     ['Santa Teresa', 'El Colorado, Chile', 'Ride the low gates. Carry speed across the red-rock chasms.'],
     ['Nordkette', 'Innsbruck, Austria', 'Hold a press over the city. Pop off a rail into an air trick.'],
     ['The Venue', 'Haines, Alaska', 'Save boost for the storm. Link Icefall and Last Light.'],
-    ['Shymbulak', 'Almaty, Kazakhstan', 'Follow the floodlights. Land two air tricks in Medeu Bowl.']
+    ['Shymbulak', 'Almaty, Kazakhstan', 'Follow the floodlights. Land two air tricks in Medeu Bowl.'],
+    ['Mount Everest', 'Khumbu, Nepal', 'Carry speed across blue ice. Brake early or switch to white snow for grip.']
   ];
   // Distances stay in order. Expand forks and compress the cross-track
   // scale to leave a clear band for names on either side of the mountain.
   function plot(ride, id, discovered = false) {
     const mountain = ride.courses[id];
-    const y0 = [36, 57, 30, 36, 25][id];
+    const y0 = [36, 57, 30, 36, 25, 77][id];
     const y = (z) => y0 + ((468 - y0) * z) / ride.length;
     const bend = mountain.bend;
-    const startX = [201, 185, 200, 200, 200][id];
+    const startX = [201, 185, 200, 200, 200, 200][id];
     const x = (z) => 200 + 1.55 * bend(z) + (startX - 200 - 1.55 * bend(0)) * Math.max(0, 1 - z / 230);
     const paths = [],
       pins = [];
@@ -56,7 +57,7 @@ const Atlas = (() => {
     }
     for (const gap of mountain.gaps) {
       const pos = point(gap.start + gap.span / 2);
-      pins.push({ kind: 'gap', label: gap.name + ' · ' + gap.span + ' m', pos, side: pos[0] < 200 ? 1 : -1 });
+      pins.push({ kind: 'gap', label: gap.name, pos, side: pos[0] < 200 ? 1 : -1 });
     }
     for (const drop of mountain.park.drops) {
       const pos = point(drop.start);
@@ -73,54 +74,88 @@ const Atlas = (() => {
     for (const [key, val] of Object.entries(attrs)) el.setAttribute(key, val);
     return el;
   };
-  function illustration(ride, id, unlocked) {
-    const { paths, pins } = plot(ride, id, unlocked);
+  // Collapse both branches into a single spine. Each fork has one paired
+  // marker, so a player can inspect either line without losing the horizon.
+  function illustration(ride, id, unlocked, map, tip) {
+    const { pins } = plot(ride, id, unlocked);
+    const begin = pins[0].pos[1], end = pins.at(-1).pos[1];
     const chart = svg('svg', {
-      class: 'descent',
-      viewBox: '0 0 400 500',
-      role: 'img',
-      'aria-label': ride.courses[id].name + ' · ' + pins.map((p) => p.label).join(', ')
+      class: 'descent', viewBox: '0 0 400 500', role: 'img',
+      'aria-label': ride.courses[id].name + ' · ' + pins.map(p => p.label).join(', ')
     });
-    const casing = svg('g', { class: 'casing' }),
-      lines = svg('g', { class: 'linesDown' });
-    chart.append(casing, lines);
-    for (const { kind, points } of paths) {
-      const route = svg('polyline', { class: kind, points: points.map((p) => p.join(',')).join(' ') });
-      casing.append(route.cloneNode());
-      lines.append(route);
-    }
-    for (const {
-      label,
-      pos: [x, y],
-      kind,
-      side
-    } of pins) {
-      const group = svg('g', { class: kind });
-      let dir = side;
-      if (kind === 'finish' && x < 150) dir = 1;
-      const boxWidth = Math.ceil(measure(label)) + 16;
-      const offset = dir < 0 ? Math.min(x - 13 - boxWidth, 120 - boxWidth) : Math.max(x + 13, 280);
-      const at = Math.max(5, Math.min(offset, 395 - boxWidth));
-      const anchor = dir === 1 ? at : at + boxWidth;
-      if (Math.abs(anchor - x) > 12)
-        group.append(svg('path', { class: 'leader', d: 'M' + x + ' ' + y + 'H' + anchor }));
-      const marker = svg('path', {
-        class: 'point',
-        transform: 'translate(' + x + ' ' + y + ')',
-        d: kind === 'gap' || kind === 'secret' ? 'M0 -8 8 0 0 8 -8 0Z' : 'M-4 -7H4L8 0 4 7H-4L-8 0Z'
-      });
-      const text = svg('text', { x: at + boxWidth / 2, y: y + 5, 'text-anchor': 'middle' });
-      text.textContent = label;
-      group.append(marker, svg('rect', { x: at, y: y - 12, width: boxWidth, height: 24, rx: 5 }), text);
+    const bend = ride.courses[id].bend;
+    const spine = y => {
+      const z = ride.length * (y - begin) / (end - begin);
+      let n = 0;
+      for (let d = -120; d <= 120; d += 30) n += bend(Math.max(0, Math.min(ride.length, z+d))) * (5 - Math.abs(d)/30);
+      return 200 + n / 22 * Math.min(1, z/300);
+    };
+    const dots = [];
+    for (let y = begin; y < end; y += 2) dots.push(spine(y).toFixed(1) + ',' + y);
+    dots.push(spine(end) + ',' + end);
+    for (const cls of ['casing', 'linesDown']) chart.append(svg('polyline', {
+      class: cls, points: dots.join(' '), fill: 'none', 'stroke-linejoin':'round'
+    }));
+    const stops = [];
+    for (const pin of pins.sort((a,b) => a.pos[1]-b.pos[1])) {
+      const {kind, label, pos:[, y]} = pin;
+      const x = spine(y), prev = stops.at(-1);
+      if (prev && y === prev.y && (kind === 'low' || kind === 'high')) {
+        prev.label += '  /  ' + label;
+        continue;
+      }
+      const group = svg('g', {class:kind, transform:'translate('+x+' '+y+')'});
+      const fork = kind === 'high' || kind === 'low';
+      if (fork) {
+        for (const side of [-1,1]) {
+          const half = svg('g',{class:side === pin.side ? kind : kind === 'high' ? 'low' : 'high'});
+          half.append(svg('circle',{cx:side*5,cy:0,r:5.8,class:'point'}));
+          group.append(half);
+        }
+      } else if (kind === 'gap' || kind === 'secret') {
+        group.append(svg('path', {class:'point', d:'M0 -7 7 0 0 7 -7 0Z'}));
+      } else if (kind === 'start' || kind === 'finish') {
+        group.append(svg('circle', {r:8,class:'point'}), svg('circle',{r:3.3,fill:'#061230'}));
+        if (kind === 'finish') group.append(svg('path',{class:'point',d:'M0 -7V-28L18 -21L0 -15'}));
+      } else group.append(svg('circle',{class:'point',r:3.4}));
+      stops.push({y,label,group});
       chart.append(group);
     }
+    let selected;
+    const highlight = i => {
+      selected?.group.classList.remove('here');
+      selected = stops[i];
+      if (selected) {
+        selected.group.classList.add('here');
+        tip.textContent = selected.label;
+        tip.style.top = selected.y < 240 ? 'auto' : '3%';
+        tip.style.bottom = selected.y < 240 ? '3%' : 'auto';
+      }
+      tip.hidden = !selected;
+    };
+    map.tabIndex = 0;
+    map.setAttribute('aria-label', 'Explore the descent with up and down arrows');
+    map.onkeydown = e => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const i = selected ? stops.indexOf(selected) : e.key === 'ArrowDown' ? -1 : 0;
+      highlight((i + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length);
+    };
+    map.onpointermove = map.onclick = e => {
+      const r = map.getBoundingClientRect();
+      const u = (e.clientX-r.left)/r.width, v = (e.clientY-r.top)/r.height;
+      map.style.setProperty('--pan', (0.5-u)*12 + 'px');
+      map.style.setProperty('--lift', (0.5-v)*9 + 'px');
+      const nearest = stops.reduce((a,b) => Math.abs(a.y-v*500) < Math.abs(b.y-v*500) ? a : b);
+      highlight(stops.indexOf(nearest));
+    };
+    map.onpointerleave = map.onblur = e => {
+      if (e.pointerType !== 'touch') highlight(-1);
+      map.style.removeProperty('--pan');
+      map.style.removeProperty('--lift');
+    };
     return chart;
-  }
-  let pen;
-  function measure(text) {
-    pen ||= document.createElement('canvas').getContext('2d');
-    pen.font = '700 16px Barlow, sans-serif';
-    return pen.measureText(text.toUpperCase()).width;
   }
 
   function create(ride, best, run, tour, format, node) {
@@ -139,7 +174,10 @@ const Atlas = (() => {
       map.dataset.mountain = id;
       const gust = node('i', null, 'gust'),
         snow = node('i', null, 'flakes');
-      map.replaceChildren(gust, snow, illustration(ride, id, best.discoveries[id]));
+      const tip = node('span', null, 'mapTip');
+      tip.hidden = true;
+      tip.setAttribute('aria-live','polite');
+      map.replaceChildren(gust, snow, illustration(ride, id, best.discoveries[id], map, tip), tip);
       const meta = node('header');
       meta.append(
         node('span', face + ' · ' + place),
@@ -181,13 +219,17 @@ const Atlas = (() => {
         )
       );
       if (!stamps.next) details.firstChild.textContent = 'Stamps';
+      if (!ride.available(id, best)) details.replaceChildren(
+        node('b', 'Locked  /  Bonus course'), node('span', 'Win any Cup to open Everest Icefall.')
+      );
       const tourButton = node('button', null, 'tourTicket');
       tourButton.append(
         node('b', 'Summit Tour  ↗'),
-        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : 'All five mountains')
+        node('span', best.fivePeakBest ? 'Best ' + format(best.fivePeakBest) : 'Five original mountains')
       );
       tourButton.onclick = tour;
       card.replaceChildren(meta, weather, node('p', advice), key, details, tourButton);
+      root.dispatchEvent(new Event('preview'));
       Array.from(strip.children).forEach((el, i) => el.setAttribute('aria-pressed', i === id));
     }
     function step(dir) {
@@ -199,7 +241,10 @@ const Atlas = (() => {
       const tile = node('button');
       tile.dataset.mountain = id;
       tile.setAttribute('aria-label', 'Preview ' + course.name + ' · ' + faces[id][0] + ' · ' + course.level);
-      tile.append(node('b', course.name), node('span', faces[id][0]));
+      const locked = !ride.available(id, best);
+      tile.classList.toggle('lockedPeak', locked);
+      if (locked) tile.setAttribute('aria-label', 'Preview ' + course.name + ' · Win a Cup to unlock');
+      tile.append(node('b', course.name), node('span', locked ? 'Cup reward' : faces[id][0]));
       tile.onclick = () => show(id);
       strip.append(tile);
     }

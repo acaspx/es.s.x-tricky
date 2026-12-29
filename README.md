@@ -1,8 +1,26 @@
 # SkyShredX
 
-Start with Nova or Jett, unlock five more riders and ride one of five 3,328 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
+Start with Nova or Jett, unlock five more riders and ride one of six 3,328 m mountains. In **Race**, beat five computer rivals. In **Online race**, host a private race for two to six people. In **Trick Run**, jump through rings, link moves and chase a medal. Choose **Change mountain** for **Trail map**, **Practice lines** and **Summit Tour**. Open the Cup from home to choose a championship.
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
+
+## 0.22.0 · Everest Icefall
+
+Win and save any Cup to open the bonus course. Existing champions can ride immediately.
+The original Summit Tour still runs five stages. On Everest, cross the blue ice for speed,
+then cut back to matte snow to recover your edge. The Western Cwm objective requires a
+trick over Khumbu Cut. Leave the left side before the last rail to reach that ramp.
+
+A sustained turn builds Edge set, then Deep edge. Straighten or reverse direction to
+release the burst. Braking, impacts, riding off the piste and jumping clear the charge.
+A centered pad with little lateral slide awards 19 boost. Clip its side for 15 or
+link the center to a live burst for 23. Each rider's locker describes their specialty.
+Practice runs and private races omit rider bonuses for reproducible demonstrations.
+
+The map shows one descent. Inspect markers by moving or touching the map or focusing it
+and using up and down. Race standings use finish times, then progress for rivals still
+on the track. Cup celebrations use cumulative points, with the most recent result as the tiebreak.
+The ceremony uses the same joint poses and gear prints as the ride. It stops when dismissed.
 
 ## Reading the race instruments
 
@@ -40,7 +58,7 @@ Once the signature bar is full, choose when to spend it.
 | Rook | Fault Line | Fist tap, double flip and downward punch |
 | Vesper | Midnight Sun | A crescent reach under a reverse board halo |
 | Riff | Amp Crash | Horns and a board strum before a back dive |
-| Zen | Levitation | Palms together, then a cross-legged float over a double board orbit |
+| Kenneth | Levitation | Palms together, then a cross-legged float over a double board orbit |
 
 Run `node scripts/benchmark.js --stress --prizes --supers --grid` to exercise the start cameras and
 measure six simultaneous supers on each course. The benchmark covers simulation and scene preparation.
@@ -166,7 +184,7 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Rook 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
 | Vesper 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
 | Riff 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Vesper and win Peak Cup with three different riders |
-| Zen 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five mountains |
+| Kenneth 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five original mountains |
 
 Riff counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riff. Check **Cup → Peak** for the winners so far.
 
@@ -272,7 +290,7 @@ Run `npm run check` with Node 22.13 or newer. No npm install or compilation is n
 
 Enable **Settings → Show frame rate** for live FPS, the active renderer and its drawing-buffer size. Pause offline or open **Run details** after a solo run for average FPS, the number of intervals over 25 ms and the 95th-percentile frame interval since the start or last renderer switch. Practice results show the same measurements. Game update and Scene + HUD report 95th percentile main-thread time for the simulation, sound and input, then the scene and interface. They include synchronous graphics waits. The display interval also captures scheduling and rendering delays. The histogram records 0.5 ms increments up to 2,000 ms. At 60 FPS, a frame has roughly 16.7 ms.
 
-Run `npm run benchmark` to time two simulation steps and one scene update per sample across all five courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
+Run `npm run benchmark` to time two simulation steps and one scene update per sample across all six courses. This measures CPU work with a stand-in renderer. It excludes the GPU, browser UI, audio and display. Measure actual frame delivery in a browser on each target device.
 
 See the [course rendering notes](docs/Course-Rendering.md) for browser checks, frame captures, open-source references and device test plans.
 

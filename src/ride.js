@@ -185,7 +185,7 @@ const Ride = (() => {
       s.routes.push(s.route.key);
       s.gates = 0;
       s.talk = 1.45;
-      s.taunt = s.rider.toUpperCase() + '  /  ' + roster.get(s.rider).calls[Number(!!s.route.high)];
+      s.taunt = roster.get(s.rider).name.toUpperCase() + '  /  ' + roster.get(s.rider).calls[Number(!!s.route.high)];
     }
     constrain(s, f, s.route.side);
     if (!s.route.high)
@@ -198,7 +198,7 @@ const Ride = (() => {
         ) {
           s.gates++;
           const clean = s.gates === 2;
-          if (clean) award(s, 'gates');
+          if (clean) { award(s, 'gates'); drive(s, 43, 1.68, 'Clean line'); }
           s.burst = Math.max(s.burst, clean ? 2.4 : 0.91);
           s.charge = Math.min(100, s.charge + (clean ? 25 : 8));
           announce(
@@ -342,7 +342,7 @@ const Ride = (() => {
       } else if (course === 4) {
         if ((f.z >= 418 && f.z < 600) || f.z === 1245 || f.z === 1247) f.x = -f.x;
         if (f.z === 1435) f.w = 4.65;
-      } else if (course === 3) {
+      } else if (course === 3 || course === mountains.bonus) {
         // Cross back and forth between the sheltered gullies and the windward ridge.
         if ((f.z >= 415 && f.z < 700) || f.z >= 1198) f.x = -f.x;
         // Stagger the final two launches so a normal landing leaves room
@@ -358,6 +358,7 @@ const Ride = (() => {
           f.end = gap.start;
         }
         if (f.type === 'pad') f.w *= 0.92;
+        if (f.z === 149 && course === 5) f.w = 2.4;
         if (f.z === 226) f.x = -5.3;
         if (f.z === 230) f.x = 3.9;
         if (f.z === 1160) f.x = -6.7;
@@ -420,7 +421,7 @@ const Ride = (() => {
     add('pad', wire.start - 10, -side * 4.8, 3);
     add('rail', wire.start + 10, -side * 6, 1.8, 52);
     highRail('helix', drops[1].start + 80, drops[1].x, 117, 20);
-    add('pad', 3224, -side * 8.2, 1.7);
+    add('pad', course === 5 ? 3234 : 3224, -side * 8.2, 1.7);
     add('rail', 3234, side * 7.1, 1.65, 61);
     for (const f of features) {
       const fork = forkAt(f.z);
@@ -521,6 +522,8 @@ const Ride = (() => {
       cliff: null,
       skims: 0,
       carveLean: 0,
+      edgeAxis: 0, edgeTime: 0, edgeSide: 0, edgeTier: 0, edgeReleases: 0,
+      driveTime: 0, drivePeak: 0, driveLabel: '', cleanPads: 0, ice: 0,
       gates: 0,
       gaps: 0,
       gapTricks: 0,
@@ -723,7 +726,45 @@ const Ride = (() => {
     s.lastEvent = name;
   }
 
+  // Timed speed envelopes share a peak cap. Repeated taps cannot add
+  // impulse, extend a higher peak with a weaker event or bank idle charge.
+  function skill(s) {
+    return s.practice || s.online || s.oldEdge ? '' : roster.get(s.rider).skill;
+  }
+  function drive(s, peak, seconds, label) {
+    if (s.oldEdge || s.down || (s.driveTime > .16 && s.drivePeak > peak)) return;
+    s.driveTime = seconds;
+    s.drivePeak = peak;
+    s.driveLabel = label;
+  }
+  function release(s) {
+    s.edgeTime = s.edgeTier = s.edgeSide = 0;
+  }
+  function loseDrive(s) {
+    release(s);
+    s.driveTime = s.edgeAxis = 0;
+  }
+  function edgeCut(s, axis, t, brake, contact) {
+    const side = Math.sign(axis);
+    const invalid = !contact || brake || s.butter || s.windup || s.h > .04 ||
+      s.carry || Math.abs(s.x) > 8.6 || s.v < 18 || s.onShelf || s.missedGap && gapAt(s.z);
+    if (invalid) { release(s); return; }
+    if (s.edgeSide && (side !== s.edgeSide || Math.abs(axis) < .28)) {
+      if (s.edgeTier && s.driveTime <= 0 && s.edgeSide * s.vx > 4) {
+        const deep = s.edgeTier === 2;
+        drive(s, deep ? 40 : 35, (deep ? .86 : .49) + (skill(s) === 'surf' ? .22 : 0), deep ? 'Deep carve' : 'Carve');
+        s.edgeReleases++;
+        sound(s, 'cut');
+      }
+      release(s);
+    }
+    if (Math.abs(axis) < .46 || s.driveTime || s.vx * axis < 2.7) return;
+    s.edgeSide = side;
+    s.edgeTime += t * (.54 + .46 * Math.abs(axis)) * (skill(s) === 'edge' ? 1.24 : 1);
+    s.edgeTier = s.edgeTime >= .56 ? 2 : s.edgeTime >= .27 ? 1 : 0;
+  }
   function impact(s) {
+    loseDrive(s);
     s.signatureQueue = 0;
     s.superMove = s.signature = s.bigAir = false;
     s.special = 0;
@@ -1288,7 +1329,8 @@ const Ride = (() => {
           if (cleared) {
             award(s, 'gap');
             if (s.v >= 30) award(s, 'fastGap');
-            if (s.course === 3 && g === courses[s.course].gaps[1]) s.icefall = true;
+            if (g === courses[s.course].gaps[3]) award(s, 'khumbu');
+            if ((s.course === 3 || s.course === mountains.bonus) && g === courses[s.course].gaps[1]) s.icefall = true;
             if (s.icefall && g === courses[s.course].gaps[2]) award(s, 'double');
           }
         }
@@ -1336,6 +1378,16 @@ const Ride = (() => {
           s.link += 0.42;
           s.note += ' · ' + (s.carveSide < 0 ? '← Carve' : 'Carve →');
           sound(s, 'passGate');
+        }
+        if (credited && !transfer && !s.stale && !combo.repeated && s.launchFrom !== 'flat') {
+          const perk = skill(s);
+          const bonusSpeed = (perk === 'flight' && s.airLength > 2) || (perk === 'gap' && cleared) ||
+            (perk === 'link' && link) || (perk === 'combo' && combo.layers >= 2);
+          const difficulty = (s.perfect ? 1 : 0) + (s.edgeIntent ? 1 : 0) + (cleared || link ? 1 : 0) +
+            (s.signature ? 2 : 0) + (s.superMove ? 1 : 0) + (combo.layers || 0);
+          const tier = Math.min(3, difficulty);
+          drive(s, 36.5 + tier * 2.65 + (bonusSpeed ? 1.7 : 0), .54 + tier * .36 + (bonusSpeed ? .31 : 0),
+            bonusSpeed ? roster.get(s.rider).style : ['Touchdown','Clean air','Trick boost','Full send'][tier]);
         }
         if (s.comboBonus > previousBonus) {
           const reward = 'Combo +' + format(s.comboBonus - previousBonus);
@@ -1750,6 +1802,7 @@ const Ride = (() => {
           continue;
         }
         s.treeHits++;
+        loseDrive(s);
         s.burst = s.surge = 0;
         s.vx += (Math.sign(offset) || Math.sign(s.vx) || 1) * 6;
         if (!s.air) s.squat = 0.8;
@@ -1802,7 +1855,7 @@ const Ride = (() => {
         a.impacts.add(o.id);
         a.v = Math.max(10, a.v * .64);
         a.challenge = a.surge = 0;
-        if (player) s.burst = 0;
+        if (player) { s.burst = 0; loseDrive(s); }
       }
       if (!player) continue;
       if (!s.air) s.squat = .85;
@@ -1898,12 +1951,13 @@ const Ride = (() => {
       const lastX = a.x;
       a.boost = !!(a.surge || a.challenge);
       a.lean = clamp((target - a.x) / 3, -1, 1);
-      a.x += clamp(target - a.x, -4, 4) * 2.6 * t;
+      const ice = a.air ? 0 : mountains.iceAt(course, a.x, a.z);
+      a.x += clamp(target - a.x, -4, 4) * (2.6 - ice * 1.35) * t;
       // Past the last crest the field has to earn the pass. Fade out
       // catch-up, then charge the same speed cost for leaning into turns.
       const final = clamp((a.z - courses[course].finale.start) / 240, 0, 1);
       a.v +=
-        (a.pace + .12 + .18 * course + (cup ? .42 : 0) +
+        (a.pace + .12 + .18 * course + ice * 2.7 + (cup ? .42 : 0) +
           (s.time < 3 ? 12 : 0) +
           (a.takeoff?.drop ? 4 : 0) + (a.z > length - 260 ? 1.8 : 0) +
           (a.surge ? 6 : a.challenge ? 4.1 : 0) +
@@ -1989,6 +2043,7 @@ const Ride = (() => {
     s.butterLeft -= held;
     s.link = Math.max(0, s.link - (t - held));
     for (const key of [
+      'driveTime',
       'windTime',
       'spinBuffer',
       'flipBuffer',
@@ -2097,7 +2152,21 @@ const Ride = (() => {
     if (s.carry && (s.down || s.rail || brake || winding || input * s.carveSide < 0)) s.carry = 0;
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
-    const steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
+    const grounded = !s.air && !s.rail && !s.down;
+    s.ice = grounded && !s.onShelf && s.h < .05 ? mountains.iceAt(course, s.x, s.z) : 0;
+    let steer = s.air || s.rail ? 0 : clamp(input + carve * 0.55, -1, 1);
+    if (!s.oldEdge && !s.oldControls && !s.oldPark) {
+      // Elastic binding response for digital input. A small direct component
+      // starts the turn on the first tick. Countersteering unloads faster.
+      const rate = !steer || s.edgeAxis * steer < 0 ? 38 : 24;
+      s.edgeAxis += (steer - s.edgeAxis) * (1 - Math.exp(-t * rate));
+      if (Math.abs(s.edgeAxis - steer) < .001) s.edgeAxis = steer;
+      if (!grounded || winding) s.edgeAxis = 0;
+      else if (steer && steer * s.vx < 0) steer = .8 * steer + .2 * s.edgeAxis;
+      else if (steer && Math.abs(steer) < 1 && Math.abs(s.vx) < 15.19) steer = .46 * steer + .54 * s.edgeAxis;
+      edgeCut(s, input, t, brake || winding, grounded);
+      if (brake && grounded) s.driveTime = 0;
+    }
     s.edgeChange += (steer - s.lean - s.edgeChange) * Math.min(1, 12 * t);
     const prepare =
       s.air && s.edgeIntent ? s.edgeIntent * clamp((0.35 - s.airLength + s.air) * 0.78, 0, 0.26) : 0;
@@ -2152,13 +2221,18 @@ const Ride = (() => {
     if (s.cliff) target = Math.max(target, 27 + 16 * (s.air / s.airLength) ** 2);
     if (contact && !brake && s.z > courses[course].park.start)
       target += clamp(-slope - .24, 0, .8) * 11;
+    if (s.ice && !brake) target += s.ice * (2.8 - 1.5 * Math.abs(steer));
+    if (s.driveTime && !brake && !s.down) {
+      const mix = Math.min(1, s.driveTime / .18);
+      target += Math.max(0, s.drivePeak + (s.boost ? 2.4 : 0) - target) * mix;
+    }
     // Keep downhill acceleration inside the online movement envelope.
     target = Math.min(48, target);
     if (s.butter) target = Math.min(target, 20);
     const load = contact ? clamp((slope - s.grade) * 14, 0, 1) : 0;
     s.compression += (load - s.compression) * Math.min(1, t * 9);
     s.grade += (slope - s.grade) * Math.min(1, t * 11);
-    s.v += (target - s.v) * t * (target > s.v ? 1.7 : 1.08);
+    s.v += (target - s.v) * t * (target > s.v ? s.driveTime ? 3.65 : 1.7 : 1.08);
     s.z += s.v * t;
     if (s.rail) {
       s.vx = 0;
@@ -2197,6 +2271,10 @@ const Ride = (() => {
         if (steer * s.vx < 0) response *= 1.65;
         else if (!steer) response *= 1.33;
       }
+      if (s.ice) {
+        // Keep momentum over glass, recover bite with a speed check.
+        response *= 1 - s.ice * (brake ? .23 : skill(s) === 'surf' ? .37 : .61);
+      }
       s.vx += (drift - s.vx) * Math.min(1, response * t);
 
       // A small outward pull in corners keeps straight-line runs steerable.
@@ -2205,6 +2283,7 @@ const Ride = (() => {
       const linedUp = s.z >= park.wire.start - 34 && s.z <= park.wire.start;
       s.x += (s.vx - (linedUp || (s.air && s.z > park.start) ? 0 : force)) * t;
       if (Math.abs(s.x) > edge) {
+        loseDrive(s);
         s.x = Math.sign(s.x) * edge;
         s.vx *= -0.2;
         s.v = Math.max(9, s.v - 23 * t);
@@ -2264,10 +2343,17 @@ const Ride = (() => {
           s.pads++;
           if (s.v >= 30) lowerHit(s, 'rocket');
           award(s, 'pad');
-          s.burst = 1.48;
-          s.charge = Math.min(100, s.charge + 15);
+          const center = !s.oldEdge && Math.abs(s.x - f.x) <= f.w * .42 && Math.abs(s.vx) < 7.8;
+          const linked = center && !!(s.driveTime || s.boost || s.carry);
+          const amount = linked ? 23 : center ? 19 : 15;
+          if (center) s.cleanPads++;
+          const label = linked ? 'Pad chain' : center ? 'Bullseye' : 'Slipstream';
+          s.burst = s.oldEdge ? 1.48 : Math.max(s.burst, center ? 1.53 : 1.05);
+          drive(s, (linked ? 44 : center ? 41 : 37) + (center && skill(s) === 'pad' ? 1.8 : 0),
+            linked ? 1.65 : center ? 1.24 : .71, label);
+          s.charge = Math.min(100, s.charge + amount);
           sound(s, 'pad');
-          announce(s, 'SLIPSTREAM', '+15 boost', 0.83);
+          announce(s, label.toUpperCase(), '+' + amount + ' boost', .83);
         } else if (!f.airOnly && s.z < f.z + 9) {
           if (f === skyline && s.v * 3.6 < 98) {
             s.used.add(f.id);
@@ -2351,7 +2437,7 @@ const Ride = (() => {
           time: s.time
         });
       }
-      sound(s, s.tour && s.tour.stage < courses.length - 1 ? 'passGate' : 'finish');
+      sound(s, s.tour && s.tour.stage < objectives.length - 1 ? 'passGate' : 'finish');
     }
   }
 
@@ -2511,7 +2597,7 @@ const Ride = (() => {
     ['specials', 'Land a signature']
   ];
   function summit(rider, previous = null) {
-    if (previous && (!previous.finish || !previous.tour || previous.tour.stage >= courses.length - 1))
+    if (previous && (!previous.finish || !previous.tour || previous.tour.stage >= objectives.length - 1))
       throw new RangeError('No next stage');
     const stage = previous ? previous.tour.stage + 1 : 0;
     setCourse(stage);
@@ -2552,6 +2638,9 @@ const Ride = (() => {
   }
   return {
     courses,
+    tourLength: objectives.length,
+    available: mountains.available,
+    iceAt: (x,z) => mountains.iceAt(course,x,z),
     format,
     sky: mountains.sky,
     lighting: mountains.lighting,

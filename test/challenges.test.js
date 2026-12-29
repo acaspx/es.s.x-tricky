@@ -115,7 +115,7 @@ test('daily objectives stay stable for a UTC day and visit all twelve sections p
   }
   assert.equal(new Set(Array.from({ length: 12 }, (_, d) => C.daily(2, t + d * 86400000).id)).size, 12);
 });
-test('all 60 ghost challenges can be completed and their input links rebuild the original time, score and pose', () => {
+test('all 72 ghost challenges can be completed and their input links rebuild the original time, score and pose', () => {
   for (let course = 0; course < R.courses.length; course++) {
     R.setCourse(course);
     for (const id of C.ids) {

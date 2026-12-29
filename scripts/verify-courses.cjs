@@ -18,7 +18,14 @@ async function verifyMenu(page) {
     assert.equal(await page.locator('.descent g.gap').count(), course.gaps.length);
     assert.equal(await page.locator('.descent g.drop').count(), 2);
     assert.equal(await page.locator('.descent g.wire').count(), 1);
-    assert.equal(await page.locator('.descent .linesDown .high').count(), 3);
+    assert.equal(await page.locator('.descent .linesDown').count(), 1);
+    assert.equal(await page.locator('.descent text, .descent .leader, #mountainIndex').count(), 0);
+    if (i === 5) {
+      assert.equal(await page.textContent('#actions button:first-child'), 'Go to Cups');
+      assert.equal(await page.locator('#actions button:disabled').count(), 2);
+      await page.click('#actions button:last-child');
+      continue;
+    }
     await page.click('#actions button:first-child');
     assert.equal(await page.textContent('#courseName'), course.name);
     assert.equal(await page.textContent('#conditions'), course.conditions);
@@ -76,7 +83,7 @@ async function verifyMenu(page) {
   await page.selectOption('#light', 'night');
   await page.click('#actions button');
   await page.reload();
-  assert.equal(await page.textContent('#courseName'), courses.at(-1).name);
+  assert.equal(await page.textContent('#courseName'), courses[4].name);
   assert.equal(await page.getAttribute('#menu', 'data-light'), 'night');
   console.log('All course images, weather animations, reduced motion, layouts and lighting settings passed');
 }
@@ -97,6 +104,7 @@ async function practice(page, mode) {
     };
   });
   await page.click('#mountains');
+  await page.locator('.postcards button').nth(3).click();
   await page.locator('#actions button').filter({ hasText: 'Practice lines' }).click();
   await page.locator('.lines button').filter({ hasText: 'Cold Front' }).click();
   await page.waitForFunction(() => window.lastAir > 0);

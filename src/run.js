@@ -27,6 +27,8 @@ const Run = (() => {
     'grade',
     'compression',
     'edgeLoad',
+    'ice',
+    'edgeAxis',
     'looseSnow',
     'braking',
     'grindPose'
@@ -104,6 +106,11 @@ const Run = (() => {
       ['lights', 'Clear both rifts', 2, (s) => s.gaps],
       ['silk', 'Ride the hidden line', 1, (s) => s.secrets],
       ['showtime', 'Land a signature', 1, (s) => s.specials]
+    ],
+    [
+      ['rifts', 'Clear all four crevasses', 4, s => s.gaps],
+      ['needles', 'Grind an aerial rail', 1, s => s.airRails],
+      ['clouds', 'Trick across two gaps', 2, s => s.gapTricks]
     ]
   ];
   function goals(course, completed = [], s) {
@@ -139,7 +146,8 @@ const Run = (() => {
     { gold: 24000, platinum: 42000 },
     { gold: 32000, platinum: 78000 },
     { gold: 23000, platinum: 46000 },
-    { gold: 25000, platinum: 50000 }
+    { gold: 25000, platinum: 50000 },
+    { gold: 38000, platinum: 84000 }
   ];
   function medal(score, course = 0) {
     const { gold, platinum } = targets[course];
@@ -388,7 +396,7 @@ const Run = (() => {
   }
   function progress(s, ride) {
     const line = s.practice;
-    const fraction = s.tour ? (s.tour.stage + s.z / ride.length) / ride.courses.length :
+    const fraction = s.tour ? (s.tour.stage + s.z / ride.length) / ride.tourLength :
       line ? (s.z - line.start) / Math.max(1, line.end - line.start) : s.z / ride.length;
     return Math.max(0, Math.min(1, fraction));
   }

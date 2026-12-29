@@ -9,7 +9,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   const endZ = shot ? 64 * Math.ceil((shot.end + 192) / 64) : Ride.length + 192;
   const canyon = Ride.course === 1,
     city = Ride.course === 2,
-    storm = Ride.course === 3,
+    everest = Ride.course === 5,
+    storm = Ride.course === 3 || everest,
     talgar = Ride.course === 4,
     trail = Ride.courses[Ride.course];
   const upload = batchRiders.upload;
@@ -311,6 +312,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         p.tint.lerp(color(storm ? 0x509ebd : 0x456497), fade * rim * (.07 + .28 * bank ** 3));
       }
     }
+    // Use the handling field itself, sampled once when the strip is built.
+    if (everest) {
+      const ice = Ride.iceAt(x,z);
+      if (ice) {
+        const glint = Math.pow(.5 + .5 * Math.sin(x * 2.3 + z * .44 + Math.sin(z*.2)), 8);
+        p.tint.lerp(color(0x258fdb), ice * (.69 - .26*glint));
+      }
+    }
     // Striations from the passing canopy are baked once into the snow.
     const cover = Ride.shade(z);
     if (talgar) p.tint.lerp(color(0x344ca2), .55 + .17 * edge);
@@ -490,10 +499,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (storm) {
       const r = x ? Math.min(5, (Math.abs(x) - 12) * .48) : 2.75;
       for (let k = 0; k < 3; k++) {
-        const a = random() - .5, height = h * (.63 + .44 * random());
+        const a = random() - .5, height = h * (.63 + .44 * random()) * (everest && Math.abs(x)>13 ? 1.44 : 1);
         const q = quaternion.setFromEuler(angles.set(.07 * k, a * 3, a * .35));
         const p = path(x + (k - 1) * r * .7, z + 1.6 * k, height * .42 - 1);
-        prop(z, cliff, p, r * .8, height, r * .95, [0x2b6176, 0x369cbd, 0x85d2db][k], q);
+        prop(z, cliff, p, r * .8, height, r * .95, (everest ? [0x384c88, 0x459fec, 0xb1f2ff] : [0x2b6176, 0x369cbd, 0x85d2db])[k], q);
         // Snap the ice cap to the local axis, with a turquoise vein below.
         const center = p.clone();
         if (k!==1) {
@@ -1247,10 +1256,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   // not frame count, so the shape stays consistent across refresh rates.
   const grooves = (() => {
     const depth = 32;
-    const pos = new T.BufferAttribute(new Float32Array(crew.length * depth * 4 * 3), 3).setUsage(
+    const pos = new T.BufferAttribute(new Float32Array(crew.length * depth * 12 * 3), 3).setUsage(
       T.DynamicDrawUsage
     );
-    const colors = new T.BufferAttribute(new Float32Array(crew.length * depth * 4 * 4), 4).setUsage(
+    const colors = new T.BufferAttribute(new Float32Array(crew.length * depth * 12 * 4), 4).setUsage(
       T.DynamicDrawUsage
     );
     const geom = new T.BufferGeometry(),
@@ -1276,18 +1285,27 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     scene.add(mesh);
     mesh.name = 'Board tracks';
     for (const rider of crew) {
-      rider.history = Array.from({ length: depth }, () => ({ p: new V(), time: -Infinity }));
+      rider.history = Array.from({ length: depth }, () => ({ p: new V(), left: new V(), right: new V(), time: -Infinity }));
       rider.cursor = 0;
     }
     const dark = color(0x528cca),
       light = color(0xf1ffff);
     let count = 0;
-    function edge(sample, fade) {
-      const p = sample.p;
-      pos.setXYZ(count, p.x - sample.w, p.y + 0.033, p.z);
-      colors.setXYZW(count++, dark.r, dark.g, dark.b, fade * 0.6);
-      pos.setXYZ(count, p.x + sample.w, p.y + 0.033, p.z);
-      colors.setXYZW(count++, light.r, light.g, light.b, fade * 0.85);
+    // A compacted channel and two raised lips in the same draw. Sampling
+    // both edges at contact keeps the track on the surface of banked turns.
+    const stops = [0,.28,.89,1];
+    function edge(sample, fade, band) {
+      const a = sample.left, b = sample.right;
+      for (let i=band; i<=band+1; ++i) {
+        const k=stops[i], rim=band!==1;
+        // A single cutting edge changes sides as the rider rolls the board.
+        const weight = (sample.bias + 1) * .5;
+        const rgb = rim ? light : dark;
+        const strength = rim ? (i===0 || i===3 ? 0 : .33)
+          : .1 + .37*(i === 1 ? 1-weight : weight);
+        pos.setXYZ(count, a.x+(b.x-a.x)*k, a.y+(b.y-a.y)*k + (rim ? .033 : .022), a.z);
+        colors.setXYZW(count++,rgb.r,rgb.g,rgb.b,fade * strength * sample.depth);
+      }
     }
     return function update(s) {
       count = 0;
@@ -1312,6 +1330,20 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
             (a.braking || 0) * 0.17 +
             (a.looseSnow || 0) * 0.055 +
             (a.powder || 0) * (a.squat || 0) * 0.12;
+          q.w *= 1.44 + .28*(a.edgeLoad || 0);
+          q.bias = clamp((a.lean || 0)*1.7 - .26, -1, 1);
+          q.depth = 1 - .57*(a.ice || 0);
+          // Sample the surface across the board, but keep track width in
+          // world units even where a split expands the control space.
+          const shift = q.bias * q.w * .4;
+          const left = shift-q.w, right = shift+q.w;
+          q.left.copy(q.p);
+          q.right.copy(q.p);
+          q.left.x += left;
+          q.right.x += right;
+          const base = Ride.surface(a.x, a.z);
+          q.left.y += Ride.surface(a.x+left, a.z) - base;
+          q.right.y += Ride.surface(a.x+right, a.z) - base;
           q.time = s.time;
         }
         let opacity = 1;
@@ -1320,8 +1352,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           const fade = 1 - (s.time - prev.time) * 1.8;
           if (fade <= 0 || -prev.p.z < s.z - 10) break;
           if (q.grounded && prev.grounded && q.p.distanceToSquared(prev.p) < 14) {
-            edge(q, opacity);
-            edge(prev, fade);
+            for (let band=0; band<3; band++) {
+              edge(q,opacity,band);
+              edge(prev,fade,band);
+            }
           }
           q = prev;
           opacity = fade;
@@ -1569,7 +1603,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const impact = Ride.landingPulse(s);
     const edge = s.edgeLoad + 0.75 * s.braking + 1.12 * s.looseSnow + 0.45 * s.compression;
     const n = quality === 1 ? 24 : quality ? 16 : 10;
-    const cut = !s.air && !s.rail && edge > 0.05 ? Math.ceil(n * Math.min(1, edge)) : 0;
+    const cut = !s.air && !s.down && !s.rail && edge > 0.05 ? Math.ceil(n * Math.min(1, edge) * (1-.64*(s.ice||0))) : 0;
     const puff = impact > 0 ? n : 0;
     const tint = Ride.flood(s.x, s.z) > .55 ? (talgar ? 0xffedce : 0xe3ffff) :
       s.night || talgar || Ride.shade(s.z) > .5 ? 0xa9caff : white;
@@ -1581,7 +1615,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const at = burst ? s.landingZ + since * s.v * (0.51 + 0.4 * seed) : s.z - age * 3.2;
       const x = burst
         ? s.landingX + d * (0.3 + age * (2.4 + seed * 2.8))
-        : s.x - s.vx * age * 0.12 + d * (0.28 + age * 0.77) - s.lean * age * 1.12;
+        : s.x - s.vx * age * .106 + d * (.19 + age * .53) - s.lean * (.18 + age * 1.34);
       const strength = burst ? impact * 1.52 : Math.min(1.35, edge) * (1 - age);
       const radius = (0.36 + age * 1.78 + seed * 0.23) * strength;
       place(spark.position, x, at, (burst ? 0 : s.h) + 0.08 + age * (1 - age) * (0.7 + seed * 2.4) * strength);
@@ -1595,6 +1629,50 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (mist.count) {
       upload(mist.instanceMatrix, mist.count);
       upload(mist.instanceColor, mist.count);
+    }
+  }
+  // Additive falloff in one depth-tested pass, using the powder texture.
+  const glow = new T.InstancedMesh(mist.geometry, new T.MeshBasicMaterial({
+    map: mistMap, transparent:true, depthWrite:false, blending:T.AdditiveBlending, opacity:.54
+  }), 9);
+  glow.frustumCulled = false;
+  glow.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  glow.name = 'Edge light';
+  scene.add(glow);
+  function edgeLight(s) {
+    glow.count = 0;
+    const active = s.air && s.signature && s.special > 0 && s.special < 1;
+    if (!s.reduced && !s.down && !s.flyover && (active || s.rail || s.edgeTier)) {
+      place(point, s.x, s.z, s.h);
+      const n = active ? (s.superMove ? 9 : 6) : 1;
+      const power = active ? Math.sin(Math.PI*s.special)**.55 : 1;
+      for (let i=0; i<n; ++i) {
+        spark.position.copy(point);
+        const t = 2.4*i + 4.2*s.time;
+        if (active) {
+          spark.position.y += .94 + (i ? .91*Math.sin(t*1.2) : 0);
+          if (i) {
+            spark.position.x += Math.sin(t)*.87;
+            spark.position.z += Math.cos(t)*.87;
+          }
+        } else {
+          spark.position.y += .072;
+          spark.position.z += .24;
+        }
+        const r = active ? power * (i ? 1.22 : s.superMove ? 4.8 : 3.64) : s.rail ? .98 : .67;
+        spark.scale.set(r,active ? r : .62*r,1);
+        spark.quaternion.copy(camera.quaternion);
+        spark.updateMatrix();
+        glow.setMatrixAt(i,spark.matrix);
+        glow.setColorAt(i,color(active ? (i%2 ? style.color : style.deck) :
+          s.rail ? 0xffac39 : s.edgeTier===2 ? 0xff8522 : cyan));
+        glow.count++;
+      }
+    }
+    glow.visible = !!glow.count;
+    if (glow.count) {
+      upload(glow.instanceMatrix,glow.count);
+      upload(glow.instanceColor,glow.count);
     }
   }
   const panorama = shot ? null : document.getElementById?.('panorama');
@@ -1765,7 +1843,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (talgar) scene.fog.color.set(s.night ? 0x162859 : 0x354a91).lerp(color(0x5549ae), tunnel * .5);
     if (storm) scene.fog.color.set(s.night ? 0x2c5070 : 0xb0d5e2).lerp(color(0x385596), tunnel * .8);
     scene.fog.near = storm ? 39 - weather * 20 : 52;
-    scene.fog.far = storm ? 134 + quality * 22 - weather * 54 : 124 + quality * 52 - weather * 29;
+    scene.fog.far = storm && !everest ? 134 + quality * 22 - weather * 54 : 124 + quality * 52 - weather * 29;
     const altitude = clamp((s.h-12)/38,0,1);
     scene.fog.far += altitude * (204 - scene.fog.far);
     scene.fog.near += 14 * altitude;
@@ -1966,6 +2044,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     updateCrew(camera, canvas.height);
     boardTrail(s);
     powderCloud(s);
+    edgeLight(s);
     bestTag.visible = rivalTag.visible = paceTag.visible = false;
     const tag = s.challenge?.label === 'Rival' ? rivalTag : s.challenge?.label === 'Pacer' ? paceTag : bestTag;
     for (const model of ghosts) {
@@ -1991,51 +2070,49 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const splash =
         s.powder * s.squat + s.carry * 0.32 + 0.25 * s.braking + 0.21 * s.looseSnow + 0.19 * s.edgeLoad;
       const arc = (s.signature && s.special < 1) || (s.cork > 0 && s.cork < 1) || (s.rush && s.air);
-      const particleCount = s.air && !arc ? 0 : arc ? 34 + quality * 24 : 46 + quality * 78;
-      const trail = style;
+      const rail = s.rail, ice = s.ice || 0;
+      const particleCount = s.down || (s.air && !arc) ? 0 : arc ? 20 + quality * 18
+        : rail ? 32 + quality * 56 : Math.ceil((28 + quality * 85) * (1 - ice*.49));
       if (arc) place(point, s.x, z, s.h);
       for (let i = 0; i < particleCount; i++) {
-        const d = i % 2 ? 1 : -1,
-          age = (i * 0.75487 + s.time * 2.27) % 1;
+        const d = i % 2 ? 1 : -1;
+        const age = (i * .75487 + s.time * (rail ? 4.6 : 2.77)) % 1;
+        const fan = (i * .38197) % 1;
+        let tint, length;
+        let size = (.013 + fan*.024) * (1 - age*.72);
         if (arc) {
           const t = i * 2.399 + s.time * 4 + s.special * 3.1;
           spark.position.copy(point);
-          spark.position.y += age * 1.92 + 0.42 * Math.sin(t);
-          spark.position.x += Math.sin(t) * (1 + age);
-          spark.position.z -= Math.cos(t) * (1 + age);
+          spark.position.y += age * 1.92 + .42 * Math.sin(t);
+          spark.position.x += Math.sin(t) * (1 + age*.56);
+          spark.position.z -= Math.cos(t) * (1 + age*.56);
+          tint = i%2 ? style.deck : style.color;
+          length = size * 2;
+        } else if (rail) {
+          const at = z - age * (2.1 + 2.7*fan);
+          const contact = Math.max(rail.z,at);
+          const rx = Ride.railX(rail, contact, s.oldPark);
+          place(spark.position,rx,at, Ride.railHeight(rail,contact) + .08 +
+            age*((i%9)*.29 - age*1.9));
+          spark.position.x += d*(.035 + age*(.12+fan*.92));
+          size *= .63;
+          length = (.11 + fan*.39)*(1 - .64*age);
+          tint = age<.23 ? 0xffffdd : age<.55 ? 0xffc145 : 0xff6114;
         } else {
-          const dx = 0.42 * d + (d * (0.13 + (i % 9) * (0.094 + 0.22 * splash)) - 2.14 * s.lean) * age;
-          place(
-            spark.position,
-            s.x,
-            z - 3.64 * age,
-            s.h + 0.06 + age * (1 - age) * (i % 13) * (0.24 + 0.51 * splash)
-          );
-          spark.position.x += dx - s.vx * age * 0.068;
+          const spread = (.12 + fan*(.61 + 1.65*splash))*age;
+          const at = z-age*(2.84+fan*1.6);
+          const dx = d*(.23+spread) - s.lean*(.23+age*1.41) - s.vx*age*.092;
+          place(spark.position,s.x+dx,at,.04+age*(1-age)*(i%13)*(.13+.53*splash));
+          size *= 1+splash*1.35;
+          length = size * (boost || ice>.5 ? 3.4 : 1.46);
+          tint = s.edgeTier && i%6===1 ? (s.edgeTier===2 ? 0xff9d2c : cyan)
+            : ice>.5 && i%3===0 ? 0x92eaff : i%4===0 ? 0xc1e1ff : white;
         }
-        const size = (0.01 + (i % 7) * 0.004) * (1 - age * 0.71) * (1 + splash * 2.1);
-        spark.scale.set(size, size, size * (s.rail || boost ? 6.5 : 2.4));
-        spark.rotation.set(age * 0.42, -angle, age * 6);
+        spark.scale.set(size, size, length);
+        spark.rotation.set(rail ? .31*age-.14 : age*.42, -angle+(rail ? d*fan*.22 : 0), age*6);
         spark.updateMatrix();
-        spray.setMatrixAt(i, spark.matrix);
-        spray.setColorAt(
-          i,
-          color(
-            arc
-              ? i % 2
-                ? trail.deck
-                : trail.color
-              : s.rail
-                ? i % 2
-                  ? lime
-                  : pink
-                : boost
-                  ? i % 2
-                    ? cyan
-                    : lime
-                  : white
-          )
-        );
+        spray.setMatrixAt(i,spark.matrix);
+        spray.setColorAt(i,color(tint));
         spray.count++;
       }
       // Nearby opponents throw a short tail of snow into their wake.

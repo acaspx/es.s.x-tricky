@@ -5,7 +5,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
   const c = context(canvas,false), sky = new Image();
-  const canyon=Ride.course===1,city=Ride.course===2,storm=Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
+  const canyon=Ride.course===1,city=Ride.course===2,everest=Ride.course===5,storm=everest||Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
   sky.src = Ride.sky(Ride.course, false);
   const aurora=new Image();
   aurora.src=Ride.sky(Ride.course, true);
@@ -207,6 +207,20 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
+    }
+    if (everest) {
+      const stride = quality || z-ground<22 ? 2 : 4;
+      for (let x=-10+stride*.5; x<10; x+=stride) {
+        const ice = Ride.iceAt(x,(a+b)*.5);
+        if (!ice) continue;
+        c.globalAlpha = .65*ice;
+        band(x-stride*.5,x+stride*.5,night ? '#277abc' : '#46a4ee');
+        if (!quality && z-ground>32) continue;
+        c.globalAlpha = .32*ice;
+        const streak = x + .62*Math.sin(x*7+a*.19);
+        band(streak,streak+.09,'#ecffff');
+      }
+      c.globalAlpha = 1;
     }
     const cast = Festival.skyline(Ride.course,0,a+d*.5);
     if (cast && z-ground<85) {
@@ -722,8 +736,9 @@ function mountain(canvas, slowDevice=false, preview=false) {
     haze.addColorStop(0.36, storm ? (night ? '#33679ecd' : '#accfdead') : '#ebf8ffbf');
     haze.addColorStop(1, '#e3f4ff00');
     rect(-20, mistY - 30, W + 40, H * 0.1 + 30, haze);
-    if (!s.flyover && !s.gateTime && !s.air && !s.rail && s.z - lastZ > 0.58) {
-      tracks.push([s.x,s.z,.122+.18*s.braking+.093*s.edgeLoad+.17*s.squat*s.powder]);
+    if (!s.flyover && !s.gateTime && !s.air && !s.rail && !s.down && s.h<.05 && s.z - lastZ > 0.38) {
+      tracks.push([s.x,s.z,.114+.18*s.braking+.093*s.edgeLoad+.17*s.squat*s.powder,
+        s.ice||0,clamp(s.lean*1.7-.26,-1,1)]);
       lastZ = s.z;
     }
     while (tracks.length && tracks[0][1] < camZ + 0.1) tracks.shift();
@@ -731,8 +746,18 @@ function mountain(canvas, slowDevice=false, preview=false) {
       const a = tracks[i - 1], b = tracks[i];
       if (b[1] - a[1] > 3.5) continue;
       const from=point(a[0],a[1]),to=point(b[0],b[1]);
-      stroke(from,to,to[2]*b[2],'#bddaf4');
-      stroke(from,to,to[2]*b[2]*.36,'#91bde2');
+      // Taper through perspective instead of chaining screen-width strokes.
+      const w=from[2]*a[2], h=to[2]*b[2];
+      from[0]+=w*a[4]*.4;
+      to[0]+=h*b[4]*.4;
+      const cut=(l,r,tint)=>poly([[from[0]+w*l,from[1]],[from[0]+w*r,from[1]],
+        [to[0]+h*r,to[1]],[to[0]+h*l,to[1]]],tint);
+      c.globalAlpha=.48*(1-.57*b[3]);
+      cut(-.86,.86,night?'#365390':'#83aada');
+      const side=b[4] > 0 ? 1 : -1;
+      cut(.54*side,.86*side,'#496e9c');
+      cut(.86*side,side,'#faffff');
+      c.globalAlpha=1;
     }
     const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
     Festival.visit(Ride.course,s,depth,(kind,x,z,y,turn=0,size=1)=>{
@@ -886,9 +911,9 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.strokeStyle=canyon?'#ffe7a7a6':'#ffffffbd';
       c.stroke();
     }
-    if (!s.reduced && elapsed > 0 && !s.air && s.v >= 9) {
+    if (!s.reduced && elapsed > 0 && !s.down && !s.air && s.v >= 9) {
       const splash=Ride.landingPulse(s)+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;
-      const load = s.edgeLoad + .74*s.braking + splash;
+      const load = (s.edgeLoad + .74*s.braking + splash)*(1-.62*(s.ice||0));
       if(load>.05 && !s.rail) {
         for(let j=0;j<(quality ? 18 : 9);j++){
           const t=(s.time*3.5+j*.618)%1, d=j%2?-1:1;
@@ -898,7 +923,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
         }
         c.globalAlpha=1;
       }
-      for (let j = 0; j < 3 + Math.abs(s.lean) * 4 + splash*12; j++) {
+      for (let j = 0; particles.length<162 && j < (s.rail ? 9 : 3 + Math.abs(s.lean) * 4 + splash*12); j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([
           x + dir * k * 0.5,
@@ -906,12 +931,28 @@ function mountain(canvas, slowDevice=false, preview=false) {
           (dir * (2.9+5*splash) - s.lean * 3.5) * k,
           -Math.random() * k * (3+3*splash),
           0.14 + Math.random() * 0.2,
-          (s.rail ? lime : boost && j % 2 ? lime : white),
-          k * (0.009 + Math.random() * 0.035)
+          (s.rail ? (j%2 ? '#ff882c' : '#ffeabc') : s.edgeTier && j===0 ? (s.edgeTier===2 ? '#ff9922' : '#4efcff') : white),
+          k * (0.009 + Math.random() * 0.026), !!s.rail
         ]);
       }
     }
     if (!s.flyover) {
+      if (!s.reduced && !s.down && (s.rail || s.edgeTier || (s.air && s.signature && s.special>0))) {
+        const active = s.air && s.signature;
+        const profile = Ride.roster.get(s.rider);
+        const r = k*(active ? (s.superMove ? 2.1 : 1.6)*Math.sqrt(Math.max(0, Math.sin(pi*s.special))) : .48);
+        const center = y - k*(active ? .88 : .06);
+        const hue = active ? profile.deck : s.rail || s.edgeTier===2 ? '#ff9428' : '#16eeff';
+        if (r>.1) {
+          const g = c.createRadialGradient(x,center,0,x,center,r);
+          g.addColorStop(0,hue+'df');
+          g.addColorStop(.49,hue+'75');
+          g.addColorStop(1,hue+'00');
+          c.globalCompositeOperation='lighter';
+          rect(x-r,center-r,2*r,2*r,g);
+          c.globalCompositeOperation='source-over';
+        }
+      }
       const tips=drawRider(c, s, x, y, k, '#ff521b', true);
       trailTips(s, tips, x, y, k, 0, s.reduced);
     }
@@ -924,7 +965,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
       if (p[4] < 0) particles.splice(i, 1);
       else {
         c.globalAlpha = clamp(p[4] * 3, 0, 0.94);
-        rect(p[0], p[1], p[6] * 1.6, p[6], p[5]);
+        if(p[7]) stroke(p,[p[0]-p[2]*.047,p[1]-p[3]*.047],p[6]*.61,p[5]);
+        else rect(p[0], p[1], p[6] * 1.6, p[6], p[5]);
       }
     }
     c.globalAlpha = 1;

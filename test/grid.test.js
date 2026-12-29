@@ -89,7 +89,7 @@ test('an early flat command or a late jump command saves both bars', () => {
   assert.ok(!s.events.includes('super'));
 });
 
-test('all 35 rider and course combinations spend once and land clean in both control modes', () => {
+test('all rider and course combinations spend once and land clean in both control modes', () => {
   for (const i of Ride.courses.keys()) {
     Ride.setCourse(i);
     for (const id of ids) for (const assist of [false, true]) {
@@ -161,7 +161,7 @@ test('six simultaneous supers followed by lane, grab switch, tweak and cork on e
   Ride.setCourse(0);
 });
 
-test('Zen counts distinct finishes across archived and current records, and Marea has its own profile', () => {
+test('Kenneth counts distinct finishes across archived and current records, and Marea has its own profile', () => {
   const Locker = require('../src/locker'), Print = require('../src/print');
   const records = Array.from({length:4}, () => ({time:60}));
   const best = {records, archives:{1680:{records}}};
@@ -210,7 +210,7 @@ test('carve camera coasts into the turn without changing contact, timing or redu
   assert.equal(angles.size,ids.length);
 });
 
-test('terrain shadow bands are stationary and stay below half strength on all five runs', () => {
+test('terrain shadow bands are stationary and stay below half strength on all six runs', () => {
   const totals = new Set();
   for (let course=0;course<Ride.courses.length;course++) {
     let total = 0;

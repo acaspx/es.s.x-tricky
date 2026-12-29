@@ -424,7 +424,7 @@ const Festival = (() => {
   const districts = [
     [0x60352f,0xe28a4d,0xffdb87], [0x4c2742,0xeb5035,0xffba34],
     [0x210d53,0xff1677,0x50ffff], [0x154474,0x269aff,0xa1fffb],
-    [0x102651,0xffb326,0xffefa4]
+    [0x102651,0xffb326,0xffefa4], [0x17578d,0xf24723,0x86ffff]
   ];
   function facade(course, o, emit) {
     const [wall, accent, light] = districts[course];
@@ -467,16 +467,17 @@ const Festival = (() => {
           [x+dir*w*.68,j+.59,h+.05],[x,j+1.69,h+.05]);
     }
   }
-  const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon'];
+  const sentries = ['lookout', 'derrick', 'lantern', 'windpost', 'beacon', 'windpost'];
   const banks = [
     [1964, 2294, 2370, 2496],
     [1944, 2031, 2328, 2484],
     [1950, 1974, 1998, 2022, 2280, 2304, 2328, 2352, 2376, 2400, 2424, 2448, 2472],
     [1932, 1980, 2028, 2284, 2332, 2380, 2428, 2476, 2524],
-    [1940, 1980, 2020, 2300, 2340, 2380, 2420, 2460, 2500, 2540]
+    [1940, 1980, 2020, 2300, 2340, 2380, 2420, 2460, 2500, 2540],
+    [126,226,462,539,980,1188,1598,1690,1820,1936,1996,2040,2296,2360,2468,2520]
   ];
   for (let i=0;i<banks.length;i++) {
-    const step = [88,76,24,48,40][i];
+    const step = [88,76,24,48,40,52][i];
     for (let z=2580; z<3310; z+=step) banks[i].push(z);
   }
   const stations = [65, 481, 882, 1172, 1420, 1638, 1858, 2004, 2320, 2506, 2658, 2886, 3080, 3268];
@@ -526,7 +527,7 @@ const Festival = (() => {
         const wake = s.reduced ? 0 : Math.max(0, 1 - Math.abs(z - s.z - 6) / 24);
         const sway = course === 2 && !s.reduced ? .06 * sin(t * 2 + z) + .15 * wake : 0;
         add(sentries[course], x, z, 0, -side * sway);
-        if (course === 3)
+        if (course === 3 || course === 5)
           add('windsock', x, z, 5, .09 * sin(t * 9 + z) + .14 * cos(t * 3 + z) - .16, .94 + wake * .19);
       }
     }

@@ -82,9 +82,9 @@ const Roster = (() => {
     },
     {
       id: 'zen',
-      name: 'Zen',
+      name: 'Kenneth',
       role: 'Mountain boho',
-      bio: 'Mateo Reyes · A meditation teacher from Oaxaca who reads a powder field like a wave.',
+      bio: 'Kenneth Reyes · A meditation teacher from Oaxaca who reads a powder field like a wave.',
       signature: 'Still Water',
       rotation: '360°',
       move: 'Folds into a floating meditation pose while Marea turns below him.',
@@ -128,9 +128,22 @@ const Roster = (() => {
     turn: 10.4 + (turn - 7) * .95,
     air: 1 + (air - 7) * .012
   });
+  // A specialty rewards a particular line. Keep base handling and gear
+  // independent so moving to another jacket never changes the specialty.
+  const specialties = {
+    nova: ['Hang time', 'Long trick landings hold speed', 'flight'],
+    jett: ['Holeshot', 'Extra drive from centered pads', 'pad'],
+    mika: ['Snap turn', 'Carves charge sooner', 'edge'],
+    rook: ['Heavy hitter', 'Extra drive from gap tricks', 'gap'],
+    vesper: ['Flow state', 'Longer bursts from varied combos', 'combo'],
+    riff: ['Feedback', 'Extra drive from rail transfers', 'link'],
+    zen: ['Soul glide', 'Better ice grip and longer carve boosts', 'surf']
+  };
   const profiles = new Map(
     riders.map((r, i) => {
       const [name, moveText, line] = supers[r.id];
+      const [style, perk, skill] = specialties[r.id];
+      Object.assign(r, { style, perk, skill });
       r.superMove = { name, move: moveText, line };
       r.number = String(i + 1).padStart(2, '0');
       const [signature, rotation, move] = variations[r.id];
@@ -168,11 +181,12 @@ const Roster = (() => {
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {
     const attempts = [best.records, ...Object.values(best.archives || {}).map((a) => a.records)];
-    const records = [0, 1, 2, 3, 4].map((i) => ({
+    const records = [0, 1, 2, 3, 4, 5].map((i) => ({
       time: attempts.some((r) => r?.[i]?.time > 0),
       score: Math.max(...attempts.map((r) => r?.[i]?.score || 0))
     }));
     const peaks = records.filter((r) => r?.time > 0).length;
+    const classic = records.slice(0,5).filter(r=>r.time).length;
     const points = Math.max(0, ...records.map((r) => r?.score || 0));
     switch (id) {
       case 'mika':
@@ -185,7 +199,7 @@ const Roster = (() => {
       case 'vesper':
         return { open: peaks >= 3, hint: 'Finish a Race on any three mountains · ' + Math.min(3, peaks) + ' / 3' };
       case 'zen':
-        return { open: peaks === 5, hint: 'Finish a Race on all five mountains · ' + peaks + ' / 5' };
+        return { open: classic === 5, hint: 'Finish a Race on all five original mountains · ' + classic + ' / 5' };
       case 'riff': {
         const won = champions(best).length;
         const requirement = 'Win Peak Cup with 3 different riders · ' + Math.min(won, 3) + '/3';

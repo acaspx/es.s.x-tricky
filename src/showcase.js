@@ -185,11 +185,11 @@ const Showcase = (() => {
     // Carve away from the first padded tree so the tracking camera can
     // follow the board through the landing without crossing the canopy.
     const runout = ride.courses[ride.course].trees.find(tree => tree.z >= s.z);
-    const exitTurn = runout?.x > 0 ? -0.39 : 0.39;
+    const exitTurn = runout?.x > 0 ? -0.56 : 0.56;
     const frames = [], k = ride.empty();
     for (let i = 0; i < 960 && !s.finish; i++) {
       const t = s.time;
-      k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? -0.45 : t < 3 ? 0 : exitTurn;
+      k.x = s.air ? 0 : t < 0.34 ? -0.46 : t < 1.02 ? 0.57 : t < 1.6 ? (runout?.x > 0 ? -0.54 : -0.45) : t < 2.7 ? 0 : exitTurn;
       k.special = !!s.air && s.air < 0.025;
       ride.tick(s, k);
       const frame = playback.capture(s);
@@ -222,6 +222,8 @@ const Showcase = (() => {
   }
   // Cut on takeoff and extension. Approach and runout look down the real
   // fall line. The low tracking shot faces the rider across the jump.
+  // Account for the extent of each detached deck at the height of its arc.
+  const superReach = { jett:.07, mika:.21, riff:.21, vesper:.27, zen:.12 };
   function track(camera, focus, heading, s) {
     const phase = trackingPhase(s);
     const close = phase > 0;
@@ -232,7 +234,8 @@ const Showcase = (() => {
     const target = close ? 0.59 + 0.54 * toss - (s.rider === 'jett' ? 0.16 * kick : 0) : 0.76;
     const span = close ? 3.06 + 0.61 * kick + 0.72 * toss : 3.27 + 0.29 * opening;
     const reach = s.rider === 'riff' || s.rider === 'nova' || s.rider === 'jett' ? 0.135 : 0.045;
-    const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + reach * kick);
+    const extra = s.superMove ? superReach[s.rider] || 0 : s.rider === 'mika' ? .055 : 0;
+    const box = max(span, (2.86 + 0.52 * kick + 1.15 * toss) / camera.aspect) * (1 + (reach + extra) * kick);
     const lift = close ? 0.47 - 1.26 * sin(phase * PI) : 1.03 + 0.29 * opening;
     camera.fov = close ? 39 : 51;
     camera.updateProjectionMatrix();

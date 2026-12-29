@@ -41,6 +41,16 @@ const Cup = (() => {
     }
     return history;
   }
+  function raceOrder(s) {
+    // Finish times decide ranked riders. At the player's finish line,
+    // remaining opponents are classified by distance travelled.
+    const order = s.rivals
+      .slice()
+      .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.z - a.z)
+      .map((a) => a.name);
+    order.splice(s.place - 1, 0, s.rider);
+    return order;
+  }
   function classify(s) {
     const event = series[s.series || 'peak']?.events[s.round];
     if (
@@ -60,13 +70,7 @@ const Cup = (() => {
       scores[s.rider] = mark;
       order = field(s.rider).sort((a, b) => scores[b] - scores[a]);
     } else {
-      // Finish times decide ranked riders. At the player's finish line,
-      // remaining opponents are classified by distance travelled.
-      order = s.rivals
-        .slice()
-        .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.z - a.z)
-        .map((a) => a.name);
-      order.splice(s.place - 1, 0, s.rider);
+      order = raceOrder(s);
     }
     if (order.length !== 6 || !field(s.rider).every((id) => order.includes(id)))
       throw RangeError('Invalid field');
@@ -108,6 +112,7 @@ const Cup = (() => {
     rivals,
     restore,
     classify,
+    raceOrder,
     standings,
     accept
   };

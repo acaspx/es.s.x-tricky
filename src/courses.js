@@ -98,6 +98,21 @@ const Mountains = (() => {
       ],
       shelf: { name: 'Silk Road', side: -1, start: 1018, end: 1154, lip: 1046, span: 10.2, drop: 3.6 },
       gaps: [gap('Star Bridge', 800, 0, 50, 8), gap('Moon Rift', 1448, 5, 58, 10)]
+    },
+    {
+      name: 'Everest Icefall', sector: 'South Col', level: 'Extreme', light: 'First light',
+      line: 'Blue ice · broken glacier', conditions: 'Spindrift', temperature: -29, wind: 72,
+      bend: z => 32*sin(z/81+.82) - 14*cos(z/39) + 4*sin(z/21+.9),
+      rise: z => 4.2*sin(z/62) + 1.35*cos(z/33) - .77*sin(z/22),
+      routes: [['Spindrift', 'Lhotse Line'], ['Moraine', 'Hanging Valley']],
+      shelf: { name:'Yellow Band', side:1, start:1016, end:1152, lip:1044, span:11.1, drop:4.8 },
+      gaps: [gap('South Rift',800,0,56,9), gap('Ice Tower',1426,-5,58,10),
+        gap('Split Ridge',1540,5,66,12), gap('Khumbu Cut',2392,4.8,64,11)],
+      // Start, end and the centre of the narrow strip of grippier snow.
+      ice: [[108,230,-4.6],[292,445,5],[458,575,-5],[645,769,4.6],[948,1152,5],
+        [1208,1394,-5],[1489,1530,5],[1604,1830,-5],[1912,2070,5],
+        [2120,2270,-5],[2280,2374,4.6],[2464,2610,-4],[2762,2842,-4.8],
+        [2932,3020,5.6],[3186,3312,-4]]
     }
   ];
   // Each mountain teaches one skill, then asks for a harder version later.
@@ -127,6 +142,11 @@ const Mountains = (() => {
       [0, 266, 'Cable car', 'Land a ramp trick', 'air'],
       [266, 785, 'East traverse', 'Ride a rail', 'rail'],
       [785, length, 'Moon valley', 'Land a gap trick', 'gap']
+    ],
+    [
+      [0,266,'Ridge lift','Land a ramp trick','air'],
+      [266,785,'Blue mirror','Hold a rail press','press'],
+      [785,length,'Broken glacier','Trick both middle rifts','double']
     ]
   ];
   // Early, middle and finishing alternatives to the shared tutorial and
@@ -157,6 +177,10 @@ const Mountains = (() => {
       ['pad', 116, 5.9, 2.1], ['rail', 376, -5.4, 1.7, 36],
       ['jump', 554, 5.8, 2.85], ['rail', 1119, -4.7, 1.8, 35],
       ['pad', 1525, -5.4, 2.3]
+    ],
+    [
+      ['pad',121,5.8,1.8], ['rail',375,5.1,1.5,36], ['pad',535,-5.2,1.7],
+      ['jump',646,-5.1,3.1], ['rail',1117,-5.6,1.6,38], ['pad',1377,5,1.9]
     ]
   ];
   // Preserve the approach to the last gap. Ease into a steeper pitch and a
@@ -181,6 +205,10 @@ const Mountains = (() => {
     { name: 'Ice Stadium', turn: 17, drop: 23, features: [
       ['rail', 1686, -5.8, 1.82, 48], ['pad', 1703, 5, 2.52],
       ['jump', 1745, 4.9, 3.8], ['pad', 1804, -3, 2], ['rail', 1840, 5.2, 1.95, 49]
+    ] },
+    { name:'Glass Spine', turn:21, drop:27, features:[
+      ['pad',1684,-5,1.8], ['rail',1690,5.1,1.6,51], ['jump',1747,-4.9,3.15],
+      ['pad',1814,4.6,1.85], ['rail',1838,-5.4,1.64,51], ['pad',1870,5,2.1]
     ] }
   ];
   // Slalom gates in metres along the fall line. Leave space on the
@@ -196,7 +224,9 @@ const Mountains = (() => {
       [1185, 1.4], [1621, -1], [1645, 6.7], [1666, -3.4], [1754, 1.7],
       [1781, -1.8], [1807, 1.2], [1832, -3.1], [1860, 2.1], [1886, 5.2]],
     [[134, -3.2], [210, 2.6], [467, 1.2], [546, -2], [988, 0], [1187, 2.8],
-      [1617, -3.2], [1648, 2], [1680, 0], [1773, 1], [1821, -2], [1876, -2]]
+      [1617, -3.2], [1648, 2], [1680, 0], [1773, 1], [1821, -2], [1876, -2]],
+    [[132,3.85],[217,-2],[464,2.5],[542,2],[989,-.7],[1188,2.6],[1622,-1.1],
+      [1649,2.7],[1673,0],[1778,3.1],[1822,-.3],[1850,2.4],[1880,-2.1]]
   ];
   // Lower mountain. The short routes above this point keep their original
   // terrain for shared ghosts. Each new descent has a separate pitch, fall
@@ -258,6 +288,16 @@ const Mountains = (() => {
         ['rail', 2294, 5.8, 1.8, 55], ['jump', 2320, -5.7, 3.4],
         ['pad', 2412, 4.9, 2.4], ['rail', 2444, -5.9, 1.9, 52], ['pad', 2463, 3.8, 2.4], ['pad', 2508, 4.9, 2.5]
       ]
+    },
+    {
+      name:'Western Cwm', goal:'Trick over Khumbu Cut', skill:'khumbu',
+      routes:['Ice Cave','Knife Edge'], shade:[2260,2392], turn:-24, fall:[2085,2310,47],
+      trees:[[1940,-1.2],[1978,1.8],[2024,-2.1],[2297,1.1],[2324,-1.9],[2363,1.7],[2490,-2.5],[2524,2.4]],
+      features:[
+        ['rail',1930,-5,1.75,64], ['pad',1970,5,1.8], ['pad',2040,-5,2],
+        ['jump',2114,5.7,3.3], ['pad',2128,-5.1,2.2], ['rail',2294,-5.7,1.6,55],
+        ['pad',2346,4.8,2], ['jump',2380,4.8,4.4], ['pad',2384,-5.1,2], ['pad',2494,-5.5,1.9]
+      ]
     }
   ];
   // Entry, exit, lateral sweep and compression in metres. The half cosine
@@ -267,7 +307,9 @@ const Mountains = (() => {
     [[254, 488, -21, 9], [492, 739, 16, 10], [1090, 1350, -21, 8], [1600, 1830, 12, 9], [2270, 2540, -17, 11]],
     [[178, 356, 12, 5], [389, 557, -11, 5], [568, 744, 12, 6], [1140, 1336, -13, 5], [1790, 2038, 16, 8], [2262, 2460, -12, 7]],
     [[210, 486, 20, 12], [517, 733, -15, 8], [986, 1246, -19, 10], [1656, 1886, 17, 9], [2264, 2540, 21, 12]],
-    [[194, 430, -21, 11], [465, 744, 23, 12], [980, 1176, 13, 7], [1176, 1370, -15, 8], [1610, 1866, -18, 12], [1880, 2080, 16, 7], [2280, 2532, -20, 11]]
+    [[194, 430, -21, 11], [465, 744, 23, 12], [980, 1176, 13, 7], [1176, 1370, -15, 8], [1610, 1866, -18, 12], [1880, 2080, 16, 7], [2280, 2532, -20, 11]],
+    [[183,461,22,12],[471,748,-25,13],[979,1180,14,8],[1190,1380,-19,9],
+      [1620,1860,21,13],[1895,2070,-14,8],[2250,2530,17,10]]
   ];
   function sample(fn, runs, axis) {
     const table = new Float64Array(length + 385);
@@ -297,7 +339,8 @@ const Mountains = (() => {
     ['Copper Works', 'Ore Chute', 'Mesa Dive', -1, 33, 39, 16, [-32, 24, -18, 36, -15]],
     ['Neon Junction', 'Sky Station', 'Metro Drop', 1, 38, 45, -12, [30, -37, 18, 39, -30]],
     ['Ice Observatory', 'Ice Shelf', 'Polar Rift', -1, 42, 50, 10, [-34, -16, 41, -42, 25]],
-    ['Alatau Basin', 'Gold Tram', 'Talgar Dive', 1, 46, 56, -6, [45, -39, 36, -47, 48]]
+    ['Alatau Basin', 'Gold Tram', 'Talgar Dive', 1, 46, 56, -6, [45, -39, 36, -47, 48]],
+    ['Base Camp', 'Ice Serac', 'Summit Dive', -1, 49, 60, 2, [-39,42,-40,45,-45]]
   ];
   function district(i) {
     const [name, first, last, side, upper, lower, shift, arcs] = districts[i];
@@ -353,9 +396,9 @@ const Mountains = (() => {
     course.routes.push(bowl.routes);
     const [lip, exit, depth] = bowl.fall;
     course.trees = glades[i].concat(bowl.trees).map(([z, x], j) => ({ z, x, h: 4.4 + (j * 7 % 5) * 0.42, radius: 0.8 }));
-    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464]][i];
+    course.shadow = [[1588, 1693], [410, 567], [1690, 1864], [969, 1132], [1320, 1464], [1034,1174]][i];
     // A second band of valley shadow, distinct from the shared tunnel.
-    course.valley = [[330, 479], [1165, 1346], [275, 436], [1508, 1660], [310, 497]][i];
+    course.valley = [[330, 479], [1165, 1346], [275, 436], [1508, 1660], [310, 497], [378,510]][i];
     const { bend, rise } = course;
     const { name, drop, turn, features } = finales[i];
     course.finale = { name, start: runout, features };
@@ -407,14 +450,32 @@ const Mountains = (() => {
     return g.drop * t * t * (3 - 2 * t);
   }
   function sky(course, night) {
+    if (course === 5) return 'assets/peaks/sky-5.webp';
     if (course === 4) return 'assets/peaks/sky-4.webp';
     if (night && course !== 3) return 'assets/aurora.png';
     return course ? 'assets/peaks/sky-' + course + '.webp' : 'assets/ridge.png';
   }
   function lighting(course, night) {
+    if (course === 5 && night) return 'Blue hour';
     if (course === 4 && night) return 'Midnight';
     return night ? (course === 3 ? 'Polar night' : 'Aurora') : courses[course].light;
   }
-  return { length, courses, descent, sky, lighting };
+  const bonus = 5;
+  // Course and cup indices are persistent. Keep the original Tour independent.
+  function available(id, best) {
+    return !!courses[id] && (id !== bonus || Object.values(best.titles || {}).some(n => Number.isSafeInteger(n) && n > 0));
+  }
+  // The same lookup drives snow shading and grip. The feathered edge lets a
+  // player recover by crossing onto the matte snow alongside the blue ice.
+  const iceTable = new Array(length);
+  for (const band of courses[bonus].ice) iceTable.fill(band, band[0], band[1]);
+  function iceAt(id, x, z) {
+    if (id !== bonus) return 0;
+    const band = iceTable[Math.floor(z)];
+    if (!band) return 0;
+    const fade = Math.min(1, (z - band[0]) / 6, (band[1] - z) / 6);
+    return ease(fade) * ease(phase(Math.abs(x - band[2]), 1.2, 3.3)) * (1 - ease(phase(Math.abs(x), 8, 10)));
+  }
+  return { bonus, available, iceAt, length, courses, descent, sky, lighting };
 })();
 if (typeof module !== 'undefined') module.exports = Mountains;

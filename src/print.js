@@ -14,7 +14,8 @@ const FieldPrint = (() => {
     ['EMBER', '#ff5627', ink, ice],
     ['PRISM', '#fe007f', ink, cyan],
     ['WHITEOUT', cyan, ink, '#ff602b'],
-    ['TALGAR', '#162662', cyan, '#ffb846']
+    ['TALGAR', '#162662', cyan, '#ffb846'],
+    ['EVEREST', '#0b4183', '#acffff', '#ffa330']
   ];
   function block(c, fill, ...rect) {
     c.fillStyle = fill;
@@ -205,7 +206,7 @@ const FieldPrint = (() => {
     emblem(c, id, 128, 110, 103, ink, ice);
     emblem(c, id, 128, 110, 89, ice, r.trim);
     flash(c, 38, 205, 196, 44, ink);
-    type(c, id.toUpperCase() + '  /  ' + r.number, ice, 127, 223, 45, 178, 'center');
+    type(c, roster.get(id).name.toUpperCase() + '  /  ' + r.number, ice, 127, 223, 45, 178, 'center');
   }
   function flash(c, x, y, length, height, tint) {
     c.fillStyle = tint;
@@ -253,7 +254,7 @@ const FieldPrint = (() => {
     return gradient(c,[ice, color, '#a4a1fe', ice, color, '#fffbb7', '#f46cbb', color,ice],true);
   }
   function basePrint(c, id, n, number, color, dark) {
-    const name = id.toUpperCase();
+    const name = roster.get(id).name.toUpperCase();
     switch (n) {
       case 0:
         block(c, color, 0, 0, 1024, 192);
@@ -345,7 +346,7 @@ const FieldPrint = (() => {
         for (let i=0; i<11; i++) flash(c,135+i*86,0,44-i*2,192,i%3===2 ? ice : accent);
         flash(c,343,0,572,192,dark);
         for (let i=0;i<23;i++) flash(c,299+23*i,18,10,15,accent);
-        type(c,id.toUpperCase(),ice,519,83,114,230,'center');
+        type(c,roster.get(id).name.toUpperCase(),ice,519,83,114,230,'center');
         type(c,'S K Y S H R E D   /   ' + serial,color,515,139,21,207,'center');
         emblem(c,id,146,94,76,dark,ice);
         disk(c,877,96,63,dark);
@@ -485,7 +486,7 @@ const FieldPrint = (() => {
     }
     disk(c, 174,92,68,sea);
     emblem(c,'zen',174,91,63,foam,sea);
-    type(c, base ? 'ZEN' : 'MAREA', base ? foam : sea, 448,93,82,288,'center');
+    type(c, base ? 'KENNETH' : 'MAREA', base ? foam : sea, 448,93,82,288,'center');
     if (!base) inserts(c);
   }
   const shape = (id, board = 0) => id === 'zen' && board === 0 ? 7 : board;
