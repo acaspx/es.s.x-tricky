@@ -64,7 +64,8 @@ test('menu score and Cosmo cues have complete audio payloads', () => {
 test('both new outfits are free and keep the existing career reward slots', () => {
   for (const id of Ride.roster.ids) {
     const list = Locker.jackets(id, {});
-    assert.deepEqual(list.map(item => item.value), [0,1,2,3,4,5,6,7,8]);
+    assert.deepEqual(list.map(item => item.value), [0,1,2,3,4,5,6,7,8,9]);
+    assert.equal(list[9].open,false);
     for (const coat of [7,8]) {
       const kit = Locker.kit(id,{coat,boots:5});
       assert.equal(kit.coat,coat);

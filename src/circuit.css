@@ -226,7 +226,7 @@
 #dialog #actions button,body[data-view=run] #tools button,#dialog .riderStage .deckControls button {
   background:var(--shell);border-radius:10px 3px;box-shadow:var(--lip);font-style:italic;
 }
-#dialog #actions button:first-child {background:var(--foam);color:var(--ink)}
+#dialog #actions button.mainAction {background:var(--foam);color:var(--ink)}
 #dialog #actions button:is(:hover,:focus-visible),body[data-view=run] #tools button:is(:hover,:focus-visible) {
   background:var(--metal);color:var(--ink);
 }

@@ -1,0 +1,272 @@
+// World Tour broadcast presentation. No race state is mutated by these views.
+'use strict';
+const TourStage = (() => {
+  function el(tag, css, value) {
+    const item = document.createElement(tag);
+    if (css) item.className = css;
+    if (value != null) item.textContent = value;
+    return item;
+  }
+  function stars(n, count=3) {
+    const row = el('span','wtStars');
+    row.setAttribute('role','img');
+    row.setAttribute('aria-label',n+' of '+count+' stars');
+    for (let i=0;i<count;i++) {
+      const star=el('b',i<n?'lit':'',i<n?'★':'☆');
+      star.setAttribute('aria-hidden','true');
+      row.append(star);
+    }
+    return row;
+  }
+  function progress(host, status) {
+    host.replaceChildren(el('b','wtRank',status.rank),stars(status.stars,9));
+  }
+  function casting(hero,id) {
+    hero.dataset.racer=id;
+    if (id!=='nova' && id!=='jett') {
+      const portrait=el('div','wtGuest');
+      portrait.dataset.pilot=id;
+      portrait.append(el('i'));
+      hero.append(portrait);
+    }
+  }
+  function art(data) {
+    const hero = el('div','wtHero');
+    hero.append(el('div','wtImage'),el('b','wtVersus','VS'));
+    const names = el('div','wtNames');
+    names.append(el('strong','', Roster.get(data.rider).name),el('span','','Race record  '+data.wins+' – '+data.kai),el('strong','','Kai'));
+    casting(hero,data.rider);
+    hero.append(names);
+    return hero;
+  }
+  function speech(data,i,player=false,champion=false) {
+    const q=el('div','wtQuote');
+    const name=Roster.get(data.rider).name;
+    const line=champion ? ({
+      nova:'Same as when we were kids. You got home first. Kestrel’s yours, Nova.',
+      jett:'You pick the track tonight, Dom. I’ll carry your board.'
+    })[data.rider] || 'That’s my title and my gold board. You earned them, '+name+'.'
+      : player ? WorldTour.reply(data,i) : WorldTour.quote(data,i);
+    q.append(el('b','',player?name:'Kai'),el('span','', '“'+line+'”'));
+    return q;
+  }
+  function meter(after, before=after) {
+    const wrap=el('div','wtLevel');
+    const gauge=el('div','wtTrack');
+    const fill=el('div','wtFill');
+    fill.style.setProperty('--prev', (before.stars/9*100)+'%');
+    fill.style.width=(after.stars/9*100)+'%';
+    gauge.append(fill);
+    wrap.append(el('strong','',after.rank),gauge,el('span','',after.xp+' / 900 XP'));
+    return wrap;
+  }
+  function chapter(data,i,choose) {
+    const panel=el('section','wtPanel wtHub'), status=WorldTour.status(data);
+    const event=WorldTour.events[i];
+    const row=data.events[i], locked=i>status.next;
+    const strip=el('div','wtTabs');
+    strip.setAttribute('role','group');
+    strip.setAttribute('aria-label','Kestrel Ridge events');
+    WorldTour.events.forEach((e,j)=>{
+      const tab=el('button');
+      tab.setAttribute('aria-pressed', i===j);
+      const disabled=j>status.next;
+      tab.append(el('i','', '0'+(j+1)),el('strong','',e.title),
+        disabled ? el('span','wtLock','Locked') : stars(data.events[j].stars));
+      tab.onclick=()=>choose(j);
+      strip.append(tab);
+    });
+    const card=el('div','wtBrief');
+    const info=el('div','wtInfo');
+    info.append(el('span','wtKicker',locked?'Clear '+WorldTour.events[i-1].title+' first':
+      row.attempts ? 'Best  ·  '+(i===1 ? Ride.format(row.best)+' pts' : Ride.clock(row.best)) : 'Event goal'),
+      el('strong','',event.target));
+    const prize = WorldTour.prizes[i];
+    const preview=el('button','wtPrize');
+    preview.setAttribute('aria-label','View '+event.reward);
+    preview.dataset.slot=prize.slot;
+    const caption=el('span','wtRewardName');
+    caption.append(el('b','wtKicker',row.stars ? 'Owned' : 'Reward'),el('strong','',event.reward));
+    const display=el('span','wtPreview');
+    display.append(Locker.thumbnail(document,data.rider,prize.slot,prize.value));
+    preview.append(caption,display);
+    card.append(info,preview);
+    panel.append(art(data),speech(data,i),meter(status),strip,card);
+    return {panel,preview,locked};
+  }
+  function load(host, data, i, skip) {
+    const e=WorldTour.events[i], surface=el('section','wtStaging');
+    const top=el('div','wtBroadcast');
+    top.append(el('b','','World Tour'),el('span','','Kestrel Ridge   /   0'+(i+1)+' of 03'));
+    const bottom=el('div','wtForecast'), body=el('div','');
+    const course=Ride.courses[0];
+    body.append(el('span','wtKicker',course.conditions+'   ·   '+course.temperature+'°C   ·   '+course.wind+' km/h'),
+      el('strong','',e.title),el('b','',e.target),el('p','',e.tip));
+    const button=el('button','wtSkip','Skip intro');
+    button.onclick=skip;
+    bottom.append(body,button);
+    surface.append(top,art(data),speech(data,i,true),bottom,el('div','wtTimer'));
+    host.style.setProperty('--elapsed','0');
+    host.replaceChildren(surface);
+    host.hidden=false;
+  }
+  function fireworks(hero) {
+    const confetti=el('div','wtConfetti');
+    confetti.setAttribute('aria-hidden','true');
+    for (let i=0;i<38;i++) {
+      const p=el('i');
+      p.style.cssText='left:'+(i*43%100)+'%;animation-delay:'+((i*17%30)/16-.65)+'s;animation-duration:'+(1.45+(i*7%17)/11)+'s';
+      confetti.append(p);
+    }
+    hero.append(confetti);
+  }
+  function result(data, s, r, extras, recruits, browse) {
+    const panel=el('section','wtPanel wtResults');
+    const i=r.index, event=WorldTour.events[i], success=r.stars>0;
+    const crown=i===2 && success;
+    const hero=el('div','wtHero wtFinish'+(crown?' wtCrown':success?' wtClear':' wtDefeat'));
+    const score=i===1, record=data.events[i], gap=record.last;
+    const place=['1st','2nd','3rd','4th','5th','6th'][s.place-1];
+    const title=crown ? 'Ridge champion' : i===0 && success ? (s.place===1 ? 'Race victory' : 'Qualified') :
+      success ? 'Jam cleared' : i===2 ? 'Kai wins' : 'Try again';
+    const mark=score ? Ride.format(s.score)+' pts' : place+'   /   '+Ride.clock(s.time);
+    const detail=score ? (success ? 'Best combo  ×'+s.maxCombo : Ride.format(18000-s.score)+' pts short') :
+      (r.won?'Beat Kai by ':'Kai led by ')+gap+' m';
+    const banner=el('div','wtOutcome');
+    banner.append(el('span','wtKicker',r.record ? 'New event best' : event.title),
+      el('strong','',title),el('b','',mark),el('span','',detail),stars(r.stars));
+    hero.append(el('div','wtImage'),banner);
+    casting(hero,data.rider);
+    if(success) fireworks(hero);
+    const row=el('div','wtCall');
+    row.append(el('b','',r.earned ? '+'+r.earned+' XP' : 'Best  '+record.stars+' / 3 ★'),
+      el('strong','',r.after.rank!==r.before.rank ? 'Rank up  /  '+r.after.rank :
+        success ? r.earned ? 'New stars' : 'Run complete' : event.target),
+      el('span','',score ? Roster.get(s.rider).name+'  /  Freestyle' : Roster.get(s.rider).name+'  '+data.wins+' – '+data.kai+'  Kai'));
+    panel.append(hero,speech(data,i,false,crown && r.unlocked),row,meter(r.after,r.before));
+    const news=el('div','wtNews');
+    for (const id of recruits) {
+      const card=el('button','wtRecruit');
+      card.dataset.pilot=id;
+      card.setAttribute('aria-label','View new rider '+Roster.get(id).name);
+      card.append(el('i'),el('span','', 'Rider unlocked'),el('strong','',Roster.get(id).name+'  ›'));
+      card.onclick=()=>browse(id);
+      news.append(card);
+    }
+    if (r.unlocked) news.append(el('b','',event.reward+' unlocked'));
+    if (extras.length) news.append(el('span','',extras.join('   ·   ')));
+    if (!news.childElementCount) news.append(el('span','',success ?
+      record.stars===3 ? 'All three stars earned' : 'Next star  /  '+event.stars[record.stars] : event.tip));
+    panel.append(news);
+    return panel;
+  }
+  function prize(i,owner,kit,best,first) {
+    const id=best.rider;
+    const item=WorldTour.prizes[i], deck=item.slot==='board';
+    const panel=el('section','wtPanel wtVault');
+    const studio=el('div','wtStudio');
+    const view=el('canvas');
+    view.width=deck?1440:780;
+    view.height=deck?500:780;
+    view.setAttribute('aria-label',item.name+(deck?' board':' jacket')+' · Drag to rotate');
+    const text=el('div','wtDescription');
+    text.append(el('span','wtKicker',first?'New gear unlocked':owner?'In your locker':'Reward preview'),
+      el('strong','',item.name),el('b','', Roster.get(id).name+'  /  '+(deck ? FieldPrint.lengthCM(id,item.value)+' cm board' : 'Jacket')),
+      el('p','',owner ? ['Cut for the opening gates at Kestrel Ridge.','An icy mint shell with violet panels.','A gold race deck for the rider who beat Kai.'][i] : item.goal));
+    studio.append(view,el('span','wtDrag',deck?'Tap to flip  ·  Drag to turn':'Drag to turn'));
+    panel.append(studio,text);
+    const demo=Locker.remoteKit({...kit,rider:id,[item.slot]:item.value});
+    const display=deck ? Showcase.turntable(view,false,best) : Locker.preview(view,best);
+    if (deck) display.set(id,demo);
+    else display.start(id,demo);
+    return {panel,display};
+  }
+  // Keep a single articulated preview rig alive while the roster rotates.
+  // Browsing a locked rider must never replace the current loadout.
+  function carousel(best,access,gearFor,onChange,initial) {
+    const panel=el('section','wtPanel wtSelect'), ids=Roster.ids;
+    const stage=el('div','wtStage'), ring=el('div','wtRing');
+    const model=el('canvas','wtModel');
+    model.width=model.height=768;
+    const stand=Locker.preview(model,best);
+    let index=ids.indexOf(initial);
+    const info=el('div','wtProfile'), bio=el('div','wtBio'), numbers=el('div','wtStats');
+    const caption=el('div','wtCaption');
+    caption.setAttribute('aria-live','polite');
+    info.append(bio,numbers);
+    const tabs=el('div','wtRoster');
+    const buttons=ids.map((id,j)=>{
+      const rider=Roster.get(id), open=access(id).open;
+      const card=el('button','wtCard');
+      card.dataset.pilot=id;
+      card.classList.toggle('isLocked',!open);
+      card.append(el('i'),el('span','',rider.name));
+      card.tabIndex=-1;
+      card.setAttribute('aria-hidden','true');
+      const tile=el('button','wtTile');
+      tile.dataset.pilot=id;
+      tile.setAttribute('aria-label',rider.name+(open?'':' · Locked'));
+      tile.classList.toggle('isLocked',!open);
+      tile.append(el('i'),el('span','',rider.name));
+      if (WorldTour.status(best.worldTour[id]).complete) tile.append(el('b','','★'));
+      card.onclick=tile.onclick=()=>select(j);
+      ring.append(card);
+      tabs.append(tile);
+      return {card,tile};
+    });
+    function select(n) {
+      index=(n+ids.length)%ids.length;
+      const id=ids[index], rider=Roster.get(id), kit=gearFor(id), {open,hint}=access(id);
+      buttons.forEach(({card,tile},j)=>{
+        const offset=(j-index+ids.length*1.5)%ids.length-ids.length/2;
+        const dist=Math.abs(offset);
+        card.style.setProperty('--travel',Math.sign(offset)*[0,107,167,205,220][dist]+'%');
+        card.style.setProperty('--turn',-Math.sign(offset)*(dist===1 ? 28 : 46)+'deg');
+        card.style.setProperty('--depth',dist===1 ? '1' : '.82');
+        card.style.zIndex=String(4-dist);
+        card.classList.toggle('outside', !dist || dist>2);
+        card.classList.toggle('distant',dist===2);
+        tile.setAttribute('aria-pressed',j===index);
+      });
+      stage.style.setProperty('--radiance',rider.color);
+      stage.dataset.number=rider.number;
+      model.setAttribute('aria-label',rider.name+' in '+kit.coatName+' jacket');
+      stand.start(id,kit);
+      const status=WorldTour.status(best.worldTour[id]);
+      bio.replaceChildren(el('span','wtKicker',rider.role+'   /   '+(open ? status.rank : 'Locked')),
+        el('strong','',rider.name),el('span','',Roster.moveFor(id,kit.variation).signature));
+      numbers.replaceChildren();
+      for (const [label,value] of Object.entries(Roster.loadout(id,kit).stats)) {
+        const line=el('div'),bar=el('i');
+        bar.style.setProperty('--stat',(value*10)+'%');
+        line.append(el('span','',label),bar,el('b','',value));
+        numbers.append(line);
+      }
+      caption.replaceChildren(el('b','',open ? rider.style : 'Unlock'),el('span','',open ? rider.perk : hint));
+      if (open) caption.append(stars(status.stars,9));
+      onChange(id,open,best.worldTour[id].events[0].attempts>0);
+    }
+    const shift=d=>select(index+d);
+    let swipe;
+    stage.addEventListener('pointerdown',e=>{ if(e.isPrimary) swipe=e.clientX; });
+    stage.addEventListener('pointercancel',()=>{swipe=null;});
+    stage.addEventListener('pointerup',e=>{
+      if (swipe==null || Math.abs(e.clientX-swipe)<35) return;
+      shift(Math.sign(swipe-e.clientX));
+      swipe=null;
+      stage.addEventListener('click',cancel,true);
+      function cancel(e) {e.stopPropagation();stage.removeEventListener('click',cancel,true);}
+      setTimeout(()=>stage.removeEventListener('click',cancel,true),250);
+    });
+    for (const dir of [-1,1]) {
+      const b=el('button','wtCycle',dir<0?'‹':'›');
+      b.setAttribute('aria-label',dir<0?'Previous rider':'Next rider');
+      b.onclick=()=>shift(dir);
+      stage.append(b);
+    }
+    stage.append(ring,model);
+    panel.append(stage,info,caption,tabs);
+    return {panel,stand,shift,init:()=>select(index)};
+  }
+  return { progress,chapter,load,result,prize,carousel};
+})();

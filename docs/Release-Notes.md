@@ -1,0 +1,115 @@
+# SkyShredX release notes
+
+[Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
+
+## 0.34.0 · The rematch
+
+Open Story Mode to see the nine-star tracker for your rider. The Kestrel Ridge event screen now puts a larger gear preview beside a single goal. Inspect a prize before you win it or equip it after your run. Monk and Kai call different lines at the first fork.
+
+The main action is the large button on the right. Back and other choices sit to its left. Mountain cards have a backup image, and Big Air now identifies itself as a single-jump drill. Existing saves, physics and medal thresholds carry forward.
+
+See the [playtest log](Playtest.md) for open balance and performance questions.
+
+## 0.33.0 · Wall Air
+
+Carve across the wider bowls and ride up the striped edge at 72 km/h or faster to launch. Brake to stay low. On the way down from a trick, tap a direction when **Carve** appears to set the next edge. Old challenge links keep their original handling and course widths.
+
+## 0.32.0 · First Tracks
+
+Open **Story Mode** and swipe or use left and right to browse riders. Select a portrait to see that rider’s move, stats, progress or unlock requirement. Choose **Start** to meet Kai at Kestrel Ridge. Finish in the top three, score 18,000 in Skyline Jam, then race Kai one on one. Inspect the prizes in the event list and equip them after each win.
+
+Each rider keeps their own stars, gear and record against Kai on this device. Improve your best result to earn 100 XP per new star. Earn all nine for Ridge Ace. Story finishes and accepted Cup rounds count toward rider unlocks. Quick Race keeps separate time records and ghosts.
+
+## 0.31.0 · Gold transfer
+
+Choose **Kestrel Ridge → Trail map → Cold Snap** to practice the sixth split. Hold an edge, roll through neutral and set the opposite edge within 125 ms to link turns. In the tunnel, jump from the gold strip on the curved rail to the lower gold rail. Use Trick in Assisted or release a charged Jump in Manual or Pro. In the air, a fresh left or right tap on the Spin out cue adds a 360 after a signature if the landing is clear.
+
+Every course has six splits, four covered alternatives and its own weather sound. **Settings → Display → Graphics** offers 3D · Full quality. Auto remains the default. See the [review and test results](../review.html).
+
+## 0.30.0 · Tunnel lines
+
+Try **Kestrel Ridge → Choose course → Trail map → Frost Hollow**. Take the left flags for a covered S-rail or go right at the fork for Pine Crown’s open jump. Each mountain has its own fifth split and a different mix of wind, drifting snow or grit, steel and tunnel echoes.
+
+On a long rail, hold left for tail or right for nose. When the cyan section reaches you and **Hold now** appears, hold the other direction. A press switch earns 720 base points, or 1,100 on the new tunnel rail, plus up to 12 boost on exit. You can still ride straight through. To chain spins or flips, start the next input just before the current rotation ends. Leave time for the board to come back under you.
+
+Read the [gameplay and graphics review](Gallery-Review.md) for the route list, timing tests, performance results and remaining risks.
+
+## 0.29.0 · Compact HUD
+
+The speed strip fills as you accelerate and the speed number lights up when you boost. On the right, the thin line under your multiplier shows how long you have to link another trick. It turns orange for the last second. A tail press shows its own time while it holds the combo clock. The taller equipment tray gives Locker, Settings and the other utilities more room. The mountain mark links to [acaspx](https://github.com/acaspx).
+
+## 0.28.0 · Prism Funk
+
+Choose Cosmo in **Locker → Moves**. Disco Dip hits two skyward points. Prism Funk rolls a wave from his shoulders to his heels along the deck. Use **Practice Super** to see the full move. Every rider gets a new portrait, a fitted silhouette, move illustrations, updated previews and glowing trails at full charge.
+
+Hold **V**, **LT** or **Arch** in the air to kick both bindings behind you. Reach full extension and land to bank 360 base points. Short taps and wipeouts earn none. The new hold works in replays, online races and challenges. Older challenge links still work.
+
+The mountain radio reacts to clean runs, late passes and big moves. New landing sounds, quieter wind and drifting flakes change with the run. Reduced motion suppresses the charged trails.
+
+See the [motion and performance review](Prism-Funk.md) for replay checks and the six-rider benchmark.
+
+## 0.27.1 · Frame pacing
+
+This update reduces work during hard edge changes and six-rider landings across all seven courses. It keeps the Full graphics settings, the existing 120 Hz physics and the same rider silhouettes. Turn on **Show frame rate** to see separate carving and super landing timings in the run report. The [frame pacing report](Frame-Pacing.md) covers the before-and-after tests and the remaining display performance risk.
+
+## 0.27.0 · Saffron Rift
+
+Finish the first half of a Cup in the top three to earn your rider’s second prize jacket. Three race wins still unlock it too. Each round counts when you save it. The calendar shows your next event, your points gap and the rewards you can still earn.
+
+Win any Cup to open Everest Icefall. Place first, second or third in a standalone Race on Everest to unlock **Saffron Rift**, an expert sand run inspired by Liwa in the UAE. The desert has five sandstone caverns, a covered rail at Falaj, ten route choices, three gaps and four big drops. Try the rail on the left going into the third cave.
+
+**Sun Up** starts after your first menu interaction. The menu remembers the playback position while you ride. **Sugar Rush** is the new hyperpop instrumental. It opens Mountain mix in Liwa. You can also select it in Settings → Sound.
+
+Yuna and Riley keep their existing gear, medals and replay slots. In Manual and Pro, Dom can fit an extra spin into short airtime, Monk flips faster and Riley switches grips quickly. Assisted runs, online races and practice keep standard rotation times. The camera now sits farther back, and riders hold their celebration a little longer after big landings.
+
+## 0.26.0 · Podium
+
+Race and Cup ceremonies announce the winner by name. Finish in the first three places for a ribbon medal in gold, silver or bronze. Each rider has a victory pose. Reduced motion holds a still frame and mute silences the crowd.
+
+Look for blue reflections on the inside of bends. Hold a wider line for grip or straighten the board across the ice. The final four cliff descents add 33 m of vertical drop on each mountain. Earlier challenge codes replay on their original terrain.
+
+Auto can switch to Classic during the countdown if the device repeatedly stalls. Full keeps 3D detail locked. Ghost models load on demand.
+
+## 0.25.0 · First Chair
+
+Choose **Cosmo** from the home screen. Land Vinyl Spin or Disco Dip for extra drive, or try his Prism Funk worm in **Locker → Moves**. Dom, Monk and Elise keep their original career slots. Returning players keep their unlocks and records.
+
+**Locker → Jackets** adds two free outfits for each rider, a fleece-lined anorak and a shiny racing shell. **Locker → Boots** has six cosmetic styles for each rider. Drag to see the cuffs and bindings, then select **Equip**. Each rider has seven different deck outlines with their own lengths and prints. The shape and boot changes are cosmetic. The Cup jacket and mastery board still improve the rider’s weakest stat in solo and Cup events.
+
+The original instrumental **First Chair** plays after the first menu interaction. Toggle it independently in **Settings → Sound**. The volume slider and mute control also apply to it.
+
+## 0.24.0 · Mountain radio
+
+Open **Settings → Sound** to try the new tracks, hear the local host and preview your rider’s landing call. In **Locker → Moves**, choose your super and select **Practice super**. Hit Special at the lip. The music changes as you take off and the rider celebrates when you land.
+
+The board now rolls from edge to edge with less initial snap. Watch the knees, hips and trailing glove as you switch sides. Braking helps the edge bite on ice. Challenge links from earlier builds keep their original handling.
+
+## 0.23.0 · Long descents and super catches
+
+Each mountain gains 2,432 m of riding. The open bowls widen to about 37 m between the edges.
+Look for Glacier Gardens on Kestrel, Sundown Mesa on Ember, Afterglow on Prism, Crystal Sound
+on Whiteout, Midnight Bowl on Talgar and Khumbu Cascade on Everest. Every extension has a new
+gap, two roof drops and a fourth high or low route choice. Earn 3,200 Trick Run points by
+landing a super in the last sector.
+
+The Locker lights up available jackets and boards. A corner lock marks gear you can preview
+and the detail panel explains how to earn it. Previous full-run and tour records stay in the
+save by distance. Rider unlocks, equipment, titles and saved Cup progress carry over.
+
+## 0.22.0 · Everest Icefall
+
+Win and save any Cup to open the bonus course. Existing champions can ride immediately.
+The original Summit Tour still runs five stages. On Everest, cross the blue ice for speed,
+then cut back to matte snow to recover your edge. The Western Cwm objective requires a
+trick over Khumbu Cut. Leave the left side before the last rail to reach that ramp.
+
+A sustained turn builds Edge set, then Deep edge. Straighten or reverse direction to
+release the burst. Braking, impacts, riding off the piste and jumping clear the charge.
+A centered pad with little lateral slide awards 19 boost. Clip its side for 15 or
+link the center to a live burst for 23. Each rider's locker describes their specialty.
+Practice runs and private races omit rider bonuses for reproducible demonstrations.
+
+The map shows one descent. Inspect markers by moving or touching the map or focusing it
+and using up and down. Race standings use finish times, then progress for rivals still
+on the track. Cup celebrations use cumulative points, with the most recent result as the tiebreak.
+The ceremony uses the same joint poses and gear prints as the ride. It stops when dismissed.

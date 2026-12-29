@@ -9,7 +9,7 @@ const Atlas = (() => {
     ['The Venue', 'Haines, Alaska', 'Save boost for the storm. Link Icefall and Last Light.'],
     ['Shymbulak', 'Almaty, Kazakhstan', 'Follow the floodlights. Land two air tricks in Medeu Bowl.'],
     ['Mount Everest', 'Khumbu, Nepal', 'Carry speed across blue ice. Brake early or switch to white snow for grip.'],
-    ['Liwa','Abu Dhabi, UAE','Ride the cavern rails. Cut across the dunes before the valley drops.']
+    ['Liwa','Abu Dhabi, UAE','Follow the salt flats between the dunes. Take Palm Vault for the last rail transfer.']
   ];
   // Distances stay in order. Expand forks and compress the cross-track
   // scale to leave a clear band for names on either side of the mountain.
@@ -75,8 +75,8 @@ const Atlas = (() => {
     for (const [key, val] of Object.entries(attrs)) el.setAttribute(key, val);
     return el;
   };
-  // Collapse both branches into a single spine. Each fork has one paired
-  // marker, so a player can inspect either line without losing the horizon.
+  // Keep each split visible on the portrait chart. The paired markers
+  // and the line colours use the same sides as the playable branches.
   function illustration(ride, id, unlocked, map, tip) {
     const { pins } = plot(ride, id, unlocked);
     const begin = pins[0].pos[1], end = pins.at(-1).pos[1];
@@ -85,7 +85,7 @@ const Atlas = (() => {
       'aria-label': ride.courses[id].name + ' · ' + pins.map(p => p.label).join(', ')
     });
     const bend = ride.courses[id].bend;
-    const spine = y => {
+    const pathX = y => {
       const z = ride.length * (y - begin) / (end - begin);
       let n = 0;
       for (let d = -120; d <= 120; d += 30) n += bend(Math.max(0, Math.min(ride.length, z+d))) * (5 - Math.abs(d)/30);
@@ -96,12 +96,40 @@ const Atlas = (() => {
       const reach = Math.min(1,u*12,(1-u)*12);
       return 200 + reach * 157 * Math.tanh((sweep+n/13)/133);
     };
-    const dots = [];
-    for (let y = begin; y < end; y += 2) dots.push(spine(y).toFixed(1) + ',' + y);
-    dots.push(spine(end) + ',' + end);
-    for (const cls of ['casing', 'linesDown']) chart.append(svg('polyline', {
-      class: cls, points: dots.join(' '), fill: 'none', 'stroke-linejoin':'round'
-    }));
+    const forks = pins.filter(p => p.kind === 'high');
+    // Hold the centreline steady through a fork, so both paths remain
+    // readable even when a hairpin crosses the width of the chart.
+    for (const pin of pins)
+      if (pin.kind === 'high' || pin.kind === 'low') pin.pos[1] = Math.min(end-18,pin.pos[1]);
+    const anchors = forks.map(({pos:[,y]}) => ({y,x:pathX(y)}));
+    const spine = y => {
+      const raw = pathX(y);
+      const fork = anchors.find(p => Math.abs(y-p.y) < 15);
+      if (!fork) return raw;
+      const t = Math.max(0,(Math.abs(y-fork.y)-4)/11);
+      return fork.x + (raw-fork.x)*t*t*(3-2*t);
+    };
+    const spread = 13;
+    let cursor = begin;
+    function trace(from,to,side=0,kind='') {
+      const points = [];
+      for (let y=from; y<=to; y++) {
+        const weight = side ? Math.sin(Math.PI*(y-from)/(to-from)) : 0;
+        points.push((spine(y)+side*spread*weight).toFixed(1)+','+y);
+      }
+      for (const cls of ['casing', kind || 'linesDown']) chart.append(svg('polyline', {
+        class: cls, points: points.join(' '), fill: 'none',
+        'stroke-linejoin':'round', 'stroke-linecap':'round'
+      }));
+    }
+    for (const pin of forks) {
+      const y = pin.pos[1];
+      trace(cursor,y-7);
+      trace(y-7,y+7,pin.side,'branch high');
+      trace(y-7,y+7,-pin.side,'branch low');
+      cursor=y+7;
+    }
+    trace(cursor,end);
     const stops = [];
     for (const pin of pins.sort((a,b) => a.pos[1]-b.pos[1])) {
       const {kind, label, pos:[, y]} = pin;
@@ -115,14 +143,14 @@ const Atlas = (() => {
       if (fork) {
         for (const side of [-1,1]) {
           const half = svg('g',{class:side === pin.side ? kind : kind === 'high' ? 'low' : 'high'});
-          half.append(svg('circle',{cx:side*5,cy:0,r:5.8,class:'point'}));
+          half.append(svg('circle',{cx:side*spread,cy:0,r:5,class:'point'}));
           group.append(half);
         }
       } else if (kind === 'gap' || kind === 'secret') {
         group.append(svg('path', {class:'point', d:'M0 -7 7 0 0 7 -7 0Z'}));
       } else if (kind === 'start' || kind === 'finish') {
         group.append(svg('circle', {r:8,class:'point'}), svg('circle',{r:3.3,fill:'#061230'}));
-        if (kind === 'finish') group.append(svg('path',{class:'point',d:'M0 -7V-28L18 -21L0 -15'}));
+        if (kind === 'finish') group.append(svg('path',{class:'point',d:'M0 7V25L16 17L0 12'}));
       } else group.append(svg('circle',{class:'point',r:3.4}));
       stops.push({y,label,group});
       chart.append(group);
@@ -183,7 +211,15 @@ const Atlas = (() => {
       const tip = node('span', null, 'mapTip');
       tip.hidden = true;
       tip.setAttribute('aria-live','polite');
-      map.replaceChildren(gust, snow, illustration(ride, id, best.discoveries[id], map, tip), tip);
+      // Use a high-priority image for the aerial view. It remains visible
+      // under the SVG independently of pseudo-element stacking order.
+      const terrain = node('img',null,'atlasTerrain');
+      terrain.alt = '';
+      terrain.draggable = false;
+      terrain.fetchPriority = 'high';
+      if (id === 6) terrain.src = course.art;
+      else terrain.hidden = true;
+      map.replaceChildren(terrain, gust, snow, illustration(ride, id, best.discoveries[id], map, tip), tip);
       const meta = node('header');
       meta.append(
         node('span', face + ' · ' + place),
@@ -246,7 +282,7 @@ const Atlas = (() => {
     for (const [id, course] of ride.courses.entries()) {
       const tile = node('button');
       tile.dataset.mountain = id;
-      tile.style.setProperty('--art', 'url(../assets/peaks/view-' + id + '.webp)');
+      tile.style.setProperty('--art', 'url("' + new URL(course.art,document.baseURI).href + '")');
       tile.setAttribute('aria-label', 'Preview ' + course.name + ' · ' + faces[id][0] + ' · ' + course.level);
       const locked = !ride.available(id, best);
       tile.classList.toggle('lockedPeak', locked);

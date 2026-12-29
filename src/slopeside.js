@@ -10,10 +10,10 @@ function slopeside(ctx, destination) {
   const smoothing = (p, n, tau) => glide(p, n, ctx.currentTime, tau);
   // One filtered early reflection, shared by cuts, impacts and grinding.
   // Keep the score, radio and voice dry, even in a deep cavern.
-  let reflection, wet;
+  let reflection, wet, wall, atmosphere, weatherKey;
   if (ctx.createDelay && ctx.createBiquadFilter) {
     reflection = ctx.createDelay(.25);
-    const wall = ctx.createBiquadFilter();
+    wall = ctx.createBiquadFilter();
     wall.type = 'lowpass';
     wall.frequency.value = 3300;
     wet = ctx.createGain();
@@ -89,7 +89,27 @@ function slopeside(ctx, destination) {
     node.source.onended = () => { if (accent === node) accent = null; };
     node.source.start();
   }
-  function prepare(id) {
+  // Only the active mountain needs a decoded ambience and a live voice.
+  // A late fetch after a restart, mute or course change must stay silent.
+  function prepareAtmosphere(course) {
+    const key = Soundscape.ambient(course);
+    if (weatherKey === key) return;
+    fade(atmosphere,.06);
+    atmosphere = null;
+    weatherKey = key;
+    load(key).then(() => {
+      if (weatherKey !== key) {
+        buffers.delete(key);
+        return;
+      }
+      if (atmosphere || !buffers.has(key)) return;
+      atmosphere = source(key,destination,true);
+      atmosphere.source.start();
+      buffers.delete(key);
+    });
+  }
+  function prepare(id, course) {
+    if (Number.isInteger(course)) prepareAtmosphere(course);
     load('stings/' + id);
     snow.forEach(k => load('snow/' + k, true));
     load('snow/cut');
@@ -100,13 +120,18 @@ function slopeside(ctx, destination) {
   const texture = {};
   function update(s, level) {
     Soundscape.surface(s, texture);
+    if (atmosphere) {
+      smoothing(atmosphere.gain,level*texture.environment,.095);
+      smoothing(atmosphere.source.playbackRate,texture.windRate,.15);
+    }
     if (wet) {
+      smoothing(wall.frequency,texture.wallHz,.06);
       smoothing(reflection.delayTime, texture.echo, .04);
       smoothing(wet.gain, .23*texture.cover, .045);
     }
     if (pan) smoothing(pan.pan, texture.pan, .055);
     for (const [key, node] of loops) {
-      smoothing(node.gain, texture[key] * level, s.air || s.down ? .012 : .045);
+      smoothing(node.gain, texture[key] * level, s.air || s.down ? .012 : key === 'steel' ? .009 : .026);
       smoothing(node.source.playbackRate, key === 'steel' ? texture.rate * texture.steelRate + s.balance * .06 : texture.rate, .06);
     }
     if (texture.bite > .38 && ctx.currentTime > cutAfter && loops.size) {
@@ -134,6 +159,9 @@ function slopeside(ctx, destination) {
     cheers.source.start(ctx.currentTime+.075);
   }
   function stop() {
+    weatherKey = null;
+    fade(atmosphere,.012);
+    atmosphere = null;
     fade(cheers);
     cheers = null;
     if (wet) smoothing(wet.gain, 0, .012);

@@ -81,7 +81,7 @@
 }
 .atlas .lockedPeak b::before {content:'◆ ';color:#fede58}
 @media(prefers-reduced-motion:no-preference){
-  body:not(.still) .faceMap::before {
+  body:not(.still) .faceMap::before, body:not(.still) .atlasTerrain {
     transform:translate(var(--pan,0),var(--lift,0));
     transition: transform .24s ease-out;
   }
@@ -123,6 +123,21 @@
   stroke: #b7fbff;
   stroke-width: 3.6;
   stroke-linecap: round;
+}
+.descent .branch { stroke:var(--marker); stroke-width:3.6 }
+.atlasTerrain {
+  position:absolute;
+  top:-2%; left:-2%;
+  width:104%; height:104%;
+  object-fit:cover;
+  z-index:-1;
+  pointer-events:none;
+}
+.faceMap[data-mountain='6'] {
+  background:linear-gradient(165deg,#ffbd6f,#b84923 44%,#522537);
+}
+.faceMap[data-mountain='6']::after {
+  background:linear-gradient(120deg,#ffcb7515,transparent 45%,#2309283d);
 }
 .descent .secret {
   --marker: #ec99ff;
@@ -604,7 +619,7 @@
 }
 
 .atlas [data-mountain='6'] {
-  --art:url(../assets/peaks/6.webp);
+  --art:url(../assets/peaks/liwa.webp);
   --side:50%; --row:0%; --crop:cover;
 }
 .faceMap[data-mountain='6'] :is(.flakes,.gust), .peakArt[data-peak='6'] .flakes {display:none}

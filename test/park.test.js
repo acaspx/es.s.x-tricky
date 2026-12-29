@@ -142,9 +142,12 @@ test('every settled grind follows the physical rail in world space, including be
           f.shape === 'cable' ? a.wire : a.drop === Ride.courses[i].park.drops[1]));
         Object.assign(s, { z:ramp.end - .2, v:26 });
       }
+      const feeder = f.receiver && Ride.features.find(a => a.targetId === f.id);
+      if (feeder) Object.assign(s,{z:feeder.z-.1,x:feeder.x,assist:true});
       const input = Ride.empty();
       let settled = 0;
       for (let j=0; j<1250 && s.z<f.end-.5; j++) {
+        if (feeder) input.jump = s.rail === feeder && s.z >= feeder.popStart;
         Ride.tick(s,input);
         if (s.rail !== f || s.railTime <= .2) continue;
         const x = Ride.railX(f,s.z);

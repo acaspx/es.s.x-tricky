@@ -254,8 +254,9 @@ const Showcase = (() => {
     let stage, layer, gl, classic, fallback = false;
     let last, start, pausedAt, pausedFor = 0, dirty = true, resize = true;
     const buffer = {};
-    const observer = new ResizeObserver(() => { resize = dirty = true; });
-    observer.observe(el);
+    const observer = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => { resize = dirty = true; }) : null;
+    observer?.observe(el);
     sky.onload = () => { dirty = true; };
     function release() {
       stage?.dispose();
@@ -379,7 +380,7 @@ const Showcase = (() => {
     return {
       select, draw, restart,
       dispose() {
-        observer.disconnect();
+        observer?.disconnect();
         sky.onload = null;
         release();
         frames = null;

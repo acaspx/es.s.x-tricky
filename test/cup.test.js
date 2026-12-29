@@ -16,7 +16,7 @@ function trail(s, f, r) {
     if (s.z >= f.start && s.z < f.end) {
       assert.equal(s.route.key, r.key);
       const world = Ride.spread(s.x,s.z) + Ride.offset(s.x, s.z);
-      if (previous) assert.ok(Math.abs(world - previous) < 0.27, 'no lateral snap');
+      if (previous) assert.ok(Math.abs(world - previous) < 0.27, r.name + ' at ' + s.z + ' moved ' + (world-previous) + ' on ' + s.rail?.z);
       previous = world;
     }
   }
@@ -25,7 +25,7 @@ function trail(s, f, r) {
   if (!r.high && s.practice) assert.equal(s.gates, 2);
 }
 
-test('all 70 routes can be mastered from the starting gate and from trail map practice', () => {
+test('all 84 routes can be mastered from the starting gate and from trail map practice', () => {
   const names = new Set();
   for (let i = 0; i < Ride.courses.length; i++) {
     Ride.setCourse(i);
@@ -44,7 +44,7 @@ test('all 70 routes can be mastered from the starting gate and from trail map pr
       }
   }
   assert.equal(names.size, Ride.forks.length * 2 * Ride.courses.length);
-  assert.throws(() => Ride.branchLine(10), RangeError);
+  assert.throws(() => Ride.branchLine(12), RangeError);
 });
 test('fork surfaces separate vertically and horizontally then rejoin with continuous slopes', () => {
   for (let i = 0; i < Ride.courses.length; i++) {

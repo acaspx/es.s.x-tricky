@@ -169,6 +169,8 @@
     showCombo: true,
     touchOpacity: 50,
     seasons: {},
+    career: {},
+    worldTour: {},
     series: 'peak',
     raceWins: {},
     lineRecords: {},
@@ -232,6 +234,12 @@
     hide($('saveWarning'), saved);
   }
 
+  best.worldTour = Object.fromEntries(Roster.ids.map(id=>[id,WorldTour.restore(best.worldTour[id],id)]));
+  const tourData = () => best.worldTour[best.rider];
+  for (const [id,entry] of Object.entries(best.career)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) delete best.career[id];
+    else if (!Number.isFinite(entry.score)) delete entry.score;
+  }
   Roster.forDistance(best, Ride.length);
   // Older saves may already use a newly added key for another action.
   for (const key of ['KeyC', 'KeyV']) {
@@ -246,6 +254,7 @@
     for (const cupId of Object.keys(Cup.series)) {
       const key = Cup.key(id, cupId);
       best.seasons[key] = Cup.restore(best.seasons[key], id, cupId);
+      Cup.backfill(best,id,cupId);
     }
     // Import an existing race badge once. A previous career never loses gear.
     best.raceWins[id] = Math.max(
@@ -403,6 +412,8 @@
     document.body.classList.toggle('still', best.reduced);
     markRiders($('homeRiders'), best.rider);
     saveProgress();
+    const progress=WorldTour.status(tourData());
+    TourStage.progress($('worldStatus'),progress);
     const rounds = best.seasons[seasonKey()].length;
     $('cup').querySelector('strong').textContent = calendar().name;
     $('cup').classList.toggle('shortSeries', best.series !== 'peak');
@@ -415,7 +426,6 @@
     $('cup').style.setProperty('--cupProgress', (rounds / calendarEvents().length * 100) + '%');
     updatePlates(best, outfit());
     if (scene === 'menu') showHome();
-    $('bestTime').textContent = best.time ? 'Best ' + Ride.clock(best.time) : '5 rivals';
     $('bestScore').textContent = best.score ? 'Best ' + format(best.score) : 'Solo';
   }
 
@@ -568,7 +578,7 @@
     if (best.mute || !best.announcer) booth.stop();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute && !document.hidden;
     const track = 'assets/' + Soundscape.track(best.track, preview ? best.course : (state?.course ?? best.course), playIndex) + '.mp3';
-    if (scene !== 'ride' || best.mute) {
+    if (scene !== 'ride' || best.mute || document.hidden) {
       crowd.pause();
       ovation.pause();
       superCue.pause();
@@ -595,7 +605,7 @@
     } else airBed.pause();
     if (active) {
       setupAudio();
-      if (riding && state) slopes?.prepare(state.rider);
+      if (riding && state) slopes?.prepare(state.rider,state.course);
       if (effectsBus) glide(effectsBus.gain, level?.effects ?? 1, ctx.currentTime, 0.012);
       if (lowCut) glide(lowCut.frequency, level?.bass ?? 24, ctx.currentTime, .05);
       if (musicFilter) glide(musicFilter.frequency, level?.cutoff ?? 18500, ctx.currentTime, 0.05);
@@ -631,6 +641,9 @@
     swap: [660, 1880, 0.13],
     press: [275, 690, 0.115],
     switchRail: [485, 1460, .16],
+    releaseRail: [1280, 410, .105],
+    precision: [670, 2010, .23],
+    spinOut: [360, 1230, .17],
     passGate: [560, 1540, 0.35],
     cut: [610, 990, .13],
     finish: [290, 1120, 0.54],
@@ -647,6 +660,10 @@
         slopes?.reward(charged ? 'surge' : 'shard',
           best.effects*(charged ? .0042 : .0027), charged ? 1 : .91+.045*Math.min(7,state.chain));
       }
+      if (name === 'rebound' && !best.mute)
+        slopes?.impact('cut',best.effects*.0031,.82+state.v/85);
+      if (name === 'precision' && !best.mute)
+        slopes?.reward('shard',best.effects*.004,1.35);
       if (name === 'switchRail' && !best.mute)
         slopes?.reward('shard', best.effects*.0036, 1.23);
       if (name === 'superLand') return celebrate();
@@ -704,6 +721,8 @@
   }
 
   function view(name) {
+    if (name!=='count' || !state?.chapter || !gridPose?.flyover) $('tourLoad').hidden=true;
+    closePrize();
     clearCeremony();
     booth.stop();
     $('netStatus').textContent = '';
@@ -743,8 +762,10 @@
     backTo.focus({ preventScroll: true });
   }
 
-  function start(mode, quick = false, live = null, line = null, round = null, attempt = null) {
+  function start(mode, quick = false, live = null, line = null, round = null, attempt = null, worldIndex = null) {
     const tour = mode === 'tour';
+    const world = worldIndex !== null;
+    if (world) Ride.setCourse(0);
     if (round !== null) Ride.setCourse(calendarEvents()[round].course);
     lastFocus = $(round !== null ? 'cup' : live ? 'online' : line === 'flight' ? 'bigAir' : tour || line ? 'mountains' : mode);
     state =
@@ -754,11 +775,15 @@
         : line
           ? Ride.practice(line, best.rider)
           : Ride.start(mode, best.rider));
+    if (world) {
+      lastFocus=$('race');
+      WorldTour.setup(state,tourData(),worldIndex);
+    }
     finishShot = null;
     state.outing = !live && !line ? outing++ % 4 : 0;
     state.round = round;
     if (round !== null) state.series = best.series;
-    if (!live) state.gear = outfit();
+    if (!live) state.gear = gearFor(state.rider);
     if (attempt) {
       state.challenge = { ...attempt };
       lastFocus = $('challenges');
@@ -776,7 +801,7 @@
       $('pause').setAttribute('aria-label', 'Leave race');
       $('pause').querySelector('use').setAttribute('href', '#exitMark');
     }
-    recording = mode === 'race' && !live && round === null ? Ghost.begin(state) : null;
+    recording = mode === 'race' && !world && !live && round === null ? Ghost.begin(state) : null;
     applyOptions();
     count = live ? Math.max(0.01, -network.elapsed()) : quick ? 0 : line ? 2 : Run.introSeconds;
     state.gate = !line && count > 0;
@@ -798,6 +823,7 @@
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
     trailHint = state.practice ? state.practice.goal : challenge.next?.eligible ? challenge.hint : '';
+    if (world) trailHint=WorldTour.events[worldIndex].target;
     if (round != null) {
       const event = calendarEvents()[round];
       trailHint =
@@ -817,6 +843,20 @@
     paint();
   }
 
+  // Callers declare the default action first. Keep those handles stable
+  // even when the reward changes from Equip to Continue. DOM order, Tab
+  // and the visible left-to-right order agree in every footer.
+  let menuActions=[];
+  function arrangeActions(primary=menuActions[0]) {
+    const footer=$('actions');
+    const others=menuActions.filter(b=>b!==primary).reverse();
+    const backOnly=!others.length && ['Back','Menu','Leave'].includes(primary.textContent);
+    for (const b of menuActions) b.classList.toggle('mainAction',b===primary && !backOnly);
+    footer.dataset.count=menuActions.length;
+    footer.classList.toggle('backOnly',backOnly);
+    footer.replaceChildren(...others,primary);
+    primary.focus({preventScroll:true});
+  }
   function dialog(title, label, content, actions) {
     clearCeremony();
     if ($('overlay').hidden && $('menu').contains(document.activeElement)) lastFocus = document.activeElement;
@@ -825,14 +865,13 @@
     $('heading').textContent = title;
     $('label').textContent = label;
     $('details').replaceChildren(content);
-    const buttons = actions.map(([text, cb]) => {
+    menuActions = actions.map(([text, cb]) => {
       const el = document.createElement('button');
       el.textContent = text;
       el.onclick = cb;
       return el;
     });
-    $('actions').replaceChildren(...buttons);
-    buttons[0].focus({ preventScroll: true });
+    arrangeActions();
     $('dialog').scrollTop = $('details').scrollTop = 0;
     $('dialog').classList.toggle('results', scene === 'result');
   }
@@ -1074,7 +1113,7 @@
     view('pause');
     dialog(
       'Paused',
-      (state.round != null
+      (state.chapter ? 'World Tour · '+WorldTour.events[state.chapter.index].title : state.round != null
         ? 'Cup · ' + (state.round + 1) + '/' + calendarEvents().length
         : state.tour
           ? 'Summit Tour'
@@ -1095,7 +1134,7 @@
         ['Controls', help],
         ['Settings', settings],
         [state.tour ? 'Restart tour' : 'Restart', restart],
-        ...(state.round != null
+        ...(state.chapter ? [['World Tour',()=>chapter(state.chapter.index)]] : state.round != null
           ? [['Cup standings', cup]]
           : !state.tour && !state.challenge
             ? [['Practice lines', practiceMenu]]
@@ -1121,7 +1160,7 @@
       }
     }
     if (state && !state.online)
-      start(state.tour ? 'tour' : state.mode, true, null, state.practice?.id, state.round, state.challenge);
+      start(state.tour ? 'tour' : state.mode, true, null, state.practice?.id, state.round, state.challenge, state.chapter?.index ?? null);
   }
 
   // Challenge runs have their own records. Changing mountains for a shared
@@ -1536,6 +1575,163 @@
       best[key][Ride.course] = [...new Set([...(best[key][Ride.course] || []), ...s[key]])];
     }
   }
+  // World Tour borrows Kestrel without replacing the player's solo course or ghost.
+  let prizeView, loadingTicket = 0;
+  let carouselShift;
+  function openStory(initial) {
+    menu();
+    scene='story';
+    lastFocus=$('race');
+    menuReturn=menu;
+    let selected;
+    const choose = (id,open,resume) => {
+      selected=id;
+      const [story,quick]=menuActions;
+      story.textContent=open ? (resume?'Continue as ':'Start as ')+Roster.get(id).name : 'Rider locked';
+      story.disabled=quick.disabled=!open;
+      if (open) story.focus({preventScroll:true});
+      else $('details').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      tourSound('shard');
+    };
+    const proceed = quick => {
+      if (!access(selected).open) return;
+      closePrize();
+      best.rider=selected;
+      store();
+      if (quick) start('race');
+      else chapter();
+    };
+    const reel=TourStage.carousel(best,access,gearFor,choose,Roster.ids.includes(initial) ? initial : best.rider);
+    prizeView=reel.stand;
+    carouselShift=reel.shift;
+    dialog('Choose rider','Story Mode   /   World Tour',reel.panel,[
+      ['Start story',()=>proceed(false)],['Quick race',()=>proceed(true)],['Back',menu]
+    ]);
+    const quick=menuActions[1];
+    quick.className='wtQuick';
+    quick.append(node('small',mountainName()));
+    quick.title=mountainName()+' · '+(best.time?'Best '+Ride.clock(best.time):'5 rivals');
+    reel.init();
+  }
+  function closePrize() {
+    carouselShift=null;
+    prizeView?.dispose?.();
+    prizeView = null;
+  }
+  function tourSound(name) {
+    setupAudio();
+    if (!best.mute && !document.hidden && best.effects)
+      slopes?.reward(name, best.effects*.004, name==='shard' ? 1.16 : .96);
+    fx(name==='stomp' ? 'apex' : name==='surge' ? 'ready' : 'press');
+  }
+  function chapter(i = WorldTour.status(tourData()).next, focusTab = false) {
+    closePrize();
+    if (scene!=='worldTour') menu();
+    scene='worldTour';
+    lastFocus=$('race');
+    menuReturn=menu;
+    const data=tourData(), status=WorldTour.status(data);
+    const {panel,preview,locked}=TourStage.chapter(data,i, j=>{
+      tourSound('shard');
+      chapter(j,true);
+    });
+    const inspect=()=>showPrize(i,false,()=>chapter(i));
+    preview.onclick=inspect;
+    const event=WorldTour.events[i];
+    const ready=locked ? status.next : i;
+    const cue=locked ? 'Play '+WorldTour.events[ready].title : data.events[i].stars
+      ? i===2 ? 'Rematch Kai' : 'Replay event' : 'Start '+event.title;
+    dialog('Kestrel Ridge',status.complete ? 'World Tour  /  First Tracks complete' : 'World Tour  /  01  First Tracks',
+      panel,[[cue,()=>launchWorld(ready)],['Riders',openStory],['Back',menu]]);
+    if (focusTab) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+  function showPrize(i, first, next) {
+    closePrize();
+    const item=WorldTour.prizes[i], owner=!!tourData().events[i].stars;
+    const equipped=gearFor(best.rider)[item.slot]===item.value;
+    const {panel,display}=TourStage.prize(i,owner,gearFor(best.rider),best,first);
+    prizeView=display;
+    menuReturn=next;
+    const buttons=[];
+    if (owner) buttons.push([equipped?'Equipped':'Equip now',()=>{
+      best.gear[best.rider]={...best.gear[best.rider],[item.slot]:item.value};
+      store();
+      tourSound('shard');
+      const equip=menuActions[0];
+      equip.textContent='Equipped';
+      equip.disabled=true;
+      if (first) arrangeActions(menuActions[1]);
+      else menuActions[1].focus({preventScroll:true});
+    }]);
+    buttons.push([first?'Continue':'Back',next]);
+    dialog(owner?'Tour reward':'Prize locker','World Tour  /  '+WorldTour.events[i].title,panel,buttons);
+    if (equipped) {
+      menuActions[0].disabled=true;
+      if (first) arrangeActions(menuActions[1]);
+      else menuActions[1].focus({preventScroll:true});
+    }
+    if (first) tourSound('surge');
+  }
+  function launchWorld(i) {
+    closePrize();
+    const ticket=++loadingTicket;
+    scene='tourLoad';
+    $('overlay').hidden=true;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    tourSound('shard');
+    // Let the artwork reach the screen before a cold course renderer compiles.
+    // The reveal uses the existing scout clock, adding no timed wait.
+    TourStage.load($('tourLoad'),tourData(),i,skipFlyover);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if (scene!=='tourLoad' || ticket!==loadingTicket) return;
+      start(WorldTour.events[i].mode,false,null,null,null,null,i);
+      if (document.hidden) showPause();
+    }));
+  }
+  function recordFeats(s) {
+    if (s.chapter) Cup.credit(best,s.course,s.mode,s.mode==='race'?s.time:s.score);
+    saveLines(s);
+    saveRoutes(s);
+    // Cup feats are credited only once the player has accepted that result.
+    const stamps=Run.goals(s.course,best.stamps[s.course],s.round==null ? s : {...s,round:null});
+    best.stamps[s.course]=stamps.saved;
+    const medals=best.medals[s.rider] ||= [];
+    const badges=[
+      ['Rush',s.rushes],['Skyline',s.shortcuts],[Ride.signatures[s.rider],s.specials],
+      ['Race win',s.mode==='race' && s.place===1],
+      ['Gold',s.mode==='style' && Run.medal(s.score,s.course).gold]
+    ];
+    for (const [name,earned] of badges) if (earned && !medals.includes(name)) medals.push(name);
+    return {stamps,badges};
+  }
+  function worldFinish(s) {
+    const before=Locker.rewards(s.rider,best), locked=Roster.ids.filter(id=>!access(id).open);
+    const boardCount=best.medals[s.rider]?.length || 0;
+    const r=WorldTour.award(tourData(),s);
+    if (!r) return;
+    if (s.mode==='race' && s.place===1) Cup.recordWin(best,s.rider);
+    recordFeats(s);
+    store();
+    view('result');
+    const recruits=locked.filter(id=>access(id).open), extras=[];
+    for (const [name,,need] of Locker.decks) {
+      if (need>boardCount && need<=best.medals[s.rider].length) extras.push(name+' board');
+    }
+    extras.push(...winsSince(before,s.rider).filter(name=>name!==WorldTour.events[r.index].reward));
+    const next=()=>chapter(r.stars ? r.after.next : r.index);
+    const reveal=()=>showPrize(r.index,true,next);
+    menuReturn=next;
+    const buttons=r.unlocked ? [['Reveal reward',reveal],['Retry',restart],['World Tour',next]]
+      : r.stars ? [['World Tour',next],['Retry',restart]] : [['Retry',restart],['World Tour',next]];
+    dialog('Kestrel Ridge', 'World Tour  /  '+(r.index===2 && r.stars ? 'First Tracks complete' : 'First Tracks'),
+      TourStage.result(tourData(),s,r,extras,recruits,openStory),buttons);
+    if (r.stars) {
+      cheerPodium();
+      tourSound(r.index===2?'stomp':'surge');
+      booth.call(r.index===2?'upset':r.index===1?'payoff':s.place===1?'win':'crowd');
+    } else booth.call('again');
+  }
+
   function tableFor(history, id) {
     const table = node('div', null, 'standings');
     const current = history.at(-1);
@@ -1561,7 +1757,7 @@
       const label = event.mode === 'race' ? 'Race' : 'Tricks';
       const mark = result ? labels[result.order.indexOf(id)] : label;
       const item = node('div', null, result ? 'done' : i === history.length ? 'next' : '');
-      item.style.setProperty('--landscape', 'url(../assets/peaks/view-' + event.course + '.webp)');
+      item.style.setProperty('--landscape', 'url(' + Ride.courses[event.course].art + ')');
       if (i === history.length) item.setAttribute('aria-current', 'step');
       item.append(node('small', Ride.courses[event.course].name.split(' ')[0]), node('b', mark));
       item.title =
@@ -1670,14 +1866,13 @@
     booth.call(rank === 0 ? 'win' : 'finish');
     function commit() {
       const before = Locker.rewards(id, best);
-      const wasLocked = !access('riff').open;
+      const locked = Roster.ids.filter(name=>!access(name).open);
       const firstTitle = !Ride.available(5,best);
       if (s !== state || !Cup.save(best, s, history)) return;
-      saveRoutes(s);
-      saveLines(s);
+      recordFeats(s);
       store();
       const newPrizes = winsSince(before, id);
-      if (wasLocked && access('riff').open) newPrizes.unshift('Riley unlocked');
+      for (const name of locked) if (access(name).open) newPrizes.unshift(Roster.get(name).name+' unlocked');
       if (firstTitle && Ride.available(5,best)) newPrizes.unshift('Everest Icefall');
       if (last) {
         const order = Cup.standings(history,id).map(row => row.name);
@@ -1704,6 +1899,7 @@
     const s = state,
       race = s.mode === 'race';
     if (s.online) return standings(network.snapshot());
+    if (s.chapter) return worldFinish(s);
     if (s.challenge) return finishChallenge(s);
     if (s.practice) return finishLine(s);
     if (s.tour) return tourFinish(s);
@@ -1712,11 +1908,9 @@
     const openDunes = race && Ride.course === 5 && s.place <= 3 && !best.everestPodium;
     if (openDunes) best.everestPodium = true;
     if (race && s.place === 1) Cup.recordWin(best, s.rider);
-    saveLines(s);
     const locked = Roster.ids.filter((id) => !access(id).open);
-    saveRoutes(s);
-    const stamps = Run.goals(Ride.course, best.stamps[Ride.course], s);
-    best.stamps[Ride.course] = stamps.saved;
+    const previousBadges = best.medals[s.rider]?.length || 0;
+    const {stamps,badges} = recordFeats(s);
     const prior = race ? best.time : best.score;
     const record = race ? !best.time || s.time < best.time : s.score > best.score;
     if (record) {
@@ -1736,17 +1930,7 @@
         }
       } else best.score = s.score;
     }
-    const goals = best.medals[s.rider] || [];
-    const previousBadges = goals.length;
-    const badges = [
-      ['Rush', s.rushes],
-      ['Skyline', s.shortcuts],
-      [Ride.signatures[s.rider], s.specials],
-      ['Race win', race && s.place === 1],
-      ['Gold', !race && Run.medal(s.score, s.course).gold]
-    ];
-    for (const [goal, won] of badges) if (won && !goals.includes(goal)) goals.push(goal);
-    best.medals[s.rider] = goals;
+    const goals = best.medals[s.rider];
     store();
     view('result');
     booth.finish(race && s.place === 1, record);
@@ -1821,6 +2005,7 @@
         s.switches + ' grab switches',
         s.presses + ' presses',
         s.railLinks + ' rail links',
+        s.precisionTransfers + ' gold transfers · ' + s.spinOuts + ' spin-outs',
         s.bails + ' bails',
         s.rushes + ' Rush boosts',
         (s.specials - s.supers) + ' signatures · ' + s.supers + ' supers'
@@ -1976,6 +2161,7 @@
 
   function skipFlyover() {
     if (scene !== 'count' || !gridPose?.flyover || state.online) return;
+    $('tourLoad').hidden=true;
     count = Run.gateSeconds;
     Run.stage(gridPose, count, 0, 0, Ride.courses[state.course]);
     $('skipFlyover').blur();
@@ -1985,6 +2171,16 @@
   function showGrid(s) {
     const course = Ride.courses[s.course], drop = course.park.drops[0];
     const scout = gridPose.flyover;
+    if (s.chapter) {
+      const host=$('tourLoad');
+      host.hidden=!scout;
+      if (scout) {
+        host.style.setProperty('--elapsed', String((Run.introSeconds-count)/4));
+        // Warm both the terrain and the actual start grid behind the briefing.
+        render(gridPose);
+        return;
+      }
+    }
     render(gridPose);
     signal(Run.signal(s, count));
     hide($('scout'), !scout);
@@ -1998,7 +2194,7 @@
       show('skipFlyover', padActive ? 'A  ·  Skip' : touchScreen.matches ? 'Skip' : 'Enter  ·  Skip');
       $('scoutTime').style.transform = 'scaleX(' + Math.min(1, Math.max(0, (Run.introSeconds - count) / 4)) + ')';
     } else {
-      show('stance', padActive ? 'Left stick  ·  Shift weight' : '←   Shift weight   →');
+      show('stance', s.chapter ? trailHint : padActive ? 'Left stick  ·  Shift weight' : '←   Shift weight   →');
     }
   }
   let displayPose = {};
@@ -2058,7 +2254,9 @@
     }
 
     $('energy').classList.toggle('boosting', !!s.boost);
-    hide($('hint'), !best.tips || focus || s.air > 0 || s.boost || (s.time > 5 && s.charge > 0));
+    const wallTip = !line && !s.wallAirs && !s.down && !s.rail && !s.h && !s.wallDelay &&
+      Math.abs(s.x)>4 && Ride.wallAt(s.z+12)>=3.1 && s.vx*s.x>8;
+    hide($('hint'), !best.tips || focus || s.air > 0 || (!wallTip && (s.boost || (s.time > 5 && s.charge > 0))));
     const progress = Run.progress(s, Ride);
     show('courseProgress', Math.floor(100 * progress) + '%');
     show(
@@ -2118,7 +2316,7 @@
           sign.className = r.high ? 'high' : 'low';
           sign.replaceChildren(
             node('span', side < 0 ? '← ' + r.name : r.name + ' →'),
-            node('small', r.high ? 'High · Trick' : nextFork.id === 4 ? 'Tunnel · Rail' : 'Low · Boost')
+            node('small', r.high ? 'High · Trick' : nextFork.id === 5 ? 'Rail transfer' : nextFork.id === 4 ? 'Tunnel · Rail' : nextFork.id % 2 ? 'Low · Boost' : 'Tunnel · Gates')
           );
         }
       }
@@ -2128,7 +2326,7 @@
         s.routeCue = cue;
         const describe = (side) => {
           const r = Ride.route(nextFork, side);
-          return r.name + (r.high ? ', high trick' : nextFork.id === 4 ? ', tunnel rail' : ', low boost');
+          return r.name + (r.high ? ', high trick' : nextFork.id === 5 ? ', gold rail transfer' : nextFork.id === 4 ? ', tunnel rail' : nextFork.id % 2 ? ', low boost' : ', tunnel gates');
         };
         $('status').textContent = 'Fork ahead. Left, ' + describe(-1) + '. Right, ' + describe(1) + '.';
       }
@@ -2187,7 +2385,7 @@
     const gap = s.ghost ? Math.round(s.z - s.ghost.z) : 0;
     show(
       'gap',
-      attempt?.target && s.time >= attempt.target.time
+      s.chapter ? WorldTour.live(s) : attempt?.target && s.time >= attempt.target.time
         ? attempt.label + ' finished · ' + Ride.clock(attempt.target.time)
         : s.ghost && s.time > 1 && Math.abs(gap) >= 1 && !s.talk && (!s.air || attempt)
           ? (attempt?.label || 'Best') + ' · ' + Math.abs(gap) + ' m ' + (gap > 0 ? 'behind' : 'ahead')
@@ -2296,7 +2494,7 @@
     $('rush').classList.toggle('progress', rushProgress);
     show('rush', rushProgress ? 'Rush  ' + s.trickSet.size + ' / 3' : liveStatus);
     $('rush').classList.toggle('live', !!(s.rush || s.surge || s.edgeTier || s.driveTime));
-    if (!$('hint').hidden) show('hint', s.charge < 1
+    if (!$('hint').hidden) show('hint', wallTip ? 'Carve up the stripe · 72 km/h' : s.charge < 1
       ? 'Land tricks to refill'
       : (padActive ? 'RT' : binding('ShiftLeft')) + ' · Boost');
     signal(Run.signal(s, count));
@@ -2327,7 +2525,10 @@
         : s.pro ? 'Aim a spin or flip' : s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
     else if (s.rail) {
       const sky = s.rail === Ride.skyline;
-      const name = s.railBonus ? 'Press switch' : s.press
+      const onGold = Ride.popBand(s.rail,s.z);
+      const launchCue = s.rail.takeoff && s.z <= s.rail.popEnd && s.z >= s.rail.popStart - .74*s.v;
+      const name = launchCue ? (onGold ? 'Pop now' : 'Rail transfer') :
+        s.rail.receiver && s.precisionTransfers ? 'Transfer +1,250' : s.railBonus ? 'Press switch' : s.press
         ? s.press > 0
           ? 'Nose press'
           : 'Tail press'
@@ -2343,7 +2544,10 @@
       const points = Ride.railPoints(s);
       const canSwap = s.press && !s.railBonus && s.rail.switchEnd - s.z >= (Ride.switchTime * (1-s.railSwitch)) * s.v;
       const cue = canSwap && s.z >= s.rail.switchAt - .42*s.v;
-      const hint = s.railBonus ? '+' + s.railBonus + ' · +12 boost on exit'
+      const hint = launchCue
+        ? (s.assist ? 'Tap ' + trick : s.windup || onGold ? 'Release ' + jump : 'Hold ' + jump) +
+          (onGold ? ' · Catch gold' : s.assist || s.windup ? ' on gold' : ' · Release on gold')
+        : s.railBonus ? '+' + s.railBonus + ' · +12 boost on exit'
         : cue && s.earlySwitch ? 'Release · Switch on cyan'
         : cue ? (s.press > 0 ? '← Tail' : 'Nose →') + (s.z < s.rail.switchAt ? ' on cyan' : ' · Hold now')
         : sky ? 'Ride to the end'
@@ -2353,6 +2557,7 @@
         name,
         (best.showCombo ? format(points) + ' pts' : '') +
           (best.tips ? (best.showCombo ? '  /  ' : '') + hint : ''),
+        launchCue ? Ride.clamp((s.rail.popEnd-s.z)/(s.rail.popEnd-s.rail.popStart),0,1) :
         !s.press ? Math.min(1, Math.abs(s.pressHeld) / 0.28) : cue ? s.railSwitch : 0
       );
     } else if (s.air) {
@@ -2362,7 +2567,9 @@
       // separate so a direction entered for a grab never chooses a lane.
       let tip = '';
       if (best.tips) {
-        if (catching && shortAir) tip = 'Short air · Missed catch';
+        if (s.transferTarget >= 0) tip = 'Line up · Gold rail';
+        else if (Ride.spinOutOpen(s) && !chooseLane) tip = s.followAxis ? 'Spin queued' : 'Tap ' + steer + ' · Spin out';
+        else if (catching && shortAir) tip = 'Short air · Missed catch';
         else if (catching && !chooseLane) tip = 'Catch in ' + catchText;
         else if (safe) tip = touch && !padActive ? 'Tap Super now' : specialKey + ' · Super now';
         else if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
@@ -2446,7 +2653,7 @@
         const box = node('button', null, (r.high ? 'high' : 'low') + (won ? ' mastered' : ''));
         box.append(
           node('b', (d < 0 ? '← ' : '') + r.name + (d > 0 ? ' →' : '')),
-          node('span', r.high ? 'High · Ramp trick' : f.id === 4 ? 'Rail · Two gates' : 'Low · Two gates'),
+          node('span', r.high ? 'High · Ramp trick' : f.id === 5 ? 'Rail transfer · Gates' : f.id === 4 ? 'Rail · Two gates' : f.id%2 ? 'Low · Two gates' : 'Tunnel · Two gates'),
           node('small', won ? '★ Mastered' : found ? 'Explored' : 'New'),
           node('strong', record ? 'Best ' + Ride.clock(record) : 'Practice')
         );
@@ -2471,8 +2678,8 @@
     secret.onclick = () => playSection('hidden');
     panel.append(secret);
     dialog('Trail map', mountainName(), panel, [
-      ['Back', mountains],
-      ['Full run', () => start('style')]
+      ['Full run', () => start('style')],
+      ['Back', mountains]
     ]);
   }
   function mountains() {
@@ -2496,7 +2703,7 @@
     ]);
     function refreshLock() {
       const locked = !Ride.available(guide.current(), best);
-      const [select, practice, map] = $('actions').children;
+      const [select, practice, map] = menuActions;
       select.textContent = locked ? (guide.current() === 6 && Ride.available(5,best) ? 'View Everest' : 'Go to Cups') : 'Select course';
       practice.disabled = map.disabled = locked;
     }
@@ -2565,7 +2772,7 @@
       const action = $('equipItem');
       action.textContent = !enabled ? 'Locked' : item.superMove ? 'Two bars' : equipped ? 'Equipped' : 'Equip';
       action.disabled = !enabled || equipped || !!item.superMove;
-      const practice = $('actions').lastElementChild;
+      const practice = menuActions[1];
       practice.disabled = !open || (slot === 'variation' && !equipped && !item.superMove);
       practice.textContent = !open ? 'Rider locked' : practice.disabled ? 'Equip to practice' : item.superMove ? 'Practice super' : 'Practice signature';
       $('itemTitle').textContent = item.name + bonus;
@@ -2672,13 +2879,16 @@
     scene = 'online';
     $('netStatus').textContent = '';
     menuReturn = menu;
-    dialog('Online race', 'Private · 2–6 riders', $('joinPanel').content.cloneNode(true), [['Back', menu]]);
+    dialog('Online race', 'Private · 2–6 riders', $('joinPanel').content.cloneNode(true), [
+      ['Create private room', () => enter('create')],
+      ['Back', menu]
+    ]);
     $('venue').textContent = mountainName();
     const local = location.protocol === 'file:';
     $('roomHint').textContent = local
       ? 'Private rooms need a server. Use npm start and open http://localhost:8000.'
       : message || 'Race at 100% speed. Online runs do not affect solo records.';
-    $('host').disabled = $('enterRoom').querySelector('button').disabled = local;
+    menuActions[0].disabled = $('enterRoom').querySelector('button').disabled = local;
     const enter = (action) => {
       if (network || local) return;
       const code = $('code').value.trim().toUpperCase();
@@ -2722,7 +2932,6 @@
         night: best.light === 'night'
       });
     };
-    $('host').onclick = () => enter('create');
     $('enterRoom').onsubmit = (e) => {
       e.preventDefault();
       enter('join');
@@ -2745,7 +2954,7 @@
             () => {
               if (network) {
                 network.begin();
-                $('actions').firstChild.disabled = true;
+                menuActions[0].disabled = true;
               }
             }
           ],
@@ -2764,7 +2973,7 @@
       };
       $('copyCode').focus();
     }
-    const startButton = $('actions').firstChild;
+    const startButton = menuActions[0];
     startButton.hidden = !host;
     startButton.disabled = info.players.length < 2;
     const hint =
@@ -2834,6 +3043,8 @@
   window.addEventListener('pagehide', () => network?.close());
 
   function pauseToggle() {
+    if (scene==='tourLoad') { loadingTicket++; return chapter(); }
+    if (scene==='story' || scene==='worldTour' || (scene==='result' && state?.chapter)) return menuReturn();
     if (['challenges', 'locker', 'lobby', 'mountains', 'online', 'practice', 'cup', 'trails'].includes(scene))
       return menuReturn();
     if (state?.online && scene !== 'result') {
@@ -2862,7 +3073,7 @@
   $('full').onclick = full;
   $('sound').onclick = mute;
   $('pause').onclick = pauseToggle;
-  $('race').onclick = () => start('race');
+  $('race').onclick = openStory;
   $('cup').onclick = cup;
   $('challenges').onclick = challenges;
   $('style').onclick = () => start('style');
@@ -2926,10 +3137,17 @@
       document.querySelectorAll(
         $('overlay').hidden ? '#menu button' : '#dialog button,#dialog select,#dialog input,#dialog summary'
       )
-    ).filter((el) => !el.disabled && el.getClientRects().length);
+    ).filter((el) => !el.disabled && el.getAttribute('aria-hidden')!=='true' && el.getClientRects().length);
   }
   function moveFocus(dx, dy) {
-    if (scene !== 'menu' && scene !== 'locker') return cycle(dx || dy);
+    if (scene==='story') {
+      if(dx) return carouselShift(dx);
+      const options=[...$('actions').children].filter(b=>!b.disabled);
+      const index=options.indexOf(document.activeElement);
+      options[(index+dy+options.length)%options.length].focus();
+      return;
+    }
+    if (scene !== 'menu' && scene !== 'locker' && scene !== 'worldTour') return cycle(dx || dy);
     const buttons = focusables();
     const current = buttons.indexOf(document.activeElement);
     const boxes = buttons.map(button => button.getBoundingClientRect());
@@ -2944,7 +3162,7 @@
 
   function confirmAction() {
     if (scene === 'mountains' && document.activeElement.matches('.postcards button')) {
-      $('actions').firstChild.click();
+      $('actions').lastElementChild.click();
       return;
     }
     if (
@@ -2953,8 +3171,8 @@
       document.activeElement.matches('summary,input[type=checkbox]')
     )
       document.activeElement.click();
-    else if (scene === 'menu') start('race');
-    else if (!$('overlay').hidden) $('actions').firstChild.click();
+    else if (scene === 'menu') openStory();
+    else if (!$('overlay').hidden) $('actions').lastElementChild.click();
   }
   window.addEventListener('keydown', (e) => {
     padActive = false;
@@ -3174,6 +3392,7 @@
       requestAnimationFrame(frame);
       return;
     }
+    if (!document.hidden && prizeView) prizeView.draw(ms);
     if (!document.hidden && scene === 'menu') {
       reel.draw(ms, best.reduced, pausedFilm);
       if (deckVisible.matches) homeDeck.draw(ms);
@@ -3224,7 +3443,7 @@
       const backlog = state.online
         ? network.elapsed() - state.time
         : Math.min(1, accumulator + budgetStep.deferred + elapsed * rate);
-      const { steps, phase, deferred } = Run.schedule(backlog, Ride.dt, budgetStep);
+      const { steps, phase, deferred } = Run.schedule(backlog, Ride.dt, budgetStep, meter);
       accumulator = phase;
       if (state.online) network.interpolate(steps * Ride.dt);
       const wasFull = state.stylePower === 100, wasSuper = state.superPower === 100;
@@ -3238,6 +3457,7 @@
         const step = inputClock.read(tickControls, state.air);
         if (state.challenge) Challenges.input(state.challenge.log, step);
         Ride.tick(state, step);
+        if (state.chapter) WorldTour.observe(state,Ride.length);
         if (recording) Ghost.record(recording, state);
       }
       if (state.tour && !beforeGoal && state[state.tour.stat]) {
@@ -3314,6 +3534,7 @@
   }
   store();
   syncAudio();
+  $('startNotice').remove();
   openInvitation();
   window.addEventListener('hashchange', openInvitation);
   requestAnimationFrame(frame);

@@ -773,7 +773,7 @@ test('the locker camera keeps the entire model visible while rotating, hopping a
   }
   const locker = vm.runInNewContext(source('locker') + '\nLocker', {
     ...env, performance:{now:() => 0}, window:{THREE:{...THREE,WebGLRenderer:Driver}},
-    riderFactory, batchRiders, Roster:Ride.roster
+    riderFactory, batchRiders, Roster:Ride.roster, WorldTour:require('../src/world-tour')
   });
   const card = {...canvas(), width:512, height:512, clientHeight:345, setPointerCapture() {}};
   const stage = locker.preview(card,{});

@@ -370,9 +370,15 @@ const Rhythm = (() => {
     const flow = drive * (1 - reach) * (1 - folded);
     const change = flow * ((s.edgeAxis ?? lean) - (s.carveLean ?? lean));
     const weight = flow * (.5 * lean + .32 * (s.carveLean || 0) + .18 * (s.edgeAxis || 0));
-    const flex = flow * (.26 * edge + .24 * brake + .20 * speed + .3 * (s.compression || 0));
+    const wallFlex = flow * (s.wallLoad || 0);
+    const flex = .24*wallFlex + flow * (.26 * edge + .24 * brake + .20 * speed + .3 * (s.compression || 0));
     const settle = flow * (1 - .4 * speed);
+    // The edge unweights first, followed by extension of the legs.
+    // Compress into a linked rotation then open before the landing.
+    const rebound = flow * Math.sin(PI*clamp((s.rebound || 0)/.26))**2;
+    const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
+      .093*wallFlex + .086*spinLoad - .082*rebound +
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
       .14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
@@ -407,7 +413,7 @@ const Rhythm = (() => {
       -0.22 +
       (nova ? 0.37 : -0.18) * dance +
       (nova ? 0.15 : -0.17) * floating +
-      -.32*railSet + accent.twist*hold + .12*shiftEdge + .29 * lean - .19 * set + .15 * press +
+      .19*spinLoad*(s.spinDir || 0) + .083*rebound*lean - .32*railSet + accent.twist*hold + .12*shiftEdge + .29 * lean - .19 * set + .15 * press +
       0.2 * turn +
       0.42 * folded -
       0.32 * rail +
@@ -420,7 +426,7 @@ const Rhythm = (() => {
       0.1 * turn;
     const shift = .043 + .08 * speed + .085 * folded + .075 * set + .038*flex - .05*weight;
     const boardYaw =
-      .76 + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
+      .76 - contact*(.06*lean+.034*(s.edgeAxis||0)) + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
       (0.31 + 0.095 * edge) * lean -
       0.72 * rail -
@@ -429,7 +435,7 @@ const Rhythm = (() => {
       0.19 * folded;
     const bank =
       -1.05 * offAxis - 0.32 * counter - (s.sky && s.lane ? 0.19 * s.lane * clamp(Math.abs(s.vx || 0) / 10) : 0) +
-      .082*skid - (.24 + .108 * edge) * lean -
+      .082*skid - (.24 + .108 * edge + .068*edge*edge) * lean -
       0.24 * tilt -
       0.51 * side * reach +
       0.29 * kick +
@@ -793,7 +799,7 @@ const Rhythm = (() => {
   // existing fixed-step carve damper so the lead coasts to zero in flight.
   function lookAhead(s) {
     if (s.reduced || s.flyover) return 0;
-    return .052 * (s.carveLean || 0) * smooth(((s.v || 0) - 8) / 25);
+    return .058 * (s.carveLean || 0) * (1-.38*(s.wallLoad||0)) * smooth(((s.v || 0) - 8) / 25);
   }
   // One phase clock for both cameras. Zoom into the pose on the way up,
   // then open the view toward the snow before the player has to steer.

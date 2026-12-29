@@ -20,7 +20,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
     W = canvas.clientWidth;
     H = canvas.clientHeight;
     if (!W || !H) return;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5, (800+800*quality) / Math.max(W, H));
+    const pixels = slowDevice && !quality ? Math.sqrt(355000/(W*H)) : 1.5;
+    const r = Math.min(window.devicePixelRatio || 1, pixels, (800+800*quality) / Math.max(W, H));
     ratio = r;
     const width=Math.round(W*r), height=Math.round(H*r);
     if(canvas.width!==width)canvas.width=width;
@@ -216,12 +217,19 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const fork = Ride.forkAt(a) || Ride.forkAt(b);
     const shelf = b >= Ride.shelf.start && a <= Ride.shelf.end;
     // Away from the fork and shelf, join the flat centre on low budgets.
-    if (!quality && !fork && !shelf) band(-11.2,11.2,surface);
+    const bowl = Ride.wallAt((a+b)*.5);
+    if (!quality && !fork && !shelf && !bowl) band(-11.2,11.2,surface);
     else for(const d of [-1,1]) {
       if(d===Ride.shelf.side && b>=Ride.shelf.start && a<=Ride.shelf.end){
         band(6*d,7*d,surface);
         band(7*d,8.2*d,night?'#8260ad':'#b399d6');
         band(8.2*d,11.2*d,surface);
+      }else if (bowl) {
+        band(6*d,7.25*d,surface);
+        band(7.25*d,8.3*d,dunes?'#f5ad63':night?'#7ea5dc':'#c9e7fb');
+        band(8.3*d,9.3*d,dunes?'#eb9f52':night?'#6b92c6':'#afd4f7');
+        band(9.3*d,10.5*d,dunes?'#dc8844':night?'#5d7dad':'#98c0ec');
+        band(10.5*d,11.2*d,surface);
       }else band(6*d,11.2*d,surface);
       if(fork){
         band(.34*d,6*d,surface);
@@ -234,10 +242,16 @@ function mountain(canvas, slowDevice=false, preview=false) {
       poly([point(u+.15,a),point(u+.21,a),point(u-.2,b),point(u-.23,b)],'#ffffff80');
     }
     if(dunes){
-      const u=1.45*Math.sin(a*.24);
-      poly([point(-11,a),point(11,b),point(11,b+u*.17),point(-11,a+.3)],'#aa48272a');
+      const salt = Festival.saltFlat(z);
+      if(salt>.03) {
+        c.globalAlpha=salt*.67;
+        strip(a,b,-11,11,night?'#cf9f9d':'#ffebc3');
+        c.globalAlpha=1;
+      }
+      const u=1.45*Math.sin(a*.24), radius=bowl?7:11;
+      poly([point(-radius,a),point(radius,b),point(radius,b+u*.17),point(-radius,a+.3)],'#aa48272a');
       for(const side of [-1,1]){
-        const crest=(z)=>point(side*33,z,11+6*Math.sin(z*.057+side)+2*Math.cos(z*.13));
+        const crest=(z)=>point(side*33,z,(1-.8*salt)*(11+6*Math.sin(z*.057+side)+2*Math.cos(z*.13)));
         poly([point(side*11,a),point(side*11,b),crest(b),crest(a)],side===1?'#b9502966':'#ffc26f78');
       }
     }
@@ -256,13 +270,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.globalAlpha = 1;
     }
     const cast = Festival.skyline(Ride.course,0,a+d*.5);
-    if (cast && z-ground<85) {
+    if (cast && !bowl && z-ground<85) {
       c.globalAlpha = cast;
       band(-11,11,city?'#6155be':canyon?'#905f98':'#274e92');
       c.globalAlpha = 1;
     }
     const spill = Ride.flood(5, a + d * .5);
-    if (spill) {
+    if (spill && !bowl) {
       c.globalAlpha = .54 * spill;
       band(-11,0,city?'#79e9ff':'#cdfaff');
       band(0,11,city?'#ffc6ff':canyon||talgar?'#ffefc1':'#cdfaff');
@@ -270,7 +284,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     for (const sign of[-1, 1]) {
       const s = sign, a1 = 11.35 * s, w = 1.58 + rand(z / 2 + s) * 1.85;
-      if (quality || z-ground<34) {
+      if (bowl<3.1 && (quality || z-ground<34)) {
         band(s * 9.8, s * 10.7, dunes?'#df7a36':night?'#5c8bc2':'#e0f2ff');
         if (quality) band(s * 10.65, s * 10.74, '#8dbef5');
       }
@@ -289,7 +303,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
           rect(x - k * 0.064, y - k * 1.17, k * 0.13, k * 0.11, white);
         }
       }
-      if (z % 12 === 0 || z % 28 === 0) {
+      if (!bowl && (z % 12 === 0 || z % 28 === 0)) {
         poly([point(11 * s, a), point((7 - shade * 7) * s, a + 1.5), point(11 * s, b + 0.5)], '#c4dcfb88');
       }
     }
@@ -370,7 +384,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (k > H * 0.32) return;
     c.save();
     c.translate(x, y);
-    c.scale(k, k);
+    c.scale(k * Ride.spread(10.2,z)/10.2, k);
     for (const s of[-1, 1]) {
       rect(10.2 * s - 0.5, -9, 1, 9, ink);
       rect(10.2 * s - 0.78, -3, 1.56, 3, color);
@@ -463,21 +477,25 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
     const accent = city?(z % 24 === 0 ? '#f447ad' : '#24e5ff'):canyon?'#ffb75b':'#7deaff';
-    const ice=!canyon && !city && z>=1600;
+    const ice=!canyon && !city && (gallery || z>=1600);
     const stone=ice ? (talgar ? ['#412d85','#5354ad','#8c95ef','#44368d'] :
       ['#1a507f','#3883a8','#559cbe','#367597','#24639b']) : dunes ? ['#773638','#974433','#a8513a','#84372c'] :
       canyon ? ['#59273a','#682f42','#753747'] : ['#122243','#1e3960','#253763','#193159'];
-    for(const side of (gallery ? [-trail.park.side] : [-1,1])){
+    for(const side of (gallery ? [gallery.side] : [-1,1])){
       function arc(i,at) {
-        const [x,y]=gallery ? Ride.galleryPoint(i,at) : Ride.vaultPoint(side,i,at);
+        const [x,y]=gallery ? Ride.galleryPoint(i,at,side) : Ride.vaultPoint(side,i,at);
         return point(x,at,y);
       }
       let front=arc(0,a),rear=arc(0,b);
       for(let i=1;i<=(gallery ? 10 : 9);i++){
         const f=arc(i,a),r=arc(i,b);
         poly([front,rear,r,f],stone[(i+(dunes || ice ? Math.abs(z/8)%3 : 0))%stone.length]);
+        if(gallery && (i===1 || i===10 || (i+z/8)%3===0)) {
+          const shine = ice ? '#a2faff38' : canyon ? '#ffc1842b' : '#709cff33';
+          poly((z/8+i)%2 ? [front,rear,f] : [f,rear,r],shine);
+        }
         if(ice && (z/8+i+side)%7===0) stroke(front,r,r[2]*.08,'#bbfaff');
-        if((!ice && z%24===0) || (gallery ? z+8===Ride.gallery.end : !Ride.vault(z+8)))
+        if((!ice && z%24===0) || (gallery ? z+8===gallery.end : !Ride.vault(z+8)))
           stroke(rear,r,r[2]*.29,dunes?'#ffad60':accent);
         if(i===1 || i===4 || i===8) stroke(f,r,r[2]*.14,accent);
         front=f; rear=r;
@@ -485,8 +503,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
       stroke(point(11.4*side,a,1),point(11.4*side,b,1),point(0,b)[2]*.17,dunes?'#76ffef':accent);
     }
     if (gallery) {
-      const low = -trail.park.side;
+      const low = gallery.side;
       strip(a,b,low*.4,low*11.6,canyon ? '#55253352' : '#146ebf32');
+      for(const x of [low*.45,low*11.5]) {
+        const p=point(x,a,.75), q=point(x,b,.75);
+        stroke(p,q,q[2]*.26,'#092149');
+        stroke(p,q,q[2]*.13,ice?'#bdffff':accent);
+        if(z%24===0) stroke(p,point(x,a,3.2),p[2]*.12,accent);
+      }
       return;
     }
     poly([point(-11.7,a),point(11.7,a),point(11.7,b),point(-11.7,b)],dunes?'#61233780':'#29459660');
@@ -509,7 +533,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
         const j = Math.max(near, z + i * step), k = Math.min(end, z + (i + 1) * step);
         if (k <= j) continue;
         const swap = (j+k)/2 >= f.switchAt && (j+k)/2 < f.switchEnd;
-        const trim = swap ? '#39f4ff' : '#ff4a6e';
+        const pop = Ride.popBand(f,(j+k)/2);
+        const trim = pop || f.receiver ? '#ffcb20' : swap ? '#39f4ff' : '#ff4a6e';
         const a = sx(j, 0.6), b = sx(k, 0.6);
         stroke(sx(j, 0), sx(k, 0), a[2] * 0.38, '#a4c5eb');
         if (!f.airOnly) stroke(sx(j, 0), a, a[2] * 0.12, ink);
@@ -529,6 +554,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
         }
         if (f.shape === 'box') {
           poly([sx(j,0.66,-0.62),sx(j,0.66,0.62),sx(k,0.66,0.62),sx(k,0.66,-0.62)],trim,ink,2);
+          if (pop) {
+            const tip = sx(k,.69);
+            for (const d of [-1,1]) stroke(sx(j,.69,d*.36),tip,a[2]*.12,ink);
+          }
           continue;
         }
         stroke(a, b, a[2] * (f === Ride.skyline ? 0.82 : 0.235), ink);
@@ -544,7 +573,10 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     const col = pad ? '#006af6' : f.sky ? '#ff1283' : f.wire ? '#ffba00' : f.gap ? red : f.shape === 'bank' ? '#ffbd20' : f.shape === 'kicker' ? '#4befff' : lime;
     if (!pad) {
-      for (const s of[-1, 1]) poly([pr(s, near), pr(s, end), point(x + s * w, end)], '#1a4980');
+      for (const s of[-1, 1]) for(let d=end;d>near;d-=2) {
+        const b=Math.max(near,d-2);
+        poly([pr(s,b),pr(s,d),point(x+s*w,d),point(x+s*w,b)],'#1a4980');
+      }
     }
     if (!pad) {
       for(let d=end; d>near; d-=2) for(let j=1;j<f.stops.length;j++) {
@@ -609,9 +641,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
   }});
   function roadside(x,z,label,tint) {
+    const outside=Ride.wallAt(z)>0 && Math.abs(x)>7;
+    if (outside) x=Math.sign(x)*13;
     obstacles.push({z,draw:()=>{
       if(z < ground+1) return;
       const [u,v,k]=point(x,z,2.4);
+      if(outside) rect(u-.09*k,v,.18*k,k*2.4,ink);
       rect(u-2.4*k,v-.62*k,k*4.8,k*1.24,ink);
       txt(label,u,v,.76*k,tint);
     }});
@@ -764,7 +799,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
       const x=(W-w)*.5-angle*W*.114, y=horizon-h*(night&&!storm?.57:.65)+H*.067*fly;
       // Cache the panorama at output resolution for unrotated views. Keep the
       // original for banked shots to avoid a second resampling pass.
-      if(!s.reduced && (Math.abs(s.lean)>.01 || wobble)) c.drawImage(vista,x,y,w,h);
+      const rolled=!s.reduced && (Math.abs(s.lean)>.01 || wobble);
+      if(rolled && quality) c.drawImage(vista,x,y,w,h);
       else {
         const width=Math.round(w*ratio), height=Math.round(h*ratio);
         if(!panorama || panorama.width!==width || panorama.height!==height || source!==vista){
@@ -772,10 +808,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
           context(panorama,false).drawImage(vista,0,0,width,height);
           source=vista;
         }
-        c.save();
-        c.resetTransform();
-        c.drawImage(panorama,Math.round(x*ratio),Math.round(y*ratio));
-        c.restore();
+        if (rolled) c.drawImage(panorama,x,y,w,h);
+        else {
+          c.save();
+          c.resetTransform();
+          c.drawImage(panorama,Math.round(x*ratio),Math.round(y*ratio));
+          c.restore();
+        }
       }
     }
     if(storm&&night)rect(-W*.1,-H*.1,W*1.2,H*1.2,'#071c48aa');
@@ -783,6 +822,21 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const gust=Festival.gust(Ride.course,s.z,s.outing,s.x);
     const depth = 4*Math.round(9*plunge)+(storm ? Math.round((130+32*quality-54*gust)/4)*4 : 108+56*quality), limit = ground + depth, near = Math.floor(camZ / 4) * 4;
     for (let z = near + depth + 8; z >= near; z -= 4) snow(z, 4);
+    // Paint continuous rim lines after the terrain pass. A nearer wall
+    // segment must not overwrite the far end of the previous marker.
+    for (let z=near+depth;z>=near;z-=4) {
+      if (z+4<=camZ+1 || Ride.wallAt(z+2)<3.1) continue;
+      const a=Math.max(z-.07,camZ+1), b=z+4.07;
+      for (const side of [-1,1]) {
+        strip(a,b,side*9.68,side*10,ink);
+        strip(a,b,side*9.74,side*9.88,dunes?'#ffda55':'#47f8ff');
+        if (z%12===0) {
+          const mid=(a+b)*.5;
+          for(const at of [a,b]) poly([point(side*8.55,at),point(side*8.85,at),
+            point(side*9.55,mid),point(side*9.25,mid)],ink);
+        }
+      }
+    }
     if (s.z > length - 199) for (let i = 0; i < 20; i++) {
       const x = i * 1.04 - 10.4;
       strip(length, length + 1, x, x + 1.04, i % 2 ? 'white' : ink);
@@ -820,8 +874,13 @@ function mountain(canvas, slowDevice=false, preview=false) {
       cut(.86*side,side,dunes?'#ffda8f':'#faffff');
       c.globalAlpha=1;
     }
-    const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < limit);
+    // Occlude the valley below a convex lip. In painter order a distant
+    // tower would otherwise be projected over the near face of the bowl.
+    const crest=trail.park.drops.find(d=>d.start>ground+6 && d.start<limit);
+    const visibleEnd=crest ? crest.start+4 : limit;
+    const objects = obstacles.filter(o => (o.end || o.z) > camZ + 1 && o.z < visibleEnd);
     Festival.visit(Ride.course,s,depth,(kind,x,z,y,turn=0,size=1)=>{
+      if (crest && z>visibleEnd) return;
       if(z<=camZ+1)return;
       objects.push({z,draw:()=>{
         const [u,v,k]=point(x,z,y),{tile,w,h}=sprite(kind);
@@ -871,7 +930,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const ghost=s.ghost;
     if(ghost && ghost.z>ground-1 && ghost.z<ground+74 && Math.hypot(ghost.x-s.x,ghost.z-ground)>.94){
       objects.push({z:ghost.z,draw:()=>{
-        const [x,y,k]=point(ghost.x,ghost.z,ghost.h);
+        const [x,y,k]=point(ghost.x,ghost.z,Ride.boardHeight(ghost));
         c.save();c.globalAlpha=.45;
         drawRider(c,ghost,x,y,k,'#00ecff',true);
         c.globalAlpha=1;
@@ -887,7 +946,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       objects.push({
         z: a.z,
         draw: () => {
-          const [x, y, k] = point(a.x, a.z, a.h), xx = point(a.x, a.z);
+          const [x, y, k] = point(a.x, a.z, Ride.boardHeight(a)), xx = point(a.x, a.z);
           if (x < -k || x > W + k) return;
           ellipse(x, xx[1], k * 0.84, k * 0.15, '#3763a644');
           const tips = drawRider(c, a, x, y, k, kits[i],!!a.rider);
@@ -915,11 +974,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     for (let z = near + depth + 8; z >= near; z -= 4) {
       if (z % 8 === 0) {
         if (Ride.vault(z)) tunnel(z);
-        else if(z >= Ride.gallery.start && z < Ride.gallery.end) tunnel(z,true);
+        else {
+          const roof = Ride.galleryAt(z);
+          if (roof) tunnel(z,roof);
+        }
       }
-      if (z > camZ + 0.7 && !(Ride.vault(z))) {
+      if (z < visibleEnd && z > camZ + 0.7 && !(Ride.vault(z))) {
         for (let side of[-1, 1]) {
-          if (z>=Ride.gallery.start && z<Ride.gallery.end && side===-trail.park.side) continue;
+          if (Ride.galleryAt(z,16)?.side===side || (dunes && Festival.saltFlat(z)>.62)) continue;
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);
           if (!Festival.clear(Ride.course,z) && ((canyon||city||storm)?(z%12===0):(v > 0.32 && !(z > 980 && z < 1140)))) pine(side * (13.2 + v2 * 8), z, 4 + v * 8, Math.floor(v2 * 5));
           if (quality===1 && v2 > 0.62 && !Festival.clear(Ride.course,z)) pine(side * (21 + v * 15), z, 9 + v2 * 9, Math.floor(v * 5));
@@ -946,10 +1008,16 @@ function mountain(canvas, slowDevice=false, preview=false) {
       rect(-0.1*W, -0.1*H, 1.2*W, 1.2*H, '#081648');
       c.globalAlpha = 1;
     }
-    const [x, y, k] = point(s.x, s.z, s.h), foot = point(s.x, s.z);
+    const [x, y, k] = point(s.x, s.z, Ride.boardHeight(s)), foot = point(s.x, s.z);
     const shadowY = foot[1] - k * (s.air ? 0 : s.h);
-    if (!s.flyover) ellipse(x + k * 0.13, shadowY, k * (0.88 - fly * 0.26), k * 0.159, '#274f973b');
-    if (!s.flyover) ellipse(x + k * 0.12, shadowY, k * 0.55, k * 0.09, '#274f9744');
+    if (!s.flyover) {
+      c.save();
+      c.translate(x,shadowY);
+      c.rotate(-Math.atan(Ride.crossSlope(s.x,s.z)));
+      ellipse(k*.13,0,k*(.88-fly*.26),k*.159,'#274f973b');
+      ellipse(k*.12,0,k*.55,k*.09,'#274f9744');
+      c.restore();
+    }
     const style=Ride.roster.get(s.rider);
     if (!s.reduced && (s.signature || s.burst > 1.6)) {
       for (let i = 0; i < 28; i++) {

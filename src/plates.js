@@ -55,7 +55,12 @@ const Plates = (() => {
       const peak = ride.courses[id];
       const art = el('peakArt');
       art.dataset.peak = id;
-      art.style.setProperty('--scene', 'url(../assets/peaks/view-' + id + '.webp)');
+      const scene = root.baseURI ? new URL(peak.art,root.baseURI).href : peak.art;
+      art.style.setProperty('--scene', 'url("' + scene + '")');
+      // A slow or missing large photo must leave a course-specific image.
+      const backup='assets/peaks/'+id+'.webp';
+      const url=root.baseURI ? new URL(backup,root.baseURI).href : backup;
+      art.style.setProperty('--poster','url("'+url+'")');
       el('conditions').textContent = peak.conditions;
       el('temperature').textContent = peak.temperature + '°C';
       el('windSpeed').textContent = String(peak.wind);

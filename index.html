@@ -9,6 +9,8 @@
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/faces-a.webp" />
     <link rel="preload" as="image" href="assets/faces-b.webp" />
+    <link rel="preload" as="image" href="assets/peaks/view-0.webp" />
+    <link rel="prefetch" as="image" href="assets/peaks/liwa.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
@@ -18,6 +20,8 @@
     <link rel="stylesheet" href="src/garage.css" />
     <link rel="stylesheet" href="src/circuit.css" />
     <link rel="stylesheet" href="src/chrome.css" />
+    <link rel="stylesheet" href="src/world-tour.css" />
+    <link rel="stylesheet" href="src/menu-actions.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -152,7 +156,7 @@
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
         <div class="edition">
-          <span>V. 0.30.0</span>
+          <span>V. 0.34.0</span>
           <a href="https://github.com/acaspx" target="_blank" rel="noopener noreferrer"
              aria-label="by acaspx on GitHub (opens in a new tab)">
             <svg aria-hidden="true"><use href="#peaks"/></svg>
@@ -162,7 +166,7 @@
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
-        <div class="peakArt" id="peakArt" aria-hidden="true">
+        <div class="peakArt" id="peakArt" data-peak="0" aria-hidden="true">
           <i class="gust"></i><i class="flakes far"></i><i class="flakes near"></i>
         </div>
         <button id="mountains" title="Choose a mountain">
@@ -170,16 +174,16 @@
           <strong id="courseName">Kestrel Ridge</strong>
           <span class="forecast">
             <svg viewBox="0 0 28 28" aria-hidden="true"><path id="weatherIcon" /></svg>
-            <b id="conditions"></b><span id="temperature"></span>
+            <b id="conditions">Flurries</b><span id="temperature">−4°C</span>
           </span>
           <span class="forecast wind">
             <svg viewBox="0 0 28 28" aria-hidden="true">
               <path d="M4 9h11a3.5 3.5 0 1 0-3.5-3.5M2 14h20a3 3 0 1 0-3-3M5 19h10a3.5 3.5 0 1 1-3.5 3.5" />
             </svg>
-            <b id="windSpeed"></b>
+            <b id="windSpeed">12</b>
           </span>
           <span class="peakSpace"></span>
-          <span class="peakData"><b id="difficulty"></b></span>
+          <span class="peakData"><b id="difficulty">Beginner</b></span>
           <span class="chart">
             <span>Trail <b id="routeCount"></b></span>
             <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
@@ -199,7 +203,7 @@
 
       <section class="folio riderPlate" aria-label="Rider selection">
         <div class="legend"><b>Rider</b><button id="filmToggle" aria-label="Pause rider preview">Ⅱ</button></div>
-        <div id="pilotArt" class="pilotArt photo" aria-hidden="true"><canvas id="actionShot" width="640" height="720"></canvas></div>
+        <div id="pilotArt" data-pilot="nova" class="pilotArt photo" aria-hidden="true"><canvas id="actionShot" width="640" height="720"></canvas></div>
         <div class="pilotProfile" aria-live="polite" aria-atomic="true">
           <div class="pilotName"><strong id="pilotName">Nova</strong></div>
           <button type="button" id="watchMove">
@@ -219,8 +223,7 @@
         <div class="legend"><b>Play</b></div>
         <div class="events">
           <button class="eventCard" id="race">
-            <strong>Race</strong><span id="bestTime">5 rivals</span>
-            <i class="print" aria-hidden="true"></i>
+            <strong>Story Mode</strong><span id="worldStatus">World Tour</span>
           </button>
           <button class="eventCard" id="style">
             <strong>Trick Run</strong><span id="bestScore">Solo</span>
@@ -232,7 +235,7 @@
           </button>
         </div>
         <div class="extras">
-          <button id="bigAir" aria-label="Big Air practice">
+          <button id="bigAir" aria-label="Big Air · Single jump practice" title="Single jump · Land a trick in either lane">
             <svg viewBox="0 0 30 30" aria-hidden="true">
               <path d="M2 23C13 22 20 15 22 4H28V26H2Z" stroke-width="2.7"/>
               <path d="M12 25 24 14V25Z" fill="currentColor" stroke="none"/>
@@ -413,6 +416,8 @@
       </div>
     </section>
     <div id="caption" aria-live="polite"></div>
+    <aside id="startNotice" role="status">Loading the mountain… <a href="">Reload game</a></aside>
+    <div id="tourLoad" hidden></div>
     <section class="overlay" id="overlay" hidden>
       <article id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading">
         <div id="label">KESTREL RIDGE</div>
@@ -460,7 +465,6 @@
       <p>
         Host a race on <b id="venue"></b> or join a friend’s room. Everyone needs access to the same game server.
       </p>
-      <button class="invite" id="host">Create private room</button>
       <form id="enterRoom">
         <label for="code">Room code</label>
         <div>
@@ -494,9 +498,17 @@
         Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, LB tail press, Start pause, Y restart offline. In
         Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
       </p>
+      <details><summary>Story mode &amp; rewards</summary>
+      <p>Select a rider with left or right, swipe, or tap a portrait. In <b>First Tracks</b>,
+        place in the top three, score 18,000 in Skyline Jam, then beat Kai one on one.
+        Every new star earns 100 XP for that rider. Each first clear earns gear you can equip
+        immediately or find later in the Locker. Your best stars stay with you on retries.</p>
+      <p>Select <b>Quick race</b> on the rider screen to race your chosen mountain.
+        Story Mode and saved Cup rounds count toward rider unlocks. Quick Race keeps its own times and ghosts.</p>
+      </details>
       <details><summary>Race &amp; routes</summary>
       <p>
-        Beat five rivals in <b>Race</b> or chase the Trick Run targets for this mountain.
+        Beat five rivals in <b>Quick Race</b> or chase the Trick Run targets for this mountain.
         <b id="medalTargets"></b>. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
         run. For <b>Summit Tour</b>, choose the mountain name and ride all five in sequence. Each goal adds 5,000
         points to your tour score.
@@ -510,7 +522,8 @@
         Skim an orange tree pad for <b>+8 boost</b>. Clipping a trunk costs speed.
         Smash wood crates or boost through blue-banded saplings. Steer clear of black and yellow pads.
         Aim for the left side of the first ramp to catch the suspended gold rail.
-        Hold a clean turn until Edge set or Deep edge, then straighten for a burst. Hit the center of a blue pad to chain it. On blue ice, brake to regain grip.
+        Hold a clean turn until Edge set or Deep edge, then straighten for a burst or turn straight onto the other edge for extra speed. Hit the center of a blue pad to chain it. On blue ice, brake to regain grip.
+        Aim up a striped wall at 72 km/h or faster to pop back into the bowl. Brake to stay low.
         Ride the pink cliff ramps over rooftops or carve down the steep snow beside them.
         Take the high edge of a gold bank for extra air. Follow the <b>striped ramps</b> for jumps,
         <b>raised rails</b> for grinds and <b>blue arrows</b> for speed. In
@@ -549,7 +562,8 @@
         In <b>Big Air</b>, hit the center of the orange ramp. Near the peak, tap left for speed or right
         for points. Land a trick on the marked snow to earn the reward.
         On a rail, hold left or
-        right for a press. On a long rail, hold the opposite direction on the cyan band for a <b>Press switch</b>. Pop out and land a trick to link it. Pick <b>Practice lines</b>
+        right for a press. On a long rail, hold the opposite direction on the cyan band for a <b>Press switch</b>. Pop out and land a trick to link it. At the sixth fork, take the low tunnel. Tap Trick on gold, or hold Jump and release on gold in Manual or Pro. Catch the second rail for 1,250 base points. You can also ride through both gates.
+        Pick <b>Practice lines</b>
         from the mountain menu or pause screen to try a short section.
       </p>
       <p>
@@ -568,7 +582,8 @@
         5.4 seconds to extend the chain. Ramp airtime pauses the timer. Land tricks or finish grinds to fill the cyan signature meter. Once full,
         press <b>Enter</b> (or Shift + Return), tap <b>Special</b> or press <b>RB</b> to launch <b id="move"></b>.
         Trigger early on a ramp with at least 1.78 s left for an <b>Apex</b> signature. Land it for
-        3.2 seconds of free speed. A short jump earns the standard version. Change grip, direction or landing
+        3.2 seconds of free speed. A short jump earns the standard version.
+        When <b>Spin out</b> appears, tap left or right as you catch the board. Land the extra 360° for 600 bonus points. Change grip, direction or landing
         edge to build a chain. Holding the same move across jumps earns reduced points.
       </p>
       <p>
@@ -583,6 +598,10 @@
       </p>
       <details>
         <summary>Advanced tips</summary>
+        <p>
+          To link carves, hold a turn until the edge sets and roll straight to the other side.
+          A clean <b>Edge change</b> adds grip and exit speed. Brake to tighten your line on ice.
+        </p>
         <p>
           Try a forward flip with a grab for a <b>Nose</b>, or spin left and grab for a <b>Tail</b>. Repeated jumps
           on flat snow within 4.8 seconds break your chain and pay less. Ramps and rails still pay in full. In
@@ -696,32 +715,34 @@
     <audio id="airBed" preload="none" loop src="assets/alpine-air.mp3"></audio>
     <audio id="ovation" preload="metadata" src="assets/ovation.mp3"></audio>
     <audio id="crowd" preload="auto" src="assets/cheer.mp3"></audio>
-    <script src="src/roster.js"></script>
-    <script src="src/courses.js"></script>
-    <script src="src/ride.js"></script>
-    <script src="src/ghost.js"></script>
-    <script src="src/challenges.js"></script>
-    <script src="src/rhythm.js"></script>
-    <script src="src/print.js"></script>
-    <script src="src/rider.js"></script>
-    <script src="src/festival.js"></script>
-    <script src="src/world.js"></script>
-    <script src="src/vendor/three.min.js"></script>
-    <script src="src/mesh-layout.js"></script>
-    <script src="src/crew.js"></script>
-    <script src="src/alpine.js"></script>
-    <script src="src/locker.js"></script>
-    <script src="src/run.js"></script>
-    <script src="src/showcase.js"></script>
-    <script src="src/online.js"></script>
-    <script src="src/soundscape.js"></script>
-    <script src="src/slopeside.js"></script>
-    <script src="src/booth.js"></script>
-    <script src="src/pad.js"></script>
-    <script src="src/cup.js"></script>
-    <script src="src/podium.js"></script>
-    <script src="src/atlas.js"></script>
-    <script src="src/plates.js"></script>
-    <script src="src/game.js"></script>
+    <script defer src="src/roster.js"></script>
+    <script defer src="src/courses.js"></script>
+    <script defer src="src/ride.js"></script>
+    <script defer src="src/ghost.js"></script>
+    <script defer src="src/challenges.js"></script>
+    <script defer src="src/rhythm.js"></script>
+    <script defer src="src/print.js"></script>
+    <script defer src="src/rider.js"></script>
+    <script defer src="src/festival.js"></script>
+    <script defer src="src/world.js"></script>
+    <script defer src="src/vendor/three.min.js"></script>
+    <script defer src="src/mesh-layout.js"></script>
+    <script defer src="src/crew.js"></script>
+    <script defer src="src/alpine.js"></script>
+    <script defer src="src/world-tour.js"></script>
+    <script defer src="src/tour-stage.js"></script>
+    <script defer src="src/locker.js"></script>
+    <script defer src="src/run.js"></script>
+    <script defer src="src/showcase.js"></script>
+    <script defer src="src/online.js"></script>
+    <script defer src="src/soundscape.js"></script>
+    <script defer src="src/slopeside.js"></script>
+    <script defer src="src/booth.js"></script>
+    <script defer src="src/pad.js"></script>
+    <script defer src="src/cup.js"></script>
+    <script defer src="src/podium.js"></script>
+    <script defer src="src/atlas.js"></script>
+    <script defer src="src/plates.js"></script>
+    <script defer src="src/game.js"></script>
   </body>
 </html>

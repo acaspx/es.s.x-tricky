@@ -7,6 +7,7 @@ const Run = (() => {
     'h',
     'lean',
     'carveLean',
+    'wallLoad',
     'hand',
     'squat',
     'special',
@@ -171,10 +172,13 @@ const Run = (() => {
   // Bound the work of a single callback without discarding time after a
   // hitch. Retain up to one second locally. Online debt comes from the
   // room clock on each frame. A fractional tick always stays in phase.
-  function schedule(backlog, tick, out = {}) {
+  function schedule(backlog, tick, out = {}, meter) {
     const seconds = Math.max(0, backlog);
     const total = Math.floor(seconds / tick + 1e-8);
-    out.steps = Math.min(12, total);
+    // Keep an isolated hitch bounded. If the display cannot deliver even
+    // ten frames a second, a 12-step cap builds an ever-longer input queue.
+    // Drain it at the same 120 Hz, without changing the length of a tick.
+    out.steps = Math.min(meter?.slowFrames >= 3 ? 32 : 12, total);
     out.phase = Math.max(0, seconds - total * tick);
     out.deferred = (total - out.steps) * tick;
     return out;
@@ -206,6 +210,7 @@ const Run = (() => {
       cooldown: 0,
       debt: 0,
       stallsInRow: 0,
+      slowFrames: 0,
       retries: 0
     };
   }
@@ -230,6 +235,7 @@ const Run = (() => {
   function frame(m, seconds, quality, locked = false, previous) {
     if (seconds <= 0) return quality;
     sample(m, seconds);
+    m.slowFrames = seconds > .095 ? Math.min(6,m.slowFrames+1) : Math.max(0,m.slowFrames-1);
     // Attribute the interval to the pose which actually went to the
     // display. The next simulation step can land or start a new move.
     if (previous?.air && previous.sky) sample(m.flight, seconds);

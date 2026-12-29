@@ -1,0 +1,61 @@
+/* Shared footer. Secondary controls track the visual and keyboard order.
+   Only the final control receives the lime finish and additional space. */
+#dialog:has(#actions:is([data-count="5"],[data-count="6"])) {width:min(94vw,975px)}
+#dialog:has(#actions[data-count="4"]):not(:has(.atlas)) {width:min(94vw,760px)}
+#dialog #actions[data-count] {
+  --minor: minmax(0,1fr);
+  --major: minmax(0,1.68fr);
+  grid-template-columns:var(--columns);
+  --columns:var(--minor) var(--major);
+  align-items:stretch;
+  gap:clamp(6px,1vw,14px);
+}
+#dialog #actions[data-count="3"] {--columns:minmax(0,.83fr) var(--minor) var(--major)}
+#dialog #actions[data-count="4"] {--columns:repeat(3,var(--minor)) var(--major)}
+#dialog #actions[data-count="5"] {--columns:repeat(4,var(--minor)) var(--major)}
+#dialog #actions[data-count="6"] {--columns:repeat(5,var(--minor)) var(--major)}
+#dialog #actions[data-count="1"] {--columns:1fr}
+#dialog #actions[data-count] button {
+  grid-column:auto;
+  min-width:0;
+  overflow-wrap:anywhere;
+  min-height:clamp(44px,6.1dvh,68px);
+  font-size:clamp(16px,min(2.35vw,2.55dvh),24px);
+  border-radius:.52em .13em;
+  background:var(--brush),var(--gunmetal);
+  box-shadow:var(--machined),0 3px 4px #01061a9e;
+  color:white;
+  padding:.38em .32em;
+  text-shadow:0 2px 1px #061433;
+}
+#dialog #actions[data-count] button.mainAction {
+  grid-column:-2/-1;
+  font-size:clamp(18px,min(2.75vw,3.05dvh),30px);
+  color:#071938;
+  text-shadow:0 1px 1px #fff8;
+  background:var(--brush),linear-gradient(172deg,#ffffc7,#f7ff56 35%,#d7fa02 80%,#bae100);
+  box-shadow:inset 0 1px white,inset 0 -4px #8eaf0b,0 3px 5px #0009;
+}
+#dialog #actions[data-count="1"] button {width:58%;justify-self:end}
+#dialog #actions[data-count="1"].backOnly button {width:36%;min-width:108px;justify-self:start}
+#dialog #actions[data-count] button:disabled {background:#122749;color:#9cafca;text-shadow:none;box-shadow:inset 0 1px #426083}
+#dialog #actions[data-count] button:enabled:hover {filter:brightness(1.15)}
+#dialog #actions[data-count] button:focus-visible,
+#dialog .wtHub button:focus-visible {outline:3px solid #58ffff;outline-offset:2px;z-index:2}
+#dialog #actions:is([data-count="5"],[data-count="6"]) button:not(.mainAction) {font-size:clamp(16px,1.95vw,20px)}
+@media (max-width:970px) {
+  #dialog #actions:is([data-count="5"],[data-count="6"]) {--columns:var(--minor) var(--minor) minmax(0,1.4fr)}
+}
+@media (max-width:620px) {
+  #dialog #actions[data-count="4"] {--columns:var(--minor) minmax(0,1.4fr)}
+  #dialog #actions[data-count] button {font-size:clamp(14px,3.85vw,18px)}
+  #dialog #actions[data-count] button.mainAction {font-size:clamp(16px,4.5vw,21px)}
+  #dialog #actions[data-count="1"] button {width:68%}
+}
+@media (max-width:440px) {
+  #dialog #actions:is([data-count="5"],[data-count="6"]) {--columns:var(--minor) minmax(0,1.32fr)}
+}
+@media(max-height:490px) {
+  #dialog #actions[data-count] button {padding:.24em;min-height:36px;font-size:15px}
+  #dialog #actions[data-count] button.mainAction {font-size:17px}
+}

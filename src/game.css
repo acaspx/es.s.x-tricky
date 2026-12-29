@@ -422,7 +422,7 @@ article p b,
   letter-spacing: 0.04em;
 }
 
-#actions button:first-child {
+#actions button.mainAction {
   background: var(--lime);
   color: var(--ink);
 }

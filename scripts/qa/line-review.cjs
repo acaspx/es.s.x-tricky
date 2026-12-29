@@ -1,0 +1,64 @@
+// Repeatable balance probes, run with node scripts/qa/line-review.cjs
+// Each policy starts with fresh local settings and no saved equipment.
+// Timing policies are idealized controls, not human replays or estimates of ability.
+'use strict';
+const R=require('../../src/ride');
+const W=require('../../src/world-tour');
+const assert=require('node:assert/strict');
+const shots=[];
+function run(course,id,mode,policy,data,index,scheme='assist') {
+  R.setCourse(course);
+  const s=R.start(mode,id), keys=R.empty();
+  s.assist=scheme==='assist';
+  s.pro=scheme==='pro';
+  if(data) W.setup(s,data,index);
+  const drive=['drive','guide','gates','high'].includes(policy);
+  let lastScore=0, first=0, t=0, rails=0, turns=0;
+  while(!s.finish && s.time<360){
+    const strike=!!s.air&&(s.air<.03 || R.switchOpen(s));
+    keys.grab=policy==='timed'||drive?strike:
+      policy==='mash' ? t%40===0 : false;
+    keys.y=(drive||policy==='tuck')&&!s.air ? 1 : 0;
+    keys.boost=drive;
+    keys.x=policy==='guide'&&!s.air&&!s.rail ?
+      R.clamp(((s.z<190?0:4.5*Math.sign(Math.sin((s.z-40)/94)))-s.x-s.vx*.08)/2,-1,1) : 0;
+    if((policy==='gates'||policy==='high')&&!s.air&&!s.rail){
+      const f=R.forks.find(f=>f.end>s.z);
+      const x= !f || s.z<f.start-130 ? 0 : policy==='high' ? 5*f.high : f.gates[s.z<f.gates[0].z?0:1].x;
+      keys.x=R.clamp((x-s.x-s.vx*.08)/2,-1,1);
+    }
+    const grinding=!!s.rail;
+    R.tick(s,keys);
+    if (data) W.observe(s,R.length);
+    if (s.rail&&!grinding) rails++;
+    if(keys.x) turns++;
+    if (!lastScore&&s.score) first=s.time;
+    lastScore=s.score;
+    t++;
+  }
+  assert.ok(s.finish);
+  const reward=data?W.award(data,s):null;
+  const out={scheme,course,id,mode,policy,time:+s.time.toFixed(2),place:s.place,first:+first.toFixed(1),score:s.score,
+    stars:reward?.stars,margin:s.chapter?.margin,bails:s.bails,lastForkGates:s.gates,rails,turns,landed:s.landed,switches:s.switches,pads:s.pads,grinds:s.grinds,wall:s.wallAirs,gaps:s.gaps,mastery:s.mastered.length};
+  shots.push(out);
+  return out;
+}
+for (const id of R.roster.ids) {
+  const profile=W.restore(null,id);
+  for(const i of [0,1,2]) {
+    if(W.status(profile).next<i)break;
+    run(0,id,W.events[i].mode,'drive',profile,i);
+  }
+}
+for(let i=0;i<R.courses.length;i++) {
+  for(const policy of ['coast','drive','guide']) run(i,'nova','race',policy);
+  for(const policy of ['coast','mash','timed','drive','guide']) run(i,'nova','style',policy);
+}
+for(let i=0;i<R.courses.length;i++){
+  for(const policy of ['gates','high','tuck']) run(i,'nova','race',policy);
+  for(const scheme of ['manual','pro']){
+    run(i,'nova','style','coast',null,null,scheme);
+    run(i,'nova','race','drive',null,null,scheme);
+  }
+}
+console.log(JSON.stringify(shots,null,2));

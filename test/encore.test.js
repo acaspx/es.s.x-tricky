@@ -31,6 +31,9 @@ test('Riley needs Elise and three distinct saved Peak Cup winners, including pre
   win('mika');
   assert.match(progress('riff', best).hint, /2\/3/);
   win('jett');
+  assert.ok(progress('vesper', best).open && unlocked());
+  // A profile from before Cup finishes counted towards the mountain requirement.
+  delete best.career;
   assert.equal(unlocked(), false);
   assert.match(progress('riff', best).hint, /Elise/);
   best.archives = { 1680: { records: [{ time: 59 }, { time: 58 }, { time: 57 }] } };

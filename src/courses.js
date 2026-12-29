@@ -440,7 +440,7 @@ const Mountains = (() => {
     props.push(['sapling',3428,6],['bumper',3530,-7],['crate',3692,-4],
       ['sapling',3814,6],['crate',4092,7],['bumper',4212,-7.5],['sapling',4388,6],
       ['crate',4564,-4],['bumper',4624,7],['sapling',4922,-6],['crate',5060,8.8],
-      ['bumper',5212,-8.65],['crate',5292,7.5],['sapling',5560,-7],['bumper',5680,4]);
+      ['bumper',5212,-8.65],['crate',5292,7.5],['sapling',5554,-9.2],['bumper',5680,9.1]);
     if (i >= 2) props.push(['bumper',3494,-3],['crate',4150,-2],['sapling',5240,1.5]);
     if (i >= 4) props.push(['crate',3792,1.5],['bumper',4602,1],['crate',5522,-1]);
     for (const [kind, z, x] of props) {
@@ -486,16 +486,34 @@ const Mountains = (() => {
     { tint:0xd4f5ff, fall:6.7, tilt:1.25, size:.87, stretch:2.2, front:52, base:.41, peak:.98, grain:.71, steel:1920, echo:.147 },
     { tint:0xffdf90, fall:.38, tilt:1.52, size:.81, stretch:2.7, front:27, base:.29, peak:.96, grain:.47, steel:940, echo:.166 }
   ];
+  // Keep the order of the saved routes stable. The last decision mirrors
+  // the previous fork, so the direct descent and the transfer swap sides.
+  const runouts = [
+    ['Fir Flight', 'Cold Snap'], ['Copper Line', 'Condor Rim'],
+    ['Sky Deck', 'Night Train'], ['Ice Needle', 'Beacon Bluff'],
+    ['Sunrise Lip', 'Blue Hour'], ['Serac Run', 'Dawn Ridge'],
+    ['Sun Crest', 'Palm Vault']
+  ];
+  const gallery = {start:5080, end:5192};
   const finishPhase = (z) => phase(z, runout, lower);
   for (const [i, course] of courses.entries()) {
     const park = course.park = district(i);
     const bowl = bowls[i];
     course.bowl = bowl;
     bowl.start = lower;
-    course.routes.push(bowl.routes, park.extension.routes, finalLines[i]);
+    course.routes.push(bowl.routes, park.extension.routes, finalLines[i], runouts[i]);
+    // Shelters only cover one side of the spine. Positions align with the
+    // eight-metre geometry in both renderers. Keep the jump side roofless.
+    course.galleries = [
+      { start:304, end:392, side:i === 1 ? -1 : 1 },
+      { start:2088, end:2216, side:i%2 ? -1 : 1 },
+      { ...gallery, side:-park.side },
+      { start:5552, end:5704, side:park.side }
+    ];
+    course.art = 'assets/peaks/' + (i === 6 ? 'liwa' : 'view-'+i) + '.webp';
     course.climate = climates[i];
     course.passages = course.caverns || passages[i];
-    course.sweep = [.83, .89, .87, .92, .9, .95, .94][i];
+    course.sweep = [.94, 1.04, .98, 1.05, 1.03, 1.08, 1.09][i];
     course.gaps.push(park.extension.gap);
     if (course.ice) course.ice.push([3362,3518,5],[3582,3740,-4],[3820,3850,4],
       [4084,4232,-4],[4280,4416,5],[4552,4690,-4],[4760,4900,4],[5012,5140,-5],
@@ -627,11 +645,19 @@ const Mountains = (() => {
     }
     return 0;
   }
-  const gallery = { start:5080, end:5192 };
+  function galleryAt(id,z,fade=0) {
+    const spans = courses[id].galleries;
+    for (let i=0; i<spans.length; i++) {
+      const span = spans[i];
+      if (z < span.start-fade) break;
+      if (z < span.end+fade) return span;
+    }
+    return null;
+  }
   function shelter(id,x,z) {
-    if (z < gallery.start-18 || z > gallery.end+18 || x*courses[id].park.side >= 0)
-      return cover(id,z);
-    return ease(phase(Math.min(z-gallery.start,gallery.end-z),-18,0));
+    const roof = galleryAt(id,z,18);
+    if (!roof || x*roof.side <= 0) return cover(id,z);
+    return ease(phase(Math.min(z-roof.start,roof.end-z),-18,0));
   }
   function gust(id, z, outing=0, x=0) {
     const c = climates[id];
@@ -681,6 +707,6 @@ const Mountains = (() => {
     const fade = Math.min(1, (z - band[0]) / 6, (band[1] - z) / 6);
     return ease(fade) * ease(phase(Math.abs(x - band[2]), 1.2, 3.3)) * (1 - ease(phase(Math.abs(x), 8, 10)));
   }
-  return { bonus, vault, cover, gallery, shelter, gust, available, iceAt, length, courses, descent, sky, lighting };
+  return { bonus, vault, cover, gallery, galleryAt, shelter, gust, available, iceAt, length, courses, descent, sky, lighting };
 })();
 if (typeof module !== 'undefined') module.exports = Mountains;

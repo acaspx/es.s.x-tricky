@@ -4,6 +4,8 @@
 const Soundscape = (() => {
   const ride = typeof module !== 'undefined' ? require('./ride') : Ride;
   const playlist = ['switchback', 'sundog', 'cipher', 'sugar'];
+  const beds = ['fir','canyon','metro','storm','cable','glacier','dunes'];
+  const ambient = id => 'weather/' + beds[id];
   const lead = [0, 1, 2, 0, 2, 1, 3];
   function track(selection, course, slot = 0) {
     if (selection === 'mountain') return playlist[((lead[course] || 0) + slot) % playlist.length];
@@ -72,11 +74,24 @@ const Soundscape = (() => {
     out.pan = Math.max(-.55, Math.min(.55, -.32 * s.lean - .16 * s.edgeChange));
     out.cover = ride.cover(id,s.x || 0,s.z || 0);
     out.echo = c.echo;
+    const gust = ride.gust(id,s.z || 0,s.outing,s.x);
+    // A glacier still creaks below the roof. Open-air sources recede
+    // behind the wall, leaving space for the rail and its reflection.
+    const interior = id===5 ? .76 : id===2 ? .29 : .09;
+    const depth = 1 - (1-interior)*out.cover;
+    out.environment = depth * (.115 + .18*gust) * (s.down ? .46 : 1);
+    out.windRate = .94 + .08*gust + .035*speed;
+    out.wallHz = 1750 + 2350*c.grain - 510*out.cover;
+    if (s.rail) {
+      // The wheel-like pulse on welds follows metres, including in boost.
+      const joint = ((s.z || 0) - (s.rail.z || 0)) % 4;
+      if (joint >= 0 && joint < .68) out.steel *= 1 + .34 * (1-joint/.68);
+    }
     out.steelRate = .82 + c.steel/8000;
     out.rate = c.grain + .37 * speed + .11 * load + .1 * ice - .08 * powder;
     return out;
   }
-  return { track, mix, surface };
+  return { track, mix, surface, ambient };
 })();
 if (typeof module !== 'undefined') module.exports = Soundscape;
 

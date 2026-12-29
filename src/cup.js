@@ -88,11 +88,26 @@ const Cup = (() => {
     if (history.length !== s.round) throw RangeError('Unexpected round');
     return [...history, classify(s)];
   }
+  // Eligibility is independent of the solo clock. New seasons can clear
+  // the table without revoking riders or manufacturing comparable ghosts.
+  function credit(best, course, mode, mark) {
+    const feats = (best.career ||= {});
+    const entry = feats[course] ||= {};
+    if (mode === 'race' && mark > 0) entry.race = true;
+    if (mode === 'style') entry.score = Math.max(entry.score || 0, mark);
+  }
+  function backfill(best, id, cupId) {
+    const list = series[cupId].events;
+    best.seasons[key(id,cupId)].forEach(({mark},i) => {
+      credit(best,list[i].course,list[i].mode,mark);
+    });
+  }
   function save(best, s, history) {
     const id = s.series || 'peak';
     const name = key(s.rider, id);
     if (best.seasons[name].length !== s.round || history.length !== s.round + 1) return false;
     best.seasons[name] = history;
+    credit(best,s.course,s.mode,history.at(-1).mark);
     if (history.length * 2 === series[id].events.length &&
         standings(history, s.rider).slice(0, 3).some(row => row.name === s.rider))
       (best.halfway ||= {})[s.rider] = true;
@@ -108,6 +123,8 @@ const Cup = (() => {
     series,
     key,
     save,
+    credit,
+    backfill,
     recordWin,
     title,
     events,

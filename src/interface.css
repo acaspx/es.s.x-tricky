@@ -773,9 +773,6 @@ body[data-view='run'] #caption {
   #dialog:has(.garage) #actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #dialog #actions button:first-child:nth-last-child(odd) {
-    grid-column: 1/-1;
-  }
   #dialog #details {
     padding-inline: 4px;
   }

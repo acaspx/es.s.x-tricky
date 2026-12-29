@@ -1,6 +1,7 @@
 'use strict';
 const Locker = (() => {
   const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
+  const tour = typeof module !== 'undefined' ? require('./world-tour') : WorldTour;
   const coats = [
     ['Team', null, null],
     ['Lagoon', '#00dabb', '#006d92'],
@@ -108,7 +109,7 @@ const Locker = (() => {
       name, value, color: color || roster.get(id).color, open: true, goal: ''
     })).concat(prizes, capsule[id].map(([name,color],i)=>({
       name, color, value:i+7, open:true, goal:''
-    })));
+    }))).sort((a,b)=>a.value-b.value);
   }
   // A set of completed objectives per rider prevents retries and repeated
   // trips through the same gate from inflating progress.
@@ -123,7 +124,7 @@ const Locker = (() => {
   }
   function mastery(id, best) {
     const done = new Set(best.mastery?.[id]);
-    const routes = [...done].filter(k => /^[0-6]\/[0-9]$/.test(k)).length;
+    const routes = [...done].filter(k => /^[0-6]\/(?:[0-9]|1[01])$/.test(k)).length;
     const tasks = [
       [routes >= 2, 'Master ' + Math.min(2, routes) + '/2 routes'],
       [done.has('combo'), 'Land a 3-part combo'],
@@ -151,7 +152,7 @@ const Locker = (() => {
       'Win Freestyle Cup',
       goal
     ];
-    return collection[id].map(([name, color], i) => ({
+    const items = collection[id].map(([name, color], i) => ({
       name,
       color,
       slot: i < 3 ? 'coat' : 'board',
@@ -159,6 +160,10 @@ const Locker = (() => {
       open: open[i],
       goal: goals[i]
     }));
+    tour.prizes.forEach((item,i) => items.push({
+      ...item, open: !!best.worldTour?.[id]?.events?.[i]?.stars
+    }));
+    return items;
   }
   function kit(id, choices = {}, badges = 0, earned = []) {
     const owns = (slot, n) => earned.some((item) => item.slot === slot && item.value === n && item.open);
@@ -167,8 +172,10 @@ const Locker = (() => {
     const board =
       Number.isInteger(choices.board) && (decks[choices.board]?.[2] <= badges || owns('board', choices.board)) ? choices.board : 0;
     const shoe = Number.isInteger(choices.boots) && boots[choices.boots] || boots[0];
-    const jacket = coats[coat] || extra || collection[id][coat - 4];
-    const base = decks[board] || collection[id][board - 1];
+    const jacket = coat === 9 ? [tour.prizes[1].name,tour.prizes[1].color,tour.prizes[1].trim]
+      : coats[coat] || extra || collection[id][coat - 4];
+    const prize = board >= 7 && earned.find(item=>item.slot==='board' && item.value===board);
+    const base = prize ? [prize.name,prize.color] : decks[board] || collection[id][board - 1];
     const profile = roster.get(id);
     return {
       coat,

@@ -618,6 +618,32 @@ const Festival = (() => {
       }
     }
   });
+  // Date gardens sit in repeated rows on the pale floor of the basin.
+  // One mesh is shared by both renderers and the stands of palms.
+  model('datePalm',(box,bar,solid,face)=>{
+    bar(0,-2,.45,5.5,0,.47,0x713931);
+    bar(.45,5.5,1.05,8.7,0,.36,0x955033);
+    for(let j=0;j<8;j++) bar(.06+j*.05,j*.66,.37+j*.05,.12+j*.66,.23,.089,0xe39d5a);
+    for(let i=0;i<14;i++){
+      const a=i*2.4, crown=i%3===0, r=crown ? 2.4 : 3.8+(i%4)*.22;
+      const at=(u,v,w)=>[1.05+r*u*cos(a)-w*sin(a),8.7+v,r*u*sin(a)+w*cos(a)];
+      const tip=at(1,crown?2.14:-1.65+(i%3)*.88,0);
+      const ridge=at(.53,crown?2.1:1.18,0);
+      for(const d of [-1,1]) {
+        const edge=at(.5,crown?1.78:.92,d*.55);
+        face(d<0?0x1e6055:0x398249,at(0,0,0),edge,ridge);
+        face(d<0?0x488940:0x88ac46,ridge,edge,tip);
+      }
+    }
+    for(const d of [-1,1]) box(1.04+d*.4,8.04,.33,.37,.81,.38,0xff9d24,d*.14);
+  });
+  const gardens=[134,1130,2450,4270,5456];
+  function saltFlat(z) {
+    // Predictable, distance-locked bands stay put when resetting the camera.
+    let k=0;
+    for(const at of gardens) k=Math.max(k,1-Math.abs(z-at)/108);
+    return k*k*(3-2*k);
+  }
   const landmarks=[
     [112,541,1095,1875,2510,3246,3630,4126,4582,5018,5622],
     [145,514,926,1570,2030,2558,2940,3566,3786,4266,4560,5136,5570],
@@ -656,21 +682,31 @@ const Festival = (() => {
   }
   const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633, 1769, 1967, 2214, 2420, 2634, 2846, 3058, 3236];
   stations.push(3440,3710,3912,4284,4530,4950,5150,5392,5664);
-  lifts.push(3438,3694,3812,4090,4392,4560,4928,5310,5560,5736);
-  arches.push(3432,3704,3832,4084,4396,4620,4920,5320,5550,5726);
-  wheels.push(3388,3660,3892,4188,4430,4640,5016,5180,5444,5684);
+  lifts.push(3438,3694,3812,4090,4392,4560,4928,5310,5736);
+  arches.push(3432,3704,3832,4084,4396,4620,4920,5320,5726);
+  wheels.push(3388,3660,3892,4188,4430,4640,5016,5180,5444);
   stands.push(3348,3544,3856,4052,4200,4412,4532,4634,4920,5068,5316,5536,5660,5690,5720,5744);
   flight.push(3380,3570,3884,4096,4280,4444,4664,4900,5092,5296,5384,5604,5712);
   for (let z=3360; z<mountains.length; z+=96) stakes.push(z);
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
+    if(course===6) for(const at of gardens) {
+      if(at<s.z-48 || at>s.z+range+36) continue;
+      for(let j=0;j<9;j++){
+        const z=at+8*(j-4);
+        if(!near(z)) continue;
+        const side=(j%3===0 ? -1 : 1)*(at%4===0?1:-1);
+        add('datePalm',side*(15.4+j%2*3),z,0,.04*sin(j+z),.78+.34*(.5+.5*sin(j*4+at)));
+      }
+    }
     for (let j=0;j<landmarks[course].length;j++){
       const z=landmarks[course][j];
       if(!near(z)) continue;
-      const dir=j%2 ? 1 : -1;
+      const roof = mountains.galleryAt(course,z,14);
+      const dir=roof ? -roof.side : j%2 ? 1 : -1;
       if(course===2){
-        for(const sign of [-1,1]) add('halo',sign*16.9,z,9.4,0,.91);
+        for(const sign of [-1,1]) if(roof?.side!==sign) add('halo',sign*16.9,z,9.4,0,.91);
       }else add(skylineProps[course],dir*[16,22,17,19,21,22,19][course],z,0,0,1+.11*(j%3));
     }
     if (!s.oldSummit) for (const o of mountains.courses[course].park.objects) {
@@ -690,13 +726,15 @@ const Festival = (() => {
     for (let z = Math.max(20, 40 * Math.floor((s.z - 12) / 40) + 20); z < s.z + range; z += 40) {
       if (!near(z) || !mountains.courses[course].lamps.has(z)) continue;
       if (course === 4 && banks[4].includes(z)) continue;
-      for (const side of [-1, 1]) add('beacon', side * 12.35, z, 0, 0, course === 4 ? 1.18 : .82);
+      for (const side of [-1, 1]) if(mountains.galleryAt(course,z,4)?.side!==side) add('beacon', side * 12.35, z, 0, 0, course === 4 ? 1.18 : .82);
     }
     for (const z of banks[course]) {
       if (!near(z)) continue;
-      const d = z % 5 < 2 ? -1 : 1;
+      const roof = mountains.galleryAt(course,z,8);
+      const d = roof ? -roof.side : z % 5 < 2 ? -1 : 1;
       if (course < 2) add(sentries[course], d * 14.8, z, 0);
       else for (const side of [-1, 1]) {
+        if (roof?.side===side) continue;
         const x = side * 11.96;
         // A rolling wave of lanterns leads through the rail park. Wind
         // direction is shared by both socks and locks in reduced motion.
@@ -710,6 +748,7 @@ const Festival = (() => {
     if (course === 3) {
       for (let i = 0; i < stations.length; i++) {
         const z = stations[i], d = i % 2 ? -1 : 1;
+        if(mountains.galleryAt(course,z,24)) continue;
         if (near(z)) add('station', d * 22, z, 0, 0, 1.22);
         for (let j = 0; j < 2; j++) {
           const at = z + 18 * j + 3;
@@ -721,7 +760,7 @@ const Festival = (() => {
       }
     } else for (const z of flight) {
       if (z < s.z - 33 || z > s.z + range + 33) continue;
-      if (mountains.vault(course,z)) continue;
+      if (mountains.vault(course,z) || mountains.galleryAt(course,z,22)) continue;
       if (course === 2) {
         if (z !== 74 && z !== 387 && z !== 983 && z !== 1453 && z !== 2214 && z !== 3058 && z !== 3884 && z !== 4444 && z !== 5384) continue;
         const x = ((t * 4.5 + z * 0.38 + 31) % 142) - 71;
@@ -800,7 +839,7 @@ const Festival = (() => {
       for (const side of [-1, 1])
         for (let i = 0; i < 12; i++) {
           const z = base + i * 1.46;
-          if (!near(z)) continue;
+          if (!near(z) || mountains.galleryAt(course,z,5)?.side === side) continue;
           const x = side * (12.12 + 0.41 * sin(i * 3)),
             phase = t * 5 - i * 0.72 + side * 0.68 + 0.42 * sin(i * 12),
             cheer = s.reduced
@@ -879,6 +918,6 @@ const Festival = (() => {
     for (const kind of kinds) build(kind);
     if (seat) for (const side of spots) side.forEach(seat);
   }
-  return { startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
+  return { saltFlat, startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

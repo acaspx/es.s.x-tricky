@@ -68,13 +68,31 @@
   width:max(100%,150cqh);height:auto;aspect-ratio:1.5;left:50%;top:50%;
   transform:translate(-50%,-50%);background:var(--portraits) var(--tile) / 201% 201% no-repeat;
 }
+/* Shared stencil, depth and highlight for all three event titles. */
 #menu .eventCard strong {
-  --rim:#030e2c; --bounce:#00ccff;
-  paint-order:stroke fill; -webkit-text-stroke:.081em var(--rim);
-  text-shadow:0 .039em var(--rim),-.035em .072em var(--rim),-.057em .092em var(--bounce),-.05em .132em .14em #04062191;
+  --rim:#f4ffff;
+  --bounce:#55caff;
+  color:#081936;
+  transform:skew(-12deg) rotate(-2deg);
+  transform-origin:left bottom;
+  paint-order:stroke fill;
+  -webkit-text-stroke:.14em var(--rim);
+  text-shadow:0 .039em var(--rim),-.035em .072em var(--rim),
+    -.064em .114em var(--bounce),-.082em .148em #081633,-.09em .19em .14em #020c2c99;
 }
-#menu #race strong {--bounce:#89ad02}
-#menu #style strong {--rim:#fbffff;--bounce:#459bd6}
+#menu #race strong {--rim:#ecff64;--bounce:#9dce08}
+#menu #style strong {--bounce:#59b3eb}
+#menu :is(#pilotName,#courseName,.extras button) {
+  paint-order:stroke fill;
+  -webkit-text-stroke:.08em #05132d;
+  text-shadow:-.03em .052em #03153a,-.052em .088em #307cbe,-.072em .13em .13em #010d28;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #menu .eventCard strong {transition:transform .16s ease-out}
+  body:not(.still) #menu .eventCard:is(:hover,:focus-visible) strong {
+    transform:translateX(.05em) skew(-14deg) rotate(-3deg) scale(1.035)
+  }
+}
 #dialog #riderPick {font-size:clamp(12px,1.55vw,18px)}
 #dialog #riderPick [data-pilot=zen] b {font-size:.84em}
 #menu #homeRiders {font-size:clamp(11px,min(3cqw,2.35cqh),24px)}

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08162e">
+<title>SkyShredX · Riding and graphics review</title>
+<style>
+@font-face{font-family:Barlow;src:url(assets/BarlowCondensed_700Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--snow:#f5faff;--frost:#7df4fb;--lime:#e0ff30;--line:#2d4563}
+*{box-sizing:border-box}
+body{margin:0;background:#08162e;color:#d7e5f6;font:16px/1.62 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:0 clamp(18px,5vw,56px) 65px}
+h1,h2,h3,small,nav a,button,th{font:700 1.2rem/1.06 Barlow,Impact,sans-serif;text-transform:uppercase;color:var(--snow)}
+a{color:var(--frost);text-underline-offset:3px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:23px 0}
+nav a,button{display:inline-block;text-decoration:none;background:var(--lime);color:#08162e;padding:10px 18px;transform:skewX(-8deg);border:none;border-radius:4px;cursor:pointer}
+nav a:hover,button:hover{background:white}
+header{background:linear-gradient(92deg,#051837 10%,#051837ed 35%,#05183719 90%),url(assets/peaks/liwa.webp) center 61% /cover;border-top:3px solid var(--frost);padding:clamp(20px,5vw,45px);border-radius:10px}
+small{letter-spacing:.08em;font-size:1.02rem;color:var(--frost)}
+h1,h2{font-style:italic;margin:12px 0;font-size:clamp(2.8rem,7.1vw,5.1rem);line-height:.98;letter-spacing:-.018em;text-shadow:0 .04em #21578e}
+h1 span{color:var(--lime)}
+header p{max-width:445px;text-shadow:0 1px 4px #05132e;color:white;margin-bottom:0}
+h2{font-size:clamp(2rem,5vw,3rem);margin:42px 0 18px}
+h3{font-size:1.43rem;margin:0 0 8px}
+strong{color:white}
+p{max-width:78ch}
+article{display:grid;grid-template-columns:1fr 1fr;gap:18px 30px}
+article div{border-top:1px solid var(--line);padding:17px 0 0}
+article p{margin:0}
+table{width:100%;font-size:.94rem;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:11px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--frost);font-size:1.06rem}
+td:first-child{font-weight:700;color:white}
+tr:nth-child(even){background:#10213d}
+button{font-size:1rem;min-width:5em;background:var(--frost)}
+button[aria-pressed=true]{background:var(--lime)}
+aside{padding:12px 19px;border-left:3px solid var(--lime);background:#122c52}
+li{margin:.55em 0}
+footer{font-size:.9rem;color:#b4cce5;border-top:1px solid var(--line);margin-top:32px;padding-top:16px}
+@media(max-width:700px){
+article{grid-template-columns:1fr}
+th,td{padding:9px 6px}
+table{font-size:.84rem}
+thead{display:none}
+td{display:block;border:0;padding:2px 10px}
+tr{display:grid;grid-template-columns:1fr auto;padding:12px 0;border-bottom:1px solid var(--line)}
+td:first-child{font-size:1rem}
+td:nth-child(-n+3){grid-column:1}
+td:last-child{grid-column:2;grid-row:1/4;align-self:center}
+header{background-image:linear-gradient(75deg,#051837f5,#05183770),url(assets/peaks/liwa.webp)}
+nav small{font-size:.93rem}
+}
+</style>
+</head>
+<body>
+<main>
+<nav><small>SkyShredX &nbsp; / &nbsp; 0.31.0</small><a href="./">Ride now ↗</a></nav>
+<header><small>Gameplay &amp; graphics review</small>
+<h1>The last<br><span>rail transfer</span></h1>
+<p>Cold Snap puts the new controls to the test. Take the tunnel, switch your press on cyan, then pop on gold. Miss the rail and you can still finish through the gates.</p></header>
+<h2>Try it in three runs</h2>
+<ol>
+<li><strong>Link two turns.</strong> In Race, commit to one edge for about half a second. Roll directly through neutral onto the other edge. The knees unload, the board changes direction and the exit speed rises. Try it again with a pause or a brake to feel the difference.</li>
+<li><strong>Catch the board.</strong> Pick Signature in Practice lines. Use Special early at the lip, release the steering input, then tap left or right when Spin out appears. The extra 360 earns 420 base points and a 600-point bonus on landing. Holding a direction through the signature leaves the move alone.</li>
+<li><strong>Link the rails.</strong> Choose Kestrel Ridge → Trail map → Cold Snap. Coast through the first flags. Tap Trick on the striped gold zone in Assisted, or hold Jump and release on gold in Manual or Pro. Catch the second rail for 1,250 base points and a speed burst. Try the open Fir Flight jump on the next run.</li>
+</ol>
+<h2>What broke under pressure</h2>
+<article>
+<div><h3>Steering through neutral</h3><p>A reversal that worked on keys could fail on a stick as it crossed the dead zone. A loaded edge now gives the opposite input 125 ms to engage. The 260 ms grip change tapers on ice. An extra tap cannot prolong the drive.</p></div>
+<div><h3>Accidental rotations</h3><p>A held takeoff direction could be mistaken for a second trick. Only a fresh tap can queue a spin during the last 180 ms of a signature. The move must leave a full rotation and 120 ms of landing time after the catch. Lane choices and grip inputs take priority.</p></div>
+<div><h3>Misses at high speed</h3><p>Two boosted Saffron attempts crossed the end of the paint within one simulation step. The board now checks the entire step. The exit takes its direction from the rail, and a catch requires the board to descend through the next rail inside its width. A miss leaves a rideable line.</p></div>
+<div><h3>Unclear route choices</h3><p>The original final stretch lacked a route decision. Each finish now pairs an open trick ramp with a covered grind. Wider bends and staggered high and low turns give the routes different sightlines. The course map shows both paths and the cue names the transfer.</p></div>
+<div><h3>Scenery in the riding line</h3><p>A lift crossed a portal, a roof protruded through the ice, and a practice start drifted off the approach. Portal clearance now accounts for nearby props. Each transfer drill starts with an offset for that mountain’s cross-slope drift. Race steering stays in the rider’s hands.</p></div>
+<div><h3>Weather masking contact</h3><p>Wind recedes on the sheltered side while rail joints pulse with distance. Board contact, scoring and ambience use separate audio voices. Enter the same split on the high side to hear the open wind. A delayed load after mute or a course change stays silent.</p></div>
+</article>
+<h2>Seven ways down</h2>
+<p>Each 5,760 m course has six forks. The first, third, fifth and sixth offer a covered low route. Choose a sound below to audition the original ambience on its own. The game layers in speed, spray, edge pressure, rail pitch and reflections.</p>
+<table aria-label="Course guide and audio samples">
+<thead><tr><th>Mountain</th><th>Last low line</th><th>Weather &amp; sound</th><th>Listen</th></tr></thead>
+<tbody>
+<tr><td>Kestrel Ridge</td><td>Right · Cold Snap</td><td>Fir wind and gentle flurries</td><td><button data-sound="fir">Play</button></td></tr>
+<tr><td>Ember Canyon</td><td>Left · Copper Line</td><td>Dry gusts and grit in red rock</td><td><button data-sound="canyon">Play</button></td></tr>
+<tr><td>Prism Heights</td><td>Right · Night Train</td><td>Light snow and distant metro</td><td><button data-sound="metro">Play</button></td></tr>
+<tr><td>Whiteout Pass</td><td>Left · Ice Needle</td><td>Blizzard and surging wind</td><td><button data-sound="storm">Play</button></td></tr>
+<tr><td>Talgar Lights</td><td>Right · Blue Hour</td><td>Blue drift and lift cables</td><td><button data-sound="cable">Play</button></td></tr>
+<tr><td>Everest Icefall</td><td>Left · Serac Run</td><td>Spindrift and glacier creaks</td><td><button data-sound="glacier">Play</button></td></tr>
+<tr><td>Saffron Rift</td><td>Right · Palm Vault</td><td>Windblown sand over salt flats</td><td><button data-sound="dunes">Play</button></td></tr>
+</tbody></table>
+<p id="audioStatus" aria-live="polite"></p>
+<p>Saffron Rift keeps its existing Liwa, Abu Dhabi setting. The new illustration draws on the dune ridges and cultivated oases at the edge of the Empty Quarter. The game uses a fictional route with date palms, pale basins and wind ripples.</p>
+<h2>What the tests establish</h2>
+<aside><strong>246 checks passed.</strong> All 84 named branches were completed from the race start and in practice. The timing sweep covered seven mountains, three control modes, four approaches and six places within the gold zone. All 504 timed attempts transferred and cleared both gates. None of 252 early, late or coasting attempts earned the transfer bonus.</aside>
+<p>All eight riders and both signature variants were tested with a fresh tap, held steering, a short super and a longer flight. Challenge replays reproduced the time and score of a transfer on every mountain. In a separate seven-strategy simulation, timed grab switches outscored tapping every third of a second on every course. These scripted riders test consistency. They cannot tell us how quickly a new player will learn the timing.</p>
+<h3>Frame pacing</h3>
+<p>At a nominal 1080p, seven complete races produced 77,899 CPU timing samples. Each covered two physics steps and a scene update. The per-course 95th percentile ranged from 0.42 to 0.76 ms. Eleven samples exceeded 16.67 ms. A separate six-rider stress pass recorded seven spikes in 2,268 samples and a worst case of 83.17 ms during a landing.</p>
+<p>Full quality raises the pixel budget to 3,840 × 2,160 on capable displays and increases shadow detail. The ice facets use existing geometry batches. The snow grooves and wind ripples fade into the distance to reduce shimmer. In the browser, Full rendered the Cold Snap tunnel, but ran slowly on the test machine. Auto chose Classic there.</p>
+<aside><strong>Remaining risks.</strong> CPU timings exclude the GPU, browser interface, audio and display. Sustained 4K performance, physical controller latency and live multiplayer under network load still need device testing. The next playtest should measure first-attempt transfer success and whether the open ramp remains competitive for experienced racers.</aside>
+<h2>Design references</h2>
+<ul>
+<li><a href="https://www.rei.com/learn/expert-advice/snowboarding-carved-turns.html">REI on carved turns</a> and <a href="https://mcvuk.com/development-news/olliollis-press-x-to-land-and-why-the-team-decided-to-make-it-more-forgiving/">Roll7 on forgiving landing controls</a> informed the transition through neutral and the timing margin.</li>
+<li><a href="https://www.gamedeveloper.com/design/racing-level-design-the-rally-case">Rally course design</a>, <a href="https://www.supertuxkart.net/Making_Tracks%3A_Drivelines_and_Checklines">SuperTuxKart’s branching tracks</a> and a <a href="https://forum.godotengine.org/t/help-on-making-grindrails/108620">Godot rail discussion</a> informed the split geometry, gate checks and rail exit.</li>
+<li><a href="https://threejs.org/manual/pages/optimize-lots-of-objects.html">Three.js geometry batching</a>, the <a href="https://discourse.threejs.org/t/how-can-i-optimise-my-three-js-rendering/42251/2">Three.js performance forum</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime">Web Audio automation</a> guided the rendering and sound work.</li>
+<li><a href="https://science.nasa.gov/earth/earth-observatory/earth-a-photo-essay/land/">NASA’s Liwa observations</a> and <a href="https://eol.jsc.nasa.gov/Collections/EarthObservatory/articles/Ar_Rub_Al_Khali.htm">Empty Quarter geography</a> provided visual references for the desert setting.</li>
+</ul>
+<footer>SkyShredX · 0.31.0 &nbsp;/&nbsp; <a href="./">Back to the mountain</a></footer>
+</main>
+<script>
+'use strict';
+const player = new Audio();
+player.volume=.55;
+let active;
+function stop(){
+  player.pause();
+  if(active){
+    active.textContent='Play';
+    active.setAttribute('aria-pressed','false');
+    active=null;
+  }
+}
+player.onended=stop;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+for(const button of document.querySelectorAll('[data-sound]')){
+  button.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-label','Preview '+button.closest('tr').cells[0].textContent+' ambience');
+  button.onclick=async()=>{
+    const same=button===active;
+    stop();
+    const status=document.getElementById('audioStatus');
+    status.textContent='';
+    if(same)return;
+    active=button;
+    button.setAttribute('aria-pressed','true');
+    button.textContent='Stop';
+    player.src='assets/weather/'+button.dataset.sound+'.mp3';
+    try{await player.play()}catch(e){
+      if(active===button){stop();status.textContent='Audio preview unavailable.'}
+    }
+  };
+}
+</script>
+</body>
+</html>

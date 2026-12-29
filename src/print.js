@@ -409,6 +409,33 @@ const FieldPrint = (() => {
     c.save();
     c.beginPath(); c.rect(0,0,1024,192); c.clip();
     block(c, dark, 0,0,1024,192);
+    if (n >= 7) {
+      // One die cut, two exclusive World Tour laminates. Both surfaces
+      // are shared by the prize turntable, locker and race renderer.
+      const gold = n === 8, highlight = gold ? '#fff4ab' : ice;
+      const sky = gold ? ['#4c1445','#b93244','#ffa020','#ffe988'] : ['#131452','#5720bb','#ff499b','#42e9ff'];
+      block(c,gradient(c,sky,true),0,0,1024,192);
+      for (let i=0;i<64;i++) disk(c, (i*179)%1024,(i*83)%151,i%4 ? 1.2 : 2.5,highlight);
+      for (let i=0;i<18;i++) {
+        const x = i*68-50, y=18+(i*37)%93;
+        c.beginPath(); c.moveTo(x-109,192); c.lineTo(x,y); c.lineTo(x+113,192);
+        c.fillStyle = i%2 ? '#120e48aa' : '#180d32b0'; c.fill();
+        c.beginPath(); c.moveTo(x-28,y+44); c.lineTo(x,y); c.lineTo(x+22,y+27);
+        c.lineTo(x,y+18); c.fillStyle=highlight; c.fill();
+      }
+      flash(c,base ? 79 : 375,0,base ? 846 : 290,192,dark);
+      const name = gold ? 'GOLDWING' : 'NORTHSTAR';
+      type(c,name,highlight,512,84,base ? 167 : 64,base ? 688 : 230,'center');
+      type(c,r.name.toUpperCase()+'    /    K E S T R E L    01',color,512,base ? 153 : 132,20,203,'center');
+      if (!base) {
+        for (const x of [150,874]) {
+          disk(c,x,96,63,dark); emblem(c,id,x,96,65,highlight,color);
+        }
+        inserts(c);
+      }
+      c.restore();
+      return;
+    }
     if (id === 'zen' && n === 0) {
       marea(c, base);
       c.restore();
@@ -612,6 +639,7 @@ const FieldPrint = (() => {
       return index;
     }));
   }
+  for (const boards of shapes.values()) boards.push(boards[6],boards[4]); // Diamond twin and beveled race cuts
   function section(board, x) {
     const [waist, taper, tail, nose, tip, power, lift] = outlines[board] || outlines[0];
     const u = Math.abs(x), l = x < 0 ? tail : nose;

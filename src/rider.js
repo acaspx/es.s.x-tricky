@@ -31,6 +31,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   // airborne rolls and presses should lift the full length of a tip.
   const onEdge=!air && !rail && !down && !special;
   const tilt=onEdge ? -.24*motion.tilt : motion.bank+move.bank;
+  const terrain=onEdge && Number.isFinite(rider.z) && typeof Ride!=='undefined' ?
+    Ride.crossSlope(rider.x,rider.z)+(rider.h ? Ride.lipBank(rider)/(1+Ride.width(rider.z)/11) : 0) : 0;
+  const rollFace=Math.atan(terrain), faceSin=sin(rollFace), faceCos=cos(rollFace);
   const edgeAngle=onEdge ? motion.bank+.24*motion.tilt : 0;
   const edgeSin=sin(edgeAngle), edgeCos=cos(edgeAngle);
   const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), ct = cos(tilt), st = sin(tilt);
@@ -47,7 +50,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       d = d*edgeCos - b*edgeSin;
       const local = a*ct - height*st;
       const Y = a*st + height*ct, Z = sy*local + cy*d;
-      return [cy*local-sy*d, -(Y+origin+lift)+.245*Z, Z];
+      const X=cy*local-sy*d, H=Y+origin+lift;
+      return [X*faceCos-H*faceSin, -(X*faceSin+H*faceCos)+.245*Z, Z];
     }
     const u = cy * a - sy * d, v = sy * a + cy * d;
     const X = u * ct - b * st, Y = u * st + b * ct, Z = Y * sp + v * cp;

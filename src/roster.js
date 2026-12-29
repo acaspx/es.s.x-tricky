@@ -209,8 +209,8 @@ const Roster = (() => {
   function progress(id, best) {
     const attempts = [best.records, ...Object.values(best.archives || {}).map((a) => a.records)];
     const records = [0, 1, 2, 3, 4, 5, 6].map((i) => ({
-      time: attempts.some((r) => r?.[i]?.time > 0),
-      score: Math.max(...attempts.map((r) => r?.[i]?.score || 0))
+      time: best.career?.[i]?.race === true || attempts.some((r) => r?.[i]?.time > 0),
+      score: Math.max(best.career?.[i]?.score || 0, ...attempts.map((r) => r?.[i]?.score || 0))
     }));
     const peaks = records.filter((r) => r?.time > 0).length;
     const classic = records.slice(0,5).filter(r=>r.time).length;
