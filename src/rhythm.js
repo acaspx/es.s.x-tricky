@@ -36,7 +36,13 @@ const Rhythm = (() => {
         return rest;
     }
   }
+  // Choreography stays independent from the rival's outfit.
+  const rivals = { AZUL: 'nova', KAI: 'jett', BEA: 'mika', REX: 'rook', SOL: 'vesper' };
   function pose(s, t = s.time || 0, nova = s.rider === 'nova', id = s.rider) {
+    if (s.bigAir && rivals[s.name]) {
+      id = rivals[s.name];
+      nova = id === 'nova';
+    }
     const lean = s.lean || 0,
       reach = s.hand || 0,
       tilt = s.balance || 0;
@@ -44,7 +50,15 @@ const Rhythm = (() => {
       rail = s.grindPose ?? Number(!!s.rail);
     const phase = s.airLength ? clamp((s.air || 0) / s.airLength) : 0.5;
     const floating = air * sin(PI * phase);
-    const open = air * clamp((phase - 0.7) / 0.23);
+    const left = air && s.airLength ? Math.max(0, s.airLength - s.air) : 0;
+    // Drive compression, the pop and the catch from the terrain and the
+    // simulation clock. A long flight should not slow down a knee extension.
+    const preload = !air && !rail && !s.down ? smooth((s.h || 0) / 1.62) : 0;
+    const push = air && s.airLength ? 1 - smooth(s.air / 0.19) : 0;
+    const spring = air && s.airLength ? sin(PI * clamp(s.air / 0.37)) ** 2 : 0;
+    const brace = air && s.airLength ? 1 - smooth(left / 0.29) : 0;
+    const open = air * smooth((phase - 0.62) / 0.29);
+    const tweak = smooth(s.tweak || 0);
     const folded = s.windup || 0,
       kick = sin((s.special || 0) * PI);
     const turn = s.edgeChange || 0,
@@ -52,8 +66,9 @@ const Rhythm = (() => {
     const crash = s.down ? sin((PI * s.down) / 0.82) : 0;
     const bend = (s.squat || 0) * (0.7 + 0.46 * (s.powder || 0));
     const dance = s.reduced ? 0 : sin(PI * clamp((s.salute || 0) / 0.74)) ** 2;
-    const side = s.grabType === 'NOSE' || s.grabType === 'MELON' ? 1 : -1;
-    const grip = s.swapFrom && s.swapAge < 0.06 ? s.swapFrom : s.grabType;
+    const grip = s.swapFrom && s.swapAge < 0.08 ? s.swapFrom : s.grabType;
+    const side = grip === 'NOSE' || grip === 'MELON' ? 1 : -1;
+    const tip = grip === 'NOSE' || grip === 'TAIL';
     const wave = s.reduced ? 0 : sin(t * 6.6);
     const move = signature(id, s.special);
     // Ease into the rider's extended apex pose, then return to the bindings
@@ -74,9 +89,14 @@ const Rhythm = (() => {
           : id === 'mika'
             ? 0.04 + 0.08 * kick
             : 0;
+    const coil = s.cork ? sin(PI * s.cork) ** 2 : 0;
+    const offAxis = coil * (s.corkDir || 1);
+    const load = Math.max(preload, push);
+    const counter = side * tweak;
     const edge = s.edgeLoad || 0,
       brake = s.braking || 0;
     const dip =
+      0.14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
       0.087 * edge +
       0.125 * brake +
       0.046 * (s.looseSnow || 0) +
@@ -91,10 +111,11 @@ const Rhythm = (() => {
       0.15 * crash +
       0.05 * open;
     const top = Math.max(0.46, 0.88 - dip + 0.014 * wave);
-    const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt + 0.06 * side * reach + 0.04 * turn;
+    const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       0.22 * brake - 0.15 - 0.83 * (0.88 - top) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
+      0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
       -0.22 +
@@ -109,11 +130,11 @@ const Rhythm = (() => {
       (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
       (nova ? -0.41 : -0.28) * lean -
       0.27 * tilt -
-      0.33 * side * reach -
+      (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
     const shift = 0.043 + 0.08 * speed + 0.085 * folded;
     const boardYaw =
-      0.76 -
+      0.76 - 0.56 * counter - 0.23 * offAxis -
       0.47 * brake -
       (0.31 + 0.095 * edge) * lean -
       0.72 * rail -
@@ -121,15 +142,21 @@ const Rhythm = (() => {
       0.25 * floating * (nova ? 1 : -1) +
       0.19 * folded;
     const bank =
+      -1.05 * offAxis - 0.32 * counter - (s.sky && s.lane ? 0.19 * s.lane * clamp(Math.abs(s.vx || 0) / 10) : 0) +
       -(0.24 + 0.09 * edge) * lean -
       0.24 * tilt -
       0.51 * side * reach +
       0.29 * kick +
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
-    const head = -0.74 - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
+    const head = -0.74 - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     return {
       id,
+      load,
+      spring,
+      brace,
+      counter,
+      coil,
       move,
       top,
       hips,
@@ -204,14 +231,19 @@ const Rhythm = (() => {
         0.16 * p.bend,
       0.09 + d * 0.14 + 0.41 * speed + 0.24 * folded - 0.23 * turn + 0.24 * swing * floating
     ];
+    hand[1] += 0.25 * p.spring - 0.14 * p.load + 0.14 * p.brace;
+    hand[2] += 0.31 * p.load - 0.18 * p.spring;
     const grabber = d === (grip === 'NOSE' || grip === 'MELON' ? 1 : -1);
     if (grabber) {
       const tip = grip === 'NOSE' || grip === 'TAIL';
       const goal = [d * (tip ? 0.82 : 0.49), 0.108, grip === 'MELON' ? 0.165 : -0.135];
       hand = hand.map((n, i) => mix(n, goal[i], reach));
     } else {
-      hand[1] += (nova ? 0.68 : 0.41) * reach;
-      hand[2] += 0.22 * reach;
+      // Counterbalance the hand on the rail or tip of the board.
+      const extension = Math.abs(p.counter);
+      hand[0] += d * (0.34 * extension - 0.26 * p.coil);
+      hand[1] += (nova ? 0.68 : 0.41) * reach + 0.20 * extension - 0.38 * p.coil;
+      hand[2] += (grip === 'MELON' ? -0.52 : 0.23) * reach - d * 0.24 * extension;
     }
     if (kick > 0) {
       let target;
@@ -265,6 +297,21 @@ const Rhythm = (() => {
     }
     return record;
   }
-  return { pose, arm, signature, ribbons };
+  function smooth(value) {
+    const u = clamp(value);
+    return u * u * (3 - 2 * u);
+  }
+  // One phase clock for both cameras. Zoom into the pose on the way up,
+  // then open the view toward the snow before the player has to steer.
+  function flight(s, out) {
+    const phase = !s.reduced && s.air && s.airLength ? s.air / s.airLength : 0;
+    const high = smooth((s.h - 2) / 11) * smooth(phase / 0.28) * smooth((1 - phase) / 0.21);
+    const down = smooth((phase - 0.41) / 0.37);
+    out.high = high;
+    out.close = high * (1 - down);
+    out.dive = high * down;
+    out.sweep = out.close * smooth((phase - 0.11) / 0.34);
+  }
+  return { pose, arm, signature, ribbons, flight };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

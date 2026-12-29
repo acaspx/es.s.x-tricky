@@ -1,6 +1,6 @@
 {
   "name": "driftline",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Shred the Sky arcade snowboarding with private racing rooms",
   "scripts": {

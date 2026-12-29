@@ -131,6 +131,7 @@ test('all practice starts, finishes, and immediate retries use the active terrai
         s,
         (s) => s.finish,
         (s) => {
+          if (line.id === 'flight') return { special: !!s.air && s.air < 0.04, x: Ride.laneOpen(s) ? 1 : 0 };
           if (line.id === 'signature') return { special: !!s.air && s.air < 0.04 };
           if (line.id === 'switch') return { grab: !!s.air && (s.air < 0.05 || Ride.switchOpen(s)) };
           if (line.id === 'press' && s.rail) return { x: s.press ? 0 : -1, grab: !!s.press };

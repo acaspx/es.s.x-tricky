@@ -101,7 +101,7 @@
         <svg class="emblem" aria-hidden="true"><use href="#carveMark" /></svg>
         <h1 aria-label="Shred the Sky">Shred <span>The</span> Sky</h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.10.0</span><b></b></div>
+        <div class="edition"><span>V. 0.11.0</span><b></b></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -117,7 +117,7 @@
           </span>
           <span class="peakSpace"></span>
           <span class="peakData"><b id="difficulty"></b><span id="windSpeed"></span></span>
-          <span class="distance"><span id="courseLength">1.68</span> km <b id="gapCount"></b></span>
+          <span class="distance"><span id="courseLength">1.92</span> km <b id="gapCount"></b></span>
           <span class="chart">
             <span>Course map <b id="routeCount"></b></span>
             <svg viewBox="0 0 240 88" preserveAspectRatio="none" aria-hidden="true">
@@ -204,6 +204,12 @@
           </button>
         </div>
         <div class="extras">
+          <button id="bigAir" aria-label="Big Air practice">
+            <svg viewBox="0 0 30 30" aria-hidden="true">
+              <path d="M2 24Q9 23 14 17V24ZM5 17Q12 2 25 9" stroke-width="2.2"/>
+              <path d="m19 11 7-2-4-6M19 17l3 3m0-3-3 3m6 3 2 2m0-2-2 2"/>
+            </svg>Big Air
+          </button>
           <button id="challenges">
             <svg viewBox="0 0 30 30" aria-hidden="true">
               <path d="M15 2 28 15 15 28 2 15Z M15 9 21 15 15 21 9 15Z" /></svg
@@ -300,8 +306,20 @@
         </div>
       </div>
       <div id="message">
+        <div id="flightReadout" hidden>
+          <span><svg aria-hidden="true"><use href="#stat-air"/></svg><b id="heightNow"></b> m</span>
+          <span><b id="timeLeft"></b> s left</span>
+        </div>
         <strong id="call"></strong>
         <span id="note"></span>
+        <div id="laneChoice" hidden>
+          <span><kbd id="speedKey"></kbd> Speed
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10 10 4 18 10M2 17 10 11 18 17"/></svg>
+          </span>
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9 10 3 18 9M2 12 10 18 18 12"/></svg>
+            Style <kbd id="styleKey"></kbd>
+          </span>
+        </div>
         <i id="airbar"></i>
       </div>
       <div id="keys"></div>
@@ -426,7 +444,12 @@
         each short cup title and a champion jacket for winning Peak.
       </p>
       <p>
-        On a big jump, tap <b data-bind="KeyX"></b> again when <b>Switch grab</b> appears. On a rail, hold left or
+        Grab just after takeoff for a <b>Quick grab</b>. Tap <b data-bind="KeyX"></b> again to switch grips.
+        On the tallest jumps, hold that second grab for a <b>Tweak</b> worth 400 extra points.
+        Release, then tap once more when <b>Cork</b> appears for an off-axis spin.
+        In <b>Big Air</b>, hit the center of the orange ramp. Near the peak, tap left for speed or right
+        for points. Land a trick on the marked snow to earn the reward.
+        On a rail, hold left or
         right for a press. Pop out and land a trick to link it. Pick <b>Practice lines</b>
         from the mountain menu or pause screen to try a short section.
       </p>

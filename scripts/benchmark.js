@@ -11,6 +11,28 @@ const THREE = require('../src/vendor/three.min.js');
 const Festival = require('../src/festival');
 const Rhythm = require('../src/rhythm');
 const source = (name) => fs.readFileSync(path.join(__dirname, '../src', name + '.js'), 'utf8');
+// Optional instrumentation uses the same array ranges Three will see.
+// Measure dynamic, steady-state submissions separately from CPU timings.
+// This is a requested payload comparison, not a driver or GPU measurement.
+const uploads = process.argv.includes('--uploads');
+const versions = new WeakMap();
+let full = 0, submitted = 0;
+function inspect(a) {
+  if (!a || !a.version || versions.get(a) === a.version) return;
+  const resident = versions.has(a);
+  versions.set(a, a.version);
+  if (!resident) return;
+  full += a.array.byteLength;
+  submitted += a.updateRanges.length
+    ? a.updateRanges.reduce((sum, range) => sum + range.count * a.array.BYTES_PER_ELEMENT, 0)
+    : a.array.byteLength;
+}
+function measure(mesh) {
+  if (!mesh.geometry) return;
+  inspect(mesh.instanceMatrix);
+  inspect(mesh.instanceColor);
+  for (const name in mesh.geometry.attributes) inspect(mesh.geometry.attributes[name]);
+}
 class MatrixDriver {
   shadowMap = {};
   capabilities = { getMaxAnisotropy: () => 4 };
@@ -28,6 +50,7 @@ class MatrixDriver {
   render(scene, camera) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
+    if (uploads) scene.traverseVisible(measure);
   }
   dispose() {}
 }
@@ -54,9 +77,11 @@ function stats(marks) {
   return { p50: p(0.5), p95: p(0.95), p99: p(0.99), overBudget: marks.filter((v) => v > 1000 / 60).length };
 }
 console.log(
+  uploads ? 'Requested dynamic updates per scene frame, excluding initial buffer creation.' :
   'CPU milliseconds per two physics ticks and one scene update at 1080p. Excludes GPU, DOM, audio and display.'
 );
 for (const [id, c] of Ride.courses.entries()) {
+  full = submitted = 0;
   Ride.setCourse(id);
   const s = Ride.start('race', 'nova');
   s.night = true;
@@ -92,5 +117,11 @@ for (const [id, c] of Ride.courses.entries()) {
   }
   draw.dispose();
   console.log(c.name, total.length, 'samples');
+  if (uploads) {
+    const kib = (bytes) => (bytes / 1024 / (total.length || 1)).toFixed(1);
+    console.log(kib(submitted), 'KiB per frame vs', kib(full), 'KiB at full capacity,',
+      (100 * (1 - submitted / full)).toFixed(1) + '% fewer bytes requested');
+    continue;
+  }
   console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total) });
 }

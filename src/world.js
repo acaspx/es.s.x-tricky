@@ -393,13 +393,18 @@ function mountain(canvas, slowDevice=false) {
     const pad = type === 'pad';
 
     function pr(u, d, up = 0) {
-      return point(x + u * w, d, (pad ? 0.016 : (d - z) / 12 * 1.6) + up);
+      return point(x + u * w, d, (pad ? 0.016 : Ride.rampHeight(f,d,x + u * w)) + up);
     }
     const col = pad ? '#006af6' : lime;
     if (!pad) {
       for (const s of[-1, 1]) poly([pr(s, near), pr(s, end), point(x + s * w, end)], '#1a4980');
     }
-    poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
+    if (f.sky) {
+      for(let d=end; d>near; d-=2) for(let j=-1;j<1;j+=0.5) {
+        const b=Math.max(near,d-2);
+        poly([pr(j,b),pr(j+.5,b),pr(j+.5,d),pr(j,d)],f.gap?'#ffb880':'#b1d6ff');
+      }
+    } else poly([pr(-1, near), pr(1, near), pr(1, end), pr(-1, end)], pad ? '#037cf0' : f.gap ? '#ffb880' : '#b1d6ff', pad ? '#72efff' : '#3385e9', 2);
     for (const s of[-1, 1]) {
       poly([pr(s, near), pr(0.88 * s, near), pr(0.88 * s, end), pr(s, end)], pad ? '#64ecff' : ink);
       for (let j = z; j < end; j += 2) {
@@ -415,7 +420,8 @@ function mountain(canvas, slowDevice=false) {
       poly(p, pad ? white : ink);
     }
     if (!pad) {
-      poly([pr(-1, end - 0.6), pr(1, end - 0.6), pr(1, end), pr(-1, end)], f.gap ? red : lime);
+      for(let j=-1;j<1;j+=.5)
+        poly([pr(j,end-.6),pr(j+.5,end-.6),pr(j+.5,end),pr(j,end)],f.gap?red:lime);
       for (const s of[-1, 1]) {
         const [a, b, k] = pr(s, end);
         rect(a - 0.067 * k, b - 1.3 * k, 0.134 * k, 1.35 * k, ink);
@@ -424,6 +430,13 @@ function mountain(canvas, slowDevice=false) {
     }
   }
   const obstacles = Ride.features.map(f => ({ z: f.z, end: f.end, draw: () => gear(f) }));
+  for (const {x,z,side} of Ride.laneMarks()) obstacles.push({z,draw:()=>{
+    for(const d of [-1,1]) for(const k of [0,2.6]){
+      const a=point(x+1.7*d,z+k,0.1), b=point(x,z+(k?k+1.9:side<0?1.9:-1.9),0.1);
+      stroke(a,b,a[2]*0.61,ink);
+      stroke(a,b,a[2]*0.34,side<0?'#65fbff':lime);
+    }
+  }});
   function roadside(x,z,label,tint) {
     obstacles.push({z,draw:()=>{
       if(z < ground+1) return;
@@ -433,6 +446,7 @@ function mountain(canvas, slowDevice=false) {
     }});
   }
   for(const g of trail.gaps) roadside(g.x+(g.x>0?-1:1)*(g.w+1.8),g.start-8,g.span+' M GAP','#ff994a');
+  roadside(8.3,trail.finale.start-13,trail.finale.name.toUpperCase(),lime);
   roadside(-7.2,864,'← 98 KM/H',lime);
   for (let[z, t, col] of[[555, trail.lines[1].name.toUpperCase(), red], [1148, trail.lines[2].name.toUpperCase(), lime], [length, 'FINISH', lime]]) {
     obstacles.push({ z, draw: () => arch(z, t, col) });
@@ -476,6 +490,7 @@ function mountain(canvas, slowDevice=false) {
     for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
   }
   const tracks = [], particles = [];
+  const flight = {};
   const traces = Rhythm.ribbons();
   const mist=document.createElement('canvas');
   mist.width=mist.height=64;
@@ -498,18 +513,19 @@ function mountain(canvas, slowDevice=false) {
     now = s.time;
     let elapsed = Math.max(0, now - lastT);
     lastT = now;
+    Rhythm.flight(s, flight);
     const fly = clamp(s.h / 5, 0, 1);
     F = Math.min(H * 0.948, W * 1.03) * (1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
     const portrait = W < H;
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
-    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) + wide * 5.4 - highlight*.24;
-    horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly);
+    const distance = F / (portrait ? Math.min(H * 0.14, W * 0.305) : H * 0.181) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24;
+    horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
     angle = heading(ground + 4) * 0.83 + .9*Ride.tangent(s.x,ground);
     camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54);
-    eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 + wide * 1.95 + (s.reduced?s.h:s.cameraH);
+    eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
     if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
@@ -605,6 +621,8 @@ function mountain(canvas, slowDevice=false) {
             poly([[-0.16, 2.3], [0, 2.7], [0.16, 2.3], [0, 2.12]], white);
           }
           if (!s.reduced) c.rotate(-now * 1.6);
+          if (ring.sky && ring.z - ground <= 9) { c.restore(); return; }
+          if (ring.sky) c.translate(0,-3.25);
           ellipse(0, 0, 0.99, 0.99, ink);
           txt('2×', 0, -0.06, 1.51, '#ffdf27');
           c.restore();
@@ -726,7 +744,7 @@ function mountain(canvas, slowDevice=false) {
       }
     }
     const tips=drawRider(c, s, x, y, k, '#ff521b', true);
-    traces(now,!s.reduced && s.signature && s.special<1,tips[0],tips[5],(a,b,fade)=>{
+    traces(now,!s.reduced && ((s.signature && s.special<1) || (s.cork>0 && s.cork<1)),tips[0],tips[5],(a,b,fade)=>{
       c.globalAlpha=.86*fade;
       stroke([x+a.a[0]*k,y+a.a[1]*k],[x+b.a[0]*k,y+b.a[1]*k],k*.084*fade,style.color);
       stroke([x+a.b[0]*k,y+a.b[1]*k],[x+b.b[0]*k,y+b.b[1]*k],k*.084*fade,style.deck);

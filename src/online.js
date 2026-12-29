@@ -25,6 +25,12 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       flip,
       hand,
       special,
+      bigAir,
+      onShelf,
+      tweak,
+      airLength,
+      cork,
+      corkDir,
       boost,
       air,
       grabType,
@@ -46,8 +52,15 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
       flip,
       hand,
       special,
+      bigAir,
+      onShelf,
+      tweak,
+      airLength,
+      cork,
+      corkDir,
       boost,
       air: !!air,
+      airTime: air,
       grabType,
       balance,
       grindPose,
@@ -154,6 +167,7 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
     player.rivals = player.rivals.filter((a) => others.some((p) => a.id === p.id));
     for (const a of player.rivals) {
       const p = others.find((p) => p.id === a.id);
+      a.fresh = !!p.time && Math.abs(player.time - p.time) < 0.45 && performance.now() - lastReply < 480;
       if (!p.time) continue;
       const extrapolate = Ride.clamp(player.time + dt - p.time, 0, 0.4);
       // Interpolate in a moving frame to avoid a persistent speed-dependent lag.
@@ -168,15 +182,19 @@ function privateRace({ onLobby, onStart, onResults, onError, onConnection }) {
               Math.abs(goal - predicted) > 4 ? goal : Math.min(goal + 1, predicted + mix * (goal - predicted))
             )
           );
-      for (const key of ['x', 'h', 'hand', 'lean', 'special', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
+      for (const key of ['x', 'h', 'hand', 'lean', 'special', 'cork', 'tweak', 'balance', 'grindPose', 'tuck', 'squat', 'salute']) {
         const last = a[key] ?? 0;
-        a[key] = key === 'special' && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
+        a[key] = (key === 'special' || key === 'cork') && !p[key] ? 0 : last + ((p[key] ?? 0) - last) * mix;
       }
       a.grabType = p.grabType;
       a.rail = p.rail;
       for (const key of ['spin', 'flip'])
         a[key] += Math.atan2(Math.sin(p[key] - a[key]), Math.cos(p[key] - a[key])) * mix;
-      a.air = p.air;
+      a.airLength = p.airLength;
+      a.air = p.air ? Math.min(p.airLength || 5, (p.airTime || 0) + extrapolate) || 0.001 : 0;
+      a.corkDir = p.corkDir;
+      a.onShelf = p.onShelf;
+      a.bigAir = p.bigAir;
       a.boost = p.boost;
       a.done = p.done;
     }

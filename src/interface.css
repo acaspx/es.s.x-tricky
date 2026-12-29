@@ -866,3 +866,76 @@ body[data-view='run'] #caption {
     max-width: 40vw;
   }
 }
+
+/* Keep the main events prominent. Big Air is a one-jump practice start. */
+#menu #bigAir {
+  background: #123775;
+  border-color: #60eaff99;
+  color: var(--cyan);
+}
+#menu #bigAir:hover, #menu #bigAir:focus-visible {
+  color: var(--ink);
+  background: var(--cyan);
+}
+#menu #bigAir svg { color: inherit; }
+@media (max-aspect-ratio: 6/5) {
+  #menu .extras { grid-template-columns: 0.88fr 1.1fr 1.1fr; }
+  #menu .extras button { font-size: clamp(14px, 2.6vw, 28px); gap: 0.35em; }
+}
+@media (max-width: 490px), (max-height: 470px) and (orientation: landscape) {
+  #menu .extras svg { display: none; }
+  #menu .extras button { font-size: 14px; padding: 0; justify-content: center; min-height: 34px; }
+}
+
+/* Anchor the readout while the numbers change. Keep the middle third free. */
+#hud[data-phase='air'] #message {
+  width: clamp(245px, 23vw, 480px);
+  background: #061932f2;
+  box-shadow: none;
+  border-radius: 9px;
+  gap: 0.34em;
+}
+#flightReadout:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3em;
+  border-bottom: 1px solid #a8d4ff50;
+  color: var(--quiet);
+  padding-bottom: 0.36em;
+  letter-spacing: 0.025em;
+  line-height: 1;
+}
+#flightReadout span { display: flex; align-items: baseline; gap: 0.23em; white-space: nowrap; }
+#flightReadout b { font-size: 1.25em; color: var(--paper); }
+#flightReadout svg { width: 1.2em; height: 1.2em; color: var(--cyan); align-self: center; }
+#hud[data-phase='air'] #message #call { font-size: 1.62em; color: var(--paper); }
+#hud[data-phase='air'] #message #call.long { font-size: 1.27em; }
+#hud[data-phase='air'] #message #note {
+  color: var(--cyan);
+  white-space: pre-wrap;
+  min-height: 1.12em;
+}
+#hud[data-phase='air'] #message.switch #note { color: var(--lime); }
+#hud[data-phase='air'] #message #airbar.on { height: 4px; margin-top: 0.1em; }
+#hud[data-phase='air'] #hint, #hud[data-phase='air'] #powerHint { display: none; }
+@media (max-width: 760px), (max-height: 490px) {
+  #hud[data-phase='air'] #message { font-size: 14px; gap: 0.24em; padding: 0.48em 0.62em; }
+  #hud[data-phase='air'] #message #call { font-size: 1.32em; }
+  #hud[data-phase='air'] #message #call.long { font-size: 1.14em; }
+  #flightReadout b { font-size: 1.12em; }
+  #flightReadout svg { display: none; }
+}
+#laneChoice:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25em;
+  color: var(--cyan);
+}
+#laneChoice span { display: flex; align-items: center; gap: 0.3em; }
+#laneChoice span:last-child { color: var(--lime); }
+#laneChoice kbd { color: var(--paper); font: inherit; }
+#laneChoice svg { width: 1em; height: 1em; stroke-width: 2.6; }
+@media (max-width: 435px) {
+  #laneChoice svg { display: none; }
+}

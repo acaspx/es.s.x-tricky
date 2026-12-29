@@ -3,6 +3,7 @@
 'use strict';
 const Mountains = (() => {
   const { sin, cos } = Math;
+  const runout = 1680, length = runout + 240;
   const courses = [
     {
       name: 'Kestrel Ridge',
@@ -87,22 +88,22 @@ const Mountains = (() => {
     [
       [0, 266, 'First tracks', 'Land a ramp trick', 'air'],
       [266, 785, 'Fir turns', 'Carve out of a trick', 'carve'],
-      [785, 1680, 'Pine sweep', 'Carve out of a gap trick', 'gapCarve']
+      [785, length, 'Pine sweep', 'Carve out of a gap trick', 'gapCarve']
     ],
     [
       [0, 266, 'Red rock', 'Cross a blue pad', 'pad'],
       [266, 785, 'Flint wash', 'Thread both low gates', 'gates'],
-      [785, 1680, 'Gulch run', 'Land a gap trick at 108 km/h', 'fastGap']
+      [785, length, 'Gulch run', 'Land a gap trick at 108 km/h', 'fastGap']
     ],
     [
       [0, 266, 'Metro', 'Ride a rail', 'rail'],
       [266, 785, 'High wire', 'Hold a rail press', 'press'],
-      [785, 1680, 'Skyline jam', 'Press, pop and land a trick', 'link']
+      [785, length, 'Skyline jam', 'Press, pop and land a trick', 'link']
     ],
     [
       [0, 785, 'Snow shelf', 'Land a grab switch', 'switch'],
       [785, 1380, 'Cold front', 'Land a gap trick', 'gap'],
-      [1380, 1680, 'Storm double', 'Trick both final gaps', 'double']
+      [1380, length, 'Storm double', 'Trick both final gaps', 'double']
     ]
   ];
   // Early, middle and finishing alternatives to the shared tutorial and
@@ -130,7 +131,36 @@ const Mountains = (() => {
       ['pad', 1117, -5.2, 2.25]
     ]
   ];
+  // Preserve the approach to the last gap. Ease into a steeper pitch and a
+  // sweeping S before the finish. The second line always stays on snow.
+  const finales = [
+    { name: 'Timber Bowl', turn: 9, drop: 8, features: [
+      ['rail', 1688, -5.7, 2.1, 40], ['pad', 1695, 5.8, 2.7],
+      ['jump', 1743, -5.1, 3.7], ['pad', 1802, 4, 2.6], ['pad', 1872, -5, 2.7]
+    ] },
+    { name: 'Redline Falls', turn: -15, drop: 19, features: [
+      ['pad', 1683, -5.4, 2.1], ['jump', 1694, 5.5, 3.3],
+      ['pad', 1758, -5.3, 2.4], ['rail', 1810, 5.4, 2, 56], ['pad', 1856, -5, 2.2]
+    ] },
+    { name: 'Neon Transfer', turn: 13, drop: 12, features: [
+      ['rail', 1684, -5.1, 2, 61], ['pad', 1701, 5.8, 2.2],
+      ['jump', 1756, -5.5, 3.5], ['rail', 1790, 5.2, 1.9, 52], ['pad', 1880, -5, 2.3]
+    ] },
+    { name: 'Wind Shear', turn: -12, drop: 21, features: [
+      ['pad', 1685, -6.2, 2.2], ['rail', 1692, 7.55, 1.65, 47],
+      ['jump', 1726, -6.55, 2.75], ['pad', 1782, 5, 2.2], ['pad', 1860, -3, 2]
+    ] }
+  ];
+  const finishPhase = (z) => Math.max(0, Math.min(1, (z - runout) / (length - runout)));
   for (const [i, course] of courses.entries()) {
+    const { bend, rise } = course;
+    const { name, drop, turn, features } = finales[i];
+    course.finale = { name, start: runout, features };
+    course.bend = (z) => bend(z) + turn * sin(Math.PI * finishPhase(z)) ** 2;
+    course.rise = (z) => {
+      const u = finishPhase(z);
+      return rise(z) - drop * u * u * (3 - 2 * u);
+    };
     course.extras = extras[i];
     course.lines = lines[i].map(([start, end, name, goal, skill], index) => ({
       start,
@@ -158,6 +188,6 @@ const Mountains = (() => {
   function lighting(course, night) {
     return night ? (course === 3 ? 'Polar night' : 'Aurora') : courses[course].light;
   }
-  return { courses, descent, sky, lighting };
+  return { length, courses, descent, sky, lighting };
 })();
 if (typeof module !== 'undefined') module.exports = Mountains;

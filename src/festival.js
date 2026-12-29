@@ -318,20 +318,20 @@ const Festival = (() => {
     box(0, 5.4, 0, .44, 12.4, .44, 0x4b7494);
     for(let i = 0; i < 3; i++) box(0, 9.6 + i * .68, 0, .48, .34, .48, red);
   });
-  const stations = [65, 481, 882, 1172, 1420, 1638];
-  const lifts = [78, 436, 835, 1339, 1610],
+  const stations = [65, 481, 882, 1172, 1420, 1638, 1858];
+  const lifts = [78, 459, 778, 1402, 1610, 1820],
     arches = [98, 459, 1167, 1616],
     wheels = [72, 493, 1140, 1602];
-  const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662];
+  const stands = [18, 136, 316, 525, 809, 1101, 1372, 1638, 1662, 1876, 1902];
   function clear(course, z) {
     return (course === 3 ? stations : course === 2 ? wheels : course === 1 ? arches : lifts).some((at) => z > at - 62 && z < at + 14);
   }
   // Double-sided wayfinding at open edges, clear of fork signs and the hidden shelf.
-  const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656];
+  const stakes = [40, 128, 224, 368, 488, 768, 912, 984, 1280, 1392, 1496, 1592, 1656, 1704, 1792, 1864];
   function marker(z) {
     return stakes.includes(z);
   }
-  const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633];
+  const flight = [74, 214, 387, 508, 837, 983, 1120, 1303, 1453, 1633, 1769];
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;

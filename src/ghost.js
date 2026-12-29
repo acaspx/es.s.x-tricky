@@ -10,7 +10,7 @@ const Ghost = (() => {
   const scales = [10, 100, 100, 100, 100, 100, 100, 100, 100];
   // An optional side channel leaves old nine-value recordings readable.
   const grabs = ['INDY', 'TAIL', 'NOSE', 'MELON'];
-  const expressions = ['balance', 'grindPose', 'tuck', 'squat', 'salute'];
+  const expressions = ['balance', 'grindPose', 'tuck', 'squat', 'salute', 'cork'];
   function pack(s) {
     let word = Math.max(0, grabs.indexOf(s.grabType));
     for (let i = 0; i < expressions.length; i++) {
@@ -18,7 +18,12 @@ const Ghost = (() => {
       const n = i === 0 ? 15 + Math.round(v * 15) : Math.round(v * 31);
       word |= (n & 31) << (2 + i * 5);
     }
-    return word;
+    // Use the upper part of a safe integer for the pop/catch clock and
+    // second grab. Pre-v4 links keep their original 32-bit samples.
+    if (s.oldAir || !s.air) return word;
+    const extra = Math.round((s.tweak || 0) * 31) + 32 * Number(!!s.bigAir) +
+      64 * Number(s.corkDir < 0) + 128 * Math.round((s.airLength || 0) * 100);
+    return (word >>> 0) + extra * 2 ** 32;
   }
   function begin(s) {
     const track = { version: 1, rider: s.rider, frames: [], expression: [] };
@@ -68,9 +73,15 @@ const Ghost = (() => {
       pose.grabType = grabs[(weight < 0.5 ? a : b) & 3];
       for (let i = 0; i < expressions.length; i++) {
         const shift = 2 + i * 5;
-        const v = ((a >> shift) & 31) * (1 - weight) + ((b >> shift) & 31) * weight;
+        const startValue = (a >>> shift) & 31, endValue = (b >>> shift) & 31;
+        const v = expressions[i] === 'cork' && !endValue ? 0 : startValue + (endValue - startValue) * weight;
         pose[expressions[i]] = i === 0 ? (v - 15) / 15 : v / 31;
       }
+      const extra = Math.floor(Math.max(0, weight < 0.5 ? a : b) / 2 ** 32);
+      pose.tweak = (extra & 31) / 31;
+      pose.bigAir = !!(extra & 32);
+      pose.corkDir = extra & 64 ? -1 : 1;
+      pose.airLength = (extra >>> 7) / 100;
       pose.rail = pose.grindPose > 0.5;
     }
     return pose;

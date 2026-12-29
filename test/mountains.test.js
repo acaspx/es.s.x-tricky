@@ -69,7 +69,7 @@ test('Whiteout leaves enough turning room to link Icefall into Last Light', (t) 
   const [, ice, last] = Ride.courses[3].gaps;
   for (const rider of Ride.roster.ids) {
     const s = Object.assign(Ride.start('style', rider), { z: ice.start - 20, x: ice.x, v: 26, assist: true });
-    for (let i = 0; i < 1800 && !s.finish; i++) {
+    for (let i = 0; i < 1800 + 120 * (Ride.length - 1680) / 10 && !s.finish; i++) {
       Ride.tick(s, {
         ...Ride.empty(),
         x: s.gaps && !s.air && s.x < last.x - 0.6 ? 1 : 0,
@@ -90,7 +90,7 @@ test('a short landing costs one fall, the net recovers the rider, and the bypass
   for (const bypass of [false, true]) {
     const s = approach(final, 'jett', true, 14);
     if (bypass) s.x = -3;
-    for (let i = 0; i < 1800 && !s.finish; i++) {
+    for (let i = 0; i < 1800 + 120 * (Ride.length - 1680) / 10 && !s.finish; i++) {
       Ride.tick(s, { ...Ride.empty(), y: s.air ? 0 : -1, grab: !!s.air && s.air < 0.04 });
     }
     assert.ok(s.finish && !s.down);

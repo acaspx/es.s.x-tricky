@@ -215,6 +215,21 @@ function riderFactory(T, scene) {
       }
       form(torso, tube, accent, 0, -0.08, 0, 0.34, 0.038, 0.247);
     }
+    if (hero && !ghost) {
+      // High-contrast seams stay visible during a spin. Rigid parts inherit
+      // the parent transform and ride in the same box batch as the bindings.
+      box(torso, ink, 0, 0.344, -0.198, 0.022, 0.18, 0.027);
+      box(torso, accent, 0, 0.396, -0.224, 0.035, 0.062, 0.013);
+      box(head, white, 0.032, 0.056, -0.236, 0.035, 0.014, 0.01).rotation.z = 0.21;
+      for (const d of [-1, 1]) {
+        box(torso, slate, d * 0.164, 0.153, -0.192, 0.073, 0.062, 0.025).rotation.z = -0.12 * d;
+        box(torso, white, d * 0.164, 0.155, -0.207, 0.041, 0.018, 0.009);
+        box(torso, accent, d * 0.165, 0.291, 0.24, 0.051, 0.047, 0.033).rotation.z = -0.21 * d;
+        box(torso, trim, d * 0.257, 0.038, 0.077, 0.047, 0.146, 0.144).rotation.x = 0.27;
+        box(torso, white, d * 0.264, 0.093, 0.096, 0.051, 0.013, 0.126).rotation.x = 0.27;
+        box(deck, ink, d * 0.345, 0.212, 0.151, 0.165, 0.049, 0.03).rotation.z = d * 0.08;
+      }
+    }
     if (nova) oval(head, white, 0, 0.27, 0.055, 0.073, 0.075, 0.073);
     // Permanent gear keeps the silhouette legible even in a custom jacket.
     if (id === 'jett') {
@@ -252,6 +267,11 @@ function riderFactory(T, scene) {
       oval(boot, ink, 0, 0, -0.036, 0.109, 0.106, 0.191);
       box(boot, slate, 0, -0.049, -0.029, 0.186, 0.055, 0.302);
       box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
+      if (hero && !ghost) {
+        box(boot, accent, 0, -0.066, -0.065, 0.192, 0.018, 0.281);
+        box(boot, ink, 0, 0.062, -0.098, 0.203, 0.05, 0.055).rotation.x = 0.36;
+        box(boot, accent, d * 0.088, 0.051, -0.102, 0.04, 0.054, 0.056).rotation.x = 0.36;
+      }
       const bone = (color, radius) => {
         const part = mesh(body, tube, color);
         const direction = new V();
@@ -267,6 +287,8 @@ function riderFactory(T, scene) {
       const sleeve = bone(gear?.coat === 5 ? trim : coat, rook ? 0.159 : 0.131),
         forearm = bone(coat, 0.113);
       const shinTape = hero && bone(accent, 0.145);
+      const wrist = hero && !ghost && bone(accent, 0.118);
+      const kneeBand = hero && !ghost && bone(trim, 0.159);
       const stripe = bone(rook ? ink : hero && d === 1 ? accent : white, rook ? 0.162 : 0.134),
         cuff = bone(trim, 0.116);
       const mitt = oval(body, vesper ? white : ink, 0, 0, 0, 0.106, 0.12, 0.1);
@@ -283,7 +305,7 @@ function riderFactory(T, scene) {
         for (let i = 0; i < 10; i++) {
           const hair = vesper
             ? oval(torso, i === 6 ? accent : 0xe4e6ff, 0, 0, 0, 0.057 - i * 0.003, 0.07 - i * 0.004, 0.106)
-            : oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.039, 0.043, 0.05);
+            : oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.049 - i * 0.0016, 0.045 - i * 0.0014, 0.069 - i * 0.002);
           plaits.push({ d, i, hair });
         }
       // Two segments of equal length, bending toward the supplied hint.
@@ -304,10 +326,11 @@ function riderFactory(T, scene) {
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
         c.set(d * (0.345 + p.move.spread), 0.174 + p.move.lift * (1 + d * 0.3), 0);
-        joint(0.429, d * 0.48 + 0.37 * p.lean, -0.1, -1);
+        joint(0.429, d * 0.48 + 0.37 * p.lean + 0.6 * p.counter, -0.1, -1 + d * p.counter * 0.44);
         thigh(a, b);
         shin(b, c);
         if (shinTape) shinTape(m.lerpVectors(b, c, 0.56), n.lerpVectors(b, c, 0.62));
+        if (kneeBand) kneeBand(m.lerpVectors(a, b, 0.66), n.lerpVectors(a, b, 0.79));
         knee.position.copy(b);
         boot.position.copy(c);
         boot.rotation.set(p.move.lift, -d * 0.16 - p.move.lift, d * p.move.lift);
@@ -323,12 +346,13 @@ function riderFactory(T, scene) {
         forearm(b, c);
         stripe(m.lerpVectors(a, b, 0.4), n.lerpVectors(a, b, 0.53));
         cuff(m.lerpVectors(b, c, 0.69), n.lerpVectors(b, c, 0.81));
+        if (wrist) wrist(m.lerpVectors(b, c, 0.57), n.lerpVectors(b, c, 0.6));
         shoulder.position.copy(a);
         elbow.position.copy(b);
         mitt.position.copy(c);
+        mitt.quaternion.setFromUnitVectors(up, m.subVectors(c, b).normalize());
         thumb.position.copy(c);
-        thumb.position.x -= 0.08 * d;
-        thumb.position.z -= 0.041;
+        thumb.position.add(m.set(-0.078 * d, -0.015, -0.049).applyQuaternion(mitt.quaternion));
       });
     }
     // The bones still move every pose. Rigid attachments only inherit their
@@ -341,6 +365,7 @@ function riderFactory(T, scene) {
       }
       if (child.isMesh && !hero) child.castShadow = false;
     });
+    const along = new V(0, 0, 1), strand = new V();
     function pose(s, t) {
       const p = Rhythm.pose(s, t, nova, id);
       const { move, top } = p;
@@ -357,16 +382,21 @@ function riderFactory(T, scene) {
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
       head.rotation.set(-p.pitch * 0.62 + 0.36 * p.reach, p.head, -p.roll * 0.5);
       for (const limb of limbs) limb(p);
-      for (const { d, i, hair } of plaits)
+      let previous;
+      const clock = s.reduced ? 0 : t;
+      for (const { d, i, hair } of plaits) {
         hair.position.set(
           d * ((vesper ? 0.164 : 0.105) + 0.02 * i) +
-            i * (0.012 * Math.sin(7 * t - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn),
+            i * (0.012 * Math.sin(7 * clock - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn + 0.017 * p.counter),
           (vesper ? 0.714 : 0.61) -
             ((vesper ? 0.047 : 0.028) - 0.018 * p.speed) * i +
-            0.02 * Math.sin(t * 8 - i) -
+            0.018 * Math.sin(clock * 8 - i * 0.67) + 0.012 * i * (p.coil + p.spring) -
             0.065 * p.bend,
           0.116 + (vesper ? 0.059 : 0.049) * i
         );
+        if (i) hair.quaternion.setFromUnitVectors(along, strand.subVectors(hair.position, previous).normalize());
+        previous = hair.position;
+      }
     }
     function releasePrints() {
       for (const material of prints) {
@@ -456,8 +486,22 @@ function batchRiders(T, scene, crew) {
     for (const { mesh, repaint } of batches.values()) {
       mesh.visible = !!mesh.count;
       if (!mesh.visible) continue;
-      mesh.instanceMatrix.needsUpdate = true;
+      batchRiders.upload(mesh.instanceMatrix, mesh.count);
       if (repaint) mesh.instanceColor.needsUpdate = true;
     }
   };
 }
+
+// Dynamic batches are packed from zero every frame. Reuse the range record
+// even when Three clears its list after upload. A culled frame can leave a
+// pending range, so always replace it, including on a return to full capacity.
+batchRiders.upload = function upload(attribute, count) {
+  if (!count) return;
+  attribute.clearUpdateRanges();
+  if (count < attribute.count) {
+    const prefix = (attribute.liveRange ??= { start: 0, count: 0 });
+    prefix.count = count * attribute.itemSize;
+    attribute.updateRanges.push(prefix);
+  }
+  attribute.needsUpdate = true;
+};

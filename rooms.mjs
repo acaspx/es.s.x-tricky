@@ -1,5 +1,8 @@
 // The same relay runs on Node and on the hosted Worker. Use the room code
 // only to join. Each client gets a separate, private seat token.
+// The standalone relay cannot import browser scripts. Keep in sync with
+// Mountains.length. The room test rides to the actual simulation finish.
+const finishDistance = 1920;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => alphabet[b % 32]).join('');
 const lifetime = 15 * 60 * 1000,
@@ -36,18 +39,23 @@ function move(player, s, elapsed) {
   // Client physics, bounded by plausible speeds and server elapsed time.
   if (!Number.isFinite(s.z) || s.z < player.z || s.z > player.z + seconds * 49 + 0.1) return;
   player.time = s.time;
-  player.z = Math.min(s.z, 1680);
+  player.z = Math.min(s.z, finishDistance);
   player.x = number(s.x, -10.25, 10.25);
   player.v = number(s.v, 0, 49);
   player.h = number(s.h, 0, 36);
   for (const k of ['spin', 'flip']) player[k] = number(s[k], -6.29, 6.29);
   for (const k of ['lean', 'balance']) player[k] = number(s[k], -1, 1);
-  for (const k of ['hand', 'special', 'grindPose', 'tuck', 'squat', 'salute']) player[k] = number(s[k], 0, 1);
+  for (const k of ['hand', 'special', 'cork', 'tweak', 'grindPose', 'tuck', 'squat', 'salute']) player[k] = number(s[k], 0, 1);
   player.grabType = ['TAIL', 'NOSE', 'MELON'].includes(s.grabType) ? s.grabType : 'INDY';
   player.rail = !!s.rail;
   player.boost = !!s.boost;
+  player.corkDir = s.corkDir === -1 ? -1 : 1;
   player.air = !!s.air;
-  if (player.z === 1680) player.done = s.time;
+  player.airLength = player.air ? number(s.airLength, 0, 5) : 0;
+  player.airTime = number(s.airTime, 0, player.airLength);
+  player.bigAir = player.air && !!s.bigAir;
+  player.onShelf = !!s.onShelf;
+  if (player.z === finishDistance) player.done = s.time;
 }
 
 function snapshot(room, player, now, issue = false) {

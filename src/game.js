@@ -165,6 +165,7 @@
     Object.assign(best, JSON.parse(localStorage.getItem('driftline.records.v1') || '{}'));
   } catch {}
 
+  Roster.forDistance(best, Ride.length);
   best.keys = { ...defaults, ...best.keys };
   if (!Object.hasOwn(Cup.series, best.series)) best.series = 'peak';
   for (const id of Roster.ids) {
@@ -200,7 +201,7 @@
     best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
     best.course = Ride.setCourse(id);
     Object.assign(best, { score: 0, time: 0, splits: [] }, best.records[best.course]);
-    ghostKey = 'driftline.ghost.v1' + (best.course ? '.' + best.course : '');
+    ghostKey = 'driftline.ghost.v1.' + Ride.length + (best.course ? '.' + best.course : '');
     replay = null;
     try {
       const saved = JSON.parse(localStorage.getItem(ghostKey));
@@ -477,7 +478,7 @@
   function start(mode, quick = false, live = null, line = null, round = null, attempt = null) {
     const tour = mode === 'tour';
     if (round !== null) Ride.setCourse(calendarEvents()[round].course);
-    lastFocus = $(round !== null ? 'cup' : live ? 'online' : tour || line ? 'mountains' : mode);
+    lastFocus = $(round !== null ? 'cup' : live ? 'online' : line === 'flight' ? 'bigAir' : tour || line ? 'mountains' : mode);
     state =
       live ||
       (tour
@@ -719,7 +720,8 @@
       report.fps +
       ' FPS · ' +
       (best.showFPS
-        ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms'
+        ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
+          (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
         : $('world').dataset.graphics)
     );
   }
@@ -1096,6 +1098,7 @@
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
       press:
         'Stay straight until the grind starts. Hold left or right until the press locks, then jump and grab.',
+      flight: 'Take the center ramp. Grab, then tap left for speed or right for points near the peak.',
       gapTricks: 'Boost onto the orange ramp. Grab in the air and land beyond the flags.',
       sky: 'Aim left for the gold rail. Boost past 98 km/h and stay on until the end.'
     };
@@ -1106,6 +1109,8 @@
       ? format(s.score) + ' pts  ·  ' + (previous >= s.score ? 'Best ' + format(previous) : 'New line best')
       : tips[line.id] || tips[line.stat];
     info.append(summary);
+    if (line.id === 'flight' && s.bestHeight)
+      info.append(node('p', s.bestHeight.toFixed(1) + ' m high  ·  ' + s.bestAir.toFixed(2) + ' s airborne'));
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
     const lines = Ride.lines();
     const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
@@ -1425,6 +1430,10 @@
         s.pads + ' pads',
         s.transfers + ' transfers',
         s.landed + ' tricks',
+        s.bestHeight.toFixed(1) + ' m highest jump',
+        s.bestAir.toFixed(2) + ' s longest air',
+        s.laneLandings + ' lane landings',
+        s.corks + ' corks · ' + s.tweaks + ' tweaks',
         s.carves + ' landing carves',
         s.grinds + ' grinds',
         s.switches + ' grab switches',
@@ -1528,7 +1537,7 @@
     if (!left) return;
     const style = $('airbar').style;
     style.setProperty('--left', Ride.clamp(left, 0, 1));
-    style.setProperty('--fill', left < 0.34 ? '#ff5921' : '#e0ff18');
+    style.setProperty('--fill', left < 0.22 ? '#ff9957' : '#67f4fb');
   }
 
   let displayPose = {};
@@ -1594,7 +1603,7 @@
     show('speed', scene === 'count' ? 0 : Math.round(s.v * 3.6));
     const gapAhead = Ride.warning(s);
     const warning =
-      gapAhead && scene === 'ride' && !s.down
+      gapAhead && scene === 'ride' && !s.down && !s.air && line?.id !== 'flight'
         ? (gapAhead.x < 0 ? '← Left' : gapAhead.x > 0 ? 'Right →' : 'Center') +
           ' · ' +
           gapAhead.name +
@@ -1745,7 +1754,24 @@
     const trick = padActive ? 'X' : touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
     const jump = padActive ? 'A' : touch ? 'Jump' : binding('Space');
     const steer = touch || padActive ? '← or →' : binding('ArrowLeft') + ' or ' + binding('ArrowRight');
-    $('message').classList.toggle('switch', best.tips && Ride.switchOpen(s));
+    const flying = phase === 'air';
+    const chooseLane = flying && best.tips && Ride.laneOpen(s);
+    const lanes = $('laneChoice');
+    if (lanes.hidden === chooseLane) lanes.hidden = !chooseLane;
+    if (chooseLane) {
+      show('speedKey', padActive || touch ? '←' : binding('ArrowLeft'));
+      show('styleKey', padActive || touch ? '→' : binding('ArrowRight'));
+      if (!s.laneCue) {
+        s.laneCue = true;
+        $('status').textContent = 'Tap left for speed or right for style.';
+      }
+    }
+    if ($('flightReadout').hidden === flying) $('flightReadout').hidden = !flying;
+    $('message').classList.toggle('switch', best.tips && !chooseLane && (Ride.switchOpen(s) || Ride.corkOpen(s)));
+    if (flying) {
+      show('heightNow', s.h.toFixed(1));
+      show('timeLeft', Math.max(0, s.airLength - s.air).toFixed(1));
+    }
     show(
       'rush',
       s.surge
@@ -1791,7 +1817,7 @@
     else if (tour && s.time < 1.55 && !s.air && !s.rail) say(mountainName(), tour.goal + ' · +5,000');
     else if (s.time < 0.64 && !line) say('Go!');
     else if (s.down) say(s.notice, s.note);
-    else if (s.windup > 0.16)
+    else if (s.windup > 0.16 && !s.air)
       say('', s.windup === 1 ? 'Fully loaded · release jump' : 'Hold to charge', s.windup);
     else if (s.rail) {
       const sky = s.rail === Ride.skyline;
@@ -1820,34 +1846,30 @@
     } else if (s.air) {
       const left = Math.max(0, s.airLength - s.air),
         name = (s.bigAir ? 'APEX · ' : '') + Ride.names(s);
-      const tip = s.edgeIntent
-        ? s.edgeIntent < 0
-          ? '← Carve'
-          : 'Carve →'
-        : Ride.canCarve(s)
-          ? 'Tap ' + steer + ' · Carve'
-          : Ride.switchOpen(s)
-            ? 'Tap ' + trick + ' · Switch grab'
-            : s.swapFrom
-              ? 'Switch · Land it'
-              : left < 0.47
-                ? 'Land it'
-                : s.signature
-                  ? 'Signature'
-                  : s.hand > 0.2
-                    ? 'Grab'
-                    : !s.stale && ready && left > 1.04
-                      ? specialKey +
-                        (s.launchFrom === 'ramp' && left >= 1.78
-                          ? ' · Apex'
-                          : ' · ' + Ride.signatures[s.rider])
-                      : s.assist
-                        ? 'Tap ' + trick + ' for trick'
-                        : 'Hold ' + trick + ' to grab';
+      // One actionable cue at a time. Keep the grip and lane prompts
+      // separate so a direction entered for a grab never chooses a lane.
+      let tip = '';
+      if (best.tips) {
+        if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
+        else if (Ride.canCarve(s)) tip = 'Tap ' + steer + ' · Carve';
+        else if (left < 0.47) tip = 'Land it';
+        else if (chooseLane) tip = '';
+        else if (s.sky && s.swapFrom && !s.cork && !s.tweaked && s.prevGrab && left > 0.57)
+          tip = 'Hold ' + trick + ' · Tweak';
+        else if (Ride.corkOpen(s)) tip = 'Tap ' + trick + ' · Cork';
+        else if (Ride.switchOpen(s)) tip = 'Tap ' + trick + ' · Switch grab';
+        else if (s.lane && name) tip = s.lane < 0 ? 'Speed · +20 boost' : 'Style · +1,200 pts';
+        else if (s.sky === 'gorge' && s.crossedGap && s.air < 0.38 * s.airLength && name)
+          tip = 'Choose a lane at the peak';
+        else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
+          tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Ride.signatures[s.rider]);
+        else if (!s.signature && !s.swapFrom && s.held <= 0.12)
+          tip = s.assist ? 'Tap ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
+      }
       say(
         (s.ring ? '2× ' : '') +
           (name || (s.perfect ? 'Perfect pop' : s.pitch ? 'Flip' : s.roll ? 'Spin' : 'Airborne')),
-        left.toFixed(1) + ' s' + (best.tips ? '  /  ' + tip : ''),
+        tip,
         left / s.airLength
       );
     } else if (s.flash > 0) say(s.notice, Run.landingDetail(s.note, focus));
@@ -1855,6 +1877,8 @@
     else if (!best.tips) say('');
     else if (tour && !s[tour.stat] && s.z < 80) say('', tour.goal + ' · +5,000');
     else if (line && s[line.stat]) say('', '✓ Line cleared · Ride it out');
+    else if (line?.id === 'flight' && s.z < 797)
+      say(s.z < 780 ? 'Center ramp' : 'Launch', specialKey + (s.z < 780 ? ' at the lip' : ' · Apex'));
     else if (line?.id === 'signature') say('', specialKey + ' · ' + Ride.signatures[s.rider] + ' at takeoff');
     else if (line?.id === 'carve') say('', 'Center ramp · ' + trick + ' at takeoff, then tap a turn');
     else if (line?.id === 'hidden' && s.z < shelf.start) say('', line.goal);
@@ -2326,6 +2350,7 @@
   $('cup').onclick = cup;
   $('challenges').onclick = challenges;
   $('style').onclick = () => start('style');
+  $('bigAir').onclick = () => start('style', false, null, 'flight');
   $('help').onclick = help;
   $('settings').onclick = settings;
   $('mountains').onclick = mountains;

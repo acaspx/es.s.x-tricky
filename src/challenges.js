@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3'];
   const maxTicks = 30 * 120;
-  const version = 3;
+  const version = 4;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -61,7 +61,7 @@ const Challenges = ((ride, ghosts) => {
     if (
       b.length < 7 ||
       (b.length - 4) % 3 ||
-      (b[0] !== 1 && b[0] !== 2 && b[0] !== version) ||
+      (b[0] < 1 || b[0] > version) ||
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
       !ids[b[2]] ||
@@ -78,7 +78,8 @@ const Challenges = ((ride, ghosts) => {
     let ticks = 0;
     s.assist = assist;
     s.legacy = b[0] === 1;
-    s.classicRoute = b[0] < version;
+    s.classicRoute = b[0] < 3;
+    s.oldAir = b[0] < 4;
     if (oldSkyline) {
       s.x = -2.2;
       s.oldSkyline = true;
@@ -114,7 +115,7 @@ const Challenges = ((ride, ghosts) => {
   function resolve(code) {
     const header = inspect(code);
     const { b, id } = header;
-    if (id !== 'sky' || b[0] >= version || b[1] >= 3) return replay(code, header);
+    if (id !== 'sky' || b[0] >= 3 || b[1] >= 3) return replay(code, header);
     // 0.8 and 0.9 share the v2 header. Prefer the original Skyline entry
     // when both paths work. Preserve the newer start for 0.9-only links.
     try {

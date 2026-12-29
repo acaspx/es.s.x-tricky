@@ -54,7 +54,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   const path = nodes.trackLine.d;
   assert.equal(nodes.moveName.textContent, Ride.signatures.nova);
   assert.equal(nodes.boardSpin.textContent, '360°');
-  assert.equal(nodes.courseLength.textContent, '1.68');
+  assert.equal(nodes.courseLength.textContent, '1.92');
   Ride.setCourse(2);
   best.rider = 'jett';
   best.discoveries[0] = true;

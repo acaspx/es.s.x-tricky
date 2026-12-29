@@ -9,6 +9,8 @@ const Run = (() => {
     'hand',
     'squat',
     'special',
+    'cork',
+    'tweak',
     'windup',
     'time',
     'cameraH',
@@ -44,6 +46,7 @@ const Run = (() => {
     // A signature resets on touchdown. Blending backwards would replay
     // half an inversion for one frame on the snow.
     if (!current.special) out.special = current.special;
+    if (!current.cork) out.cork = current.cork;
     for (const key of turns) {
       const delta = current[key] - old[key];
       out[key] = old[key] + Math.atan2(Math.sin(delta), Math.cos(delta)) * phase;

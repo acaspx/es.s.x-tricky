@@ -125,7 +125,7 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
     const classic = mountain(canvas());
     for (const z of [
       0, 64, 110, 265, 301, 362, 431, 590, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
-      1654
+      1654, 1752, Ride.length - 16
     ]) {
       s.time = z / 26;
       s.z = z;
@@ -147,7 +147,7 @@ test('both render paths build all four mountains and draw day, night, tunnels, c
     }
     draw.dispose();
   }
-  assert.equal(frames, 21 * Ride.courses.length);
+  assert.equal(frames, 23 * Ride.courses.length);
 });
 
 test('tiny rival details switch batches without swapping colours or simplifying the player', () => {
@@ -348,4 +348,22 @@ test('both Cup boards and all prize jackets render through the 3D race rig for e
         rig.releasePrints();
         scene.remove(rig.root);
       }
+});
+
+test('dynamic upload ranges track live instances including regrowth after a hidden frame', () => {
+  const attr = new THREE.InstancedBufferAttribute(new Float32Array(16 * 8), 16);
+  batchRiders.upload(attr, 3);
+  const record = attr.updateRanges[0];
+  assert.equal(attr.updateRanges.length, 1);
+  assert.deepEqual({ ...record }, { start: 0, count: 48 });
+  const version = attr.version;
+  batchRiders.upload(attr, 0);
+  assert.equal(attr.version, version);
+  batchRiders.upload(attr, 7);
+  assert.equal(attr.updateRanges.length, 1);
+  assert.equal(attr.updateRanges[0], record);
+  assert.equal(record.count, 112);
+  batchRiders.upload(attr, 8);
+  assert.equal(attr.updateRanges.length, 0, 'full capacity uses standard whole-buffer upload');
+  assert.equal(attr.version, version + 2);
 });

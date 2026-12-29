@@ -81,9 +81,26 @@ const Roster = (() => {
     })
   );
   const get = (id) => profiles.get(id) || riders[0];
+  // Keep earned gear and riders across course revisions. Only compare PBs
+  // and split times with other runs over the same distance.
+  function forDistance(best, length) {
+    if (best.distance === length) return;
+    const records = { ...best.records };
+    if (best.time || best.score)
+      records[best.course] = { time: best.time, score: best.score, splits: best.splits };
+    if (Object.keys(records).length || best.fourPeakBest) {
+      best.archives ||= {};
+      best.archives[best.distance || 1680] = { records, fourPeakBest: best.fourPeakBest };
+    }
+    Object.assign(best, { distance: length, records: {}, time: 0, score: 0, splits: [], fourPeakBest: 0 });
+  }
   // Reuse personal records, including runs completed before the roster update.
   function progress(id, best) {
-    const records = [0, 1, 2, 3].map((i) => best.records?.[i]);
+    const attempts = [best.records, ...Object.values(best.archives || {}).map((a) => a.records)];
+    const records = [0, 1, 2, 3].map((i) => ({
+      time: attempts.some((r) => r?.[i]?.time > 0),
+      score: Math.max(...attempts.map((r) => r?.[i]?.score || 0))
+    }));
     const peaks = records.filter((r) => r?.time > 0).length;
     const points = Math.max(0, ...records.map((r) => r?.score || 0));
     switch (id) {
@@ -100,6 +117,6 @@ const Roster = (() => {
         return { open: id === 'nova' || id === 'jett', hint: '' };
     }
   }
-  return { get, ids, progress };
+  return { get, ids, progress, forDistance };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

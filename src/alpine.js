@@ -3,16 +3,18 @@
 // Keep one procedural tile across courses and retries. The wrapped Three.js
 // texture belongs to each WebGL context, the backing canvas is shared.
 let powderTile;
-function alpine(canvas, gl, lineup) {
+function alpine(canvas, gl, lineup, full = false) {
   const canyon = Ride.course === 1,
     city = Ride.course === 2,
     storm = Ride.course === 3,
     trail = Ride.courses[Ride.course];
+  const upload = batchRiders.upload;
+  const flight = {};
   const T = THREE,
     V = T.Vector3,
     pi = Math.PI,
     { clamp } = Ride;
-  const driver = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: false });
+  const driver = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: full });
   driver.shadowMap.enabled = true;
   driver.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
@@ -122,6 +124,23 @@ function alpine(canvas, gl, lineup) {
   });
   const solid = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
   const lit = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // The distant ridge shares the alpha canvas with a panoramic sky. Write
+  // premultiplied coverage directly into the opaque depth pass so neither
+  // the ends of visible chunks nor the sides of the snow form a hard cutout.
+  for (const surface of [snowMaterial, solid, lit]) {
+    surface.premultipliedAlpha = true;
+    surface.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
+        #include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.a *= 1.0 - smoothstep(fogFar * 0.66, fogFar, vFogDepth);
+          #ifdef USE_MAP
+            gl_FragColor.a *= 1.0 - smoothstep(3.5, 7.25, abs(vMapUv.x));
+          #endif
+        #endif
+      `);
+    };
+  }
   const chunks = new Map();
   const colorCache = new Map();
   function color(c) {
@@ -292,7 +311,7 @@ function alpine(canvas, gl, lineup) {
   }
   const stride = lateral.length;
   let row = lateral.map((x) => snow(x, -16));
-  for (let z = -16; z < 1872; z += 2) {
+  for (let z = -16; z < Ride.length + 192; z += 2) {
     const next = lateral.map((x) => snow(x, z + 2));
     const data = batch(z, snowMaterial);
     if (!data.positions.length) addRow(data, row);
@@ -445,7 +464,7 @@ function alpine(canvas, gl, lineup) {
     }
     banners.visible = !!banners.count;
     if (!banners.visible) return;
-    banners.instanceMatrix.needsUpdate = true;
+    upload(banners.instanceMatrix, banners.count);
     if (t === wind.lastTime) return;
     wind.lastTime = t;
     for (let j = 0; j < cloth.count; j++) {
@@ -458,7 +477,7 @@ function alpine(canvas, gl, lineup) {
     }
     cloth.needsUpdate = true;
   }
-  for (let z = -8; z <= 1832; z += 8) {
+  for (let z = -8; z <= Ride.length + 152; z += 8) {
     const tunnel = z >= 576 && z < 752;
     for (const d of [-1, 1]) {
       const x = d * 11.4;
@@ -522,7 +541,7 @@ function alpine(canvas, gl, lineup) {
       if (canyon || city || storm) {
         if (!clearing && z > 0 && z % 16 === 0) landmark(d * (19.8 + random() * 5), z, 6 + random() * 17);
         if (!clearing && z > 0 && z % 24 === 0) landmark(d * (30 + random() * 10), z + 7, 16 + random() * 26);
-        if (city && z > 140 && !clearing && z % 192 === 0) {
+        if (city && z > 140 && !clearing && z % 192 === 0 && z !== 384 && z !== 1344) {
           box(d * 11.3, z, 6, 0.6, 12, 0.6, navy);
           box(d * 11.3, z - 0.33, 6, 0.26, 12, 0.11, pink, 0, solid);
           box(d * 5.65, z, 12, 11.9, 0.8, 1.4, navy);
@@ -535,7 +554,7 @@ function alpine(canvas, gl, lineup) {
         if (!clearing && (z < 850 || z > 977 || d === 1) && random() > 0.38)
           pine(d * (25 + random() * 10), z + random() * 8, 7 + random() * 8);
       }
-      if (z % 128 < 48 || z > 1624) {
+      if (z % 128 < 48 || z > Ride.length - 56) {
         const tint = z % 32 < 16 ? (canyon ? 0xff571f : city ? 0x8346ac : 0x236395) : navy;
         quad(z, path(x, z), path(x, z + 8), path(x, z + 8, 1.18), path(x, z, 1.18), tint);
         beam(z, path(x, z, 1.2), path(x, z + 8, 1.2), 0.13, 0.09, white, solid);
@@ -634,11 +653,12 @@ function alpine(canvas, gl, lineup) {
     }
   }
   // The old overhead gantry crossed the new landing arc.
+  sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
   sign('← SKYLINE  98 KM/H', -7.4, 864, 2.64, 6.8, 1.32, '#ffce00');
   for (const [z, title] of [
     [555, trail.lines[1].name.toUpperCase()],
     [1148, trail.lines[2].name.toUpperCase()],
-    [1680, 'FINISH']
+    [Ride.length, 'FINISH']
   ]) {
     const span = z === 1148 ? 12.5 : 10.94;
     const accent = z === 555 ? cyan : lime;
@@ -681,7 +701,7 @@ function alpine(canvas, gl, lineup) {
       continue;
     }
     const pad = f.type === 'pad';
-    const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : (d * 1.6) / 12));
+    const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     for (let i = 0; i < end - z; i += 2) {
       for (let j = -1; j < 1; j += 0.5) {
         quad(
@@ -731,13 +751,32 @@ function alpine(canvas, gl, lineup) {
         );
       }
     }
-    if (!pad) quad(z, p(-1, 11.32, 0.04), p(1, 11.32, 0.04), p(1, 12, 0.04), p(-1, 12, 0.04), f.gap ? orange : lime);
+    if (!pad) for (let j = -1; j < 1; j += 0.5)
+      quad(z, p(j, 11.32, 0.04), p(j + 0.5, 11.32, 0.04), p(j + 0.5, 12, 0.04), p(j, 12, 0.04), f.gap ? orange : lime);
   }
+  // These inlaid landing marks are baked into the existing scenery strips.
+  // Double chevrons mark speed. Open diamonds mark the style line.
+  for (const mark of Ride.laneMarks()) {
+    const { z, x, side } = mark;
+    const p = (dx, dz, h) => path(x + dx, z + dz, h);
+    for (const d of [-1, 1]) {
+      const end = side < 0 ? 1 : -1;
+      for (const [h, width, ink] of [[0.095, 1.5, navy], [0.13, 0.84, side < 0 ? cyan : lime]]) {
+        for (const k of [0, 2.6]) {
+          const tip = k ? k + 1.9 : end * 1.9;
+          quad(z, p(d * 1.7, k - width/2, h), p(0, tip - width/2, h),
+            p(0, tip + width/2, h), p(d * 1.7, k + width/2, h), ink);
+        }
+      }
+    }
+  }
+  const hoopGeometry = new T.TorusGeometry(2.36, 0.17, 8, 36);
+  const hoopPaint = new T.MeshBasicMaterial({ color: gold });
   const hoops = Ride.rings.map((r) => {
-    const hoop = new T.Mesh(new T.TorusGeometry(2.36, 0.17, 8, 36), new T.MeshBasicMaterial({ color: gold }));
+    const hoop = new T.Mesh(hoopGeometry, hoopPaint);
     hoop.position.copy(path(r.x, r.z, r.y));
     strip(r.z).g.add(hoop);
-    const badge = sign('2×', r.x, r.z, r.y, 2.0, 1.16, '#ffdf00');
+    const badge = sign('2×', r.x, r.z, r.y + (r.sky ? 3.1 : 0), 2.0, 1.16, '#ffdf00');
     return { hoop, badge, r };
   });
   const orderedChunks = [...chunks.values()].sort((a, b) => a.start - b.start);
@@ -945,8 +984,9 @@ function alpine(canvas, gl, lineup) {
         mesh.visible = !!count;
         if (!count) return;
         geom.setDrawRange(0, count * 1.5);
-        pos.needsUpdate = uv.needsUpdate = true;
-        if (shadow) colors.needsUpdate = true;
+        upload(pos, count);
+        upload(uv, count);
+        if (shadow) upload(colors, count);
         count = 0;
       }
     };
@@ -1040,7 +1080,8 @@ function alpine(canvas, gl, lineup) {
       mesh.visible = !!count;
       if (!count) return;
       geom.setDrawRange(0, count * 1.5);
-      pos.needsUpdate = colors.needsUpdate = true;
+      upload(pos, count);
+      upload(colors, count);
     };
   })();
   const updateCrew = batchRiders(T, scene, crew);
@@ -1102,6 +1143,25 @@ function alpine(canvas, gl, lineup) {
   flurries.frustumCulled = false;
   flurries.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(flurries);
+  // Flakes wrap through a 33 m volume. Their longitudinal positions are
+  // stationary until a wrap, so only sample the terrain at that boundary.
+  const capacity = flurries.instanceMatrix.count;
+  const snowX = new Float32Array(capacity);
+  const snowY = new Float32Array(capacity);
+  const snowTile = new Float64Array(capacity).fill(NaN);
+  const flakes = flurries.instanceMatrix.array;
+  const flakeHeight = storm ? 0.17 : canyon ? 0.135 : 0.048;
+  function tiltFlake(i, angle) {
+    const k = i * 16;
+    const width = 0.022 + 0.008 * (i % 4);
+    const height = flakeHeight + 0.03 * (i % 5);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    flakes[k] = width * c;
+    flakes[k + 1] = width * s;
+    flakes[k + 4] = -height * s;
+    flakes[k + 5] = height * c;
+  }
+  if (!storm) for (let i = 0; i < capacity; i++) tiltFlake(i, canyon ? 1.48 : 0.45);
   const spray = new T.InstancedMesh(cube, new T.MeshBasicMaterial(), 154);
   spray.frustumCulled = false;
   scene.add(spray);
@@ -1181,7 +1241,7 @@ function alpine(canvas, gl, lineup) {
     }
   }
   function boardTrail(s) {
-    const active = !s.reduced && s.signature && s.special < 1;
+    const active = !s.reduced && ((s.signature && s.special < 1) || (s.cork > 0 && s.cork < 1));
     if (active) {
       const matrix = crew[0].deck.matrixWorld;
       tipA.set(-0.99, 0.114, 0).applyMatrix4(matrix).sub(crew[0].root.position);
@@ -1192,7 +1252,8 @@ function alpine(canvas, gl, lineup) {
     ribbon.visible = cursor > 0;
     if (cursor) {
       streaks.setDrawRange(0, cursor);
-      strokePos.needsUpdate = strokeColor.needsUpdate = true;
+      upload(strokePos, cursor);
+      upload(strokeColor, cursor);
     }
   }
   function powderCloud(s) {
@@ -1227,7 +1288,10 @@ function alpine(canvas, gl, lineup) {
       mist.setColorAt(mist.count++, color(burst && s.celebration && i % 5 === 1 ? style.deck : tint));
     }
     mist.visible = !!mist.count;
-    if (mist.count) mist.instanceMatrix.needsUpdate = mist.instanceColor.needsUpdate = true;
+    if (mist.count) {
+      upload(mist.instanceMatrix, mist.count);
+      upload(mist.instanceColor, mist.count);
+    }
   }
   const panorama = document.getElementById?.('panorama');
   let skyWidth = 0, skyHeight = 0;
@@ -1271,7 +1335,7 @@ function alpine(canvas, gl, lineup) {
       height = h;
       const ratio = Math.min(
         window.devicePixelRatio || 1,
-        Math.sqrt((quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        Math.sqrt((full ? 2560 * 1440 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
       );
       // setPixelRatio followed by setSize allocates the framebuffer twice.
       if (
@@ -1291,6 +1355,10 @@ function alpine(canvas, gl, lineup) {
         panorama.style.backgroundColor = s.night ? '#132c69' : '#c1e6fd';
         panorama.style.setProperty('--sky-tint', storm ? (s.night ? '#071c48aa' : '#5ea0ae2a') : !s.night ? 'transparent' : canyon ? '#fd541934' : city ? '#842fff32' : 'transparent');
         const image = panorama.firstElementChild;
+        // Feather the bottom of the photograph into the haze on high
+        // jumps, where the sides of the piste no longer fill the viewport.
+        image.style.maskImage = 'linear-gradient(black 74%, transparent 100%)';
+        image.style.backgroundSize = '100% 100%';
         image.style.width = skyWidth + 'px';
         image.style.height = skyHeight + 'px';
         image.style.backgroundImage = 'url("' + Ride.sky(Ride.course, s.night) + '")';
@@ -1332,17 +1400,23 @@ function alpine(canvas, gl, lineup) {
       deck = Ride.surface(s.x, z);
     const windSpeed = trail.wind / 3.6;
     for (let i = 0; i < flurries.count; i++) {
-      const at = z + ((((i * 17.19 - z) % 33) + 33) % 33) - 2.4;
-      const x = ((i * 5.538 + s.time * windSpeed * (0.64 + .04 * (i % 7))) % 28) - 14;
-      const y = (((i * 9.86 - s.time * (storm ? 6 : canyon ? .48 : 2)) % 16) + 16) % 16;
-      placement.position.set(mid(at) + x + drift, ground(at) + y + deck + s.h * .5, -at);
-      placement.scale.set(.022 + .008 * (i % 4), storm ? .17 + .03 * (i % 5) : canyon ? .135 : .048, 1);
-      placement.rotation.z = storm ? 1.12 + .11 * Math.sin(i + s.time) : canyon ? 1.48 : .45;
-      placement.updateMatrix();
-      flurries.setMatrixAt(i, placement.matrix);
+      const k = i * 16;
+      const tile = Math.floor((i * 17.19 - z) / 33);
+      if (snowTile[i] !== tile) {
+        snowTile[i] = tile;
+        const at = i * 17.19 - tile * 33 - 2.4;
+        snowX[i] = mid(at);
+        snowY[i] = ground(at);
+        flakes[k + 14] = -at;
+      }
+      const x = ((i * 5.538 + s.time * windSpeed * (0.64 + 0.04 * (i % 7))) % 28) - 14;
+      const y = (((i * 9.86 - s.time * (storm ? 6 : canyon ? 0.48 : 2)) % 16) + 16) % 16;
+      flakes[k + 12] = snowX[i] + x + drift;
+      flakes[k + 13] = snowY[i] + y + deck + s.h * 0.5;
+      if (storm) tiltFlake(i, 1.12 + 0.11 * Math.sin(i + s.time));
     }
     flurries.visible = flurries.count > 0;
-    if (flurries.count) flurries.instanceMatrix.needsUpdate = true;
+    if (flurries.count) upload(flurries.instanceMatrix, flurries.count);
     sky.color.copy(color(s.night ? 0xa2c7ff : 0xf4fbff)).lerp(color(0x9ad7ff), tunnel);
     sun.color.copy(color(s.night ? 0xe2dfff : storm ? 0xcaedff : canyon ? 0xffd2ad : 0xfff4dc)).lerp(color(0xff8ad7), tunnel);
     place(sun.target.position, s.x, z, s.h * 0.52);
@@ -1360,27 +1434,41 @@ function alpine(canvas, gl, lineup) {
         if (shade.visible) shade.geometry.setDrawRange(first * rowSize, (end - first) * rowSize);
       }
     }
-    for (const { hoop, badge, r } of hoops)
-      hoop.visible = badge.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
+    for (const { hoop, badge, r } of hoops) {
+      hoop.visible = s.mode === 'style' && r.z > z - 1 && r.z < z + scene.fog.far;
+      badge.visible = hoop.visible && (!r.sky || r.z - z > 9);
+    }
+    Rhythm.flight(s, flight);
     const airborne = clamp(s.h / 6, 0, 1);
     const power = moving ? clamp((s.v - 26) / 14, 0, 1) : 0;
     const highlight = moving && s.signature ? Math.sin(pi * s.special) ** 2 : 0;
     const settle = moving ? s.squat * (1 - s.squat) * 4 * s.powder : 0;
-    const sideView = highlight * (s.bigAir ? 1.45 : 1) * (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
-    camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight;
+    const sideView = (0.93 * highlight + 2.05 * flight.sweep) *
+      (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
+    camera.fov = (w < h ? 65 : 57) + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
     camera.updateProjectionMatrix();
     // Frame the field at the gate, then ease into the chase view.
     const wide = s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
-    const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 + (moving ? 0.45 * airborne + 0.23 * power : 0);
+    const dist = (w < h ? 5.68 : 5.3) + wide * 5.4 - 1.34 * flight.close + (moving ? 0.45 * airborne + 0.23 * power : 0);
     const eye = place(point, s.x * (1 - wide), z, 2.83 + (moving ? s.cameraH : s.h) + wide * 1.95);
-    const orbit = angle + sideView;
+    // Look along the actual chord of the run. Following the slope directly
+    // under the board would pitch the view through a drop or sharp roller.
+    let bearing = angle;
+    if (flight.high) {
+      const ahead = z + 34;
+      const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z);
+      bearing += (Math.atan(delta / 34) - bearing) * flight.high;
+    }
+    const orbit = bearing + sideView;
     camera.position.set(
       eye.x - Math.sin(orbit) * dist,
-      eye.y - 0.32 * highlight - 0.095 * settle,
+      eye.y + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
       eye.z + Math.cos(orbit) * dist
     );
+    const pitch = 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
+      - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
     camera.rotation.set(
-      -0.198 - (moving ? 0.074 * airborne - 0.42 * clamp(s.grade, -0.24, 0.24) + 0.017 * s.squat * (1 - s.squat) * 4 : 0),
+      -0.198 - (moving ? pitch : 0),
       -orbit,
       moving ? -0.034 * s.lean - sideView * 0.15 : 0,
       'YXZ'
@@ -1402,7 +1490,7 @@ function alpine(canvas, gl, lineup) {
           transform.makeRotationFromQuaternion(camera.quaternion).setPosition(point)
         );
       }
-      if (lamps.count) lamps.instanceMatrix.needsUpdate = true;
+      if (lamps.count) upload(lamps.instanceMatrix, lamps.count);
     }
     showScenery(z);
     wind(z, moving ? s.time : 0);
@@ -1410,14 +1498,14 @@ function alpine(canvas, gl, lineup) {
     Festival.visit(Ride.course, s, scene.fog.far, scenery);
     for (const mesh of props.values()) {
       mesh.visible = !!mesh.count;
-      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.visible) upload(mesh.instanceMatrix, mesh.count);
     }
     if (panorama) {
       const y = Math.min(
         0,
-        h * (0.395 - (moving ? 0.05 * airborne : 0)) - skyHeight * (s.night && !storm ? 0.56 : 0.65)
+        h * (0.395 - (moving ? 0.05 * airborne + 0.16 * flight.dive : 0)) - skyHeight * (s.night && !storm ? 0.56 : 0.65)
       );
-      const x = (w - skyWidth) * (0.5 + Math.round(angle * 265) / 500);
+      const x = (w - skyWidth) * (0.5 + Math.round(orbit * 265) / 500);
       panorama.firstElementChild.style.transform =
         'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
     }
@@ -1436,17 +1524,17 @@ function alpine(canvas, gl, lineup) {
       const slope = Math.atan(Ride.grade(a.x, a.z) - 0.072);
       const sign = a.x < 0 ? -1 : 1;
       const bank = (sign * (Ride.surface(a.x + 0.3 * sign, a.z) - Ride.surface(a.x, a.z))) / 0.3;
-      const onRamp = a.h > 0 && !a.rail && !a.air && a.h < 1.62;
+      const onRamp = a.h > 0 && !a.rail && !a.air && a.h < 3.12;
       root.rotation.set(
-        a.air ? 0 : slope + (onRamp ? 0.126 : 0),
+        a.air ? 0 : slope + (onRamp ? (a.h > 1.62 ? 0.31 : 0.126) : 0),
         -yaw,
         a.air || a.rail ? 0 : Math.atan(bank),
         'YXZ'
       );
       if (root.visible) pose(a, s.time);
-      const heightAtFeet = !a.air && !a.rail && a.h < 1.62 ? a.h : 0;
+      const heightAtFeet = !a.air && !a.rail && a.h < 3.12 ? a.h : 0;
       place(point, a.x, a.z, heightAtFeet + 0.084);
-      quaternion.setFromEuler(angles.set(-pi / 2 + slope + (onRamp ? 0.126 : 0), 0, 0.73 - yaw, 'XYZ'));
+      quaternion.setFromEuler(angles.set(-pi / 2 + slope + (onRamp ? (a.h > 1.62 ? 0.31 : 0.126) : 0), 0, 0.73 - yaw, 'XYZ'));
       if (!a.air || !Ride.gapAt(a.z)) contacts.add(point, quaternion, 2.78, 1.67, 0, a.h > 2 ? 0.42 : 1);
       if (!hero && a.z > z + 0.5 && a.z < z + 49) {
         const k = clamp((a.z - z + 5) * 0.084, 0.66, 2.6);
@@ -1485,7 +1573,7 @@ function alpine(canvas, gl, lineup) {
       const boost = s.boost || s.burst > 0.65;
       const splash =
         s.powder * s.squat + s.carry * 0.32 + 0.25 * s.braking + 0.21 * s.looseSnow + 0.19 * s.edgeLoad;
-      const arc = (s.signature && s.special < 1) || (s.rush && s.air);
+      const arc = (s.signature && s.special < 1) || (s.cork > 0 && s.cork < 1) || (s.rush && s.air);
       const particleCount = s.air && !arc ? 0 : arc ? 34 + quality * 24 : 46 + quality * 78;
       const trail = style;
       if (arc) place(point, s.x, z, s.h);
@@ -1550,12 +1638,13 @@ function alpine(canvas, gl, lineup) {
           spray.setColorAt(spray.count++, color(white));
         }
       }
-      spray.instanceMatrix.needsUpdate = true;
-      if (spray.instanceColor) spray.instanceColor.needsUpdate = true;
+      upload(spray.instanceMatrix, spray.count);
+      if (spray.instanceColor) upload(spray.instanceColor, spray.count);
     }
 
     driver.render(scene, camera);
   }
+  draw.stats = driver.info?.render;
   draw.resize = () => {
     width = 0;
   };
@@ -1587,10 +1676,11 @@ function alpine(canvas, gl, lineup) {
 // Keep the Canvas renderer usable with GPU acceleration disabled or after context loss.
 function createCourse(canvas, preference, lineup, slowDevice = false) {
   if (preference !== 'classic' && window.THREE) {
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
+    const full = preference === 'full';
+    const gl = canvas.getContext('webgl2', { antialias: full, alpha: true, powerPreference: 'high-performance' });
     if (gl) {
       try {
-        const render = alpine(canvas, gl, lineup);
+        const render = alpine(canvas, gl, lineup, full);
         canvas.dataset.graphics = '3D';
         return render;
       } catch (error) {

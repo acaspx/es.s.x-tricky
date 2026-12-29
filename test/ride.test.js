@@ -473,7 +473,7 @@ test('assisted riders can win all courses with a pad line, takeoff taps and boos
         };
       });
       assert.equal(race.place, 1, Ride.courses[id].name);
-      assert.ok(race.pads >= 8 && race.time < 52);
+      assert.ok(race.pads >= 8 && Ride.length / race.time > 1680 / 52);
     }
   } finally {
     Ride.setCourse(0);

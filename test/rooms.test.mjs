@@ -98,7 +98,7 @@ test('races reject impossible jumps in distance and agree on immutable finishes'
     b = await call({ action: 'join', code: a.code });
   const { startAt } = await call(as(a, 'start'));
   setTime(startAt + 1000);
-  assert.equal((await call(as(b, 'sync', { time: 1, z: 1680 }))).players[1].z, 0);
+  assert.equal((await call(as(b, 'sync', { time: 1, z: Ride.length }))).players[1].z, 0);
   const riders = [a, b].map(() => ({ ...Ride.start(), online: true, rivals: [] }));
   for (let frame = 0; frame < 85 * 120 && !riders.every((s) => s.finish); frame++) {
     setTime(startAt + (1000 * (frame + 1)) / 120);
@@ -119,7 +119,7 @@ test('races reject impossible jumps in distance and agree on immutable finishes'
       players.map((p) => p.done),
       expected
     );
-    assert.ok(players.every((p) => p.z === 1680));
+    assert.ok(players.every((p) => p.z === Ride.length));
   }
 });
 
@@ -130,8 +130,9 @@ test('a Whiteout room syncs the high arc of a boosted gap jump', async () => {
   assert.equal(guest.course, 3);
   const { startAt } = await call(as(host, 'start'));
   setTime(startAt + 2000);
-  await call(as(host, 'sync', { z: 62, h: 28, time: 2, air: true }));
-  assert.equal((await call(as(guest))).players[0].h, 28);
+  await call(as(host, 'sync', { z: 62, h: 28, time: 2, air: true, airTime: 1.4, airLength: 3.6, bigAir: true, tweak: 0.8, corkDir: -1 }));
+  const peer = (await call(as(guest))).players[0];
+  assert.deepEqual([peer.h, peer.airTime, peer.airLength, peer.bigAir, peer.tweak, peer.corkDir], [28, 1.4, 3.6, true, 0.8, -1]);
 });
 
 test('stale seats transfer the lobby and old invites expire', async () => {
