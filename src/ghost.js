@@ -33,6 +33,10 @@ const Ghost = (() => {
   }
   function record(track, s) {
     if (s.time * framesPerSecond + 0.00001 < track.frames.length / stride) return;
+    // Allocate the optional signed side channel only when a new hold is
+    // first used. Historic nine-field frames and expression bits stay intact.
+    if (s.stunt && !track.grips) track.grips = Array(track.frames.length/stride).fill(0);
+    track.grips?.push(Math.round((s.stunt || 0)*100));
     track.expression?.push(pack(s));
     // The two grips are mutually exclusive. Use the sign to preserve
     // the full 12 Hz analog fade without widening legacy samples.
@@ -50,6 +54,9 @@ const Ghost = (() => {
       track.frames.length <= stride * framesPerSecond * 480 &&
       track.frames.length % stride === 0 &&
       track.frames.every(Number.isFinite) &&
+      (track.grips === undefined || (Array.isArray(track.grips) &&
+        track.grips.length === track.frames.length/stride &&
+        track.grips.every(v=>Number.isInteger(v) && Math.abs(v)<=100))) &&
       (track.expression === undefined ||
         (Array.isArray(track.expression) &&
           track.expression.length === track.frames.length / stride &&
@@ -72,6 +79,10 @@ const Ghost = (() => {
       if (i === 4 || i === 5) diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       if (i >= 7 && diff < -0.5) diff = 0;
       pose[fields[i]] = a + diff * weight;
+    }
+    if (track.grips) {
+      const a=track.grips[start/stride], b=track.grips[next/stride];
+      pose.stunt=(a+(b-a)*weight)/100;
     }
     pose.arch = Math.max(0, -pose.hand);
     pose.hand = Math.max(0, pose.hand);

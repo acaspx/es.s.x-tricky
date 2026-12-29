@@ -1,8 +1,23 @@
-# Playtest log · 0.35.0
+# Playtest log · 0.36.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
 
-## What changed on the snow
+## Air links · 0.36.0
+
+The [SSX 3 manual](https://db.hfsplay.fr/files/2019/09/04/SSX_3_SFCIfyj.pdf#page=7) and [SSX Tricky manual](https://manualzz.com/doc/22380004/ea-sports-ssx-tricky-video-game-user-manual) describe holding a grab, modifying it in flight and preparing the board for landing. In SkyShredX, a player can keep Jump held while swapping the other button. The rider catches the board between holds. A short automatic recovery protects the final approach, and rotation timing still matters.
+
+| Decision | Check |
+| --- | --- |
+| Keep Assisted taps and let a long press take control. | A tap continues the assisted move. A sustained hold releases the hand on button-up. |
+| Count each grip once in the air and pay at contact. | The two orders land across seven courses, eight riders and three schemes. All 336 scripted approaches passed. A third switch adds nothing. A late failed flip loses the points. |
+| Make PEAK reachable without a full meter. | In an unmodified Kestrel Trick Run, a long gap reset the chain. Kickout, Kickout into Backdraft, then Backdraft reached 10,160 on the next chain. |
+| Show the board base and keep the active grip pinned. | Checked Nova, Kenneth and Cosmo in the 3D picker. The shared rig test checks the hand targets and standing pose of all eight riders. |
+| Keep the landing clear. | Browser play exposed a redundant grab prompt and a Classic badge close to the boots. Completed links now prompt recovery or a carve. Classic has a smaller badge. |
+| Preserve speed and progress. | The 136 reference runs matched 0.35.0. The new [air link tests](../test/air-links.test.js) cover challenge playback, old ghosts, accidental boost, repeats and short holds. |
+
+The browser check used a keyboard. Two-thumb comfort, controller ergonomics and input latency on physical devices still need human testing.
+
+## What changed on the snow · 0.35.0
 
 A clean Cutback won the scripted race on all seven courses. Talgar Lights showed why the choice matters. Nova took second using the low gates, then first after adding Blue Traverse. All seven Cutback runs finished with no bails.
 
@@ -42,6 +57,8 @@ npm run verify:courses
 The [balance probe](../scripts/qa/line-review.cjs) produces 24 story runs, 105 historical solo comparisons and seven Cutback races. The [handling tests](../test/line-quality.test.js) include missed inputs, a recorded 0.34 sprint, and deliberately close finishes. Practice and challenge times remain on the fixed simulation clock.
 
 ## Next playtest
+
+Have a rider learn Air link on touch and another on a gamepad. Count how often they start an extra jump or toggle boost by mistake. Ask them to reverse the order without reopening the guide. Compare the landing cues with and without audio.
 
 1. Start with Fir Switch, repeat it with the tips off, then try Frost Hook. Record whether you saw the second gate in time to turn.
 2. Try the last tunnel on a keyboard, stick and touch. Count missed switches separately from missed landings. Check the shortest gold window before narrowing it further.

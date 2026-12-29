@@ -2067,13 +2067,15 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     glow.count = 0;
     const active = s.air && s.signature && s.special > 0 && s.special < 1;
     const charged = s.superPower >= 100;
-    const landing = !s.air && s.applause > 1.25;
-    const aura = charged || active || landing;
+    const hold = Math.abs(s.stunt || 0);
+    const burst = s.iceTime && !s.air ? clamp(1-(s.time-s.iceAt)/.48,0,1) : 0;
+    const landing = !s.air && (burst || s.applause > 1.25);
+    const aura = charged || active || landing || hold;
     if (!s.reduced && !s.down && !s.flyover && (aura || s.rail || s.edgeTier)) {
       place(point, s.x, s.z, s.h);
       const n = !aura ? 1 : active && !s.superMove ? 6 : 9;
       const power = active ? Math.sin(Math.PI*s.special)**.55 :
-        landing ? (s.applause-1.25)/.75 : .68+.11*Math.sin(s.time*6);
+        burst || (landing ? (s.applause-1.25)/.75 : hold && !charged ? .78*hold : .68+.11*Math.sin(s.time*6));
       const profile = halos[s.rider] || halos.nova;
       for (let i=0; i<n; ++i) {
         spark.position.copy(point);
@@ -2091,6 +2093,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           r = power*(i ? landing ? 1.42 : active ? .94 : .47 :
             active ? (s.superMove ? 4.6 : 3.42) : 2.6);
           tint = s.rider==='cosmo' && i ? spectrum[i-1] : i%2 ? style.color : style.deck;
+          if (burst && i%2) tint = s.iceStamp === 3 ? 0xffdc4a : s.iceStamp === 2 ? 0xdf88ff : 0x77faff;
+          if (hold && i) spark.position.y += .46*hold*Math.sin(a+s.stunt*3.6);
         } else {
           spark.position.y += .072;
           spark.position.z += .24;

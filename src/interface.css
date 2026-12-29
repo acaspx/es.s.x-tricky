@@ -896,3 +896,88 @@ body[data-view='run'] #caption {
   font: 700 15px/1.2 Barlow, sans-serif;
 }
 body[data-view="run"]:has(#overlay[hidden]) .saveAlerts { display: none; }
+
+/* The wordmark sits in the gap between the landing and the subtitles. */
+#iceStamp {
+  --frost: #65faff;
+  --shade: #1479e9;
+  position: absolute;
+  left: 50%;
+  bottom: max(60px, 9dvh);
+  transform: translateX(-50%) rotate(-4deg);
+  font-size: clamp(32px,min(5.5vw,7.8dvh),96px);
+  text-align: center;
+  pointer-events: none;
+  isolation: isolate;
+  filter: drop-shadow(0 .05em .045em #04153caf);
+}
+#iceStamp[data-rank=FROSTY] { --frost:#ffabff; --shade:#8547ff; }
+#iceStamp[data-rank=PEAK] { --frost:#f3ff43; --shade:#ff8a00; }
+#iceStamp::before, #iceStamp::after {
+  content: '';
+  position:absolute;
+  z-index:-1;
+  inset: 23% -31% 36%;
+  background: linear-gradient(180deg,white 8%,var(--frost) 35%,var(--shade));
+  clip-path: polygon(0 19%,28% 10%,78% 10%,100% 0,88% 35%,98% 39%,77% 69%,87% 76%,53% 86%,12% 100%,22% 75%,1% 65%,18% 47%);
+}
+#iceStamp::before { background:#03123e; transform:scale(1.055,1.17); }
+#iceStamp strong {
+  display:block;
+  line-height:1;
+  padding:0 .12em .09em;
+  letter-spacing:-.045em;
+  transform:skewX(-14deg) scaleX(1.06);
+  color:var(--frost);
+  background:linear-gradient(#fff 19%,#bcdfff 48%,#fff 50%,var(--frost) 77%);
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  -webkit-text-stroke:.085em #05133a;
+  paint-order:stroke fill;
+  filter:drop-shadow(.02em .055em 0 var(--shade)) drop-shadow(.01em .032em 0 #05133a);
+}
+#iceStamp span {
+  display:block;
+  margin:-.05em auto 0;
+  padding:.16em .86em .19em;
+  width:max-content;
+  font-size:max(.293em,13px);
+  letter-spacing:.07em;
+  font-style:italic;
+  color:white;
+  background:#071635;
+  border-bottom:.13em solid var(--frost);
+  clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #iceStamp:not([hidden]) strong { animation: iceLand .31s cubic-bezier(.16,.74,.34,1.28); }
+  @keyframes iceLand { from { transform: translateY(.2em) skewX(-22deg) scale(.56); opacity:.28; } }
+}
+#hud #touch #airJump {display:none}
+#hud[data-phase=air] #touch.simple #airJump {
+  display:block;
+  position:absolute;
+  bottom:calc(100% + 8px);
+  left:0;
+  width:clamp(96px,22vw,136px);
+  color:var(--lime);
+  border-color:#e5ff56bc;
+  font-size:18px;
+}
+@media (pointer:coarse), (max-aspect-ratio:1/1) {
+  #iceStamp { bottom:max(68px,11dvh); font-size:clamp(25px,min(6vw,8.5dvh),54px); }
+}
+@media (max-height:520px) {
+  #iceStamp { bottom: 40px; }
+}
+/* Classic frames the boots lower. Keep the base graphic and the words clear. */
+@media (min-height:600px) and (min-aspect-ratio:1/1) and (pointer:fine) {
+  #world[data-graphics=classic] ~ #hud #iceStamp {
+    font-size:clamp(36px,min(5.4vw,6.45dvh),86px);
+    bottom:max(58px,7.6dvh);
+  }
+}
+body[data-view=run]:has(#iceStamp:not([hidden])) #caption {
+  left:50%;
+  bottom:max(8px,2dvh);
+}

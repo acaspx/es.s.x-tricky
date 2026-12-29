@@ -22,6 +22,12 @@ npm start
 
 Open [localhost on port 8000](http://127.0.0.1:8000/). No build or package installation is needed. Progress stays in the browser you play in, so come back to the same address to pick up your season.
 
+## One jump, two grabs 🧊
+
+Pick **Choose Course → Kestrel Ridge → Practice Lines → Air link**. Let the ramp do the work. Once you leave the lip, hold **Space + X** until you see **Backdraft**. Keep Space down and swap X for Shift. When the second boot swings out, you’ve got **Kickout**. Touch down clean for **3,620 points** and listen for **FROSTY**.
+
+Ready for **PEAK**? Try the Super session or [build a three-landing combo](docs/Rider-Guide.md#air-links).
+
 ## Two gates, one rail, no room to coast
 
 Choose **Kestrel Ridge → Practice lines → Fir Switch**. Cross the first violet gate and cut left. Hold a press as the board catches the rail. Switch edges on cyan, then pop on gold. That’s your first Cutback. Now try it against Kai.
@@ -53,7 +59,9 @@ The nine stars under Story Mode belong to your current rider. Earn all nine for 
 | Carve or spin | A / D | Left stick sideways |
 | Tuck or brake | W / S | Left stick forward or back |
 | Jump | Space | A |
-| Grab | X | X |
+| Grab | Hold X | Hold X |
+| Backdraft in air | Space + X | A + X |
+| Kickout in air | Space + Shift | A + RT |
 | Boost | Shift | Right trigger |
 | Signature | Enter | Right bumper |
 | Pause | Esc | Start |

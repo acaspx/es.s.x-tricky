@@ -33,7 +33,7 @@ test('the Arch input survives a challenge and a ghost without widening legacy fr
   const s = Ride.practice('carve','cosmo'), k = Ride.empty();
   s.assist = false;
   const log = Challenges.begin(s);
-  assert.equal(log.bytes[0],19);
+  assert.equal(log.bytes[0],20);
   let sample;
   while (!s.finish && log.ticks < Challenges.maxTicks) {
     k.arch = !!s.air;
@@ -42,7 +42,7 @@ test('the Arch input survives a challenge and a ghost without widening legacy fr
     Ride.tick(s,k);
     if (s.arch === 1) sample = s.time-.1;
   }
-  assert.equal(log.bytes[0],19);
+  assert.equal(log.bytes[0],20);
   const replay = Challenges.resolve(Challenges.encode(log));
   assert.equal(replay.time,s.time);
   assert.equal(replay.score,s.score);

@@ -154,6 +154,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   // Nose and tail, sidewall, die-cut deck graphic
   const rim = FieldPrint.rims[FieldPrint.shape(id, rider.gear?.board)] || FieldPrint.rims[0];
   const board = ([u, v, w]) => {
+    if (motion.contact) return transform(Rhythm.deckPoint(move,u,v,w,[0,0,0]));
     if(!special && !motion.arch) return transform([u,v,w]);
     const {rx,ry,rz}=move;
     if (id === 'riff') {
@@ -199,7 +200,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   // The projected rig uses the same travelling wave and binding contacts.
   const prone = motion.worm;
   const spine = (upright,h,d=0) => {
-    const a=motion.pitch, u=motion.arch;
+    const a=motion.pitch, u=motion.arch || motion.back;
     if (prone) return mix(upright,[motion.hips-h*sin(a),top+h*cos(a),d],prone);
     if (u) return mix(upright,[motion.hips+d,top+.55*h,-.85*h],u);
     return upright;
@@ -220,7 +221,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       const joint = mix(hip,[motion.hips,top,sign*.125],prone);
       for(let i=0;i<3;i++) { knee[i]=bent[i]; hip[i]=joint[i]; }
     }
-    if (motion.arch) knee[1]+=.33*motion.arch;
+    knee[1]+=.33*(motion.arch+motion.back)+.18*motion.free;
     part(foot, knee, .108*fit.pants, .125*fit.pants, dark, light, ink, 0.01);
     if(hero) {
       const a=transform(foot), b=transform(knee);
@@ -234,7 +235,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       });
     }
     part(knee, hip, .125*fit.pants, .137*fit.pants, mid, light, dark, 0.02);
-    part([foot[0], foot[1] - 0.008, foot[2]-0.13], [foot[0], foot[1] - 0.008, foot[2]+0.146], 0.11, 0.092, ink, mid, '#02091c', -0.04);
+    const ankle = motion.back || motion.free ? move.rx - (sign < 0 ? .92*motion.free : 0) : 0;
+    const sole = z => [foot[0],foot[1]-.008-z*sin(ankle),foot[2]+z*cos(ankle)];
+    part(sole(-.13), sole(.146), .11, .092, ink, mid, '#02091c', -.04);
     const shoe = rider.gear?.shoe;
     if (shoe?.value) {
       const cuff = foot.map((v,i)=>v+(knee[i]-v)*shoe.height);
@@ -249,14 +252,16 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const arm = spine([motion.hips+sign*.238*fit.width-.22*motion.roll, shoulder+motion.roll*.2*sign, -sign*.078+.07-.32*motion.pitch],.36,sign*.22);
     const glove=Rhythm.arm(motion,sign);
     // Riley holds the deck like a guitar. Its depth is already in board space.
-    if (!(id === 'riff' && special)) glove[2]*=2*prone-1;
-    settleWrist(rider,motion,sign,arm,glove);
+    if (!motion.contact) {
+      if (!(id === 'riff' && special)) glove[2]*=2*prone-1;
+      settleWrist(rider,motion,sign,arm,glove);
+    }
     const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);
     const reach = .79*fit.height + .07*motion.reach;
     const slack = .11*(1-motion.reach)*(1-motion.kick);
     const soft = reach - slack;
     const limit = extension > soft && slack > .001 ? reach - slack*Math.exp((soft-extension)/slack) : reach;
-    const span = Math.min(extension, limit);
+    const span = motion.back || (motion.contact && sign < 0) ? extension : Math.min(extension, limit);
     if (span < extension)
       for (let i=0; i<3; i++) glove[i] = arm[i] + (glove[i]-arm[i])*span/extension;
     const elbow=mix(arm,glove,.5);

@@ -14,6 +14,7 @@ const Run = (() => {
     'cork',
     'tweak',
     'arch',
+    'stunt',
     'windup',
     'coilX',
     'coilY',

@@ -217,8 +217,22 @@ const Rhythm = (() => {
     cosmo:  {scissor:.34,knee:.26,reach:.27,twist:.57,dip:.23},
     zen:    {scissor:0,   knee:0,   reach:.22, twist:.13, dip:.04}
   };
+  // XYZ deck transform shared by the grip targets, bindings and Classic.
+  function deckPoint(m, x, y, z, out) {
+    const a = x*Math.cos(m.rz) - y*sin(m.rz), b = x*sin(m.rz) + y*Math.cos(m.rz);
+    const c = z*Math.cos(m.ry) - a*sin(m.ry);
+    out[0] = a*Math.cos(m.ry) + z*sin(m.ry) + m.x;
+    out[1] = b*Math.cos(m.rx) - c*sin(m.rx) + m.y;
+    out[2] = b*sin(m.rx) + c*Math.cos(m.rx) + m.z;
+    return out;
+  }
   function foot(p, d, out = [0,0,0]) {
     const m = p.move;
+    if (p.back || p.free) {
+      deckPoint(m, d*p.fit.stance, .138, 0, out);
+      if (d < 0 && p.free) blendArm(out, p.free, -.86, .77+.112*p.sweep, -.47+.085*p.sweep);
+      return out;
+    }
     out[0] = d*(p.fit.stance+m.spread) + .09*p.extension*p.accent.dip;
     out[1] = .138 + m.lift*(1+d*.3) + p.extension*Math.max(0,d*p.accent.knee);
     out[2] = d*p.extension*p.accent.scissor - (.31-d*.064)*p.lotus;
@@ -504,6 +518,45 @@ const Rhythm = (() => {
     const u = p.phase;
     p.arch = !u && p.air ? smooth(s.arch || 0) : 0;
     p.worm = p.disco = p.point = p.wavePhase = 0;
+    const hold = !u && p.air ? s.stunt || 0 : 0;
+    // A held pose keeps travelling through the apex. Key the secondary
+    // movement to flight time so scrubbing a ghost reproduces the pose.
+    p.sweep = !hold || s.reduced ? 0 : sin(4.4*s.air + .6 + p.accent.twist);
+    p.back = smooth(Math.max(0,hold));
+    p.free = smooth(Math.max(0,-hold));
+    p.showBoard = !!s.showBoard;
+    p.contact = !!(p.back || p.free || p.showBoard);
+    if (p.contact) {
+      const m = p.move = p.holdMove ??= { ...rest };
+      if (p.showBoard) {
+        // Present the printed base to the camera. Feet stay on the podium.
+        const sway = sin(p.clock*1.85);
+        m.x = -.81; m.y = s.deckSpan || 1; m.z = -.16;
+        m.rx = 0; m.ry = PI/2 + .085*sway; m.rz = PI/2;
+        p.hips = .025*sway;
+        p.bank = p.tilt = p.boardYaw = 0;
+        p.twist = -.09 + .06*sway;
+        p.head = .09 + .18*sin(p.clock*1.17);
+        p.pitch = -.04 + .03*sway;
+        p.top += .018*sway;
+      } else {
+        const a = p.back, b = p.free, w = a+b;
+        // Backdraft folds both heels behind the rider. On Kickout the
+        // nose binding carries the deck as the opposite boot scissors out.
+        m.x = -.045*b; m.y = .57*a + .32*b; m.z = .355*a + .045*b;
+        m.rx = 1.14*a + .57*b + .064*w*p.sweep;
+        m.ry = 0;
+        m.rz = .07*a - .69*b + .083*w*p.sweep;
+        p.top = mix(p.top, a ? .63 : .84, w);
+        p.twist = mix(p.twist, a ? -.10 : .38, w);
+        p.pitch = mix(p.pitch, a ? -.91 : -.27, w);
+        p.shift = mix(p.shift, -.065, w);
+        p.head = mix(p.head, a ? -.56 : -.38, w);
+        p.bank = mix(p.bank, (a ? -.24 : .19) + .072*p.sweep, w);
+        p.boardYaw = mix(p.boardYaw, a ? .34 : -.48, w);
+      }
+      return;
+    }
     if (p.arch) {
       const a = p.arch;
       const board = p.archMove ??= { ...rest };
@@ -668,6 +721,17 @@ const Rhythm = (() => {
       }
     }
     if (p.meditation) blendArm(hand, p.meditation, .07*d, top+.39, -.46);
+    if (p.showBoard) {
+      if (d < 0) return deckPoint(p.move, .16, .01, .156, hand);
+      // Relax the free arm against the jacket between individual salutes.
+      return blendArm(hand, 1-p.dance, hips+.393*p.fit.width, top-.17, -.16+.046*sin(p.clock*1.85));
+    }
+    if (p.free && d > 0) return blendArm(hand, p.free, .84, top+.56+.13*p.sweep, -.24);
+    if (p.back || p.free) {
+      const at = p.target ??= [0,0,0];
+      deckPoint(p.move, p.back ? .53*d : -.72, .055, -.154, at);
+      return blendArm(hand, p.back+p.free, at[0], at[1], at[2]);
+    }
     if (p.arch) return blendArm(hand, p.arch, .51*d, top+.33+.19*d, -.83);
     if (p.id === 'cosmo' && p.variation === 1 && kick > 0 && !p.superMove) {
       if (d < 0) return blendArm(hand, p.disco, hips-.265, top+.04, -.18);
@@ -726,14 +790,19 @@ const Rhythm = (() => {
   function riderTrail(s, out = {}, rival = false) {
     const special = s.signature || s.special > 0;
     out.charged = !rival && s.superPower >= 100;
-    const power = out.charged || special || s.celebration > 0 ? 1 : clamp((s.stylePower || 0) / 100);
-    const trick = s.air && (special || s.hand > 0.04 || s.cork || s.spin || s.flip);
+    const hold = Math.abs(s.stunt || 0);
+    const pulse = s.iceTime && !s.air ? clamp(1-(s.time-s.iceAt)/.48) : 0;
+    out.burst = pulse;
+    out.glint = s.iceStamp === 3 ? '#ffdc4a' : s.iceStamp === 2 ? '#df88ff' : '#77faff';
+    const power = out.charged || special || s.celebration > 0 ? 1 : Math.max(clamp((s.stylePower || 0) / 100),.86*hold,pulse);
+    const trick = s.air && (hold || special || s.hand > 0.04 || s.cork || s.spin || s.flip);
     const carving = !s.air && Math.abs(s.carveLean) > 0.37 && power >= 0.5;
-    out.active = !s.reduced && !s.down && !!(out.charged || trick || carving || s.celebration > 0 || (s.rail && s.press));
+    out.active = !s.reduced && !s.down && !!(out.charged || pulse || trick || carving || s.celebration > 0 || (s.rail && s.press));
     out.rider = s.rider || rivals[s.name] || 'nova';
     out.colors = trails[out.rider] || trails.nova;
-    out.duration = 0.135 + 0.175 * power;
+    out.duration = 0.135 + 0.175 * power + .052 * hold;
     out.width = (0.038 + 0.052 * power) * out.colors[2] * (carving ? 0.71 : 1);
+    out.width *= 1 + .38*hold + .52*pulse;
     if (out.charged) {
       out.duration = .40;
       out.width *= 1.32 + .145 * sin(7*(s.time || 0));
@@ -839,6 +908,6 @@ const Rhythm = (() => {
     b.x=x; b.y=y; b.w=w; b.h=h;
     return y;
   }
-  return { placeLabel, plunge, build, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
+  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

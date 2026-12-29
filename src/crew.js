@@ -985,6 +985,10 @@ function riderFactory(T, scene, gpu = false) {
         boot.position.copy(c);
         boot.rotation.set(p.arch ? p.move.rx : p.move.lift - .66*c.z,
           -d*.16-p.move.lift-1.43*p.worm, d*p.move.lift-1.14*p.worm, 'ZXY');
+        if (p.back || p.free) {
+          const kick = d < 0 ? p.free : 0;
+          boot.rotation.set(p.move.rx-.92*kick, -d*.16+.32*kick, p.move.rz+1.3*kick, 'XYZ');
+        }
         a.set(d * .237, .335, -.015).multiply(torso.scale)
           .applyQuaternion(torso.quaternion)
           .add(torso.position);
@@ -995,7 +999,7 @@ function riderFactory(T, scene, gpu = false) {
         // terrain. Grabs, resets and signature choreography hit exact marks.
         m.subVectors(c, a);
         const dt=p.clock-lastPose;
-        if(dt>0 && dt<.125 && !p.reach && !p.kick && !p.crash)
+        if(dt>0 && dt<.125 && !p.reach && !p.kick && !p.crash && !p.contact)
           m.lerp(wrist,Math.exp(-23*dt));
         wrist.copy(m);
         lastPose=p.clock;
@@ -1003,7 +1007,7 @@ function riderFactory(T, scene, gpu = false) {
         const slack = .11 * (1 - p.reach) * (1 - p.kick);
         const soft = reach - slack;
         const limit = span > soft && slack > .001 ? reach - slack * Math.exp((soft-span)/slack) : reach;
-        m.clampLength(.22, limit);
+        if (!(p.back || (p.contact && d < 0))) m.clampLength(.22, limit);
         c.copy(a).add(m);
         if (p.worm) joint(.4*fit.height, .66*d*(1-p.worm)-.47*p.worm,
           -.68+1.32*p.worm,.86*(1-p.worm)+d*1.16*p.worm);
@@ -1063,7 +1067,7 @@ function riderFactory(T, scene, gpu = false) {
       if (tilt) body.rotateOnAxis(edgeAxis, tilt);
       deck.position.set(move.x, move.y, move.z);
       // Power Chord swings in the frontal plane after rolling the base out.
-      deck.rotation.set(move.rx, move.ry, move.rz, riff ? 'ZXY' : 'XYZ');
+      deck.rotation.set(move.rx, move.ry, move.rz, riff && !p.contact ? 'ZXY' : 'XYZ');
       torso.position.set(p.hips, top, p.shift);
       torso.rotation.set(p.pitch, p.twist, p.roll, 'YXZ');
       // Look through the turn. Counter the shell roll and lead the

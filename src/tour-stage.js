@@ -190,7 +190,7 @@ const TourStage = (() => {
     const stage=el('div','wtStage'), ring=el('div','wtRing');
     const model=el('canvas','wtModel');
     model.width=model.height=768;
-    const stand=Locker.preview(model,best);
+    const stand=Locker.preview(model,best,true);
     let index=ids.indexOf(initial);
     const info=el('div','wtProfile'), bio=el('div','wtBio'), numbers=el('div','wtStats');
     const caption=el('div','wtCaption');
@@ -222,7 +222,7 @@ const TourStage = (() => {
       buttons.forEach(({card,tile},j)=>{
         const offset=(j-index+ids.length*1.5)%ids.length-ids.length/2;
         const dist=Math.abs(offset);
-        card.style.setProperty('--travel',Math.sign(offset)*[0,107,167,205,220][dist]+'%');
+        card.style.setProperty('--travel',Math.sign(offset)*[0,144,209,240,270][dist]+'%');
         card.style.setProperty('--turn',-Math.sign(offset)*(dist===1 ? 28 : 46)+'deg');
         card.style.setProperty('--depth',dist===1 ? '1' : '.82');
         card.style.zIndex=String(4-dist);
@@ -232,7 +232,7 @@ const TourStage = (() => {
       });
       stage.style.setProperty('--radiance',rider.color);
       stage.dataset.number=rider.number;
-      model.setAttribute('aria-label',rider.name+' in '+kit.coatName+' jacket');
+      model.setAttribute('aria-label',rider.name+' in '+kit.coatName+' jacket holding '+kit.boardName+' board');
       stand.start(id,kit);
       const status=WorldTour.status(best.worldTour[id]);
       bio.replaceChildren(el('span','wtKicker',rider.role+'   /   '+(open ? status.rank : 'Locked')),

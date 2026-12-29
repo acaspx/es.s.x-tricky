@@ -156,7 +156,7 @@
         <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
         <div class="edition">
-          <span>V. 0.35.0</span>
+          <span>V. 0.36.0</span>
           <a href="https://github.com/acaspx" target="_blank" rel="noopener noreferrer"
              aria-label="by acaspx on GitHub (opens in a new tab)">
             <svg aria-hidden="true"><use href="#peaks"/></svg>
@@ -291,6 +291,7 @@
       </section>
     </main>
     <section id="hud" aria-label="Run status">
+      <div id="iceStamp" hidden><strong id="iceTitle"></strong><span id="iceScore"></span></div>
       <i id="speedLines" aria-hidden="true"></i>
       <div id="eventInfo">
         <div class="leftBox">
@@ -405,6 +406,7 @@
           <button data-key="ArrowLeft" aria-label="Left">◀</button
           ><button data-key="ArrowRight" aria-label="Right">▶</button
           ><button class="brake" data-key="ArrowDown">Brake</button>
+          <button id="airJump" data-key="Space">Jump</button>
           <button id="archButton" data-key="KeyV" hidden>Arch</button>
         </div>
         <div>
@@ -560,6 +562,12 @@
           and Cups. Online races and practice use equal handling.</p>
       </details>
       <details><summary>Tricks &amp; combos</summary>
+      <p>Once airborne, hold <b data-bind="KeyX"></b> to grab. Add <b data-bind="Space"></b>
+        for <b>Backdraft</b>, a two-handed grab behind your back. Keep Jump held and switch to
+        Boost (<b data-bind="ShiftLeft"></b>) for a one-foot <b>Kickout</b>. Hold each until it locks.
+        On a pad, use A + X and A + RT. On touch, hold Jump with Trick or Boost.</p>
+      <p>Try <b>Practice lines → Air link</b>. Land one hold for ICY. Land both in one jump for
+        FROSTY. Chain three tricks with four skill layers and 9,000 points or land a Super for PEAK.</p>
       <p>
         Grab just after takeoff for a <b>Quick grab</b>. Tap <b data-bind="KeyX"></b> again to switch grips.
         On the tallest jumps, hold that second grab for a <b>Tweak</b> worth 400 extra points.

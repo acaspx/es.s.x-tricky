@@ -22,6 +22,8 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 | Tuck / brake on snow, flip in air | Up / down or W / S | Stick or D-pad vertically |
 | Jump | Space | A |
 | Trick or grab | X | X |
+| Backdraft in air | Hold Space + X | Hold A + X |
+| Kickout in air | Hold Space + Shift | Hold A + right trigger |
 | Arch hold | V | Left trigger |
 | Boost | Shift | Right trigger |
 | Tail press on snow | C | Left bumper |
@@ -32,6 +34,22 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
 
 From **Settings** on the menu or pause screen, change the nine riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
+
+## Air links
+
+Once you’re airborne, hold Grab to keep your hand on the board. In Assisted mode a quick tap still cues a trick. Hold Jump and Grab for **Backdraft**. Both hands reach behind you and pull the heels up. Keep Jump down and switch to Boost for **Kickout**. One boot swings clear while the other stays planted. You can start with either move.
+
+On touch, use Jump with Trick or Boost. In Assisted mode the extra Jump button appears above the left pad once you leave the snow. Rebinding Jump, Grab or Boost also changes the combinations. Each grip needs about a quarter second at the start of a jump. Allow a little longer to switch, since your board has to come back under you. The rider starts to level out during the last quarter second. In Manual and Pro, an unfinished rotation can still cost you the whole landing.
+
+| Call | What earns it |
+| --- | --- |
+| ICY | Earn 1,000 points and one skill layer in a live combo. One clean Backdraft pays 1,180 at the Kestrel practice jump. |
+| FROSTY | Earn 3,400 points and two layers. Backdraft into Kickout is worth 3,620 on that jump. |
+| PEAK | Land a Super, or link at least three tricks with four layers and 9,000 points. |
+
+A layer comes from a deliberate addition like a new grip, a directed rotation or a timed rail transfer. Each new hold counts once per jump. Repeating a move cannot promote the combo. The call uses points in the current chain. When the timer runs out, start fresh. Turning off the announcer, pop-ups or motion effects leaves scoring intact.
+
+Try **Practice Lines → Air link** to learn the switch. **Super session** starts both meters full. Press Special at the center lip and leave enough time to catch the board.
 
 ## Reading the race instruments
 

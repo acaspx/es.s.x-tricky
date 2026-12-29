@@ -192,7 +192,7 @@ const Locker = (() => {
   }
   // Reuse the articulated in-game rig. Animating bones keeps both boots
   // planted on the board through the turn and the little landing compression.
-  function preview(canvas, preferences) {
+  function preview(canvas, preferences, showBoard = false) {
     const T = window.THREE;
     const gl =
       T &&
@@ -228,8 +228,8 @@ const Locker = (() => {
     canvas.onlostpointercapture = () => { grab = null; };
     const start = (id, gear, focusFeet = false) => {
       if (camera) {
-        camera.position.set(0, focusFeet ? 1.54 : 1.93, 5);
-        camera.lookAt(0, focusFeet ? .32 : .92, 0);
+        camera.position.set(0, showBoard ? 1.48 : focusFeet ? 1.54 : 1.93, 5);
+        camera.lookAt(0, showBoard ? 1.035 : focusFeet ? .32 : .92, 0);
       }
       if (current !== id) yaw = 0;
       current = id;
@@ -245,13 +245,14 @@ const Locker = (() => {
       }
       // Leave headroom for the tall riders’ salute during a manual orbit.
       const framing = id === 'cosmo' ? .96 : id === 'vesper' || id === 'rook' || id === 'riff' || id === 'zen' ? 1.025 : id === 'jett' ? 1.08 : 1.13;
+      const deckSpan = showBoard ? FieldPrint.span(FieldPrint.shape(id,gear.board)) : 0;
       const began = performance.now();
       draw = now => {
         const t = preferences.reduced ? 0 : Math.max(0, now - began) / 1000;
         const entry = focusFeet || preferences.reduced ? 1 : Math.min(1, t / 0.65);
         const turn = yaw + (focusFeet ? 2.54 : 2.95) + .33 * Math.sin(1.65 * t) - Math.pow(1 - entry, 3) * 1.9;
         const hop = Math.sin(Math.PI * entry);
-        const zoom = focusFeet ? 1.60 : framing - hop * (id === 'vesper' ? .58 : .34);
+        const zoom = showBoard ? Math.min(id === 'cosmo' ? 1.09 : 1.16,1.145/deckSpan) : focusFeet ? 1.60 : framing - hop * (id === 'vesper' ? .58 : .34);
         const pose = {
           rider: id,
           time: t,
@@ -266,6 +267,11 @@ const Locker = (() => {
           flip: 0,
           squat: focusFeet ? 0 : Math.max(0, 1 - Math.abs(t - 0.69) * 8) * entry
         };
+        if (showBoard) Object.assign(pose, {
+          showBoard, deckSpan, spin: yaw + Math.PI + .085*Math.sin(t*1.25) - .38*(1-entry)**3,
+          lean:0, air:0, h:0, hand:0, squat:0, meditation:0, reduced:preferences.reduced,
+          salute:preferences.reduced ? 0 : Math.max(0,.74 - ((t+3.6)%4.6)*.55)
+        });
         if (model) {
           if (camera.zoom !== zoom) {
             camera.zoom = zoom;
@@ -278,7 +284,7 @@ const Locker = (() => {
         } else {
           c.setTransform(size / 480, 0, 0, size / 480, 0, 0);
           c.clearRect(0, 0, 480, 480);
-          drawRider(c, pose, 240, 240 + (focusFeet ? 65 : 156 - 48 * hop) * zoom, 181 * zoom, gear.color, true);
+          drawRider(c, pose, 240, showBoard ? 444 : 240 + (focusFeet ? 65 : 156 - 48 * hop) * zoom, 181 * zoom, gear.color, true);
         }
       };
       draw(began);

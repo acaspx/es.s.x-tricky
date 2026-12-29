@@ -714,13 +714,24 @@ function mountain(canvas, slowDevice=false, preview=false) {
   function trailTips(s, tips, x, y, k, slot, reduced) {
     const rival = slot !== 0;
     const active = !reduced && Rhythm.riderTrail(s, ribbon, rival);
-    if (active && ribbon.charged) {
+    if (active && ribbon.burst && !rival) {
+      c.save();
+      const radius = k*(.73+2.18*(1-ribbon.burst));
+      c.globalAlpha = .76*ribbon.burst;
+      c.strokeStyle = ribbon.glint;
+      c.lineWidth = k*.05*ribbon.burst;
+      c.beginPath();
+      c.ellipse(x,y,radius,radius*.28,0,0,2*pi);
+      c.stroke();
+      c.restore();
+    }
+    if (active && (ribbon.charged || s.stunt)) {
       c.save();
       c.globalCompositeOperation='lighter';
       for(let i=0;i<6;i++) {
         const t=i*pi/3+now*ribbon.colors[2]*4;
         c.fillStyle=ribbon.colors[i%2];
-        c.globalAlpha=.52;
+        c.globalAlpha=.52*(ribbon.charged ? 1 : Math.abs(s.stunt));
         c.beginPath();
         c.arc(x+.92*k*Math.cos(t),y-k*(.68+.66*Math.sin(2*t+now)),.041*k,0,2*pi);
         c.fill();

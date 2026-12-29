@@ -1,6 +1,9 @@
 'use strict';
 function commentary(prefs, caption) {
   const lines = {
+    icy: 'Icy!',
+    frosty: 'Frosty!',
+    peak: "That’s PEAK!",
     dunes: "Saffron Rift! That's sand in your bindings. Good luck!",
     worm: "Cosmo! The man just did the worm at altitude!",
     disco: "That was a dance floor a second ago!",
@@ -65,10 +68,26 @@ function commentary(prefs, caption) {
   const openings = ['timber', 'ember', 'prism', 'whiteout', 'talgar', 'high', 'dunes'];
   const summit = ['ridge','canyon','city','storm','lights','high','dunes'];
   let half = false, highlight = -1, highlightKey = '', lastLead = -1, worst = 1;
-  const mic = new Audio();
+  // Keep a single active voice. Warm the three short landing clips once
+  // the player asks to ride, outside the render loop.
+  const ranks = ['', 'icy', 'frosty', 'peak'];
+  const voices = new Map();
+  function warmRanks() {
+    if (!voices.size) for (const key of ranks.slice(1)) {
+      const audio = new Audio('assets/booth/'+key+'.mp3');
+      audio.preload = 'auto';
+      voices.set(key,audio);
+    }
+  }
+  const host = new Audio();
+  let mic = host;
   let previous, activeKey, take = 0, speaking = false;
-  mic.onplaying = () => { speaking = true; };
-  mic.onpause = mic.onerror = mic.onended = () => { speaking = false; };
+  function watch(audio) {
+    audio.onplaying = () => { if (mic === audio) speaking = true; };
+    audio.onpause = audio.onerror = audio.onended = () => { if (mic === audio) speaking = false; };
+    return audio;
+  }
+  watch(host);
   let last = -10,
     timer;
   const heard = new Set();
@@ -92,8 +111,10 @@ function commentary(prefs, caption) {
       timer = setTimeout(() => (caption.textContent = ''), lines[key].length > 32 ? 3750 : 2350);
     }
     if (!prefs.mute && prefs.voiceLevel) {
+      mic = voices.has(key) ? watch(voices.get(key)) : host;
+      if (mic === host) mic.src = 'assets/booth/' + key + '.mp3';
+      else mic.currentTime = 0;
       level();
-      mic.src = 'assets/booth/' + key + '.mp3';
       mic.play().catch(() => {});
     }
   }
@@ -112,6 +133,19 @@ function commentary(prefs, caption) {
     previous.carves = s.carves;
     previous.power = s.stylePower;
     previous.place = s.place;
+  }
+  let shoutAt = -10, shoutTier = 0, shoutRun;
+  function rank(s) {
+    if (!prefs.announcer || !s.iceStamp) return;
+    if (previous) snapshot(s);
+    highlight = -1;
+    // Higher tiers can interrupt, but don't repeat the same shout on
+    // consecutive lips. A retry gets a clean slate, including in practice.
+    if (shoutRun === s && s.time-shoutAt < 5 && s.iceStamp <= shoutTier) return;
+    shoutRun = s;
+    shoutTier = s.iceStamp;
+    last = shoutAt = s.time;
+    call(ranks[shoutTier]);
   }
   function observe(s, allow = true) {
     if (!previous || s.finish) return;
@@ -186,6 +220,8 @@ function commentary(prefs, caption) {
     preview: course => call(summit[course], true),
     stop,
     observe,
+    rank,
+    warmRanks,
     level,
     active: () => speaking && !mic.paused && mic.volume > 0,
     finish(won, record) {

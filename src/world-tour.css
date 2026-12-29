@@ -265,7 +265,7 @@
 .wtRing {position:absolute;inset:0;perspective:105cqw}
 .wtCard,.wtTile {isolation:isolate;overflow:hidden;container-type:size}
 .wtCard {
-  position:absolute;left:50%;top:44%;width:27%;height:68%;box-shadow:0 .48em 1em #001029a3;opacity:1;
+  position:absolute;left:50%;top:44%;width:22%;height:56%;box-shadow:0 .48em 1em #001029a3;opacity:1;
   border:2px solid #a9eaff;border-radius:1.2em .2em;
   transform:translate(calc(-50% + var(--travel)),-50%) rotateY(var(--turn)) scale(var(--depth));
 }
@@ -281,7 +281,7 @@
   font:700 clamp(24px,5dvh,55px)/1 Barlow,sans-serif;border-radius:9px 2px;width:1.28em;height:1.52em;color:var(--lime);padding-bottom:.2em}
 .wtCycle:nth-child(2) {left:auto;right:1.2%}
 .wtCycle:hover {color:var(--ink);background:var(--lime)}
-.wtModel {position:absolute;pointer-events:none;height:min(105cqh,58cqw);left:50%;bottom:1.25%;transform:translateX(-50%);filter:drop-shadow(0 6px 6px #00103066)}
+.wtModel {position:absolute;pointer-events:none;height:min(107cqh,58cqw);left:50%;bottom:-2%;transform:translateX(-50%);filter:drop-shadow(0 6px 6px #00103066)}
 .wtProfile {display:flex;align-items:center;gap:4%;padding:.66em var(--space);
   background:linear-gradient(117deg,#173a7a,#183064 46%,#2753a0 46.1% 47%,#101f45 47.1%)}
 .wtBio {display:grid;width:48%;grid-template-columns:auto 1fr;align-items:center;gap:.15em .68em}
@@ -308,8 +308,8 @@
 }
 @media(max-width:640px) {
   .wtStage {height:min(61vw,32dvh)}
-  .wtModel {height:min(100cqh,65cqw);bottom:3%}
-  .wtCard {width:28%;height:49%}
+  .wtModel {height:min(106cqh,64cqw);bottom:-1%}
+  .wtCard {width:23%;height:44%}
   .wtCard span {font-size:15px}
   .wtBio {display:flex;flex-direction:column;align-items:flex-start;gap:.32em}
   .wtBio .wtKicker {font-size:12px}

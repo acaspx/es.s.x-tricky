@@ -458,6 +458,7 @@
   function celebrate() {
     slopes?.release();
     superCue.pause();
+    if (best.announcer && state.events.includes('iceRank')) return;
     spoken = riderLine(state.rider);
     spokeAt = state.time;
     voiceUntil = spokeAt + 2.35;
@@ -656,6 +657,7 @@
   superCue.preload = 'auto';
   function fx(name, charged = false) {
     if (scene === 'ride') {
+      if (name === 'iceRank') return;
       if (name === 'bank' && !best.mute && !state.events.includes('apex')) {
         slopes?.reward(charged ? 'surge' : 'shard',
           best.effects*(charged ? .0042 : .0027), charged ? 1 : .91+.045*Math.min(7,state.chain));
@@ -724,7 +726,9 @@
     if (name!=='count' || !state?.chapter || !gridPose?.flyover) $('tourLoad').hidden=true;
     closePrize();
     clearCeremony();
-    booth.stop();
+    // A short drill can end one second after the landing. Let the last
+    // call finish over results, but cancel it on retry, pause or exit.
+    if (!(name === 'result' && state?.practice && state.iceTime)) booth.stop();
     $('netStatus').textContent = '';
     preview = false;
     capture = null;
@@ -779,6 +783,7 @@
       lastFocus=$('race');
       WorldTour.setup(state,tourData(),worldIndex);
     }
+    if (!best.mute && best.announcer && best.voiceLevel) booth.warmRanks();
     finishShot = null;
     state.outing = !live && !line ? outing++ % 4 : 0;
     state.round = round;
@@ -1076,7 +1081,7 @@
     $('jumpGuide').textContent = assisted ? 'Tap to jump' : pro ? 'Hold to aim, release to jump' : 'Hold to charge, release to jump';
     if (pro) $('flipGuide').textContent = 'Tuck or brake on snow. Hold Jump and aim to wind a flip.';
     $('trickGuide').textContent = assisted
-      ? 'Tap for a trick, even from the snow'
+      ? 'Tap for a trick or hold in the air to grab'
       : 'Hold to grab in the air';
     $('boostGuide').textContent = assisted ? 'Tap to toggle boost' : 'Hold to boost';
     $('move').textContent = Roster.moveFor(best.rider, outfit().variation).signature;
@@ -1412,7 +1417,7 @@
     scene = 'practice';
     const choices = document.createElement('div');
     choices.className = 'lines';
-    for (const line of [Ride.cutbackLine(), ...Ride.lines(), Ride.practice('super', best.rider).practice]) {
+    for (const line of [Ride.cutbackLine(), Ride.practice('airpair', best.rider).practice, ...Ride.lines(), Ride.practice('super', best.rider).practice]) {
       const option = document.createElement('button');
       const title = document.createElement('strong'),
         target = document.createElement('span'),
@@ -1479,6 +1484,7 @@
       store();
     }
     const tips = {
+      airpair: 'After takeoff hold Jump + Trick until Backdraft locks. Keep Jump held and switch from Trick to Boost for Kickout.',
       cutback: s.cutGates < 2 ? 'Cross both violet gates on snow. Turn toward the opposite flag as soon as you pass the first.' :
         !s.railSwaps ? 'Hold a press on the rail. Switch sides on cyan and hold until the press changes.' :
         'Pop on the gold end of the rail. Tap Trick in Assisted or release Jump in Manual and Pro.',
@@ -1504,7 +1510,7 @@
       info.append(node('p', s.bestHeight.toFixed(1) + ' m high  ·  ' + s.bestAir.toFixed(2) + ' s airborne'));
     if (best.showFPS && meter.samples) info.append(node('p', timing(''), 'padGuide'));
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
-    const lines = [Ride.cutbackLine(), ...Ride.lines()];
+    const lines = [Ride.cutbackLine(), Ride.practice('airpair', best.rider).practice, ...Ride.lines()];
     const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
     dialog(success ? 'Line complete' : 'Try again', mountainName() + ' · ' + line.title, info, [
       ['Retry', restart],
@@ -2422,6 +2428,15 @@
     }
     $('stylePanel').classList.toggle('superReady', superReady);
     show('specialButton', superReady ? 'Super' : 'Special');
+    const badge = $('iceStamp');
+    hide(badge, !s.iceTime || !best.showCombo || scene !== 'ride');
+    if (!badge.hidden) {
+      const rank = ['', 'ICY', 'FROSTY', 'PEAK'][s.iceStamp];
+      if (badge.dataset.rank !== rank) badge.dataset.rank = rank;
+      show('iceTitle', rank);
+      show('iceScore', format(s.icePoints) + ' PTS');
+      badge.style.opacity = Math.min(1,s.iceTime*4);
+    }
     const quote = s.time >= spokeAt && s.time < voiceUntil && best.captions;
     hide($('riderLine'), !quote);
     if (quote) show('riderLine', hero.name + '  /  “' + spoken + '”');
@@ -2457,6 +2472,7 @@
     $('charge').style.transform = 'scaleX(' + s.charge / 100 + ')';
     const touch = touchScreen.matches;
     const trick = padActive ? 'X' : touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
+    const boostKey = padActive ? 'RT' : touch ? 'Boost' : binding('ShiftLeft');
     const jump = padActive ? 'A' : touch ? 'Jump' : binding('Space');
     const steer = touch || padActive ? '← or →' : binding('ArrowLeft') + ' or ' + binding('ArrowRight');
     const flying = phase === 'air';
@@ -2583,6 +2599,15 @@
         else if (Ride.spinOutOpen(s) && !chooseLane) tip = s.followAxis ? 'Spin queued' : 'Tap ' + steer + ' · Spin out';
         else if (catching && shortAir) tip = 'Short air · Missed catch';
         else if (catching && !chooseLane) tip = 'Catch in ' + catchText;
+        else if (s.stuntPath > 9 && !s.signature) tip = s.edgeIntent ?
+          (s.edgeIntent < 0 ? '← Carve' : 'Carve →') : Ride.canCarve(s) ? 'Tap ' + steer + ' · Carve' : 'Level out';
+        else if (s.chord && !s.signature) {
+          const locked = s.stuntPath === (s.chord > 0 ? 1 : 2);
+          tip = left <= .47 ? 'Level out' : locked ?
+            'Switch · ' + jump + ' + ' + (s.chord > 0 ? boostKey : trick) :
+            'Hold · ' + (s.chord > 0 ? 'Backdraft' : 'Kickout');
+        }
+        else if (line?.id === 'airpair' && left > .47) tip = jump + ' + ' + (s.stuntPath === 1 ? boostKey : trick);
         else if (safe) tip = touch && !padActive ? 'Tap Super now' : specialKey + ' · Super now';
         else if (s.edgeIntent) tip = s.edgeIntent < 0 ? '← Carve' : 'Carve →';
         else if (Ride.canCarve(s)) tip = 'Tap ' + steer + ' · Carve';
@@ -2619,6 +2644,7 @@
     else if (line?.id === 'flight' && s.z < 797)
       say(s.z < 780 ? 'Center ramp' : 'Launch', specialKey + (s.z < 780 ? ' at the lip' : ' · Apex'));
     else if (line?.id === 'super') say('', specialKey + ' · ' + superMove.name + ' at takeoff');
+    else if (line?.id === 'airpair' && !s.airPairs) say('Air link', 'In air · ' + jump + ' + ' + trick + ' then ' + jump + ' + ' + boostKey);
     else if (line?.id === 'signature') say('', specialKey + ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature + ' at takeoff');
     else if (line?.id === 'carve') say('', 'Center ramp · ' + trick + ' at takeoff, then tap a turn');
     else if (line?.id === 'hidden' && s.z < shelf.start) say('', line.goal);
@@ -3274,7 +3300,7 @@
       const key = resolve(k);
       if (key) {
         if (!keys.press(k, key)) return;
-        if (key === 'ShiftLeft' && state.stylePower === 100 && e.shiftKey) boostAt = performance.now() + 130;
+        if (key === 'ShiftLeft' && state.stylePower === 100 && e.shiftKey && !state.air) boostAt = performance.now() + 130;
         if (key !== 'ShiftLeft') inputClock.feed(key, true, e.timeStamp);
         else if (scene === 'ride') taps.add(key);
       }
@@ -3522,7 +3548,11 @@
           glide(filter.frequency, mix.brightness, now, 0.046);
         }
       }
-      if (!state.practice) booth.observe(state, mix.voice && !state.signature && riderMic.paused &&
+      if (best.announcer && state.events.includes('iceRank')) {
+        riderMic.pause();
+        voiceUntil = -10;
+        booth.rank(state);
+      } else if (!state.practice) booth.observe(state, mix.voice && !state.signature && riderMic.paused &&
         state.time > voiceUntil && !state.events.includes('superLand') && !state.events.includes('apex'));
       for (const event of state.events) fx(event, !wasSuper && state.superPower === 100);
       state.events.length = 0;

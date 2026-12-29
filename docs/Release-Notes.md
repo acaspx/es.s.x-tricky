@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.36.0 · Air links
+
+- Hold Grab in flight, reach behind with Jump + Grab, or extend a boot with Jump + Boost. Link the last two in either order. Practice on every mountain.
+- ICY, FROSTY and PEAK celebrate landed combinations with voiced calls, captions, colored trails and a fading ring. A clean Super earns PEAK straight away.
+- The World Tour lineup puts the chosen rider and their upright board print in the spotlight. Each rider shifts their weight and salutes between selections.
+- Both renderers share hand and binding positions. New challenge links use input version 20. Existing links keep their original interpretation of the buttons, and older ghosts play without grip samples.
+
 ## 0.35.0 · Fir Switch
 
 - **Carving.** Ease off a turn to straighten faster. A full arc carries more speed than a short correction. Change edges through neutral to link turns.
