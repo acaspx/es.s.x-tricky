@@ -283,6 +283,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     const ridge = Ride.surface(x + 0.5, z) - Ride.surface(x - 0.5, z);
     p.tint.lerp(color(0x4272bc), clamp(ridge * 0.47 + Ride.grade(x, z) * 0.54, 0, 0.24));
+    // Bake directional shadows and windward edges. Keep lamp spill, route
+    // paint and the tunnel on top, so the racing line stays legible.
+    const shadow = Festival.skyline(Ride.course, x, z);
+    if (shadow) p.tint.lerp(color(talgar ? 0x153676 : storm ? 0x488696 :
+      city ? 0x4547a6 : canyon ? 0x765391 : 0x3861ae), shadow);
+    const sunFace = clamp(-ridge * .84 + .06, 0, .5) * edge;
+    if (sunFace) p.tint.lerp(color(canyon ? 0xffdb9f : city ? 0xfeebff : 0xebffff), sunFace);
     const fork = Ride.forkAt(z);
     if (fork && Math.abs(x) < 1.1)
       p.tint.lerp(
@@ -434,13 +441,23 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   function pine(x, z, h, padded = false) {
     const b = padded ? 1.24 : Math.max(0, Math.abs(x) - 11) * 0.15;
     box(x, z, b, 0.41, 5, 0.43, 0x1b2d4b);
+    const sway = Math.sin(x*3.7 + z*.71);
+    const lean = padded ? .013 : .047;
+    const base = path(x,z,b);
     for (let i = 0; i < 4; i++) {
       const r = h * (0.186 - i * 0.024),
         y = b + h * (0.23 + i * 0.184),
         ht = h * (0.51 - i * 0.039);
-      const q = quaternion.setFromEuler(angles.set(0, i * 0.42, 0));
-      prop(z, cone, path(x, z, y), r, ht, r, i % 2 ? 0x123f68 : 0x164878, q);
-      prop(z, cone, path(x, z, y + 0.064 * h), r * 0.89, ht * 0.94, r * 0.89, i === 3 ? 0xe8f8ff : 0xc2e5ff, q);
+      const q = quaternion.setFromEuler(angles.set(.034*sway, i*.42+sway, -lean*sway));
+      const trunk = base.clone();
+      trunk.x += sway * lean * (y-b);
+      trunk.y += y-b;
+      const tip = i===3, needle = talgar ? 0x143a66 : i%2 ? 0x0e4553 : 0x133651;
+      prop(z, cone, trunk, r, ht, r, needle, q);
+      trunk.y += h * (.056+.013*sway);
+      trunk.x += r * .051 * sway;
+      const ice = tip ? 0xf7ffff : i ? 0xc6e4ff : 0x93bde9;
+      prop(z, cone, trunk, r*.92, ht*.94, r*.87, ice, q);
     }
   }
   for (const { x, z, h } of trail.trees) {
@@ -458,6 +475,17 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   // Rock stacks and towers are batched into the same strips as the snow.
   const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
+  // Each facade has a single foundation. Sampling the slope separately at
+  // each window would pull the trim off its wall around bends and rollers.
+  // Write panes straight into the existing visible strip as four vertices.
+  function facade(x, z) {
+    const base = path(x,z), side = x>0 ? -1 : 1;
+    const pane = (u,v,w,h,tint,flank=false,depth=4.035) => {
+      const corner = (a,b) => new V(base.x+(flank?side*depth:a), base.y+b, base.z+(flank?a:depth));
+      quad(z,corner(u,v),corner(u+w,v),corner(u+w,v+h),corner(u,v+h),tint);
+    };
+    return pane;
+  }
   function landmark(x, z, h) {
     if (storm) {
       const r = x ? Math.min(5, (Math.abs(x) - 12) * .48) : 2.75;
@@ -466,8 +494,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const q = quaternion.setFromEuler(angles.set(.07 * k, a * 3, a * .35));
         const p = path(x + (k - 1) * r * .7, z + 1.6 * k, height * .42 - 1);
         prop(z, cliff, p, r * .8, height, r * .95, [0x2b6176, 0x369cbd, 0x85d2db][k], q);
-        p.y += height * .5;
-        prop(z, cliff, p, r * .7, .72, r * .82, 0xe2fbff, q);
+        // Snap the ice cap to the local axis, with a turquoise vein below.
+        const center = p.clone();
+        if (k!==1) {
+          p.set(0,height*.29,0).applyQuaternion(q).add(center);
+          prop(z, cliff, p, r*.71, height*.028, r*.83, 0x8ceef4, q);
+        }
+        p.set(0,height*.5,0).applyQuaternion(q).add(center);
+        prop(z, cliff, p, r*.7, .72, r*.82, 0xe2fbff, q);
       }
     } else if (canyon) {
       const radius = x === 0 ? 3.65 : Math.min(Math.abs(x) - 13, 5 + random() * 3);
@@ -478,6 +512,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const size = h * [0.32, 0.18, 0.08, 0.19, 0.2, 0.08, 0.047][i];
         const r = radius * (1 - i * 0.076);
         prop(z, cliff, path(x, z, y + size / 2), r, size, r * 1.15, tint, rot);
+        if (i===1 || i===4) {
+          // Narrow sunlit rock shelves at the change of strata.
+          prop(z,cliff,path(x,z,y+.03), r*1.06, .18, r*1.20, i===1?0x582e47:0xffcc87, rot);
+        }
         y += size * 0.977;
       }
     } else {
@@ -485,11 +523,19 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       box(x, z, h / 2 - 1, 8, h + 2, 8, 0x172659);
       box(x, z, h + 0.08, 8.4, 0.25, 8.4, white);
       box(x, z, h - 1.1, 8.14, 0.33, 8.14, light, 0, solid);
-      box(x - 3 * Math.sign(x), z - 4.06, h / 2, 0.24, h, 0.1, light, 0, solid);
-      for (let y = 3; y < h - 2; y += 2.8) {
-        const col = random() > 0.4 ? 0xffcf78 : 0x4c89d1;
-        box(x === 0 ? 0 : x + 0.44, z - 4.03, y, 5.52, 0.82, 0.04, col, 0, solid);
-        box(x - 4.03 * Math.sign(x), z, y, 0.04, 0.82, 6.58, col, 0, solid);
+      const pane = facade(x,z);
+      pane(x>0 ? -3.7 : 3.43,0,.27,h-1.3,light);
+      pane(-3.8,0,.22,h-1.3,light,true);
+      // Keep the original one random sample per floor. Stagger occupancy
+      // locally without moving scenery farther down the course.
+      for (let y = 3, row = 0; y < h - 2; y += 2.8, row++) {
+        const warm = random()>.4;
+        for (let col=0; col<4; col++) {
+          const slot = (row*13 + col*3 + Math.floor(z)) % 7;
+          const tint = slot===1 ? light : slot<3 ? 0x284078 : warm ? 0xffdf9a : 0x6ea7fc;
+          pane(col*1.6-3.06,y,1.25,slot===1 ? 1.4 : .94,tint);
+          if (slot!==2) pane(col*1.72-3.28,y,1.38,.88,tint,true);
+        }
       }
       if (h > 24) box(x, z, h + 1.5, 0.15, 3, 0.15, 0xff4171, 0, solid);
     }
@@ -497,27 +543,33 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   function chalet(x, z) {
     box(x, z, 3.2, 8, 8, 8, 0x774137);
     box(x, z, 8.36, 4.8, 2.33, 8, 0x562e28);
-    box(x, z, 8.07, 2.28, 1.29, 8.05, 0xffcd78, 0, solid);
-    box(x, z, 8.1, 0.14, 1.5, 8.12, navy);
-    box(x - 2.52, z, 8.41, 0.8, 3.37, 1.04, 0x563036);
-    box(x - 2.52, z, 10.1, 1.02, 0.23, 1.32, white);
-    box(x, z, 4.3, 8.5, 0.47, 8.6, 0x0f1a3a);
-    for (const d of [-1, 1]) {
-      box(x + d * 2.25, z, 8.2, 5.6, 1, 9.4, white, -d * 0.5);
-      for (let i = 0; i < 3; i++) {
-        box(x + d * 4.025, z - 2.6 + 2.6 * i, 5.74, 0.12, 1.54, 1.45, 0xffb54d, 0, solid);
-        box(
-          x - 2.6 + 2.6 * i,
-          z - 4.024,
-          4.32 + d * 1.43,
-          1.45,
-          1.54,
-          0.12,
-          d === 1 ? 0xffc343 : 0xe77335,
-          0,
-          solid
-        );
+    const pane = facade(x,z);
+    const cedar = talgar ? 0x0e5660 : 0x43283c;
+    const lamp = talgar ? 0xffd478 : 0xffb85b;
+    pane(-1.08,7.45,2.16,1.14,lamp);
+    pane(-.08,7.4,.16,1.3,cedar,false,4.07);
+    box(x - 2.52, z, 8.41, .8, 3.37, 1.04, 0x563036);
+    box(x - 2.52, z, 10.1, 1.02, .23, 1.32, white);
+    box(x, z, 4.3, 8.5, .47, 8.6, cedar);
+    for (const d of [-1,1]) {
+      box(x+d*2.25,z,8.2,5.6,1,9.4,white,-d*.5);
+      for (let i=-1; i<=1; i++) {
+        const u = i*2.6-.72, v = 3.58+d*1.43;
+        pane(u,v,1.44,1.54,d===1 ? lamp : 0xe77335);
+        pane(u+.65,v,.14,1.55,cedar,false,4.065);
+        pane(u,v+1.07,1.44,.1,cedar,false,4.07);
+        pane(u-.09,v-.15,1.62,.19,white,false,4.08);
+        if (d===1) pane(u,v,1.44,1.54,lamp,true);
       }
+    }
+    pane(-4.1,4.99,8.2,.16,cedar,false,4.31);
+    for(let i=-6;i<=6;i++) pane(i*.66-.055,4.47,.11,.54,cedar,false,4.31);
+    // Turquoise and amber diamond frieze on the Talgar lodges.
+    if (!talgar) return;
+    const a = path(x,z);
+    for (let i=-4;i<=4;i++) {
+      const gem = (dx,dy) => new V(a.x+i*.86+dx,a.y+4.29+dy,a.z+4.33);
+      quad(z,gem(-.3,0),gem(0,.21),gem(.3,0),gem(0,-.21),i%2 ? cyan : lamp);
     }
   }
   // One flexible panel mesh shared by every course marker. Only the cloth
@@ -904,7 +956,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       indexCount += data.indices.length;
     }
     const positions = new Float32Array(vertices * 3),
-      colors = new Float32Array(vertices * 3),
+      // Unsigned normalized RGB keeps dark linear-light shades intact
+      // at half the original colour stream size. Positions stay float.
+      colors = new T.Uint16BufferAttribute(vertices * 3, 3, true),
       indices = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount),
       ranges = [];
     let offset = 0, first = 0;
@@ -913,7 +967,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (!data) continue;
       const end = first + data.indices.length;
       positions.set(data.positions, offset * 3);
-      colors.set(data.colors, offset * 3);
+      for (let i = 0; i < data.colors.length; i++)
+        colors.array[offset * 3 + i] = Math.round(65535 * clamp(data.colors[i], 0, 1));
       for (let j = 0; j < data.indices.length; j++) indices[first + j] = offset + data.indices[j];
       const bounds = new T.Box3().setFromArray(data.positions).expandByScalar(0.01);
       ranges.push({ start, first, end, bounds });
@@ -923,7 +978,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new T.BufferAttribute(colors, 3));
+    geometry.setAttribute('color', colors);
     geometry.setIndex(new T.BufferAttribute(indices, 1));
     const mesh = new T.Mesh(geometry, mat);
     mesh.frustumCulled = false;
@@ -1679,10 +1734,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const pool = Ride.flood(s.x, z) * clamp(1 - s.h * .09, 0, 1);
     if (talgar) sky.color.set(0xb0d6ff);
     const bounce = canyon ? 0xffbe74 : city ? 0xe6acff : talgar ? 0xffdf93 : 0xbef5ff;
+    const ambient = Festival.skyline(Ride.course,s.x,z) * (1-tunnel) * (1-cover) * (1-pool) *
+      clamp(1-s.h*.09,0,1);
     sky.groundColor.copy(color(talgar ? 0x829eff : 0xafc3ec)).lerp(color(bounce), pool * .82);
+    if (city) sky.groundColor.lerp(color(s.x<0 ? 0x24daff : 0xfe66d8),
+      clamp(Math.abs(s.x)*.041,0,.35) * (1-cover));
     sun.color.lerp(color(talgar ? 0x8aaaff : 0x91bafa), (talgar ? .68 : .06) + cover * .26)
       .lerp(color(bounce), pool * .8);
-    sun.intensity = (talgar ? 1.42 : 2.15) * (1 - cover * .77) + pool * 1.31;
+    sun.intensity = (talgar ? 1.42 : 2.15) * (1 - cover * .77 - ambient * .85) + pool * 1.31;
     sky.intensity = (talgar ? 1.76 : 1.95) * (1 - cover * .38) + pool * .39;
     scene.fog.color.lerp(color(0x202c60), cover * 0.61);
     if (panorama) {
@@ -1740,7 +1799,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z);
         bearing += (Math.atan(delta / 34) - bearing) * flight.high;
       }
-      orbit = bearing + sideView;
+      orbit = bearing + sideView + Rhythm.lookAhead(s);
       camera.position.set(
         eye.x - Math.sin(orbit) * dist,
         eye.y + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,

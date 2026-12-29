@@ -56,7 +56,7 @@ body[data-view='run'] #pause {
   border-radius: 0;
   font-size: inherit;
 }
-#eventInfo :is(#pos, #clock, #metres) {
+#eventInfo :is(#pos, #clock, #courseProgress) {
   background: none;
   padding: 0;
   border: 0;
@@ -89,7 +89,7 @@ body[data-view='run'] #pause {
   height: 5px;
   box-shadow: none;
 }
-#eventInfo #metres {
+#eventInfo #courseProgress {
   white-space: nowrap;
   color: var(--quiet);
   font-size: max(14px, 0.88em);

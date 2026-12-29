@@ -4,6 +4,18 @@ Start with Nova or Jett, unlock five more riders and ride one of five 2,560 m mo
 
 ![Nova and Jett at Kestrel Ridge](assets/title.png)
 
+## Reading the race instruments
+
+The progress strip measures completion of the current run, practice line or full Summit Tour.
+The speed arc reaches its last tick at 180 km/h. The number continues above that speed.
+The yellow gauge tracks boost. Landing tricks builds the signature gauge, then the pink super gauge.
+Focus mode and compact layouts retain the numbers without the large speed arc.
+Reduced motion removes the new camera lead and edge streaks.
+
+Both renderers use the same turn and pose calculations. Course light bands are sampled in world
+space and baked into the WebGL snow at load. Buildings use one origin for walls and trim.
+Static scenery and markings use normalized 16-bit linear colours with 32-bit positions.
+
 ## Race start and rider supers
 
 A four-second scout flight shows the opening line and first gap. Use Return or controller A to skip it offline.

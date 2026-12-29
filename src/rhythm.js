@@ -193,6 +193,17 @@ const Rhythm = (() => {
     zen:    {width:1.06,height:1.02,legs:1.04,sleeve:1.10,pants:1.04,stance:.35,lean:.97},
     riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
   };
+  // Extra stance on a loaded edge. Drop and reach are in board units,
+  // counter-rotation in radians. Keep the feet pinned to the original stance.
+  const carving = {
+    nova:   { drop:.043, reach: .062, counter:.130 },
+    jett:   { drop:.072, reach:-.090, counter:.081 },
+    mika:   { drop:.082, reach: .018, counter:.190 },
+    rook:   { drop:.095, reach:-.042, counter:.064 },
+    vesper: { drop:.025, reach: .078, counter:.155 },
+    riff:   { drop:.052, reach:-.064, counter:.168 },
+    zen:    { drop:.030, reach: .114, counter:.110 }
+  };
   // Choreography stays independent from the rival's outfit.
   const rivals = { AZUL: 'nova', KAI: 'jett', BEA: 'mika', REX: 'rook', SOL: 'vesper' };
   // Retain each rival's proportions from the gate to the catch. Changing
@@ -271,7 +282,15 @@ const Rhythm = (() => {
     // drives the knees first, then the hips and shoulders follow the edge.
     const press = (1 - air) * (1 - rail) * Math.max(0, -tilt);
     const set = (1 - air) * (1 - rail) * (s.edgeLoad || 0) * lean;
+    const stance = carving[id] || carving.nova;
+    // Edge pressure builds before the board reaches its lateral speed.
+    // Carry the last bit of weight through the pop, relax it for the grab.
+    const drive = (s.reduced ? 0 : (1 - rail) * (1 - dance) * (air ? push : 1)) *
+      smooth(((s.v || 0) - 6) / 21);
+    const arc = drive * Math.max(-1, Math.min(1, .7 * (s.carveLean || 0) + .3 * lean));
+    const pressure = arc * arc;
     const dip =
+      stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
       .14 * load - 0.067 * spring + 0.105 * brace + 0.14 * coil +
       0.087 * edge + .098 * press +
@@ -290,11 +309,11 @@ const Rhythm = (() => {
     const fit = build(id);
     const restHeight = Math.max(.46, .88 - dip + .014 * wave);
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
-    const hips = (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
+    const hips = .055 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
       .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
-      .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
+      stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
@@ -308,7 +327,7 @@ const Rhythm = (() => {
       0.32 * rail +
       0.47 * side * reach;
     const roll =
-      (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
+      -.057 * arc + (id === 'mika' ? -0.22 * kick - 0.18 * lean : 0) +
       (nova ? -0.41 : -0.28) * lean * fit.lean -
       0.27 * tilt -
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
@@ -330,11 +349,13 @@ const Rhythm = (() => {
       0.29 * kick +
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
-    const head = -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
+    const head = -.105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     return {
       id,
       variation,
       fit,
+      arc,
+      reachBias: pressure * stance.reach,
       lotus,
       meditation: id === 'zen' ? s.meditation || dance : 0,
       superMove: !!s.superMove,
@@ -430,6 +451,11 @@ const Rhythm = (() => {
     hand[2] = 0.09 + d * 0.14 + 0.41 * speed + 0.24 * folded - 0.23 * turn + 0.24 * swing * floating;
     hand[1] += .26 * d * Math.max(0, -tilt) * (1 - rail) + 0.25 * p.spring - 0.14 * p.load + 0.14 * p.brace;
     hand[2] += 0.31 * p.load - 0.18 * p.spring;
+    // Drop the inside glove and sweep the trailing hand through the edge
+    // change. The grab blend below retains final control of contact.
+    hand[0] += d * p.reachBias;
+    hand[1] -= .13 * Math.max(0, d * p.arc);
+    hand[2] += .115 * d * p.arc;
     // Vary the reach of a neutral carve before blending to an absolute
     // grab or signature target. A short rider can still reach the same tip.
     hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);
@@ -557,6 +583,12 @@ const Rhythm = (() => {
     const u = clamp(value);
     return u * u * (3 - 2 * u);
   }
+  // Both cameras orbit a little to the outside of the turn. Use the
+  // existing fixed-step carve damper so the lead coasts to zero in flight.
+  function lookAhead(s) {
+    if (s.reduced || s.flyover) return 0;
+    return .052 * (s.carveLean || 0) * smooth(((s.v || 0) - 8) / 25);
+  }
   // One phase clock for both cameras. Zoom into the pose on the way up,
   // then open the view toward the snow before the player has to steer.
   function flight(s, out) {
@@ -568,6 +600,6 @@ const Rhythm = (() => {
     out.dive = high * down;
     out.sweep = out.close * smooth((phase - 0.11) / 0.34);
   }
-  return { build, pose, arm, signature, superPose, ribbons, flight, riderTrail, pulse, trailSamples };
+  return { build, pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

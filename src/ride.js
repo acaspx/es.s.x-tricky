@@ -2361,7 +2361,6 @@ const Ride = (() => {
       next.stylePower = previous.stylePower;
       next.superPower = previous.superPower;
       next.prevSpecial = previous.prevSpecial;
-      next.prevSpecial = previous.prevSpecial;
       next.burst = previous.burst;
       next.rush = previous.rush;
       next.surge = previous.surge;

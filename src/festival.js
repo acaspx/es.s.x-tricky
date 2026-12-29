@@ -539,6 +539,19 @@ const Festival = (() => {
   }
   // Sample weather by distance. Rendering quality and reduced motion may
   // change density but never alter the course, challenge replay or handling.
+  // A band of indirect light from the surrounding skyline. Both renderers
+  // use the same world coordinates, so the light remains still on the snow.
+  function skyline(course, x, z) {
+    const skew = x * (course === 1 ? -.83 : .54);
+    const along = z + skew;
+    const reach = Math.min(1,Math.abs(x)/12);
+    const band = sin(along*.059) + .46*cos(along*.18 + .7*sin(z*.07));
+    const shade = Math.min(1,Math.max(0,(band-.11)*1.48));
+    if (course === 2) return shade*(.13+.24*reach); // tower shadows
+    if (course === 1) return shade*(.18+.25*reach);
+    if (course === 3) return shade*(.08+.22*reach);
+    return shade*(.085+.29*reach)*(.72+.28*sin(along*.54));
+  }
   function weather(course, z, outing = 0) {
     const shelter = Math.max(0, Math.min(1, Math.max(577 - z, z - 751) / 28));
     const front = 0.5 + 0.32 * sin(z / 78 + 1.3 + outing * 1.6) + 0.18 * sin(z / 23 + outing);
@@ -575,6 +588,6 @@ const Festival = (() => {
         box(x+j*.105, 1.83, y+.07-.052*Math.abs(j), .108, .084, .025, snow);
     }
   }
-  return { startingGate, models, visit, clear, weather, gust, marker };
+  return { startingGate, models, visit, clear, skyline, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

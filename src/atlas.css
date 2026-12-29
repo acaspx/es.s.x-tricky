@@ -573,18 +573,8 @@
 }
 
 #watchMove .pose { stroke: none; color: var(--cyan); }
-#menu .eventCard strong { font-size: min(14cqw, 26cqh); }
-#menu .eventCard .print { width: 46%; height: 74%; right: 3%; bottom: 4%; }
-#menu #cup.shortSeries strong { font-size:min(10.3cqw, 22cqh); }
 @media (max-aspect-ratio: 6/5) {
-  #menu .eventCard strong, #menu #cup.shortSeries strong { font-size:min(14cqw, 23cqh); }
-  #menu .eventCard .print { width:54%; height:69%; right:6%; bottom:5%; }
-  #menu .eventCard span { font-size:min(7.1cqw, 14cqh); }
   #menu .peakData { font-size: clamp(12px,4.85cqw,24px); }
-}
-@media (max-width:640px), (max-height:500px) {
-  #menu .eventCard .print { width:42%; height:67%; bottom:4%; }
-  #menu .eventCard span { font-size:min(7.9cqw, 15cqh); }
 }
 
 .atlas [data-mountain='4'] {

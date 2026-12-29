@@ -71,6 +71,10 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.menu.dataset.selected, 'jett');
   assert.equal(nodes.menu.dataset.rider, undefined);
+  assert.equal(nodes.mountainIndex.textContent, '01 / 05');
+  assert.equal(nodes.raceNumber.textContent, '02');
+  assert.equal(nodes.menu.style['--team'], Ride.roster.get('jett').color);
+  assert.equal(nodes.menu.style['--flash'], Ride.roster.get('jett').deck);
   assert.equal(nodes.deckName.textContent, 'Glacier');
   assert.equal(nodes.menu.style['--paint'], kit.deck);
   assert.equal(nodes.trackLine.d, path);

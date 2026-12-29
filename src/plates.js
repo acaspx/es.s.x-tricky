@@ -80,6 +80,7 @@ const Plates = (() => {
           peak.gaps.length + ' gaps'
         ].join(' · ')
       );
+      el('mountainIndex').textContent = String(id + 1).padStart(2, '0') + ' / ' + String(ride.courses.length).padStart(2, '0');
       menu.style.setProperty('--paint', gear.deck);
       menu.dataset.light = best.light;
       menu.dataset.selected = best.rider;
@@ -88,6 +89,9 @@ const Plates = (() => {
       el('watchMove').title = move.move;
       el('moveGlyph').setAttribute('href', glyph(profile.id, gear.variation));
       el('watchMove').setAttribute('aria-description', move.move);
+      el('raceNumber').textContent = profile.number;
+      menu.style.setProperty('--team', profile.color);
+      menu.style.setProperty('--flash', profile.deck);
       el('pilotName').textContent = profile.name;
       el('pilotRole').textContent = profile.role;
       el('pilotArt').dataset.pilot = profile.id;

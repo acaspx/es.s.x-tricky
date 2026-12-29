@@ -265,20 +265,6 @@ body[data-view='menu'] {
 @media (prefers-reduced-motion: reduce) {
   .peakArt i { animation: none; }
 }
-.distance {
-  padding-bottom: 0.15em;
-  display: flex;
-  align-items: baseline;
-  gap: 0.44em;
-  font-size: clamp(16px, 1.6vw, 40px);
-}
-.distance span {
-  font:
-    normal min(5.35vw, 9dvh) / 0.95 Georgia,
-    'Times New Roman',
-    serif;
-  letter-spacing: -0.065em;
-}
 .chart > span {
   font-size: var(--small);
 }
@@ -705,12 +691,6 @@ body[data-view='menu'] {
   font-size: var(--small);
   border: 0;
 }
-.deckInfo i {
-  background: var(--paint);
-  width: 1em;
-  height: 1em;
-  border-radius: 50%;
-}
 #settings,
 #help {
   background: #0925675c;
@@ -790,7 +770,6 @@ body[data-view='menu'] {
   }
   .legend > span,
   .chart > span b,
-  .distance,
   .deckInfo,
   .change svg,
   #help svg,
@@ -882,10 +861,6 @@ body[data-view='menu'] {
     min-height: 0;
     max-width: 6.4em;
   }
-  .distance {
-    font-size: var(--small);
-    padding-bottom: 0.27em;
-  }
   .change {
     font-size: var(--small);
   }
@@ -967,7 +942,6 @@ body[data-view='menu'] {
     --radius: 11px;
     grid-template-rows: 9dvh minmax(0, 1fr) 26dvh 48px;
   }
-  .distance,
   .chart > span {
     display: none;
   }
@@ -1030,7 +1004,6 @@ body[data-view='menu'] {
 }
 
 @media (max-aspect-ratio: 6/5) {
-  #mountains .distance span { font-size: min(7vw, 4.8dvh); }
   .chart svg {
     height: clamp(32px, 5dvh, 78px);
   }
@@ -1160,7 +1133,7 @@ body[data-view='menu'] {
 #line > div {
   position: relative;
 }
-#metres,
+#courseProgress,
 #hint,
 #keys,
 #note,
@@ -1176,7 +1149,7 @@ body[data-view='menu'] {
   border-radius: 5px;
   line-height: 1.16;
 }
-#metres {
+#courseProgress {
   margin-top: 4px;
   letter-spacing: 0.025em;
 }
@@ -1449,7 +1422,6 @@ body:not(.still) #powerGauge i {
 
 /* Forecast stays readable even when the lower chart gives way to controls. */
 .peakArt[data-peak="0"] .far { --drift: 84px; }
-#mountains .distance { align-items: baseline; }
 #mountains .chart svg { height: clamp(30px, min(30cqw, 8.2cqh), 140px); }
 #mountains .change { background: #1260f2; text-shadow: none; }
 #mountains:is(:hover, :focus-visible) .change { background: var(--lime); color: var(--ink); }
@@ -1465,7 +1437,7 @@ body:not(.still) #powerGauge i {
   #mountains .change { font-size: 13px; }
 }
 @container mountain (max-height: 480px) {
-  #mountains .distance, #mountains .chart > span { display: none; }
+  #mountains .chart > span { display: none; }
   #mountains .peakData { font-size: 14px; }
   .peakArt::after { background: linear-gradient(#041534ef, #03173959 32%, transparent 43%, #041633ed 76%); }
 }

@@ -84,7 +84,22 @@ const FieldPrint = (() => {
       block(c, tint, x, 0, inset, h);
       for (let i = 1; i <= 9; i++) block(c, bg, x, (i * h) / 10, inset * (i === 5 ? 0.78 : 0.38), h * 0.022);
     }
-    type(c, label, tint, w / 2, h * 0.48, h * 0.88, w - inset * 2 - h * 0.15, 'center');
+    // Die-cut racing panels use the same top light as the menu keys. The
+    // diagonal lettering and finish checks are baked only once per sign.
+    block(c,'#ffffff27',0,0,w,.41*h);
+    block(c,'#ffffff66',0,0,w,.042*h);
+    block(c,'#00062966',0,.93*h,w,.07*h);
+    if (label === 'FINISH') {
+      for (const x of [0,w-inset]) for (let row=0;row<4;row++) {
+        block(c,bg,x+inset*.5*(row%2),row*h*.25,inset*.5,h*.25);
+      }
+    }
+    c.save();
+    c.transform(1,0,-.13,1,.065*h,0);
+    const width = w - 2*inset - h*.2;
+    type(c,label,'#0205266e',w/2,h*.51,h*.83,width,'center');
+    type(c,label,tint,w/2,h*.47,h*.83,width,'center');
+    c.restore();
   }
   function pylon(c, course) {
     const [name, base, fg, accent] = courses[course];
@@ -103,6 +118,14 @@ const FieldPrint = (() => {
     rule(c, fg, 15, 148, 526, 45, 34);
     c.restore();
     block(c, ink, 0, 561, 192, 143);
+    if (course === 4) {
+      c.save();
+      c.translate(96,632);
+      c.rotate(Math.PI/4);
+      for (const [size,tint] of [[47,accent],[37,ink],[28,cyan],[20,ink],[11,accent]])
+        block(c,tint,-size,-size,2*size,2*size);
+      c.restore();
+    }
     if (course === 3) contour(c, accent, 96, 632, 58);
     if (course === 0) compass(c, 96, 632, 60, ice, lime);
     if (course === 1) signal(c, base, 15, 632, 157, 61);
@@ -174,6 +197,11 @@ const FieldPrint = (() => {
   function bib(c, id) {
     const r = roster.get(id);
     // Transparent die-cut print directly on the shell.
+    // Tapered reflective screen print sits behind the team insignia.
+    for (let i = 0; i < 3; i++) {
+      flash(c, 35-i*6, 77+i*19, 176+i*19, 13-i*2, i===1 ? ice : r.deck);
+    }
+    flash(c, 63, 197, 188, 11, r.deck);
     emblem(c, id, 128, 110, 103, ink, ice);
     emblem(c, id, 128, 110, 89, ice, r.trim);
     flash(c, 38, 205, 196, 44, ink);

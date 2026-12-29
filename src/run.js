@@ -380,6 +380,12 @@ const Run = (() => {
     }
     return frame;
   }
+  function progress(s, ride) {
+    const line = s.practice;
+    const fraction = s.tour ? (s.tour.stage + s.z / ride.length) / ride.courses.length :
+      line ? (s.z - line.start) / Math.max(1, line.end - line.start) : s.z / ride.length;
+    return Math.max(0, Math.min(1, fraction));
+  }
   function signal(s, count) {
     if (s.practice || s.online && s.finish || s.tour && s.tour.stage > 0) return '';
     if (s.finish) return s.tour ? '' : 'Finish';
@@ -389,7 +395,7 @@ const Run = (() => {
     return s.time < .72 ? 'Go' : '';
   }
   return {
-    signal, grid, stage, gateSeconds, introSeconds,
+    progress, signal, grid, stage, gateSeconds, introSeconds,
     capture,
     present,
     goals,

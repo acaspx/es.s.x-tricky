@@ -97,6 +97,13 @@ test('both render paths build all five mountains and draw day, night, tunnels, c
       scene.updateMatrixWorld();
       assert.ok(camera.position.toArray().every(Number.isFinite));
       scene.traverseVisible((o) => {
+        if (o.name === 'Mountain scenery' || o.name === 'Course markings') {
+          const {color,position} = o.geometry.attributes;
+          assert.equal(color.count, position.count);
+          assert.equal(color.array.BYTES_PER_ELEMENT, 2);
+          assert.equal(color.normalized, true);
+          assert.ok(color.getX(0) >= 0 && color.getX(0) <= 1);
+        }
         if (o.material?.map?.wrapS === THREE.RepeatWrapping) {
           for (const item of [o.geometry, o.material, o.material.map]) {
             if (snow.has(item)) continue;
@@ -657,7 +664,10 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
       for (const variation of [0,1])
         pose({ variation, air:.1+2*f, airLength:2.2, special:f, bigAir:true });
       pose({ air:.1+2*f, airLength:2.3, special:f, bigAir:true, superMove:true });
-      for (const tuck of [0,1]) pose({ lean:2*f-1, edgeLoad:1, tuck, squat:.8*tuck });
+      for (const tuck of [0,1]) {
+        pose({ lean:2*f-1, edgeLoad:1, tuck, squat:.8*tuck });
+        pose({ v:39, lean:2*f-1, carveLean:2*f-1, edgeChange:.5-f, edgeLoad:1, tuck, squat:.8*tuck });
+      }
     }
     let released = 0;
     for (const resource of [g,suit.material]) resource.addEventListener('dispose', () => released++);

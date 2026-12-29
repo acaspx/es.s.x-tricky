@@ -644,7 +644,7 @@ article p b,
     0 -1px 3px white;
 }
 #hint,
-#metres {
+#courseProgress {
   background: var(--ink);
   color: white;
   text-shadow: none;

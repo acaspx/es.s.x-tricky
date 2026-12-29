@@ -1,0 +1,350 @@
+/* Shared finishes for the mountain desk, rider locker and race instruments.
+   Scene colours come from the selected rider, signal colours stay fixed. */
+:root {
+  --ink: #061439;
+  --lime: #e0ff22;
+  --cyan: #66faff;
+  --shell: linear-gradient(160deg,#204f9d 0%,#112f68 42%,#0a1b42 83%);
+  --key: linear-gradient(170deg,#468aff,#1b5eed 53%,#103aba);
+  --foam: linear-gradient(170deg,#f5ff9f 0%,#dfff26 43%,#bbeb03);
+  --metal: linear-gradient(170deg,#fff,#e0f7ff 45%,#99bcef);
+  --lip: inset 0 2px #fff4,inset 0 -3px #010d393d,0 3px 0 #01092270;
+}
+#menu {
+  background:
+    linear-gradient(122deg,transparent 60%,#186dff24 60% 63%,transparent 63% 67%,#2c84f514 67% 68%,transparent 68%),
+    radial-gradient(ellipse at 54% 0,#0c53a9,#041434 65%,#02091d);
+  --radius: clamp(11px,1.1vw,28px);
+}
+#menu .folio {
+  border-radius:var(--radius) 3px var(--radius) 3px;
+  box-shadow:0 5px 10px #00072388;
+}
+#menu .folio::after {
+  background:linear-gradient(119deg,#a4f4ff14,transparent 22%,transparent 74%,#1a6de614),url('../assets/grain.svg');
+}
+#menu .imprint {
+  color:white;
+  background:
+    linear-gradient(112deg,var(--lime) 0 14%,#fcffbd 14% 14.45%,#061537 14.5% 15%,transparent 15% 85%,#061537 85% 85.5%,#fff 85.5% 86%,transparent 86%),
+    linear-gradient(112deg,transparent 85%,#91f4ff 85%,#21bdf7),
+    repeating-linear-gradient(115deg,#2abaff1c 0 4px,transparent 4px 14px),
+    radial-gradient(ellipse at 49% 95%,#218ff7,#093da9 42%,#051b52 76%);
+  box-shadow:inset 0 -4px #00073840, inset 0 2px #fff6,0 4px 0 #041537;
+  overflow:hidden;
+}
+#menu .imprint h1 {
+  width:min(41cqw,568cqh); height:97%; transform:none; display:grid; place-items:center;
+  grid-template:minmax(0,1fr)/minmax(0,1fr);min-width:0;
+}
+.imprint h1 img {width:100%;height:100%;object-fit:contain;min-height:0;min-width:0;}
+#menu .emblem {width:min(10.8cqw,145cqh);height:80%}
+#menu .discipline {margin-left:14.4cqw; font:italic 700 min(1.13cqw,21cqh)/1 var(--type); letter-spacing:.055em}
+#menu .edition {gap:3.45cqw;}
+#menu .edition span {color:#cef6ff;font:italic 700 min(1.22cqw,22cqh)/1 var(--type);letter-spacing:.08em}
+#menu .edition svg {color:var(--ink);width:min(9.65cqw,123cqh);height:60cqh}
+#menu .imprint::after {
+  background:linear-gradient(172deg,#ffffff2e,transparent 60%);height:48%;
+}
+#menu .legend > b, #dialog #label {
+  letter-spacing:.085em; font-style:italic;
+}
+#mountains .legend {width:100%}
+#mountains .legend b, .riderPlate .legend b, .eventsPlate .legend b {
+  display:flex;align-items:center;gap:.5em;
+}
+#mountains .legend b::before,.riderPlate .legend b::before,.eventsPlate .legend b::before {
+  content:""; width:.85em; height:.86em; transform:skew(-22deg);
+  background:linear-gradient(90deg,var(--lime) 0 45%,transparent 45% 58%,var(--lime) 58% 80%,transparent 80% 90%,var(--lime) 90%);
+}
+#mountains .stageIndex {
+  color:var(--cyan); font:italic 700 .95em/1 var(--type);letter-spacing:.04em;
+}
+#mountains #courseName {
+  transform:skew(-9deg);transform-origin:left bottom;
+  text-shadow:.032em .056em #031231,0 .07em .22em #00102da1;
+  font-size:min(17cqw,8.1cqh);line-height:.91;
+}
+#mountains .forecast {transform:skew(-7deg);background:#071739d9;border-radius:4px;box-shadow:0 2px #0313335c}
+#mountains .peakData #difficulty {
+  display:flex; align-items:center; gap:.43em;
+  transform:skew(-7deg);text-shadow:0 2px #041337;
+}
+#difficulty::before {content:""; width:.59em; height:.59em; background:currentColor; transform:rotate(45deg)}
+#peakArt[data-peak="0"] + #mountains #difficulty::before {border-radius:50%}
+#peakArt[data-peak="1"] + #mountains #difficulty::before {transform:none}
+#peakArt:is([data-peak="3"],[data-peak="4"]) + #mountains #difficulty::before {
+  margin-right:.7em;box-shadow:.7em -.7em currentColor;
+}
+#mountains .chart > span {color:#cdeaff; letter-spacing:.06em}
+#mountains .chart svg {filter:drop-shadow(0 1px 3px #15c0ff80)}
+#mountains .change {
+  background:var(--key);box-shadow:var(--lip);font-style:italic;
+  border-radius:8px 2px 8px 2px;gap:.7em;
+}
+#mountains .change::after,.extras button::after {
+  content:"";width:.8em;height:.75em;
+  background:currentColor; clip-path:polygon(0 0,30% 0,61% 50%,30% 100%,0 100%,31% 50%,0 0,40% 0,70% 0,100% 50%,70% 100%,40% 100%,70% 50%,40% 0);
+}
+#menu .riderPlate {
+  background:linear-gradient(167deg,#115fc2 0 47%,#071c47 69%,#060e28 100%);
+}
+#menu .riderPlate .legend b::before {background-color:var(--flash);clip-path:polygon(0 0,40% 0,40% 100%,0 100%,0 0,56% 0,80% 0,80% 100%,56% 100%,56% 0,90% 0,100% 0,100% 100%,90% 100%,90% 0);background-image:none}
+#menu #filmToggle {background:#04112ed6;transform:skew(-7deg);box-shadow:inset 0 1px #d8efff55,0 2px #010d388c;}
+#menu #filmToggle:is(:hover,:focus-visible) {background:var(--lime);color:var(--ink)}
+#menu #pilotArt {height:88cqh}
+#menu #pilotArt::after {
+  background:linear-gradient(#03113ab3,transparent 18%,transparent 57%,#05183c82 73%,#07193bf5 95%,#07193b);
+}
+#menu .pilotName {align-items:center; gap:.6em}
+#menu .pilotName strong {
+  letter-spacing:-.033em;transform:skew(-10deg);
+  font-size:min(17cqw,10.7cqh);line-height:1;
+  -webkit-text-stroke:.065em var(--ink);paint-order:stroke fill;
+  text-shadow:.029em .048em var(--ink),.06em .083em color-mix(in srgb,var(--team),#0d327f 35%);
+}
+#raceNumber {
+  color:var(--ink);font:italic 700 min(7.5cqw,5.2cqh)/1 var(--type);padding:.14em .26em .19em;
+  background:var(--flash);background:linear-gradient(165deg,white -35%,var(--flash) 80%);
+  border-radius:.22em .04em; transform:skew(-9deg) rotate(-5deg);letter-spacing:-.02em;
+  text-shadow:none;box-shadow:0 .1em var(--ink),0 .16em #0003;
+}
+#menu .pilotName span {
+  margin-left:auto;padding:.27em .56em;white-space:nowrap;
+  color:white;background:#061331cc;transform:skew(-9deg);border-radius:5px 1px;
+}
+#menu #watchMove {padding-block:.24em; color:var(--cyan);font-style:italic;}
+#menu #watchMove .pose {color:var(--flash)}
+#menu .playMove {background:var(--key);box-shadow:var(--lip);border-radius:6px 2px;transform:skew(-8deg);padding:.43em .74em;gap:.42em}
+#menu #watchMove:is(:hover,:focus-visible) .playMove {background:var(--foam);color:var(--ink)}
+#menu #homeRiders {gap:1.05%}
+#homeRiders button {background:var(--shell);font-style:italic; border-radius:9px 2px 9px 2px}
+#menu #homeRiders button[aria-pressed=true] {
+  box-shadow:0 0 0 2px var(--lime),0 4px 0 #0005;
+  background:var(--foam);
+}
+#homeRiders b {padding:.29em .04em .34em}
+#menu .eventsPlate {background:linear-gradient(144deg,#193870,#0a183b 59%,#0b2453);}
+#menu .eventsPlate .legend::after {
+  display:block;content:"";width:3.12em;height:.72em;background:repeating-linear-gradient(90deg,var(--cyan) 0 .31em,transparent .31em .48em);
+  transform:skew(-22deg);mask-image:linear-gradient(90deg,transparent,black);
+}
+/* One sprite sheet with transparent edges. The type and art have separate areas. */
+#menu .eventCard {
+  --accent:#063585; --halftone:#52820047;
+  border-radius:13px 3px 13px 3px;box-shadow:inset 0 2px #fff9,inset 0 -5px #04103924,0 4px #020a26a1;
+  padding:min(1.3vw,1.85vh);gap:.28em;justify-content:center;
+}
+#menu #race {background:linear-gradient(155deg,#f4ff8a -11%,#dfff09 47%,#badd03)}
+#menu #style {background:linear-gradient(153deg,#fff,#d8f6ff 49%,#91b9ff);--halftone:#0864ba46}
+#menu #cup {background:linear-gradient(151deg,#2a8bff,#065aea 50%,#1e33a9);--halftone:#4de9ff66;--accent:#b9fdff}
+#menu .eventCard::before {
+  inset:0;z-index:-2;opacity:1;
+  background:
+    linear-gradient(118deg,transparent 48%,#fff4 48% 50%,transparent 50% 52%,#fff3 52% 56%,transparent 56%),
+    radial-gradient(ellipse at 78% 46%,#fff6,transparent 48%);
+}
+#menu .eventCard::after {
+  position:absolute;content:"";inset:0;pointer-events:none;z-index:-2;
+  background:radial-gradient(circle,var(--halftone) 1.4px,transparent 1.7px) 0 0 / 6px 6px;
+  mask-image:linear-gradient(112deg, transparent 36%,black 75%);
+}
+#menu .eventCard .print {
+  width:min(49cqw,112cqh);height:auto;aspect-ratio:1;
+  right:2.5%;top:50%;bottom:auto;translate:0 -50%;
+  background:url(../assets/events.webp) 0 50% / 300% 100% no-repeat;
+  filter:drop-shadow(.08em .21em .12em #04133240);
+}
+#menu #style .print {background-position:50% 50%}
+#menu #cup .print {background-position:100% 50%}
+#menu .eventCard strong {
+  transform:skew(-10deg);line-height:1; font-size:min(14.2cqw,32cqh);
+  letter-spacing:-.032em;text-shadow:0 .048em #fff8;
+}
+#menu #cup strong {text-shadow:0 .06em #041965}
+#menu #cup.shortSeries strong {font-size:min(10.2cqw,24cqh);white-space:normal;max-width:53%}
+#menu .eventCard span {
+  color:var(--accent);font-size:clamp(13px,min(6.8cqw,19cqh),32px);
+  font-style:italic;letter-spacing:.015em;white-space:nowrap;max-width:none;
+}
+#menu #gapCount {color:white}
+#menu .extras button {
+  background:var(--shell);color:white;border-radius:7px 2px 7px 2px;
+  font-style:italic;box-shadow:var(--lip);padding-inline:.85em;
+}
+#menu .extras button::after {margin-left:auto;color:#9dbee8}
+#menu #bigAir, #menu .extras button svg {color:var(--cyan)}
+#menu .extras button:is(:hover,:focus-visible) {background:var(--key);color:white}
+#menu .utilityPlate {
+  background:linear-gradient(105deg,#1250cc,#167bff 43%,#0e4bd7 75%,#083395);
+  box-shadow:inset 0 2px #97e2ff80,0 4px #0008;
+}
+#menu .utilityPlate button, #menu #locker, #menu #menuTools #tools button {
+  background:linear-gradient(165deg,#174caa,#0c3183 55%,#082063);
+  box-shadow:var(--lip);border-radius:9px 3px 9px 3px;font-style:italic;
+}
+#menu .utilityPlate button:is(:hover,:focus-visible), #menu #locker:is(:hover,:focus-visible), #menu #menuTools #tools button:is(:hover,:focus-visible) {
+  background:var(--foam);color:var(--ink);
+}
+#menu #locker:is(:hover,:focus-visible) :is(.legend,.deckInfo,#deckState) {color:var(--ink)}
+#menu #locker .deckInfo {padding-left:0}
+#menu .utilityPlate :is(#settings,#help) svg {color:var(--cyan)}
+#menu .utilityPlate :is(#settings,#help):is(:hover,:focus-visible) svg {color:var(--ink)}
+@media (max-aspect-ratio:6/5) {
+  #menu .imprint h1 {width:min(54cqw,540cqh)}
+  #menu .imprint {background:linear-gradient(112deg,var(--lime) 16%,#1149b3 16.2%,#072060 80%,#5fefff 80.2%)}
+  #menu .emblem {width:13cqw}
+  #menu .edition svg {width:13cqw}
+  #menu .eventCard {justify-content:space-between;padding:min(var(--pad),2vw)}
+  #menu .eventCard strong,#menu #cup.shortSeries strong {font-size:min(15cqw,21cqh);max-width:100%}
+  #menu #cup.shortSeries strong {font-size:min(12cqw,18cqh)}
+  #menu .eventCard .print {width:min(54cqw,65cqh);top:52%;bottom:auto;translate:0 -50%;right:3%}
+  #menu .extras button {justify-content:center;padding-inline:.14em}
+  #menu .extras button::after {display:none}
+  #menu .eventCard span {font-size:min(7.3cqw,14cqh)}
+}
+@container rider (max-width:430px) {
+  #menu .pilotName strong {font-size:min(15cqw,9.6cqh)}
+  #menu .pilotName {gap:.32em}
+  #menu .pilotName span {font-size:clamp(11px,3.6cqw,16px);padding:.15em}
+}
+@container mountain (max-width:215px) {
+  #mountains .change::after,#mountains .stageIndex {display:none}
+}
+@container mountain (max-height:375px) {
+  #mountains #courseName {font-size:min(16cqw,9.3cqh)}
+}
+@media(max-width:600px),(max-height:470px) {
+  #raceNumber,.change::after {display:none}
+  #menu .pilotName span {font-size:11px}
+  #menu .playMove {padding:.35em}
+  #menu .eventCard span {font-size:clamp(11px,7cqw,15px)}
+  #menu #watchMove .playMove {font-size:11px}
+}
+
+
+@media(max-aspect-ratio:8/5) {
+  #menu .discipline {display:none}
+}
+/* A common edge, key light and colour system for the event, pause and gear screens. */
+#overlay {background:radial-gradient(ellipse at 40% 0,#0c45866b,#000a25cf)}
+#dialog {
+  background:
+    linear-gradient(116deg,transparent 65%,#1892ff0d 65% 67%,transparent 67% 68%,#1892ff12 68% 71%,transparent 71%),
+    radial-gradient(ellipse at 25% -15%,#12499a,#0a2454 40%,#051535 85%);
+  border-radius:23px 4px 23px 4px;
+  box-shadow:inset 0 3px #4ffaff,0 7px 0 #030d27,0 24px 80px #000a;
+}
+#dialog #label {color:var(--lime)}
+#dialog #heading {font-style:italic;letter-spacing:-.022em;text-shadow:.04em .065em #010e2ec9}
+#dialog #actions button,body[data-view=run] #tools button,#dialog .riderStage .deckControls button {
+  background:var(--shell);border-radius:10px 3px;box-shadow:var(--lip);font-style:italic;
+}
+#dialog #actions button:first-child {background:var(--foam);color:var(--ink)}
+#dialog #actions button:is(:hover,:focus-visible),body[data-view=run] #tools button:is(:hover,:focus-visible) {
+  background:var(--metal);color:var(--ink);
+}
+#dialog :is(.garage,.prefs,.season,.challengeHub) button:not(:disabled) {border-radius:8px 2px;box-shadow:var(--lip)}
+#dialog .liveModel {border-radius:13px 3px; box-shadow:inset 0 3px #82daff77,inset 0 -6px #04206269}
+#dialog .switchRow button[aria-pressed=true], #dialog #equipItem:enabled {background:var(--foam);color:var(--ink)}
+#dialog #gallery button[aria-pressed=true] {background:var(--key);box-shadow:inset 0 0 0 2px var(--cyan),var(--lip)}
+#dialog .riderStage .deckControls button:is(:hover,:focus-visible) {background:var(--key)}
+#dialog #actions button:disabled {background:#152c50;color:#95accf;box-shadow:none}
+/* Live instruments. The only continuous gauge updates are a dash offset
+   and transforms on meter fills. Motion is optional. */
+#hud {
+  --glass:linear-gradient(162deg,#1c5296f2 0%,#0b2654f5 42%,#041331ed 80%);
+  --trim:inset 0 2px #b9fcff73,inset 0 -3px #000c2e8a,0 3px 6px #000a315c;
+}
+#hud #eventInfo,#hud #energy,#hud #chainInfo #mult {
+  background:var(--glass);border:none;box-shadow:var(--trim);
+  border-radius:3px 13px 3px 13px;
+}
+#hud #directions :is(#banter,#split,#gap) {
+  background:var(--glass);border-radius:9px 2px;
+}
+#hud #eventInfo {
+  background:linear-gradient(113deg,transparent 78%,#38bfff1c 78% 81%,transparent 81% 82%,#38bfff12 82% 90%,transparent 90%),var(--glass);
+  box-shadow:inset 4px 0 var(--flash),var(--trim);
+}
+#eventInfo .rank {display:flex;align-items:center;gap:.38em;min-width:0;color:var(--lime)}
+#eventInfo .rank svg {width:1.34em;height:1.34em;fill:none;stroke:currentColor;stroke-width:2;transform:skew(-9deg)}
+#hud[data-mode=style] .rank svg {display:none}
+#hud #eventInfo #pos,#hud #chainInfo :is(#mult,#rush),#hud #energy #speed,#hud #message #call {
+  font-style:italic;letter-spacing:-.025em;text-shadow:.04em .055em #04102eaa;
+}
+#hud #clock {font-variant-numeric:tabular-nums}
+#eventInfo #line > div {background:#5475a8;border-radius:2px}
+#eventInfo #done {background:linear-gradient(90deg,#399aff,var(--cyan));box-shadow:0 0 5px #00aaff}
+#eventInfo #mark::after {background:white;transform:skew(-9deg)}
+#hud #chainInfo #rush.live {box-shadow:var(--lip);background:var(--foam);text-shadow:none;color:var(--ink)}
+#hud #energy .dial {display:none}
+#hud #energy .tach span {font-style:italic;letter-spacing:.045em;color:#bef6ff}
+#hud #energy #bar div,#hud #energy #powerGauge,#hud #energy #superGauge {
+  background:#36557e;border-radius:2px;transform:skew(-12deg);
+  mask:repeating-linear-gradient(90deg,black 0 9.1%,transparent 9.1% 10%);
+}
+#hud #energy #bar i {background:var(--foam)}
+#hud #energy.boosting #bar i {background:linear-gradient(#fbffd3,#ffad26)}
+#hud #energy #stylePanel {border:none;padding-top:.17em}
+#hud #energy #powerName {font-style:italic;letter-spacing:.036em}
+#hud #energy #stylePanel.charged #powerName {color:var(--lime)}
+#hud #energy #stylePanel.superReady #powerName {color:#ffb6ea}
+#hud #energy #powerHint {line-height:1.1}
+#hud:not(.counting) #message {
+  border:0;border-radius:16px 2px;
+  background:linear-gradient(118deg,#5dafff17 0 9%,transparent 9% 11%,#3c92ff22 11% 14%,transparent 14%),var(--glass);
+  box-shadow:inset -5px 0 var(--accent,var(--cyan)),var(--trim);
+}
+#hud #message #airbar {border-radius:1px;transform:skew(-16deg)}
+#hud #raceSignal strong {font-style:italic;text-shadow:0 .045em #08317c,.04em .08em .05em #010b2b99}
+#speedLines {display:none}
+@media (min-width:761px) and (min-height:541px) and (pointer:fine) {
+  #hud:not([data-layout=focus]) #energy {
+    width:clamp(195px,17vw,335px);border:0;padding:0 .86em .74em;
+    isolation:isolate;background:none;box-shadow:none;
+    border-radius:2px 13px;
+  }
+  #hud:not([data-layout=focus]) #energy .tach {
+    position:relative;width:min(91%,9.4em,22vh);aspect-ratio:124/87;margin:-2px auto 0;
+    display:flex;justify-content:end;align-items:center;flex-direction:column;gap:0;
+    background:radial-gradient(circle at 50% 70%,#133676,#06102a 52%,transparent 53%);
+    container-type:inline-size;
+  }
+  #hud:not([data-layout=focus]) #energy::before {
+    content:"";position:absolute;z-index:-1;inset:min(59%,5.95em,14vh) 0 0;border-radius:3px 14px;
+    background:var(--glass);box-shadow:var(--trim);
+  }
+  #hud:not([data-layout=focus]) #energy .dial {
+    display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;
+    stroke-width:7;stroke-linecap:butt;
+  }
+  .dial .rim {stroke:#071638;stroke-width:12}
+  .dial .ticks {stroke:#45648f}
+  .dial .cuts {stroke:#061634;stroke-width:8;stroke-dasharray:.62 3.38}
+  #hud:not([data-layout=focus]) .tach #speed {font-size:38cqw;line-height:.95;letter-spacing:-.045em;padding-right:.07em}
+  #hud:not([data-layout=focus]) .tach span {font-size:10.2cqw;line-height:1.25}
+  #hud #energy.boosting .tach #speed {color:var(--lime)}
+  #hud #energy #bar div,#hud #energy #powerGauge {height:.67em}
+  #hud[data-mode=race] #eventInfo #clock {font-size:1.14em}
+  #hud[data-mode=style] #eventInfo #pos {font-size:clamp(19px,2.2vw,52px)}
+}
+@media (max-width:760px),(max-height:540px),(pointer:coarse) {
+  #hud #eventInfo .rank svg {display:none}
+  #hud #eventInfo {box-shadow:var(--trim)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #menu .eventCard .print {transition:transform .18s ease-out}
+  body:not(.still) #menu .eventCard:is(:focus-visible,:hover) .print {transform:rotate(-5deg) scale(1.07)}
+  body:not(.still) #hud[data-phase=land] #message,
+  body:not(.still) #hud[data-phase=rail] #message {animation:seat .22s ease-out}
+  body:not(.still) #hud:not([data-layout=focus]) #speedLines {
+    display:block;position:absolute;inset:0;opacity:0;pointer-events:none;
+    background:repeating-conic-gradient(from 16deg at 50% 47%,transparent 0deg 5deg,#bfffff88 5.05deg 5.35deg,transparent 5.38deg 8deg,white 8.02deg 8.1deg,transparent 8.15deg 13deg);
+    mask:radial-gradient(ellipse at 50% 47%,transparent 58%,black 84%);
+    transition:opacity .24s;
+  }
+  body:not(.still) #hud.atSpeed:not([data-layout=focus]) #speedLines {opacity:.56}
+  body:not(.still) #hud.superFlight:not([data-layout=focus]) #speedLines {opacity:.75}
+}
+@keyframes seat {from {translate:1.3em 0;opacity:.3} to {translate:0 0;opacity:1}}

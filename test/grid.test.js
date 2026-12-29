@@ -173,3 +173,53 @@ test('Zen counts distinct finishes across archived and current records, and Mare
   assert.equal(Print.shape('nova', 0),0);
   assert.ok(Rhythm.pose({rider:'zen',special:.5,superMove:true,air:1}).lotus > .95);
 });
+
+test('course progress follows the active event and stays inside the gauge on overshoot', () => {
+  Ride.setCourse(0);
+  const s = Ride.start('race','nova');
+  assert.equal(Run.progress({...s,z:-1},Ride),0);
+  assert.equal(Run.progress({...s,z:Ride.length/4},Ride),.25);
+  assert.equal(Run.progress({...s,z:Ride.length+3},Ride),1);
+  const line = Ride.practice('signature','nova');
+  assert.equal(Run.progress(line,Ride),0);
+  line.z = (line.practice.end+line.practice.start)/2;
+  assert.equal(Run.progress(line,Ride),.5);
+  const tour = {...s,tour:{stage:2},z:Ride.length/2};
+  assert.equal(Run.progress(tour,Ride),.5);
+  assert.equal(Run.progress({...tour,tour:{stage:4},z:Ride.length+1},Ride),1);
+});
+
+test('carve camera coasts into the turn without changing contact, timing or reduced motion', () => {
+  const angles = new Set();
+  for (const rider of ids) {
+    const s = Object.freeze({rider, h:0, v:38, lean:.85, carveLean:.8, edgeChange:.1, edgeLoad:.94});
+    const carve = Rhythm.pose(s);
+    const quiet = Rhythm.pose({...s,reduced:true});
+    assert.ok(carve.top < quiet.top);
+    assert.equal(carve.boardYaw,quiet.boardYaw);
+    assert.equal(carve.bank,quiet.bank);
+    assert.ok(Rhythm.arm(carve,1).every(Number.isFinite));
+    assert.ok(Rhythm.arm(carve,-1).every(Number.isFinite));
+    assert.ok(Rhythm.lookAhead(s)>0 && Rhythm.lookAhead(s)<.06);
+    assert.equal(Rhythm.lookAhead({...s,carveLean:-.8}),-Rhythm.lookAhead(s));
+    for(const opt of [{v:0},{reduced:true},{flyover:1}])
+      assert.equal(Rhythm.lookAhead({...s,...opt}),0);
+    angles.add(carve.reachBias);
+  }
+  assert.equal(angles.size,ids.length);
+});
+
+test('terrain shadow bands are stationary and stay below half strength on all five runs', () => {
+  const totals = new Set();
+  for (let course=0;course<Ride.courses.length;course++) {
+    let total = 0;
+    for(let z=0;z<Ride.length;z+=2) for(const x of [-11,0,11]){
+      const v = Festival.skyline(course,x,z);
+      assert.equal(Festival.skyline(course,x,z),v);
+      assert.ok(v>=0 && v<.5);
+      total += v;
+    }
+    totals.add(total);
+  }
+  assert.ok(totals.size>=4);
+});

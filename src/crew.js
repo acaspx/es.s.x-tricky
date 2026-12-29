@@ -8,6 +8,12 @@ function snowLight(shader) {
     float rim = 1.0 - clamp(dot(normal, eye), 0.0, 1.0);
     float sky = smoothstep(-0.6, 0.8, normal.y + normal.x * 0.3);
     outgoingLight += vec3(0.18, 0.36, 0.57) * rim * rim * (0.2 + 0.8 * sky);
+    // Satin weave and an ice-blue return along the shadow side of the shell.
+    if (shininess <= 10.0) {
+      float fold = smoothstep(.56, .84, rim);
+      outgoingLight += (vec3(.029,.043,.068) + diffuseColor.rgb * .12) * fold;
+      outgoingLight *= .9 + .1 * smoothstep(-.42, .04, normal.y);
+    }
     if (shininess > 10.0) {
       vec3 reflected = reflect(-eye, normal);
       float horizon = reflected.y;
@@ -23,7 +29,7 @@ function snowLight(shader) {
 // Sweep one garment over each two-bone chain. The elbow/knee is a shared
 // bend, not a pair of cylinder caps. Four closed shells share a single upload
 // and draw. The colour layout and topology are immutable between outfit edits.
-function ridingSuit(T, body, fit, palette) {
+function ridingSuit(T, body, fit, id, palette) {
   const { coat, trim, accent, ink, lower, upper, shin, tape, stripe } = palette;
   // Axial station (hip/shoulder = 0, knee/elbow = 1, ankle/wrist = 2),
   // radius and panel tint. Close pairs give narrow sewn-in reflective bands.
@@ -68,12 +74,31 @@ function ridingSuit(T, body, fit, palette) {
     cos[j] = Math.cos(a);
     sin[j] = Math.sin(a);
   }
+  // Race stripes are part of the garment, so they bend with the knee or
+  // elbow. Index the outside seam from each chain's local bend frame.
+  function panel(limb,i,j,base) {
+    const sleeve = limb%2, side = limb<2 ? j : (sides-j)%sides;
+    if (i<2 || i>17) return base;
+    if (!sleeve) {
+      if (side===2 && i<14) return id==='rook' || id==='riff' ? trim : tape;
+      if (i>=8 && i<=11 && (j<2 || j===9)) return ink;
+      return base;
+    }
+    if (id==='rook' && i<9) return (i+side)%5<2 ? ink : coat;
+    if (id==='jett' && i<13 && (side===2 || side===3)) return i>8 ? accent : ink;
+    if (id==='nova' && limb===3 && i<10) return i===7 || i===8 ? accent : trim;
+    if (id==='riff' && i>=8 && i<=13) return (side+Math.floor(i/2))%2 ? trim : ink;
+    if (id==='mika' && i>6 && i<13 && Math.abs(i-9)<=Math.abs(side-5)*.57) return accent;
+    if (id==='vesper' && i>=3 && i<15 && (side+i)%8<2) return stripe;
+    if (id==='zen' && i>=8 && i<=12) return (side+i)%3===0 ? tape : trim;
+    return base;
+  }
   for (let limb=0; limb<4; limb++) {
     const rows = limb%2 ? sleeve : pants, first = limb*stride;
     for (let i=0; i<rings; i++) {
       const row = first + i*sides;
-      paint.set(rows[i][2]);
       for (let j=0; j<sides; j++) {
+        paint.set(panel(limb,i,j,rows[i][2]));
         const a = row+j, b = row+(j+1)%sides;
         // A dark underarm / inseam reads even with a pale jacket.
         const shade = j === 5 ? .72 : 1;
@@ -548,7 +573,7 @@ function riderFactory(T, scene) {
       }
     }
     const lower = gear?.coat === 5 ? trim : riff ? 0x140f1f : mika ? 0x153560 : vesper ? 0x241846 : slate;
-    const suit = tailored && ridingSuit(T, body, fit, {
+    const suit = tailored && ridingSuit(T, body, fit, id, {
       coat, trim, accent, ink, lower, upper: gear?.coat === 5 || riff ? trim : coat,
       shin: gear?.coat === 6 ? trim : ink, tape: gear?.coat === 6 ? 0xffd344 : accent,
       stripe: rook ? ink : mika ? 0xffcf10 : white
@@ -643,7 +668,7 @@ function riderFactory(T, scene) {
           .add(torso.position);
         c.set(d * (fit.stance + p.move.spread), .138 + p.move.lift * (1 + d * .3), 0);
         if (p.lotus) c.z -= (.31 - d*.064)*p.lotus;
-        joint(.416 * fit.legs, d * (.48 + p.lotus*1.8) + .37 * p.lean + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
+        joint(.416 * fit.legs, d * (.48 + p.lotus*1.8) + .37 * p.lean + .13 * p.arc + .6 * p.counter + .16 * p.turn, -0.1, -1 + d * p.counter * 0.44);
         if (suit) suit.sweep(first, a, b, c);
         else {
           thigh(a, b);
@@ -866,7 +891,7 @@ function batchRiders(T, scene, crew) {
       mesh.visible = !!mesh.count;
       if (!mesh.visible) continue;
       batchRiders.upload(mesh.instanceMatrix, mesh.count);
-      if (repaint) mesh.instanceColor.needsUpdate = true;
+      if (repaint) batchRiders.upload(mesh.instanceColor, mesh.count);
     }
   }
   // A menu equipment change replaces only the instance buffers and cloned

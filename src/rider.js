@@ -134,7 +134,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   });
   const top = motion.top, shoulder = top + .38 * fit.height;
   for (const sign of[-1, 1]) {
-    const foot = [sign * (fit.stance + move.spread), .16 + move.lift*(1+sign*.3), -0.01], knee = [motion.hips*.5+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    const foot = [sign * (fit.stance + move.spread), .16 + move.lift*(1+sign*.3), -0.01], knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     if (motion.lotus) {
       foot[2] -= (.31-sign*.064)*motion.lotus;
       knee[0] += .097*sign*motion.lotus;
@@ -166,7 +166,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     elbow[0]+=sign*(.1+.09*hand);
     elbow[1]-=.1+.07*motion.speed;
     elbow[2]-=.14;
-    part(arm, elbow, .126*fit.sleeve, .116*fit.sleeve, rider.gear?.coat === 5 ? shadow : color, bright, shadow, 0, true);
+    const contrast = rider.gear?.coat===5 || id==='riff' || (nova && sign>0);
+    part(arm, elbow, .126*fit.sleeve, .116*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
     if (rider.gear?.coat >= 4) {
       const piping = rider.gear.coat === 6 ? '#ffce42' : bright;
       part(mix(arm,elbow,.22), mix(arm,elbow,.4), .135*fit.sleeve, .13*fit.sleeve, piping, piping, shadow, 0, true);

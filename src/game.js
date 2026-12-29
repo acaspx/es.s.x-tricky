@@ -235,7 +235,6 @@
   }
   const booth = commentary(best, $('caption'));
   const outfit = () => gearFor(best.rider);
-  const tourLength = ((Ride.courses.length * Ride.length) / 1000).toFixed(2) + ' km';
   const mountainName = () => Ride.courses[Ride.course].name;
   let ghostKey;
   let replay = null,
@@ -616,6 +615,7 @@
       Run.stage(gridPose, count, 0, 0, Ride.courses[state.course]);
     }
     $('hud').dataset.mode = state.mode;
+    $('hud').style.setProperty('--flash', Roster.get(state.rider).deck);
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
     trailHint = state.practice ? state.practice.goal : challenge.next?.eligible ? challenge.hint : '';
@@ -1315,7 +1315,7 @@
       (record ? 'New tour best' : 'Best ' + format(best.fivePeakBest));
     panel.append(summary);
     booth.call(record ? 'record' : 'finish');
-    dialog(format(score) + ' pts', 'Summit Tour · ' + tourLength, panel, [
+    dialog(format(score) + ' pts', 'Summit Tour', panel, [
       ['Ride again', restart],
       ['Menu', menu]
     ]);
@@ -1810,10 +1810,8 @@
 
     $('energy').classList.toggle('boosting', !!s.boost);
     hide($('hint'), (!best.tips || focus || s.time > 5) && !s.boost && s.charge > 0);
-    const remaining = tour
-      ? (Ride.courses.length - tour.stage) * Ride.length - s.z
-      : (line?.end ?? Ride.length) - s.z;
-    show('metres', format(Math.max(0, Math.ceil(remaining))) + ' m left');
+    const progress = Run.progress(s, Ride);
+    show('courseProgress', Math.floor(100 * progress) + '%');
     show(
       'clock',
       tour
@@ -1830,7 +1828,15 @@
               ? '1st · ' + format(Math.max(...calendarEvents()[s.round].scores))
               : Run.medal(s.score, s.course).target
     );
-    show('speed', scene === 'count' ? 0 : Math.round(s.v * 3.6));
+    const kmh = scene === 'count' ? 0 : Math.round(s.v * 3.6);
+    // Only touch the SVG when the displayed speed changes. The scale ends
+    // at 180 km/h. The numerical readout is never capped.
+    if ($('speed').textContent !== String(kmh)) {
+      show('speed', kmh);
+      $('velocity').setAttribute('stroke-dashoffset', Math.max(0, 100 - kmh / 1.8).toFixed(2));
+    }
+    hud.classList.toggle('atSpeed', !focus && !s.reduced && !s.air && !!s.boost && kmh >= 100);
+    hud.classList.toggle('superFlight', !focus && !s.reduced && !!s.superMove && !!s.special);
     const gapAhead = Ride.warning(s);
     const warning =
       gapAhead && scene === 'ride' && !s.down && !s.air && line?.id !== 'flight'
@@ -1988,11 +1994,6 @@
 
     if (s.link) show('mult', '×' + s.chain + '  ·  ' +
       (s.butter ? 'Tail press ' + s.butterLeft.toFixed(1) : s.link.toFixed(1)) + ' s');
-    const progress = tour
-      ? (tour.stage + s.z / Ride.length) / Ride.courses.length
-      : line
-        ? (s.z - line.start) / (line.end - line.start)
-        : s.z / Ride.length;
     $('done').style.transform = 'scaleX(' + progress + ')';
     $('mark').style.transform = 'translateX(' + 100 * progress + '%)';
     const reserve = String(Math.round(s.charge));

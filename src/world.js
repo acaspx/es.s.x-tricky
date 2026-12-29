@@ -149,7 +149,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
       if(city){
         rect(px-width/2,top,width,py-top,'#182754');
         rect(px-width/2,top,width,.31*k,seed%2?'#ff46ab':'#00ffff');
-        for(let j=1;j<=7;j++) rect(px-width*.39,top+h*.19*j,width*.78,k*.6,(j+seed)%3?'#80cafa':'#ffd279');
+        rect(px-width*.46,top,width*.033,py-top,seed%2?'#ff46ab':'#00ffff');
+        for(let j=1;j<=7;j++) {
+          const y=top+h*.19*j;
+          rect(px-width*.37,y,width*.74,k*.66,(j+seed)%3?'#80cafa':'#ffd279');
+          if(quality && width>35) rect(px+((seed+j)%4-2)*width*.14,y,width*.14,k*.72,'#182754');
+        }
       }else{
         for(const [i,col] of ['#fcfbff','#ffad74','#f87642','#b44343','#ff925b','#9c3f44','#723750'].entries()){
           const radius=width*(.28+i*.038), y=top+(i===0?0:(i-1)*h*.29+.04*h);
@@ -198,6 +203,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(.34*d,6*d,surface);
         band(0,.34*d,d===1?verge:canyon?'#924739':city?'#413779':'#7b9cbe');
       }else band(0,6*d,surface);
+    }
+    const cast = Festival.skyline(Ride.course,0,a+d*.5);
+    if (cast && z-ground<85) {
+      c.globalAlpha = cast;
+      band(-11,11,city?'#6155be':canyon?'#905f98':'#274e92');
+      c.globalAlpha = 1;
     }
     const spill = Ride.flood(5, a + d * .5);
     if (spill) {
@@ -329,7 +340,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     poly([[-5, -5.6], [0, -8.8], [5, -5.6]], ink);
     poly([[-5.6, -5.3], [0, -9.48], [5.7, -5.3], [5, -5.3], [0, -8.18], [-5, -5.3]], white);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) rect(i * 1.82 - 4.3, -5 + j * 2.74, 1.32, 1.65, j ? ink : '#ffd76b');
-    rect(-5, -3, 10, 0.4, ink);
+    rect(-5,-3,10,.4,talgar?'#0b555c':ink);
+    if (quality && k>4) {
+      rect(-4.8,-4.01,9.6,.13,ink);
+      for(let i=0;i<5;i++){
+        rect(i*1.82-3.69,-5,.1,1.66,ink);
+        if(talgar) rect(i*1.82-3.81,-2.95,.32,.3,'#ffce62');
+      }
+    }
     c.restore();
   }
 
@@ -571,7 +589,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     horizon = H * (0.38 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
-    angle = Ride.sightline(s, .83);
+    angle = Ride.sightline(s, .83) + Rhythm.lookAhead(s);
     camX = bend(ground) + Ride.offset(s.x,ground) + s.x * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.42 - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + (s.reduced?s.h:s.cameraH);
     if (s.flyover) {

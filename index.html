@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#095bea" />
     <title>SkyShredX • Arcade Snowboarding</title>
+    <link rel="preload" as="image" href="assets/skyshredx.webp" />
     <link rel="icon" href="assets/mark.svg" />
     <link rel="preload" as="image" href="assets/riders.webp" />
     <link rel="preload" as="image" href="assets/riff.webp" />
@@ -15,6 +16,7 @@
     <link rel="stylesheet" href="src/interface.css" />
     <link rel="stylesheet" href="src/atlas.css" />
     <link rel="stylesheet" href="src/garage.css" />
+    <link rel="stylesheet" href="src/circuit.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -137,9 +139,9 @@
     <main id="menu" data-selected="nova">
       <div class="folio imprint">
         <img class="emblem" alt="SSX" src="assets/mark.svg" />
-        <h1 aria-label="SkyShredX"><span>Sky</span>Shred<em>X</em></h1>
+        <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
-        <div class="edition"><span>V. 0.19.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
+        <div class="edition"><span>V. 0.20.0</span><svg aria-hidden="true"><use href="#peaks"/></svg></div>
       </div>
 
       <section class="folio mountainPlate" aria-label="Mountain and conditions">
@@ -147,7 +149,7 @@
           <i class="gust"></i><i class="flakes far"></i><i class="flakes near"></i>
         </div>
         <button id="mountains" title="Choose a mountain">
-          <span class="legend"><b>Mountain</b></span>
+          <span class="legend"><b>Mountain</b><i class="stageIndex" id="mountainIndex" aria-hidden="true"></i></span>
           <strong id="courseName">Kestrel Ridge</strong>
           <span class="forecast">
             <svg viewBox="0 0 28 28" aria-hidden="true"><path id="weatherIcon" /></svg>
@@ -182,7 +184,7 @@
         <div class="legend"><b>Rider</b><button id="filmToggle" aria-label="Pause rider preview">Ⅱ</button></div>
         <div id="pilotArt" class="pilotArt photo" aria-hidden="true"><canvas id="actionShot" width="640" height="720"></canvas></div>
         <div class="pilotProfile" aria-live="polite" aria-atomic="true">
-          <div class="pilotName"><strong id="pilotName">Nova</strong><span id="pilotRole">Freestyle</span></div>
+          <div class="pilotName"><i id="raceNumber" aria-hidden="true"></i><strong id="pilotName">Nova</strong><span id="pilotRole">Freestyle</span></div>
           <button type="button" id="watchMove">
             <svg class="pose" aria-hidden="true"><use id="moveGlyph" href="#pose-nova" /></svg>
             <b id="moveName">Comet Kick</b>
@@ -269,14 +271,21 @@
       </section>
     </main>
     <section id="hud" aria-label="Run status">
+      <i id="speedLines" aria-hidden="true"></i>
       <div id="eventInfo">
         <div class="leftBox">
-          <div id="pos"></div>
+          <div class="rank">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 22V3M5 4q4-2 8 0t8 0v11q-4 2-8 0t-8 0"/>
+              <path fill="currentColor" stroke="none" d="M5 4l5-1v6H5zm5 5 6 1v6l-6-2zm6-4 5-1v6h-5Z"/>
+            </svg>
+            <div id="pos"></div>
+          </div>
           <div id="clock"></div>
         </div>
         <div id="line">
           <div><i id="done"></i><span id="field" aria-hidden="true"></span><b id="mark"></b></div>
-          <span id="metres"></span>
+          <span id="courseProgress"></span>
         </div>
       </div>
       <div role="status" class="sr-only" id="status"></div>
@@ -293,7 +302,21 @@
         <div id="rush"></div>
       </div>
       <div id="energy">
-        <div><strong id="speed">0</strong> KM/H</div>
+        <div class="tach">
+          <svg class="dial" viewBox="0 0 124 87" aria-hidden="true">
+            <defs>
+              <linearGradient id="revs" x2="1" y2="0">
+                <stop stop-color="#14b9ff"/><stop offset=".56" stop-color="#6ffff9"/>
+                <stop offset=".8" stop-color="#dfff13"/><stop offset="1" stop-color="#ff7731"/>
+              </linearGradient>
+            </defs>
+            <path class="rim" d="M12 78A52 52 0 1 1 112 78"/>
+            <path class="ticks" d="M12 78A52 52 0 1 1 112 78" pathLength="100"/>
+            <path id="velocity" d="M12 78A52 52 0 1 1 112 78" pathLength="100" stroke="url(#revs)" stroke-dasharray="100" stroke-dashoffset="100"/>
+            <path class="cuts" d="M12 78A52 52 0 1 1 112 78" pathLength="100"/>
+          </svg>
+          <strong id="speed">0</strong> <span>km/h</span>
+        </div>
         <div id="bar" role="meter" aria-label="Boost reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <svg><use href="#bolt" /></svg>
           <div><i id="charge"></i></div>
