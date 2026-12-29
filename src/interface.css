@@ -584,12 +584,6 @@ body[data-view='run'] #caption {
   background: var(--lime);
   color: var(--ink);
 }
-#menu #challenges:not(:hover) {
-  color: var(--paper);
-}
-#menu .extras svg {
-  color: var(--cyan);
-}
 #menu .utilityPlate #locker:focus-visible {
   outline-offset: 0;
 }
@@ -838,16 +832,6 @@ body[data-view='run'] #caption {
   }
 }
 
-/* Keep the main events prominent. Big Air is a one-jump practice start. */
-#menu #bigAir {
-  background: #123775;
-  color: var(--cyan);
-}
-#menu #bigAir:hover, #menu #bigAir:focus-visible {
-  color: var(--ink);
-  background: var(--cyan);
-}
-#menu #bigAir svg { color: inherit; }
 @media (max-aspect-ratio: 6/5) {
   #menu .extras { grid-template-columns: 0.88fr 1.1fr 1.1fr; }
   #menu .extras button { font-size: clamp(14px, 2.6vw, 28px); gap: 0.35em; }

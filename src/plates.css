@@ -371,18 +371,13 @@ body[data-view='menu'] {
 }
 .pilotName {
   display: flex;
-  align-items: end;
-  justify-content: space-between;
+  align-items: center;
   text-shadow: 0 2px 9px #061842ab;
 }
 .pilotName strong {
   font-size: min(22cqw, 10.6cqh);
   line-height: 0.92;
   letter-spacing: -0.032em;
-}
-.pilotName span {
-  font-size: clamp(13px, min(4.8cqw, 2.8cqh), 34px);
-  padding-bottom: 0.2em;
 }
 #watchMove {
   display: flex;
@@ -568,8 +563,7 @@ body[data-view='menu'] {
   }
 }
 @container rider (max-height:270px) {
-  .riderPlate .legend,
-  .pilotName span {
+  .riderPlate .legend {
     display: none;
   }
   .pilotArt {
@@ -612,7 +606,8 @@ body[data-view='menu'] {
   container-type: size;
 }
 #race {
-  background: var(--lime);
+  background: #07080b;
+  color: var(--lime);
 }
 #cup {
   background: var(--blue);
@@ -661,9 +656,6 @@ body[data-view='menu'] {
 #help svg {
   font-size: 1.23em;
   flex: none;
-}
-#challenges {
-  color: var(--cyan);
 }
 .extras button:hover {
   background: var(--blue);

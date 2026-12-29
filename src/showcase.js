@@ -107,6 +107,7 @@ const Showcase = (() => {
   }
   function turntable(el, vertical, preferences) {
     const c = el.getContext('2d');
+    const home = el.id === 'boardArt';
     let art,
       gear,
       angle = 0.28,
@@ -131,10 +132,12 @@ const Showcase = (() => {
       last = now;
       if (!drag && !preferences.reduced) angle = from + (target - from) * smooth((now - start) / 560);
       const sway = preferences.reduced || drag ? 0 : sin(now * 0.0015);
-      board(c, art, gear, angle + sway * 0.25, (vertical ? -0.06 : -0.085) + 0.028 * sway, vertical);
+      // The shallower home crop keeps both tips visible as the deck rocks.
+      const tilt = home ? -0.05 + 0.014 * sway : (vertical ? -0.06 : -0.085) + 0.028 * sway;
+      board(c, art, gear, angle + sway * 0.25, tilt, vertical);
       dirty = false;
     }
-    if (!vertical && el.id !== 'boardArt')
+    if (!vertical && !home)
       el.onpointerdown = (e) => {
         if (!e.isPrimary || e.button !== 0) return;
         el.setPointerCapture(e.pointerId);

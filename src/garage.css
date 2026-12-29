@@ -19,7 +19,6 @@
   padding-right:.1em;
   text-shadow: .045em .056em 0 #061633;
 }
-#menu .pilotName span { text-shadow:0 1px 5px #061633; }
 #menu #watchMove {
   padding-block:.32em;
   line-height:1.05;
@@ -76,8 +75,8 @@
 @media(min-width:760px) and (min-height:510px) {
   #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 8% 17% 16% 13%; }
   #menu #locker {
-    display:grid; grid-template-columns:18% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
-    column-gap:1vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
+    display:grid; grid-template-columns:17% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
+    column-gap:.5vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
     background:#061b4c99;
   }
   #menu #locker:hover { background:#0b307c; color:white; }

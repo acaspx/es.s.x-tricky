@@ -96,7 +96,7 @@
 #menu #pilotArt::after {
   background:linear-gradient(#03113ab3,transparent 18%,transparent 57%,#05183c82 73%,#07193bf5 95%,#07193b);
 }
-#menu .pilotName {align-items:center; gap:.6em}
+#menu .pilotName {gap:.6em}
 #menu .pilotName strong {
   letter-spacing:-.033em;transform:skew(-10deg);
   font-size:min(17cqw,10.7cqh);line-height:1;
@@ -109,10 +109,6 @@
   border-radius:.22em .04em; transform:skew(-9deg) rotate(-5deg);letter-spacing:-.02em;
   text-shadow:none;box-shadow:0 .1em var(--ink),0 .16em #0003;
 }
-#menu .pilotName span {
-  margin-left:auto;padding:.27em .56em;white-space:nowrap;
-  color:white;background:#061331cc;transform:skew(-9deg);border-radius:5px 1px;
-}
 #menu #watchMove {padding-block:.24em; color:var(--cyan);font-style:italic;}
 #menu #watchMove .pose {color:var(--flash)}
 #menu .playMove {background:var(--key);box-shadow:var(--lip);border-radius:6px 2px;transform:skew(-8deg);padding:.43em .74em;gap:.42em}
@@ -121,7 +117,7 @@
 #homeRiders button {background:var(--shell);font-style:italic; border-radius:9px 2px 9px 2px}
 #menu #homeRiders button[aria-pressed=true] {
   box-shadow:0 0 0 2px var(--lime),0 4px 0 #0005;
-  background:var(--foam);
+  background:#07080b;color:var(--lime);
 }
 #homeRiders b {padding:.29em .04em .34em}
 #menu .eventsPlate {background:linear-gradient(144deg,#193870,#0a183b 59%,#0b2453);}
@@ -135,7 +131,13 @@
   border-radius:13px 3px 13px 3px;box-shadow:inset 0 2px #fff9,inset 0 -5px #04103924,0 4px #020a26a1;
   padding:min(1.3vw,1.85vh);gap:.28em;justify-content:center;
 }
-#menu #race {background:linear-gradient(155deg,#f4ff8a -11%,#dfff09 47%,#badd03)}
+#menu #race {
+  --accent:var(--lime); --halftone:#caff2029;
+  background:linear-gradient(155deg,#22242a -10%,#08090c 49%,#020304);
+  box-shadow:inset 0 2px #ffffff38,inset 0 -5px #0009,0 4px #020a26a1;
+}
+#menu #race::before {opacity:.38}
+#menu #race strong {text-shadow:0 .05em #000,0 0 .4em #dfff1938}
 #menu #style {background:linear-gradient(153deg,#fff,#d8f6ff 49%,#91b9ff);--halftone:#0864ba46}
 #menu #cup {background:linear-gradient(151deg,#2a8bff,#065aea 50%,#1e33a9);--halftone:#4de9ff66;--accent:#b9fdff}
 #menu .eventCard::before {
@@ -173,7 +175,7 @@
   font-style:italic;box-shadow:var(--lip);padding-inline:.85em;
 }
 #menu .extras button::after {margin-left:auto;color:#9dbee8}
-#menu #bigAir, #menu .extras button svg {color:var(--cyan)}
+#menu .extras button svg {color:var(--cyan)}
 #menu .extras button:is(:hover,:focus-visible) {background:var(--key);color:white}
 #menu .utilityPlate {
   background:linear-gradient(105deg,#1250cc,#167bff 43%,#0e4bd7 75%,#083395);
@@ -206,7 +208,6 @@
 @container rider (max-width:430px) {
   #menu .pilotName strong {font-size:min(15cqw,9.6cqh)}
   #menu .pilotName {gap:.32em}
-  #menu .pilotName span {font-size:clamp(11px,3.6cqw,16px);padding:.15em}
 }
 @container mountain (max-width:215px) {
   #mountains .change::after,#mountains .stageIndex {display:none}
@@ -216,7 +217,6 @@
 }
 @media(max-width:600px),(max-height:470px) {
   #raceNumber,.change::after {display:none}
-  #menu .pilotName span {font-size:11px}
   #menu .playMove {padding:.35em}
   #menu .eventCard span {font-size:clamp(11px,7cqw,15px)}
   #menu #watchMove .playMove {font-size:11px}

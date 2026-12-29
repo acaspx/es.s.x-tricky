@@ -93,7 +93,6 @@ const Plates = (() => {
       menu.style.setProperty('--team', profile.color);
       menu.style.setProperty('--flash', profile.deck);
       el('pilotName').textContent = profile.name;
-      el('pilotRole').textContent = profile.role;
       el('pilotArt').dataset.pilot = profile.id;
       el('watchMove').setAttribute('aria-label', 'Preview ' + move.signature + ' in the rider locker');
       el('routeCount').textContent =

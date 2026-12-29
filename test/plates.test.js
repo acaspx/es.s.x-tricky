@@ -67,7 +67,7 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   assert.equal(nodes.courseNo, undefined);
   assert.equal(nodes.riderNo, undefined);
   assert.equal(nodes.pilotName.textContent, 'Jett');
-  assert.equal(nodes.pilotRole.textContent, 'Downhill');
+  assert.equal(nodes.pilotRole, undefined);
   assert.equal(nodes.boardSpin, undefined);
   assert.equal(nodes.menu.dataset.selected, 'jett');
   assert.equal(nodes.menu.dataset.rider, undefined);
@@ -83,6 +83,13 @@ test('home panels respect selected gear and keep the saved map during a borrowed
   Ride.setCourse(0);
   update(best, kit);
   assert.ok(nodes.trackShelf.d.length > 0);
+
+  for (const id of Ride.roster.ids) {
+    best.rider = id;
+    update(best, Locker.kit(id));
+    assert.equal(nodes.pilotName.textContent, Ride.roster.get(id).name);
+    assert.equal(nodes.pilotRole, undefined);
+  }
 });
 
 const Atlas = require('../src/atlas');
