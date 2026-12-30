@@ -17,13 +17,34 @@ const Rhythm = (() => {
     const pose = edge*t*(2-t);
     return u < .5 ? pose : 1-pose;
   }
+  const ramp = (u, a, b) => smooth((u-a)/(b-a));
+  const windowAt = (u, a, b, c, d) => ramp(u,a,b)*(1-ramp(u,c,d));
+
+  // Move clear of the legs before rising. Both revolutions take place
+  // above the helmet. The right glove is the bearing for the deck.
+  function rotor(m, u) {
+    const high = windowAt(u,.08,.34,.66,.92);
+    const reach = windowAt(u,0,.12,.88,1);
+    m.x = .37*high;
+    m.y = 2.035*high;
+    m.z = -reach*(.91-.74*high);
+    m.ry = 4*PI*ramp(u,.30,.70);
+    m.rx = -.1*high;
+    m.spread = .17*high;
+    m.lift = .27*reach;
+    m.bank = -.31*high;
+  }
+
   function signature(id, phase, variation = 0) {
     if (!phase || phase >= 1) return rest;
     const k = sin(PI * phase),
       angle = 2 * PI * phase * phase * (3 - 2 * phase);
     if (id === 'cosmo') {
       if (variation) return { ...rest, bank: .046*k*sin(2*angle) };
-      return { ...rest, ry: 2*angle, y: -.27*k, rx: .38*k, spread: .26*k, lift: .42*k, bank: -.42*k };
+      // Two revolutions with a short backspin between the beats.
+      const scratch = ramp(phase,.14,.44) - .32*ramp(phase,.44,.56) + 1.32*ramp(phase,.56,.91);
+      return { ...rest, ry:2*PI*scratch, x:-.39*k, y:-.28*k, rx:.38*k,
+        spread:.26*k, lift:.42*k, bank:-.42*k };
     }
     if (id === 'zen') {
       if (variation) return { ...rest, rx: angle, rz: -.32*k, x: .36*k, y: -.26*k, lift: .28*k, bank: -.64*k };
@@ -50,8 +71,11 @@ const Rhythm = (() => {
     switch (id) {
       case 'nova':
         return { ...rest, x: 0.32 * k, y: -0.32 * k, rx: angle, rz: -0.42 * k, spread: 0.22 * k, lift: 0.29 * k };
-      case 'jett':
-        return { ...rest, y: -0.28 * k, ry: 2 * angle, spread: -0.11 * k, lift: 0.23 * k };
+      case 'jett': {
+        const deck = { ...rest };
+        rotor(deck, phase);
+        return deck;
+      }
       case 'mika':
         return { ...rest, bank: -angle };
       case 'rook':
@@ -94,24 +118,27 @@ const Rhythm = (() => {
       case 'cosmo':
         // The board is a stable stage. The travelling wave lives in
         // the skeleton so its palms never follow a spinning deck.
-        m.bank = .032 * sin(turn);
+        m.bank = .26 * sin(turn);
         break;
       case 'zen':
         m.spread = -.5 * float;
         m.lift = .43 * float;
         m.y = -.35 * float;
         m.ry = -2 * turn;
-        m.x = .46 * sin(turn);
+        m.rx = .65 * sin(turn);
+        m.x = .68 * sin(turn);
         m.z = .35 * (Math.cos(turn)-1);
         m.rz = .23 * sin(turn);
         break;
       case 'nova':
         m.spread = .39 * float;
         m.lift = .43 * float;
-        m.ry = 2 * turn;
-        m.y = -.31 * float;
+        // A diagonal fan between the two kicks. Show the base at the stall.
+        m.ry = 2*PI*(through(.16,.43) + through(.56,.87));
+        m.rz = 1.04 * sin(turn);
+        m.y = -.37 * float;
         m.z = -.26 * float;
-        m.rx = .68 * float;
+        m.rx = (1.22 - .37*sin(turn)) * float;
         m.bank = -.62 * sin(turn);
         break;
       case 'jett':
@@ -124,7 +151,8 @@ const Rhythm = (() => {
         m.x = .42 * sin(turn);
         break;
       case 'mika':
-        m.bank = -invert(2 * turn);
+        // A long inverted beat, then a fast wheel in the opposite direction.
+        m.bank = -invert(2*PI*through(.1,.48)) + invert(2*PI*through(.53,.91));
         m.flip = .52 * sin(turn);
         m.rx = -turn;
         m.lift = .37 * float;
@@ -132,16 +160,18 @@ const Rhythm = (() => {
         m.spread = .18 * float;
         break;
       case 'rook':
-        m.flip = -invert(2 * turn);
+        m.flip = -2*PI*(through(.14,.43)+through(.54,.88));
         m.bank = .58 * sin(turn);
         m.spread = -.11 * float;
         m.y = m.lift = .23 * float;
         break;
       case 'vesper':
-        m.x = -1.22 * sin(turn);
-        m.y = 1.12 * (1 - Math.cos(turn));
         m.z = -.81 * through(.08, .25) * (1 - through(.77, .94));
-        m.rz = -turn;
+        // Hang at the crown, then whip back down the far side.
+        const orbit = turn + .48*sin(turn);
+        m.x = -1.22 * sin(orbit);
+        m.y = 1.12 * (1 - Math.cos(orbit));
+        m.rz = -orbit;
         m.rx = 2 * PI * through(.27, .76);
         m.spread = .35 * float;
         m.lift = .3 * float;
@@ -153,6 +183,7 @@ const Rhythm = (() => {
         m.rx = 1.45 * float;
         m.y = 1.03 * through(.18,.34) * (1 - through(.56,.8));
         m.flip = 2 * PI * through(.48, .94);
+        m.bank = -.73 * through(.51,.69) * (1-through(.69,.97));
         m.spread = .24 * float;
         m.lift = .32 * float;
         break;
@@ -176,11 +207,13 @@ const Rhythm = (() => {
         break;
       case 'nova':
         if (left) to(cue, -.06, .66, -.33);
-        to(main, d * .84, .62 + d * .37, -.28);
+        const sweep = Math.cos(2*PI*u);
+        to(main, d*.86, .47 + d*.53*sweep, -.24 + d*.29*sin(2*PI*u));
         break;
       case 'jett':
         if (!left) to(cue, .18, .78, -.31);
-        to(main, d * .41, left ? .1 : .88, left ? .65 : -.47);
+        const cut = ramp(u,.44,.64);
+        to(main, d*(.41+.39*cut), .49 + d*(.39-.72*cut), -d*(.55-.38*cut));
         break;
       case 'mika':
         to(cue, .24 * d, .81, -.38);
@@ -236,6 +269,19 @@ const Rhythm = (() => {
     out[0] = d*(p.fit.stance+m.spread) + .09*p.extension*p.accent.dip;
     out[1] = .138 + m.lift*(1+d*.3) + p.extension*Math.max(0,d*p.accent.knee);
     out[2] = d*p.extension*p.accent.scissor - (.31-d*.064)*p.lotus;
+    // Switch the leading boot as the deck fans past the rider.
+    if (p.fan) {
+      out[1] += d*.19*p.fan;
+      out[2] -= d*.34*p.fan;
+    }
+    if (p.pivot) {
+      if (d > 0) return deckPoint(m,p.fit.stance,.138,0,out);
+      blendArm(out,p.pivot,-.78,.66,-.42);
+    }
+    if (p.clutch) {
+      const boot = deckPoint(m,d*p.fit.stance,.138,0,p.bootTarget ??= []);
+      blendArm(out,p.clutch,boot[0],boot[1],boot[2]);
+    }
     if (p.worm) blendArm(out, p.worm, -.795 + .058*sin(p.wavePhase-2),
       .365 + .195*sin(p.wavePhase-1.67), d*.132);
     if (p.arch) {
@@ -314,7 +360,8 @@ const Rhythm = (() => {
     // Time-warp the windup and catch while keeping both feet planted at the ends.
     const accentTime = id === 'jett' ? .054 : id === 'rook' ? -.049 : id === 'mika' ? .043 :
       id === 'riff' ? .032 : id === 'vesper' ? -.022 : id === 'zen' ? -.036 : id === 'cosmo' ? .061 : 0;
-    const beat = u + accentTime * sin(2 * PI * u);
+    const rotorMove = id === 'jett' && !s.superMove && variation !== 1;
+    const beat = rotorMove ? u : u + accentTime * sin(2 * PI * u);
     const move = s.superMove ? superPose(id, beat) : signature(id, beat, variation);
     const accent = accents[id] || accents.nova;
     // Leave takeoff and recovery untouched, including a late emergency release.
@@ -324,8 +371,8 @@ const Rhythm = (() => {
     const whip = hold * Math.sin(2*PI*(u-.07));
     if (move !== rest && hold && id !== 'zen') {
       if (id === 'nova') { move.x += .51*whip; move.bank -= .39*hold; }
-      if (id === 'jett') { move.z -= .32*hold; move.rz += .82*whip; }
-      if (id === 'mika') { move.rz += .81*whip; move.y -= .21*hold; move.z -= .31*hold; }
+      if (id === 'jett' && (s.superMove || variation === 1)) { move.z -= .32*hold; move.rz += .82*whip; }
+      if (id === 'mika' && (s.superMove || variation !== 1)) { move.rz += .81*whip; move.y -= .21*hold; move.z -= .31*hold; }
       if (id === 'rook') { move.rx += .6*hold; move.bank -= .52*whip; }
       if (id === 'vesper') move.bank += .61*hold;
     }
@@ -343,7 +390,7 @@ const Rhythm = (() => {
         if (id === 'riff') { move.spread += .16 * peak; move.ry = -.54 * peak; }
         if (id === 'vesper') { move.z -= 0.28 * peak; move.ry -= 0.67 * peak; }
       } else if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
-      else if (id === 'jett') { move.y -= 0.21 * peak; move.rx = peak * 0.86; move.x = 0.26 * peak; }
+      else if (id === 'jett') move.spread += .11*peak;
       else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * u) * peak; }
       else if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
       else if (id === 'riff') move.bank -= .28 * peak;
@@ -542,6 +589,7 @@ const Rhythm = (() => {
     const u = p.phase;
     p.arch = !u && p.air ? smooth(s.arch || 0) : 0;
     p.worm = p.disco = p.point = p.wavePhase = 0;
+    p.rotor = p.pivot = p.clutch = p.fan = 0;
     const hold = !u && p.air ? s.stunt || 0 : 0;
     // A held pose keeps travelling through the apex. Key the secondary
     // movement to flight time so scrubbing a ghost reproduces the pose.
@@ -594,7 +642,7 @@ const Rhythm = (() => {
       p.shift = mix(p.shift, -.065, a);
       p.head = mix(p.head, -.58, a);
     }
-    if (!u) return;
+    if (!u || u >= 1) return;
     const w = smooth(u/.225) * (1-smooth((u-.735)/.25));
     if (p.id === 'cosmo' && p.superMove) {
       const t = (u-.20)*PI*6.9;
@@ -630,8 +678,48 @@ const Rhythm = (() => {
       p.twist += .37*a.twist*w*sin(sync-.46);
       p.top += (.035 + .062*a.knee)*w*sin(sync-.68);
       p.head -= (.095+.24*a.reach)*w*sin(sync+.74);
+      airborneAccent(p, u);
     }
   }
+  // Choreograph contact in board space after the shared torso windup.
+  // All targets are functions of phase, including during replay seeks.
+  function airborneAccent(p, u) {
+    const m = p.move, alt = p.variation === 1;
+    if (p.id === 'jett' && !alt && !p.superMove) {
+      const t = p.rotor = windowAt(u,.16,.32,.68,.84);
+      p.top = mix(p.top,1.01,t);
+      p.pitch *= 1-t;
+      p.roll *= 1-t;
+      p.twist = mix(p.twist,-.24,t);
+      p.head = mix(p.head,-.36,t);
+    } else if (p.id === 'mika' && alt && !p.superMove) {
+      // The deck swivels about the front binding. Translation cancels
+      // rotation of that point so the boot never orbits the ankle.
+      const t = p.pivot = windowAt(u,.06,.34,.65,.97);
+      m.ry = -1.86*t;
+      m.rz = .74*t;
+      m.rx = -.33*t;
+      const anchor = deckPoint(m,p.fit.stance,.138,0,p.anchor ??= []);
+      m.x = p.fit.stance-anchor[0];
+      m.y = .138+.24*t-anchor[1];
+      m.z = -.08*t-anchor[2];
+      p.twist -= .68*t;
+    } else if (p.id === 'rook' && (p.superMove || !alt)) {
+      // Pull the deck into the tuck, then stamp it away for the catch.
+      const t = p.clutch = p.superMove ? windowAt(u,.22,.38,.57,.73) : windowAt(u,.12,.31,.48,.66);
+      m.y = mix(m.y,.41,t);
+      m.z = mix(m.z,-.11,t);
+      m.rx *= 1-t;
+      p.top = mix(p.top,.73,t);
+      p.roll *= 1-t;
+      p.pitch = mix(p.pitch,-.33,t);
+      p.twist *= 1-t;
+    } else if (p.id === 'nova' && p.superMove) {
+      p.fan = windowAt(u,.09,.28,.72,.94)*sin(2*PI*u);
+      p.twist += .48*p.fan;
+    }
+  }
+
   // The race rig supplies one persistent XYZ buffer per arm. Preview and
   // Classic callers can still ask for a fresh point to rotate independently.
   function blendArm(hand, weight, x, y, z) {
@@ -772,7 +860,19 @@ const Rhythm = (() => {
       return blendArm(hand, p.disco, hips-.22+.99*aim, top-.025+.997*aim,
         -.29-.20*sin(aim*PI));
     }
+    if (p.rotor || p.clutch) {
+      if (p.superMove) superArm(p,d,hand);
+      else signatureArm(p,d,hand);
+      if (p.rotor && d < 0) return blendArm(hand,p.rotor,-.87,top+.13,.24);
+      const at = deckPoint(p.move, p.rotor ? 0 : .48*d,
+        p.rotor ? -.063 : .046, p.rotor ? 0 : -.17, p.target ??= []);
+      return blendArm(hand,p.rotor || p.clutch,at[0],at[1],at[2]);
+    }
     if (p.superMove && kick > 0) return superArm(p, d, hand);
+    return signatureArm(p,d,hand);
+  }
+  function signatureArm(p,d,hand) {
+    const {kick,top,hips} = p;
     if (kick > 0) {
       const alt = p.variation === 1;
       switch (p.id) {

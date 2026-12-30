@@ -76,7 +76,7 @@
 #mountains .chart > span {color:#cdeaff; letter-spacing:.06em}
 #mountains .chart svg {filter:drop-shadow(0 1px 3px #15c0ff80)}
 #mountains .change {
-  background:var(--key);box-shadow:var(--lip);font-style:italic;
+  font-style:italic;
   border-radius:8px 2px 8px 2px;gap:.7em;
 }
 #mountains .change::after,.extras button::after {

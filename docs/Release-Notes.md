@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.45.0 · Above the crowd
+
+- Open **Locker → Moves** and watch the catch. Dom spins the board overhead on one palm. Yuna swings Wild Spin around her front boot. Cosmo scratches the deck back before the second spin.
+- All eight riders have a revised super. Try Nova’s alternating kicks, Monk’s double flip with a midair tuck or Yuna’s cartwheel reversal. Inputs, scoring, airtime and saved records stay the same.
+- Land a combo for a new arena call with a short echo. Hear them in **Settings → Sound → Test Icy**. The button cycles through Frosty, Peak and mountain radio.
+- Find the silver **Choose Course** button on the home screen. Phone layouts give more room to the move preview, reward label, track selector and board controls. The glow leaves more of the rider visible in the air.
+
 ## 0.44.0 · Find your edge
 
 - Slide between the arrows on touch screens. Feather a turn, let the board run flat and roll onto the opposite edge without lifting your thumb.

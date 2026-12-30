@@ -2291,6 +2291,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }), 9);
   glow.frustumCulled = false;
   glow.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const coreTint = new T.Color();
   glow.name = 'Edge light';
   scene.add(glow);
   // Fix shader variants before the countdown, even when no snow is
@@ -2336,7 +2337,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
             spark.position.z += Math.cos(a)*span;
           }
           r = power*(i ? landing ? 1.42 : active ? .94 : .47 :
-            active ? (s.superMove ? 3.7 : 2.85) : 2.15);
+            active ? (s.superMove ? 3.04 : 2.46) : 2.15);
           // Keep the jacket legible in the middle of the pulse. Alternating
           // satellites trace the motion and fade outward on impact.
           if (i) r *= .82+.18*Math.cos(3*a-5*s.time);
@@ -2351,7 +2352,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         spark.scale.set(r,aura && !landing ? r : .62*r,1);
         spark.matrix.compose(spark.position, camera.quaternion, spark.scale);
         glow.setMatrixAt(i,spark.matrix);
-        glow.setColorAt(i,color(tint));
+        // Prime the existing additive fan behind the move, keeping the
+        // rider's silhouette visible even against bright ice.
+        const hue = color(tint);
+        glow.setColorAt(i, active && !i ? coreTint.copy(hue).multiplyScalar(.65) : hue);
         glow.count++;
       }
     }

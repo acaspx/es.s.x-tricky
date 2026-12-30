@@ -96,19 +96,21 @@ Once the signature bar is full, choose when to spend it.
   at the lip or in the air while the bar is above the pink mark. The move takes 2.12 seconds, plus 0.12
   to catch the board. Committing on a ramp spends both bars. If the snow arrives first, you bail.
   On flat snow both bars stay full. Land the super for five seconds of free boost and 9,600 base points.
-- **Practice** — Open Locker → Moves, choose the pink lightning bolt and select Practice super.
+- **Practice** — Open Locker → Moves, choose the card marked **Super** and select Practice super.
   This drill starts with both bars full and leaves your equipped signature alone.
 
 | Rider | Super | Gesture and finish |
 | --- | --- | --- |
-| Nova | Starburst | A kiss into a star split and double board spin |
-| Dom | Mach Cut | A salute into a diving roll |
-| Yuna | Nine Lives | Cat paws into a double cartwheel |
-| Monk | Fault Line | Fist tap, double flip and downward punch |
+| Nova | Starburst | A kiss, two alternating kicks and a stalled board spin |
+| Dom | Mach Cut | A salute, a diving roll and a sharp arm switch |
+| Yuna | Nine Lives | Paws up, a cartwheel, a pause and a reverse wheel |
+| Monk | Fault Line | Fist tap, two flips with a deck tuck in between, then a punch |
 | Elise | Midnight Sun | A crescent reach under a reverse board halo |
-| Riley | Amp Crash | Horns and a board strum before a back dive |
+| Riley | Amp Crash | A strum followed by a twisting dive |
 | Kenneth | Levitation | Palms together, then a cross-legged float over a double board orbit |
 | Cosmo | Prism Funk | Two waves down the deck with planted palms and a heel kick |
+
+To hear the combo calls without a run, open **Settings → Sound**. Tap **Test Icy**, **Test Frosty** and **Test Peak** in sequence. The button shows the next preview. One more tap plays mountain radio and returns to Icy.
 
 Run `node scripts/benchmark.js --stress --prizes --supers --grid` to exercise the start cameras and
 measure six simultaneous supers on each course. The benchmark covers simulation and scene preparation.
@@ -218,13 +220,13 @@ The three stats run from 1 to 10. Boost controls top boost speed, Turn controls 
 | Rider | Boost | Turn | Air | Signature | Availability |
 | --- | ---: | ---: | ---: | --- | --- |
 | Nova 01 | 6 | 7 | 9 | Comet Kick · star jump with a board roll | Starter |
-| Dom 02 | 10 | 7 | 5 | Orbit Break · double horizontal board spin | Starter |
+| Dom 02 | 10 | 7 | 5 | Orbit Break · one-handed overhead double spin | Starter |
 | Yuna 03 | 5 | 10 | 7 | Catwheel · sideways cartwheel | Finish one Race |
-| Monk 04 | 9 | 5 | 8 | Hammer Drop · tucked forward somersault | Score 6,000 in one Trick Run |
+| Monk 04 | 9 | 5 | 8 | Hammer Drop · two-hand deck tuck into a front flip | Score 6,000 in one Trick Run |
 | Elise 05 | 8 | 8 | 6 | Eclipse · split kick with an overhead board orbit | Finish a Race on any three mountains |
 | Riley 06 | 5 | 8 | 9 | Power Chord · board strum or Stage Dive · corked flip with a board roll | Unlock Elise and win Peak Cup with three different riders |
 | Kenneth 07 | 5 | 9 | 8 | Still Water · meditation above the Marea surf deck | Finish a Race on all five original mountains |
-| Cosmo 08 | 7 | 6 | 9 | Vinyl Spin · double spin below a disco point | Starter |
+| Cosmo 08 | 7 | 6 | 9 | Vinyl Spin · two spins with a quick scratch in the middle | Starter |
 
 Riley counts saved Peak titles in any order. Repeat titles with one rider count once. Downhill and Freestyle wins earn boards but do not count toward Riley. Check **Cup → Peak** for the winners so far.
 

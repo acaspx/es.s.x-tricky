@@ -240,3 +240,54 @@ test('a chord does not turn into boost or a second jump when its buttons release
     assert.equal(s.kickouts,1);
   }
 });
+
+test('signature contact follows the moving deck through the held beat', () => {
+  const pose = (rider,special,variation=0,superMove=false) =>
+    Rhythm.pose({rider,air:1,airLength:2.5,bigAir:true,special,variation,superMove});
+  const near = (a,b) => assert.ok(a.every((x,i) => Math.abs(x-b[i]) < 1e-7));
+  for (let i=35; i<=65; i++) {
+    const u = i/100, dom = pose('jett',u), yuna = pose('mika',u,1);
+    assert.ok(dom.move.y > 2 && dom.rotor === 1);
+    near(Rhythm.arm(dom,1), Rhythm.deckPoint(dom.move,0,-.063,0,[]));
+    near(Rhythm.foot(yuna,1), [yuna.fit.stance,.378,-.08]);
+    near(Rhythm.foot(yuna,1),Rhythm.deckPoint(yuna.move,yuna.fit.stance,.138,0,[]));
+    assert.ok(Rhythm.foot(yuna,-1)[1] > .6);
+    if (i>=39 && i<=56) {
+      const monk = pose('rook',u,0,true);
+      for (const d of [-1,1]) {
+        near(Rhythm.arm(monk,d),Rhythm.deckPoint(monk.move,.48*d,.046,-.17,[]));
+        near(Rhythm.foot(monk,d),Rhythm.deckPoint(monk.move,d*monk.fit.stance,.138,0,[]));
+      }
+    }
+  }
+  assert.ok(pose('cosmo',.56).move.ry < pose('cosmo',.44).move.ry);
+  assert.ok(pose('nova',.33,0,true).fan * pose('nova',.67,0,true).fan < 0);
+});
+
+test('all 24 move paths are distinct, seekable and return to both bindings', () => {
+  const paths = new Set(), scratch = {};
+  for (const rider of Ride.roster.ids) for (const style of [0,1,2]) {
+    const clip = [];
+    for (let i=0;i<=120;i++) {
+      const state = {rider,air:1,airLength:2.5,bigAir:true,special:i/120,
+        gear:{variation:style%2},superMove:style===2};
+      const p = Rhythm.pose(state,1,false,rider,scratch);
+      const frame = [p.move.x,p.move.y,p.move.z,p.move.ry,p.move.rx,p.move.rz,
+        p.move.bank,p.move.flip,...Rhythm.arm(p,1),...Rhythm.arm(p,-1),
+        ...Rhythm.foot(p,1),...Rhythm.foot(p,-1)];
+      assert.ok(frame.every(Number.isFinite));
+      if (i===0 || i===120) {
+        for (const d of [-1,1]) assert.ok(Rhythm.foot(p,d).every((x,i) => x === [d*p.fit.stance,.138,0][i]));
+        assert.equal(p.rotor+p.pivot+p.clutch+Math.abs(p.fan),0);
+      }
+      if (i%15===0) {
+        const fresh = Rhythm.pose(state,1,false,rider);
+        assert.deepEqual(Rhythm.arm(p,1),Rhythm.arm(fresh,1));
+        assert.deepEqual(Rhythm.foot(p,-1),Rhythm.foot(fresh,-1));
+        clip.push(frame);
+      }
+    }
+    paths.add(JSON.stringify(clip));
+  }
+  assert.equal(paths.size,24);
+});

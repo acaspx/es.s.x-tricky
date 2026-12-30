@@ -216,6 +216,12 @@ test('returning players fetch matching voice takes for decoded and streaming aud
     const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=41');
     assert.equal(requested.at(-1), expected);
     assert.equal(requested.filter(url=>url===expected).length,2);
+    for (const key of ['icy','frosty','peak']) {
+      const take='assets/booth/'+key+'.mp3'+(protocol==='file:'?'':'?v=45');
+      booth.call(key);
+      assert.equal(requested.at(-1),take);
+      assert.equal(requested.filter(url=>url===take).length,2);
+    }
   }
 });
 

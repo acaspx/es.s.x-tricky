@@ -30,13 +30,32 @@
 #menu .eventsPlate,#menu .riderPlate,#menu .mountainPlate {
   background:var(--brush),linear-gradient(123deg,#38537b,#0d192c 36%,#233e61 62%,#101f36 87%,#566e92);
 }
-#menu #pilotArt::after {background:linear-gradient(#07193685,transparent 16% 54%,#111c3377 72%,#101f36 96%)}
+#menu #pilotArt::after {background:linear-gradient(#07193685,transparent 16% 49%,#0917309c 72%,#0a1934 90%)}
 #menu #pilotArt {mask-image:linear-gradient(black 82%,transparent)}
 #menu #pilotArt canvas {filter:saturate(1.1) contrast(1.045)}
 #menu .peakArt {mask-image:linear-gradient(black 62%,transparent 95%)}
 #menu .peakArt::after {background:linear-gradient(#061632ce,#06152e66 24%,transparent 43% 53%,#0d1c35ce 74%,#132746)}
 #menu .eventCard {box-shadow:var(--machined)}
-#menu #style {background:var(--brush),linear-gradient(154deg,#fff,#b2d0f1 22%,#f8ffff 43%,#b0c9ea 46%,#d6f1ff 80%,#99b6e3)}
+#menu #style, #mountains .change {
+  background:var(--brush),linear-gradient(154deg,#fff,#b2d0f1 22%,#f8ffff 43%,#b0c9ea 46%,#d6f1ff 80%,#99b6e3);
+}
+#mountains .change {
+  position:relative; isolation:isolate;
+  box-shadow:var(--machined),0 4px 0 #395478,0 7px 9px #00081c66;
+  color:#0a2046; text-shadow:0 1px 0 #fff;
+  letter-spacing:.025em; white-space:nowrap;
+}
+#mountains .change::before {
+  content:""; position:absolute; inset:1px; border-radius:inherit; z-index:-1;
+  background:radial-gradient(circle,#22539652 1px,transparent 1.5px) 0 0 / 5px 5px;
+  mask-image:linear-gradient(110deg,transparent 64%,black);
+}
+#mountains:is(:hover,:focus-visible) .change {
+  color:#003c90; outline:2px solid #76faff; outline-offset:1px;
+}
+#mountains:active .change {
+  transform:translateY(2px); box-shadow:var(--machined),0 2px #395478;
+}
 #menu #race {background:var(--brush),linear-gradient(155deg,#3a4757,#171d26 31%,#29323c 44%,#040711 46%,#171c25 78%,#303849)}
 #menu #cup {background:var(--brush),linear-gradient(155deg,#56b7ff,#005be7 31%,#2082ff 44%,#0749bf 46%,#1638a1 74%,#358ffe)}
 #menu .extras button:not(:hover,:focus-visible),#homeRiders button:not([aria-pressed=true],:hover) {
@@ -135,6 +154,11 @@
 }
 @media(max-width:540px) {
   #menu .edition span {display:none}
+  #menu .imprint {--end:19%}
+  #menu .edition a svg {width:82%}
+  #menu #mountains .change {font-size:clamp(12px,3.5vw,16px)}
+  #menu #watchMove .playMove {font-size:12px;padding:.48em .6em}
+  #menu #watchMove {text-shadow:0 1px 3px #040c21,0 0 4px #071530}
   #dialog #gallery[data-slot=coat] button:nth-child(7) canvas {height:32px}
 }
 
@@ -199,6 +223,31 @@
     36% {transform:translateY(-.05em) scale(1.14);color:var(--flash);text-shadow:0 0 .44em var(--flash)}
     100% {transform:none}
   }
+}
+
+/* Keep the description and the state of all three moves above the actions.
+   Gear stats only change on the clothing and equipment tabs. */
+@media (max-width:700px), (max-height:480px) {
+  #dialog .riderStage:has([data-slot=variation]) #lockerStats {display:none}
+  #dialog #gallery[data-slot=variation] canvas.pose {width:min(82%,15dvh);margin-bottom:0}
+  #dialog #gallery[data-slot=variation] b {font-size:clamp(14px,3.9vw,17px);margin:.12em 0}
+  #dialog #gallery[data-slot=variation] button {padding:.4em .1em}
+  #dialog .gearPane:has([data-slot=variation][aria-pressed=true]) {gap:6px}
+}
+@media (max-width:700px) {
+  #dialog .liveModel[data-slot=variation] {min-height:clamp(158px,26dvh,230px)}
+  #dialog #riderPick b {font-size:clamp(10px,2.72vw,13px)}
+  #dialog #riderPick [data-pilot=zen] b {font-size:clamp(9px,2.5vw,12px)}
+  #dialog #riderPick .photo {height:clamp(30px,10vw,48px)}
+  #dialog #riderPick .locked::after {left:1px;top:1px}
+}
+@media (max-height:480px) and (min-width:701px) {
+  #dialog .liveModel {min-height:clamp(105px,30dvh,145px)}
+  #dialog #riderPick .photo {height:32px}
+  #dialog .gearPane {gap:4px}
+  #dialog #lockerStats {gap:3px}
+  #dialog .riderStage #pilotStatus {margin:.28em 0}
+  #dialog #gallery[data-slot=variation] b {font-size:14px}
 }
 
 /* One small atlas for all eight thumbnails. Large portraits keep the original art. */

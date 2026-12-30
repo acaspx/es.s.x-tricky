@@ -1139,6 +1139,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         boot.position.copy(c);
         boot.rotation.set(p.arch ? p.move.rx : p.move.lift - .66*c.z,
           -d*.16-p.move.lift-1.43*p.worm, d*p.move.lift-1.14*p.worm, 'ZXY');
+        if (p.pivot && d > 0) boot.rotation.set(p.move.rx,p.move.ry-.16,p.move.rz,'XYZ');
         if (p.back || p.free) {
           const kick = d < 0 ? p.free : 0;
           boot.rotation.set(p.move.rx-.92*kick, -d*.16+.32*kick, p.move.rz+1.3*kick, 'XYZ');

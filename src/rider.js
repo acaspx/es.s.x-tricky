@@ -235,7 +235,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       });
     }
     part(knee, hip, .125*fit.pants, .137*fit.pants, mid, light, dark, 0.02);
-    const ankle = motion.back || motion.free ? move.rx - (sign < 0 ? .92*motion.free : 0) : 0;
+    const ankle = motion.pivot && sign > 0 ? move.rx : motion.back || motion.free ? move.rx - (sign < 0 ? .92*motion.free : 0) : 0;
     const sole = z => [foot[0],foot[1]-.008-z*sin(ankle),foot[2]+z*cos(ankle)];
     part(sole(-.13), sole(.146), .11, .092, ink, mid, '#02091c', -.04);
     const shoe = rider.gear?.shoe;
@@ -257,7 +257,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     const glove=Rhythm.arm(motion,sign);
     // Riley holds the deck like a guitar. Its depth is already in board space.
     if (!motion.contact) {
-      if (!(id === 'riff' && special)) glove[2]*=2*prone-1;
+      if (!(id === 'riff' && special)) {
+        const contact = Math.max(prone, motion.rotor, motion.clutch);
+        glove[2] *= 2*contact-1;
+      }
       settleWrist(rider,motion,sign,arm,glove);
     }
     const extension = Math.hypot(glove[0]-arm[0],glove[1]-arm[1],glove[2]-arm[2]);

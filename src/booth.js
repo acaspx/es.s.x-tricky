@@ -130,11 +130,11 @@ function commentary(prefs, caption) {
     finishLine: [158, 3332, 0.8],
     first: [162, 2808, 0.82],
     freestyle: [12, 1783, 0.94],
-    frosty: [34, 1736, 0.89],
+    frosty: [52, 2130, 0.93],
     gap: [148, 2074, 1.18],
     grind: [120, 2864, 0.85],
     high: [12, 1955, 0.94],
-    icy: [10, 1540, 0.89],
+    icy: [12, 2054, 0.88],
     last: [12, 1654, 0.94],
     lead: [136, 1968, 1.18],
     light: [116, 2832, 0.81],
@@ -142,7 +142,7 @@ function commentary(prefs, caption) {
     linked: [24, 2196, 1.18],
     pass: [204, 1730, 1.18],
     payoff: [140, 2898, 0.81],
-    peak: [50, 2082, 0.87],
+    peak: [0, 1708, 0.91],
     prism: [12, 1654, 0.94],
     rail: [182, 1840, 1.17],
     record: [166, 1824, 1.18],
@@ -212,7 +212,10 @@ function commentary(prefs, caption) {
   // Refresh replaced calls and their captions together on returning clients.
   // Local copies need plain paths for the media element.
   const edition = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? '?v=41' : '';
-  const path = key => 'assets/booth/' + key + '.mp3' + edition;
+  // Arena delays are baked into the three calls. One source per shout
+  // keeps the dry voice and its tail together on interrupts and mute.
+  const path = key => 'assets/booth/' + key + '.mp3' +
+    (edition && ranks.includes(key) ? '?v=45' : edition);
   let context, current, selected;
   // No call is queued by a download. A cache miss plays through the media
   // fallback immediately, and a late decode can only serve a future call.

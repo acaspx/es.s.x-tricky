@@ -24,7 +24,7 @@ const Roster = (() => {
       bio: 'Dom · A hip-hop DJ who takes his footwork from the cypher to the slopes.',
       signature: 'Orbit Break',
       rotation: '720°',
-      move: 'Tucks low and scissors the board through two flat spins.',
+      move: 'Spins the board twice overhead on one hand.',
       stats: { boost: 10, turn: 7, air: 5 },
       color: '#ff5005',
       trim: '#ab2306',
@@ -53,7 +53,7 @@ const Roster = (() => {
       role: 'Big air',
       signature: 'Hammer Drop',
       rotation: '360°',
-      move: 'Tucks into a front flip, then punches both fists down.',
+      move: 'Grabs both edges mid-flip and stomps the catch.',
       stats: { boost: 9, turn: 5, air: 8 },
       color: '#ffbb0a',
       trim: '#302335',
@@ -112,7 +112,7 @@ const Roster = (() => {
       bio: 'Cosmo · A vinyl collector who spins rare funk records at the summit lodge.',
       signature: 'Vinyl Spin',
       rotation: '720°',
-      move: 'Points skyward as the board spins like a record.',
+      move: 'Spins the deck, scratches it back and spins again.',
       stats: { boost: 7, turn: 6, air: 9 },
       color: '#ff3373',
       trim: '#5622bc',
@@ -127,7 +127,7 @@ const Roster = (() => {
     zen: ['Soul Surf', '360°', 'Leans into a surf turn as the board rolls.'],
     nova: ['Solar Flare', '360°', 'Scissors her legs as the board spins flat beneath her.'],
     jett: ['Sidewinder', '720°', 'Tucks sideways and rolls the board twice.'],
-    mika: ['Wild Spin', '360°', 'Floats a reverse cartwheel with a long one-arm reach.'],
+    mika: ['Wild Spin', '360°', 'Swings the deck off one boot in a reverse cartwheel.'],
     rook: ['Avalanche', '360°', 'Stretches into a backflip with both arms wide.'],
     vesper: ['Moonrise', '360°', 'Sweeps the board over her opposite shoulder.'],
     riff: ['Stage Dive', '720°', 'Dives into a corked flip as the board rolls below.']
@@ -136,12 +136,12 @@ const Roster = (() => {
   const supers = {
     cosmo: ['Prism Funk', 'Plants both palms and does the worm on the board.', 'One more run!'],
     zen: ['Levitation', 'Joins his palms as the board circles him twice.', 'Pura chill!'],
-    nova: ['Starburst', 'Blows a kiss and kicks the board into a double spin.', 'I caught a star!'],
+    nova: ['Starburst', 'Blows a kiss, then splits two kicks around a board stall.', 'I caught a star!'],
     jett: ['Mach Cut', 'Salutes, barrel rolls and snaps into a flat spin.', 'See you at the bottom!'],
-    mika: ['Nine Lives', 'Raises both paws and lands a double cartwheel.', 'Still got eight!'],
-    rook: ['Fault Line', 'Claps his fists, flips twice and punches down.', 'Shake the mountain!'],
-    vesper: ['Midnight Sun', 'Traces a crescent as the board orbits in reverse.', 'Lights out!'],
-    riff: ['Amp Crash', 'Strums the deck and dives back to catch it.', 'Turn it up!']
+    mika: ['Nine Lives', 'Cartwheels one way, stalls and wheels back.', 'Still got eight!'],
+    rook: ['Fault Line', 'Tucks the deck between two flips and punches down.', 'Shake the mountain!'],
+    vesper: ['Midnight Sun', 'Hangs the board overhead mid-orbit, then whips it back.', 'Lights out!'],
+    riff: ['Amp Crash', 'Strums the deck, then corkscrews into the catch.', 'Turn it up!']
   };
   function moveFor(id, choice) {
     const r = get(id);

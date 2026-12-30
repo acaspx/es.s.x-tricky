@@ -1015,6 +1015,10 @@
       syncAudio();
       update();
     };
+    // Audition the actual landing calls without changing the run's
+    // shout cooldown, commentary history or player settings.
+    const radioChecks = ['Icy','Frosty','Peak','Radio'];
+    let nextCall = 0;
     function previewLine(rider) {
       if (best.mute) {
         best.mute = false;
@@ -1027,7 +1031,11 @@
       if (rider) riderLine(paused ? state.rider : best.rider);
       else {
         riderMic.pause();
-        booth.preview(paused ? state.course : best.course);
+        const name = radioChecks[nextCall];
+        if (name === 'Radio') booth.preview(paused ? state.course : best.course);
+        else booth.call(name.toLowerCase(),true);
+        nextCall = (nextCall+1)%radioChecks.length;
+        $('testVoice').textContent = 'Test ' + radioChecks[nextCall];
       }
     }
     $('testVoice').onclick = () => previewLine(false);

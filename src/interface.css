@@ -721,6 +721,12 @@ body[data-view='run'] #caption {
 #dialog .prefs label {
   min-height: 44px;
 }
+/* A selected track needs room for its full title and the native arrow. */
+#dialog .prefs #track {width:max(56%,190px);max-width:100%}
+@media (max-width:360px) {
+  #dialog .prefs label:has(#track) {flex-wrap:wrap;gap:5px;padding:6px 0}
+  #dialog .prefs #track {width:100%}
+}
 #dialog .prefs p {
   color: #cce2ff;
   margin: 0.42em 0 0.75em;

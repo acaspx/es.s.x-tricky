@@ -170,8 +170,8 @@
 #dialog #lockerStats { gap:.4em; font-size:clamp(15px,2.17dvh,22px); }
 #lockerStats .bonus { background:var(--lime); border-color:var(--lime); border-radius:1px; transform:rotate(45deg) scale(.83); }
 #lockerStats .improved b { color:var(--lime) }
-#dialog .boardDisplay {position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding-bottom:7%}
-#dialog .boardDisplay #inspectDeck { height:61%; max-height:none; width:100%; filter:drop-shadow(0 10px 4px #02173e66); }
+#dialog .boardDisplay {position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding-bottom:clamp(46px,6.7dvh,78px)}
+#dialog .boardDisplay #inspectDeck { height:calc(100% - 42px); max-height:none; width:100%; filter:drop-shadow(0 10px 4px #02173e66); }
 #dialog .boardDisplay .deckControls button {min-height:32px;flex:0 0 13%; background:var(--ink); padding:4px}
 #dialog .boardDisplay #deckView {flex:0 0 39%; font-size:16px;}
 #dialog .boardDisplay .deckControls button:not(#deckView) {flex:0 0 15%}
@@ -218,6 +218,9 @@
 }
 @media(max-height:620px) and (min-width:701px) {
   #dialog .liveModel {min-height:155px}
+  #dialog .liveModel[data-slot=board] {min-height:160px}
+  #dialog .boardDisplay {padding-bottom:38px}
+  #dialog .liveModel[data-slot=board] #studioName {font-size:26px}
   #dialog #gallery button {font-size:14px;padding:2px}
   #gallery canvas {height:29px}
   .gearVerdict {min-height:38px}

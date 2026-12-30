@@ -837,7 +837,7 @@ body[data-view='menu'] {
     --small: clamp(14px, 2.55vw, 21px);
     --meta: clamp(12px, 2vw, 20px);
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    grid-template-rows: clamp(50px, 10dvh, 144px) minmax(0, 1fr) calc(clamp(154px, 28dvh, 390px) - var(--tray-extra)) calc(
+    grid-template-rows: clamp(50px, min(10dvh, 16vw), 144px) minmax(0, 1fr) calc(clamp(154px, 28dvh, 390px) - var(--tray-extra)) calc(
         var(--bottom) + 2 * var(--gutter) + var(--tray-extra)
       );
   }
@@ -1421,8 +1421,6 @@ body:not(.still) #powerGauge i {
 /* Forecast stays readable even when the lower chart gives way to controls. */
 .peakArt[data-peak="0"] .far { --drift: 84px; }
 #mountains .chart svg { height: clamp(30px, min(30cqw, 8.2cqh), 140px); }
-#mountains .change { background: #1260f2; text-shadow: none; }
-#mountains:is(:hover, :focus-visible) .change { background: var(--lime); color: var(--ink); }
 @container mountain (max-width: 180px) {
   .forecast { padding: .2em .25em; gap: .2em; }
   .forecast span { font-size: 11px; }

@@ -36,7 +36,7 @@ Try it again on **Saffron Rift**. The fast line there is polished salt.
 
 Try **Big Air** at Kestrel Ridge. Let the center ramp launch you. Hold a grab and watch for the arrows near the peak. Tap left for speed or right for style. The camera pulls back in time to pick your landing.
 
-Switch to Talgar Lights to see the same board under floodlights. Look for the heel buckles, the reflection on the goggles and the little keepsake on each rider’s jacket. In **Settings → Sound**, try **Test Radio** and **Test Rider** to set the voice level before a run.
+Switch to Talgar Lights to see the same board under floodlights. Look for the heel buckles, the reflection on the goggles and the little keepsake on each rider’s jacket. In **Settings → Sound**, press **Test Icy** and keep tapping the same button for Frosty, Peak and mountain radio. Compare **Test Rider** before setting your voice level.
 
 ## One jump, two grabs 🧊
 
@@ -100,5 +100,5 @@ Build the desktop ZIP with `python3 scripts/package-desktop.py` from a clean che
 
 ## Assets and licenses
 
-The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip**, **First Light**, **Lift Ticket** and **Night Shift**, wind loop and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes board edge noise, metallic rail resonance and impact cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
+The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip**, **First Light**, **Lift Ticket** and **Night Shift**, wind loop and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The three arena calls have short, filtered echoes in the audio files so their tails follow voice volume and mute. The board, riders and props are rendered from code. The browser synthesizes board edge noise, metallic rail resonance and impact cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
 The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). PeakShredX uses its own game logic, courses, characters and audio. No EA executable or game data is included.
