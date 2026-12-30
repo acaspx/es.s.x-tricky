@@ -1,8 +1,46 @@
 # How PeakShredX draws a line down the mountain
 
-**0.47.0 · Graphics and camera review · December 29, 2026**
+**0.48.0 · Graphics and camera review · December 29, 2026**
 
 [Home](../README.md) · [Test protocol](Development.md) · [Release notes](Release-Notes.md)
+
+## Edge tracks and rider detail · 0.48.0
+
+**Where to look.** Hold a carve on Whiteout Pass, then reverse before the cloud settles. The new edge should start cutting while the old spray continues on its original side. Compare skidding on snow with an icy section. An airborne board should leave a gap. Saffron Rift uses the same physics inputs with warm sand colours. Reduced motion suppresses the effect.
+
+**Contact and displacement.** A sample stores nose slip, speed, edge pressure, surface grip and travel direction. The 3D renderer sweeps a strip perpendicular to the rider's path. Each cross section has six vertices for the compacted channel, two raised shoulders and the return to undisturbed snow. Height comes from the same triangle diagonal used to render the terrain. A bounded ring holds up to 64 samples for the player and 32 per opponent. Player marks fade over roughly 2.3 seconds, with a 42 m distance cap and earlier reuse on fast runs. The grooves are visual geometry. They never change race physics or remain for a later run. Powder and larger grains sample the recorded contact by birth time, so a reversal doesn't move old spray across the board. Classic uses the same edge model and projects recent cuts onto the canvas.
+
+**Visibility.** The chase view checks the terrain at the lens and three points along its path. It tests the centre and two shoulder rays against nearby scenery triangles after rejecting distant strips and boxes. A hit shortens the follow distance immediately, with a 3.24 m minimum to preserve framing. The camera eases back out. A small moving prop crossing the line of sight can be omitted for that frame. The controller resets on seeks and leaves the flyover and preview camera independent. A centre-in-frame check alone cannot rule out every partial occlusion.
+
+**Rendering budget.** The rider's hood shares the jacket mesh. Gloves and boots use the existing batches. The wrist follows the solved forearm, while the binding follows the deck independently of the boot. The pack test groups 429 parts into ten visible draws. The bevel mesh switches from 108 to 44 triangles at chase distance by choosing an index range. Both levels retain outward winding and sealed faces. The 128 × 128 fabric and lacquer detail texture uses 10,936 bytes including the mip chain in BC1 or ETC2. Devices with neither extension use single-channel R8. The 512 × 512 snow texture uses R8 instead of RGBA8, reducing its base level from 1 MiB to 256 KiB. The colourful printed deck and bib artwork retain their resolution.
+
+### Seven-course measurement
+
+The triangle columns are mean colour-pass submissions at 445 positions per course. The last four columns are **95th-percentile milliseconds of CPU wall time** for two physics ticks plus scene preparation. The two pack columns cover 324 frames per course with six equipped riders carving and landing supers. Nova leads the desktop pack and Cosmo leads the portrait pack. Both use full quality. The matrix driver excludes rasterization, audio, the HUD and presentation.
+
+| Course | 0.47 triangles | 0.48 triangles | 1080p | Portrait | Desktop pack | Portrait pack |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Kestrel Ridge | 76,234 | 71,818 | 0.667 | 0.552 | 2.176 | 2.196 |
+| Ember Canyon | 75,532 | 70,986 | 0.538 | 0.480 | 1.384 | 1.430 |
+| Prism Heights | 76,016 | 71,403 | 0.518 | 0.469 | 0.976 | 1.265 |
+| Whiteout Pass | 70,754 | 66,166 | 0.495 | 0.521 | 0.961 | 1.201 |
+| Talgar Lights | 77,078 | 72,644 | 0.529 | 0.517 | 0.901 | 0.942 |
+| Everest Icefall | 74,441 | 70,109 | 0.481 | 0.520 | 1.086 | 1.150 |
+| Saffron Rift | 64,430 | 60,068 | 0.489 | 0.433 | 0.911 | 2.011 |
+
+Mean colour-pass triangles fell from 73,498 to 69,028, down 6.1%. Draws averaged 30.09 versus 30.29 before. Across a full descent on each course, 10 desktop and 11 portrait CPU samples exceeded 16.67 ms out of 78,108 per layout. Two additional pack samples exceeded that threshold out of 4,536. See [browser results](Playtest.md) for the separate display measurements.
+
+Run the following commands with the project's supported Node version.
+
+```sh
+node scripts/benchmark.js --shared --geometry
+node scripts/benchmark.js --shared --full --camera --thread
+node scripts/benchmark.js --shared --mobile --camera --thread
+node scripts/benchmark.js --shared --carve --prizes --camera --thread
+node scripts/benchmark.js --shared --mobile --carve --prizes --camera --thread --cosmo
+```
+
+## Prior review · 0.47.0
 
 ## Where to look first
 

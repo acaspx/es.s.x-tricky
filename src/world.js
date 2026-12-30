@@ -830,7 +830,8 @@ function mountain(canvas, slowDevice=false, preview=false) {
   fade.addColorStop(0,dunes?'#ffc36a':'#fff');fade.addColorStop(1,dunes?'#ea782600':'#ffffff00');
   m.fillStyle=fade;
   m.fillRect(0,0,64,64);
-  let lastZ = -2, lastT = 0;
+  let lastZ = -2, lastT = 0, interrupted = true;
+  let emit = 0;
   const kits = ['#0083ed', '#53e531', '#9438fa', '#ffb000', '#ff3346'];
 
   function draw(s) {
@@ -841,6 +842,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (s.z < lastZ || s.time < lastT) {
       tracks.length = particles.length = 0;
       lastZ = -2;
+      emit = 0;
     }
     now = s.time;
     let elapsed = Math.max(0, now - lastT);
@@ -962,27 +964,35 @@ function mountain(canvas, slowDevice=false, preview=false) {
     haze.addColorStop(0.36, storm ? (night ? '#33679ecd' : '#accfdead') : '#ebf8ffbf');
     haze.addColorStop(1, '#e3f4ff00');
     rect(-20, mistY - 30, W + 40, H * 0.1 + 30, haze);
-    if (!s.flyover && !s.gateTime && !s.air && !s.rail && !s.down && s.h<.05 && s.z - lastZ > 0.38) {
-      tracks.push([s.x,s.z,.114+.18*s.braking+.093*s.edgeLoad+.17*s.squat*s.powder,
-        s.ice||0,clamp(s.lean*1.7-.26,-1,1)]);
+    if (s.flyover || s.gateTime || s.air || s.rail || s.down || s.h>=.05 || s.reduced) {
+      interrupted = true;
+      if (s.reduced || s.flyover || s.gateTime) tracks.length=0;
+    } else if (s.z-lastZ>.38 || interrupted) {
+      const cut=Rhythm.cutSnow(s,{});
+      cut.x=s.x+cut.tail;
+      cut.z=s.z;
+      cut.time=s.time;
+      cut.break=interrupted;
+      tracks.push(cut);
       lastZ = s.z;
+      interrupted = false;
     }
-    while (tracks.length && tracks[0][1] < camZ + 0.1) tracks.shift();
+    while (tracks.length && tracks[0].z < camZ + 0.1) tracks.shift();
     for (let i = 1; i < tracks.length; i++) {
       const a = tracks[i - 1], b = tracks[i];
-      if (b[1] - a[1] > 3.5) continue;
-      const from=point(a[0],a[1]),to=point(b[0],b[1]);
+      if (b.break || b.z-a.z > 3.5) continue;
+      const from=point(a.x,a.z),to=point(b.x,b.z);
       // Taper through perspective instead of chaining screen-width strokes.
-      const w=from[2]*a[2], h=to[2]*b[2];
-      from[0]+=w*a[4]*.4;
-      to[0]+=h*b[4]*.4;
+      const w=from[2]*a.w, h=to[2]*b.w;
+      from[0]+=w*a.bias*.35;
+      to[0]+=h*b.bias*.35;
       const cut=(l,r,tint)=>poly([[from[0]+w*l,from[1]],[from[0]+w*r,from[1]],
         [to[0]+h*r,to[1]],[to[0]+h*l,to[1]]],tint);
-      c.globalAlpha=.48*(1-.57*b[3]);
+      c.globalAlpha=.48*b.depth;
       cut(-.86,.86,dunes?'#aa4b27':night?'#365390':'#83aada');
-      const side=b[4] > 0 ? 1 : -1;
+      const side=b.bias > 0 ? 1 : -1;
       cut(.54*side,.86*side,dunes?'#8c452c':'#496e9c');
-      cut(.86*side,side,dunes?'#ffda8f':'#faffff');
+      cut(.86*side,(1+b.lip*1.4)*side,dunes?'#ffda8f':'#faffff');
       c.globalAlpha=1;
     }
     // Occlude the valley below a convex lip. In painter order a distant
@@ -1179,19 +1189,31 @@ function mountain(canvas, slowDevice=false, preview=false) {
       }
       c.globalAlpha=1;
     }
-    if (!s.reduced && elapsed > 0 && !s.down && !s.air && s.v >= 9) {
-      const splash=Ride.landingPulse(s)+(s.carry||0)*.32+.34*s.braking+.32*s.looseSnow+.16*s.edgeLoad;
-      const load = (s.edgeLoad + .74*s.braking + splash)*(1-.62*(s.ice||0));
-      if(load>.05 && !s.rail) {
-        for(let j=0;j<(quality ? 18 : 9);j++){
-          const t=(s.time*3.5+j*.618)%1, d=j%2?-1:1;
-          const r=k*load*(.4+t*.83);
-          c.globalAlpha=.29*(1-t);
-          c.drawImage(mist,x+k*(d*(.31+t*.79)-s.lean*t)-r,y+k*(.32*t-.15*Math.sin(pi*t))-r*.48,2*r,r);
-        }
-        c.globalAlpha=1;
+    // Use the stored edge even after a reversal. Each plume starts at
+    // its original cut and disperses as the camera moves past it.
+    if (!s.reduced) {
+      const end=Math.max(0,tracks.length-(quality ? 16 : 9));
+      for (let j=tracks.length-1;j>=end;j--) {
+        const q=tracks[j], t=(now-q.time)/.238;
+        if (t>=1 || q.z<camZ+1.6) break;
+        if (q.ejection<.05) continue;
+        const d=rand(q.z)-.5;
+        const [px,py,scale]=point(q.x,q.z);
+        const r=scale*q.ejection*(.3+t*.95);
+        c.globalAlpha=.31*(1-t);
+        c.drawImage(mist,px+scale*(d*(.27+t)-q.bias*(q.w+t*1.1))-r,
+          py-scale*(.07+t*(1-t)*q.ejection)-r*.48,2*r,r);
       }
-      for (let j = 0; particles.length<162 && j < (s.rail ? 9 : 3 + Math.abs(s.lean) * 4 + splash*12); j++) {
+      c.globalAlpha=1;
+    }
+    if (!s.reduced && elapsed > 0 && !s.down && !s.air && s.v >= 9) {
+      const edge=s.rail ? 0 : tracks.at(-1)?.ejection || 0;
+      const splash=Ride.landingPulse(s)+(s.carry||0)*.32+.49*edge;
+      // Keep density independent of refresh rate and never catch up a stall.
+      emit+=Math.min(2,elapsed*60)*(s.rail ? 9 : 3+Math.abs(s.lean)*4+splash*12);
+      const count=Math.min(162-particles.length,Math.floor(emit));
+      emit%=1;
+      for (let j=0;j<count;j++) {
         const dir = Math.random() * 2 - 1;
         particles.push([
           x + dir * k * 0.5,
@@ -1225,6 +1247,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
       const tips=drawRider(c, s, x, y, k, '#ff521b', true);
       trailTips(s, tips, x, y, k, 0, s.reduced);
     }
+    if (s.reduced) particles.length=0;
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p[0] += p[2] * elapsed;

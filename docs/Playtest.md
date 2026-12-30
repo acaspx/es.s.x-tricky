@@ -1,6 +1,24 @@
-# Playtest log · 0.47.0
+# Playtest log · 0.48.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Edge tracks · 0.48.0
+
+**The 60 FPS target remains open.** The 334 automated tests passed. The two full-course projections kept the rider centre in frame for every one of 156,216 sampled frames. The six-rider stress replays passed on all seven courses in both layouts. The [graphics report](Graphics.md) covers triangle counts, timing, texture memory and the limits of those checks.
+
+**Remote Chrome.** These are short requestAnimationFrame samples from the 3D renderer during steering, with a solo rider, no HUD or audio and no automatic fallback. The harness ran each canvas size after warmup, measuring ten intervals when they took more than 1.4 seconds. Each course rendered both layouts without a reported shader failure or WebGL error. Portrait is a 390 × 844 browser canvas in the same remote session. It does not measure a phone GPU.
+
+| Course | 960 × 540 FPS | 390 × 844 FPS |
+| --- | ---: | ---: |
+| Kestrel Ridge | 1.6 | 1.0 |
+| Ember Canyon | 1.0 | 1.8 |
+| Prism Heights | 1.0 | 1.0 |
+| Whiteout Pass | 1.0 | 1.0 |
+| Talgar Lights | 1.1 | 1.0 |
+| Everest Icefall | 1.0 | 1.7 |
+| Saffron Rift | 1.0 | 1.6 |
+
+The remote browser blocked the follow-up control run. A previous release also exhibited near-one-second blank WebGL intervals, but the cause of this run's low display rate remains unresolved. For hardware sign-off, compare the blank control, Classic and Auto on the same laptop and phone. Use **Settings → Show frame rate** and inspect the paused run's frame intervals during carving, supers and landings. Record the active renderer, buffer size and thermal conditions. The target is a sustained 60 FPS with a 95th percentile near 16.7 ms.
 
 ## Camera and materials · 0.47.0
 

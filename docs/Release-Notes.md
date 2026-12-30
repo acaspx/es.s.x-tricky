@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.48.0 · Edge tracks
+
+- Carve across powder and change edges. The outside spray keeps travelling from the first turn while the new edge cuts its own groove. A brake check pushes wider shoulders of snow. Ice leaves a lighter scratch.
+- Each rider has padded gloves, a shaped collar and more boot and binding detail. Try a one-foot kick to see the boot leave the highback. Use the Locker for a close look at the fabric, hair and board finish.
+- The chase view checks for nearby walls and objects and moves back smoothly as the view clears.
+- The game uses compressed material textures where supported and simplifies small metal bevels at riding distance. Scores, times, saved replays and handling are unchanged.
+
 ## 0.47.0 · Read the slope
 
 - The chase camera looks into the next bend and eases the horizon and zoom over a drop. Both 3D and Classic keep the board under direct control.

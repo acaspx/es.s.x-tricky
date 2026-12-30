@@ -110,7 +110,8 @@ const ctx = new Proxy(
   { createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) },
   { get: (o, k) => o[k] || (() => {}) }
 );
-const canvas = () => ({ style: {}, clientWidth: 1920, clientHeight: 1080, getContext: () => ctx });
+const mobile = process.argv.includes('--mobile');
+const canvas = () => ({ style: {}, clientWidth: mobile ? 390 : 1920, clientHeight: mobile ? 844 : 1080, getContext: () => ctx });
 // The default isolated context matches historical reports. Also allow a
 // shared realm like a game page, without cross-context Three.js calls.
 function loadRenderer(code, bindings) {
@@ -125,7 +126,7 @@ const alpine = loadRenderer(
     FieldPrint: require('../src/print'),
     Rhythm,
     Festival,
-    window: { devicePixelRatio: 1 },
+    window: { devicePixelRatio: mobile ? 2 : 1 },
     document: { createElement: canvas },
     THREE: { ...THREE, WebGLRenderer: MatrixDriver }
   }
@@ -139,7 +140,7 @@ console.log(
   geometry ? 'Mean colour pass mesh workload at 13 m intervals. Excludes shadow pass, GPU and display timing.' :
   uploads ? 'Requested dynamic updates per scene frame, excluding initial buffer creation.' :
   traceCamera ? 'Absolute change in degrees per consecutive simulated 60 Hz frame. No GPU timing.' :
-  'CPU milliseconds per two physics ticks and one scene update at 1080p. Excludes GPU, DOM, audio and display.'
+  'CPU milliseconds per two physics ticks and one scene update at ' + (mobile ? '390x844 DPR 2' : '1080p') + '. Excludes GPU, DOM, audio and display.'
 );
 for (const [id, c] of Ride.courses.entries()) {
   full = submitted = 0;
@@ -240,7 +241,7 @@ for (const [id, c] of Ride.courses.entries()) {
       (100 * (1 - submitted / full)).toFixed(1) + '% fewer bytes requested');
     continue;
   }
-  if (trace) { trace.report(); continue; }
+  if (trace) trace.report();
   if (spikes.length) console.table(spikes);
   console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total),
     ...(thread && { thread: stats(active) }),

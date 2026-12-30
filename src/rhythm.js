@@ -1135,6 +1135,24 @@ const Rhythm = (() => {
     b.x=x; b.y=y; b.w=w; b.h=h;
     return y;
   }
-  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, chase, lookAhead, boostTrail, riderTrail, pulse, trailSamples };
+  // Contact-space cross section. The nose slews before the centre of mass
+  // on a reversal. That slip fans out the tail while pressure cuts the edge.
+  function cutSnow(s, q) {
+    const load = clamp(s.edgeLoad || 0), brake = s.braking || 0;
+    const loose = clamp((s.looseSnow || 0) + (s.powder || 0)*(s.squat || 0));
+    const ice = clamp(s.ice || 0);
+    const slip = (s.noseAngle || 0) - Math.atan2(s.vx || 0,Math.max(16,s.v || 0));
+    const skid = clamp(Math.abs(slip)*1.8 + brake*.76);
+    const angle = .59*(s.lean || 0)+.41*(s.sidecut || 0);
+    q.bias = Math.max(-1,Math.min(1,angle*1.36 + slip*.48));
+    q.tail = -.31*slip;
+    q.w = .117 + .081*load + .219*skid + loose*.126;
+    q.depth = (.68+.45*load+.19*loose)*(1-.76*ice);
+    q.lip = (.009+.048*load+.039*loose+.028*skid)*(1-.92*ice);
+    q.ejection = Math.min(1.48,load*.85+skid*.68+loose*.93+.24*Math.abs(s.edgeChange || 0)
+      + .38*(s.compression || 0))*(1-.78*ice)*clamp((s.v || 0)/20);
+    return q;
+  }
+  return { cutSnow, placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, chase, lookAhead, boostTrail, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

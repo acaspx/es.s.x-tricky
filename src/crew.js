@@ -1,5 +1,68 @@
 // Articulated riders. Each avatar shares geometry across poses and runs.
 'use strict';
+// One linear microfinish tile per renderer. The four-level twill is
+// authored directly as native 4x4 blocks, with an uncompressed R8 path.
+// No decoder, network request or per-outfit copy. Distant mips converge
+// to neutral so a thin board or a moving cuff never flashes.
+function finishTile(T, driver) {
+  const supports=name=>driver?.extensions?.has?.(name);
+  const etc=supports('WEBGL_compressed_texture_etc');
+  const bc=!etc && supports('WEBGL_compressed_texture_s3tc');
+  const side=128, mips=[];
+  const shades=[35,97,159,221];
+  function thread(x,y) {
+    const line=(x+y)&7;
+    const slub=((x*37+y*109+(x^y)*53)&31)<5;
+    return Math.max(0,Math.min(3,[0,1,3,2,1,0,2,3][line]+(slub ? ((x&2)-1) : 0)));
+  }
+  let map;
+  if (!etc && !bc) {
+    const red=Uint8Array.from({length:side*side},(_,i)=>shades[thread(i%side,i>>7)]);
+    map=new T.DataTexture(red,side,side,T.RedFormat);
+    map.generateMipmaps=true;
+  } else {
+    const bcCode=[1,3,2,0], etcCode=[3,2,0,1];
+    for (let dim=side,level=0;dim>=1;dim>>=1,level++) {
+      const data=new Uint8Array(Math.ceil(dim/4)**2*8);
+      const view=new DataView(data.buffer);
+      let at=0;
+      for (let row=0;row<dim;row+=4) for (let col=0;col<dim;col+=4) {
+        let bits=0;
+        for (let y=0;y<4;y++) for (let x=0;x<4;x++) {
+          const u=col+x,v=row+y;
+          // The first mip integrates each 2x2 weave cell. All 4x4
+          // footprints have very little directional contrast left.
+          const value=!level ? thread(u,v) : level===1 ?
+            Math.round((thread(u*2,v*2)+thread(u*2+1,v*2)+thread(u*2,v*2+1)+thread(u*2+1,v*2+1))*.25) : 1;
+          if (etc) {
+            const code=etcCode[value], p=4*x+y;
+            bits|=((code&1)<<p) | ((code>>1)<<(p+16));
+          } else bits|=bcCode[value]<<(2*(4*y+x));
+        }
+        if (etc) {
+          // ETC2 individual mode, identical base colours in both halves.
+          const table=level===0 ? 5 : level===1 ? 3 : 1;
+          data[at]=data[at+1]=data[at+2]=0x88;
+          data[at+3]=(table<<5)|(table<<2);
+          view.setUint32(at+4,bits);
+        } else {
+          const hi=level<2 ? 0xdefb : 0x8410;
+          view.setUint16(at,hi,true);
+          view.setUint16(at+2,0xffff-hi,true);
+          view.setUint32(at+4,bits,true);
+        }
+        at+=8;
+      }
+      mips.push({data,width:dim,height:dim});
+    }
+    map=new T.CompressedTexture(mips,side,side,etc ? T.RGB_ETC2_Format : T.RGB_S3TC_DXT1_Format);
+  }
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.magFilter=T.LinearFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
 // View-space snow bounce separates dark sleeves from the valley. Only
 // glossy surfaces pick up a narrow reflection of the bright snow line.
 function snowLight(shader) {
@@ -41,31 +104,32 @@ function snowLight(shader) {
 }
 // A compact, rest-space cloth coordinate survives both the joint shader
 // and the CPU fallback. The nap stays attached to the fabric during grabs.
-function fabricLight(shader) {
+function fabricLight(shader,finish) {
+  shader.uniforms.microFinish={value:finish};
   snowLight(shader);
   shader.vertexShader = 'attribute vec3 thread; varying vec3 vThread;\n'+
     shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       vThread=thread;`);
-  shader.fragmentShader = 'varying vec3 vThread;\n'+
+  shader.fragmentShader = 'uniform sampler2D microFinish; varying vec3 vThread;\n'+
     shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 weave = vThread.xy;
-      float bias = weave.x*34.+weave.y*56.;
-      float weaveLOD = 1.-smoothstep(.21,.64,fwidth(bias));
-      float warp = sin(6.283185*bias)*weaveLOD;
+      float warp = texture2D(microFinish,weave*vec2(1.28,2.14)).r*2.-1.;
       float seam = vThread.z;
       float span = max(.015,fwidth(seam));
       float line = (1.-smoothstep(0.,.12+span,seam))*.12/(.12+span);
       float yarn = .54+.46*sin(weave.y*175.93)*(1.-smoothstep(.006,.024,fwidth(weave.y)));
       float grazing = rim*rim*(.36+.64*sky);
       vec3 fibre = sqrt(max(diffuseColor.rgb,vec3(.01)));
-      outgoingLight *= 1.+.083*warp-.31*line;
+      outgoingLight *= 1.+(.132+.12*grazing)*warp-.31*line;
       outgoingLight += fibre*(.19*grazing+.54*yarn*line)+vec3(.015,.026,.046)*line;
       #include <opaque_fragment>`);
 }
 
 // The decal is printed under the lacquer. Retain a share of the original
 // ink colour in shade and let the actual scene lights drive the response.
-function printLight(shader) {
+function printLight(shader,finish) {
+  shader.uniforms.microFinish={value:finish};
+  shader.fragmentShader='uniform sampler2D microFinish;\n'+shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 litInk = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     vec3 ink = diffuseColor.rgb;
@@ -79,7 +143,8 @@ function printLight(shader) {
       float blur = max(.025,fwidth(strip));
       float gloss = .078/(.078+blur)*(1.-smoothstep(0.,.078+blur,strip));
       vec3 env = mix(vec3(.09,.20,.32),vec3(.50,.76,1.),smoothstep(-.14,.29,refl.y));
-      float sheen = .036+.22*edge*edge*edge;
+      float brush = texture2D(microFinish,vMapUv*vec2(.85,4.)).r-.5;
+      float sheen = .036+.22*edge*edge*edge+brush*(.038+.12*gloss);
       outgoingLight = mix(ink,litInk,.58)*(1.-.42*sheen) +
         env*(sheen+.36*gloss)+reflectedLight.directSpecular*.46;
     #endif
@@ -105,7 +170,7 @@ function hardwareLight(shader) {
 // Sweep one garment over each two-bone chain. The elbow/knee is a shared
 // bend, not a pair of cylinder caps. Four closed shells share a single upload
 // and draw. The colour layout and topology are immutable between outfit edits.
-function ridingSuit(T, body, fit, id, palette, gpu) {
+function ridingSuit(T, body, fit, id, palette, gpu, finish) {
   const { coat, trim, accent, ink, lower, upper, shin, tape, stripe } = palette;
   // Axial station (hip/shoulder = 0, knee/elbow = 1, ankle/wrist = 2),
   // radius and panel tint. Close pairs give narrow sewn-in reflective bands.
@@ -252,7 +317,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
   // World culling uses the rider's conservative envelope, independent of pose.
   vertices.boundingSphere = new T.Sphere(new T.Vector3(0,1,0),2);
   const material = new T.MeshPhongMaterial({vertexColors:true, shininess:4, specular:0x101324});
-  material.onBeforeCompile = fabricLight;
+  material.onBeforeCompile = shader=>fabricLight(shader,finish);
   const surface = new T.Mesh(vertices,material);
   if (gpu) {
     vertices.setAttribute('cloth', cloth);
@@ -280,7 +345,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
         vec3 transformed = center + radial * width + side * cloth.y;
       `);
     }
-    material.onBeforeCompile = shader => { fabricLight(shader); deform(shader); };
+    material.onBeforeCompile = shader => { fabricLight(shader,finish); deform(shader); };
     surface.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     surface.customDepthMaterial.onBeforeCompile = deform;
   }
@@ -350,7 +415,10 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
 }
 
 
-function riderFactory(T, scene, gpu = false, studio = false) {
+function riderFactory(T, scene, gpu = false, studio = false, driver) {
+  const finish = finishTile(T,driver);
+  const clothPaint = shader=>fabricLight(shader,finish);
+  const printPaint = shader=>printLight(shader,finish);
   const V = T.Vector3,
     up = new V(0, 1, 0),
     white = 0xf6fbff,
@@ -365,7 +433,8 @@ function riderFactory(T, scene, gpu = false, studio = false) {
   for (let i = 0; i < hair.count; i++) {
     const x = hair.getX(i), y = hair.getY(i), z = hair.getZ(i);
     const angle = Math.atan2(z,x);
-    const scale = 1 + (1-y*y)*(.088*Math.sin(5*angle+5*y)+.052*Math.sin(9*y+2*Math.cos(3*angle)));
+    const spiral=5*angle+6*y;
+    const scale = 1 + (1-y*y)*(.116*Math.sin(spiral)+.034*Math.cos(spiral*2)+.059*Math.sin(9*y+2*Math.cos(3*angle)));
     hair.setXYZ(i, x*scale, y*scale, z*scale);
   }
   if (!studio) curl.setIndex(MeshLayout.ball.indices);
@@ -416,7 +485,13 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       rows.push([.288,y],[.291+fold,y+.018],[.292+fold,y+.047],[.29,y+.065]);
     }
     rows.push([.294,.336],[.282,.372],[.241,.41],[.17,.432],[0,.437]);
-    const shape = new T.LatheGeometry(rows.map(([x,y])=>new T.Vector2(x,y)),32);
+    // Roll the back of the collar into a padded horseshoe. The inner
+    // seam turns down behind the neck, sharing the jacket's draw and UVs.
+    const hood = rows.length-1;
+    if (id!=='pack') rows.splice(hood,1,[.222,.393],[.265,.398],[.298,.43],
+      [.305,.466],[.296,.493],[.291,.497],[.294,.504],[.277,.528],
+      [.233,.536],[.204,.513],[.192,.465],[0,.421]);
+    const shape = new T.LatheGeometry(rows.map(([x,y])=>new T.Vector2(x,y)),studio ? 44 : 32);
     const pos = shape.attributes.position;
     // Baked fabric occlusion follows the original cut and deforms with it.
     const tones = new T.Float32BufferAttribute(pos.count*3,3);
@@ -430,7 +505,18 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       const fit=hem+(waist-hem)*a+(chest-waist)*b;
       // Twin seams on each side of the zipper and back panel.
       thread.setXYZ(i, .5+x*1.54, (y+.127)/.565, Math.min(1,Math.abs(Math.abs(x)-.166)*20));
-      const drape = .016*Math.sin(9*x+6*z)*a*(1-b);
+      const row = i%rows.length;
+      if (id!=='pack' && row>=hood) {
+        const rear = Math.max(0,z*3.2), front = Math.max(0,-z*3);
+        const pleat = .018*rear*Math.sin(20*x+.6);
+        const lip = row-hood, tone = lip===5 ? .48 : lip===6 ? 1.22 : lip>=9 ? .56 : .97;
+        tones.setXYZ(i,tone,tone,tone+.035);
+        thread.setXYZ(i,.5+x*1.4,.74+.022*lip,Math.min(1,Math.abs(x)*19));
+        pos.setXYZ(i,x*(.986+pleat),y+.034*rear-.078*front+pleat,.069+z*(1.06+pleat));
+        continue;
+      }
+      const foldWave = Math.sin(12*x-6*z+1.1)*Math.sin(19*y+5*x);
+      const drape = a*(1-b)*(.016*Math.sin(9*x+6*z)+foldWave*.014);
       const panel = Math.abs(x) > .18 && Math.abs(z) < .19;
       const under = y < -.06 ? .67 : y > .38 ? .82 : panel ? .84 : 1;
       const stitch = y>.028 && y<.33 && i%rows.length%4 === 0;
@@ -462,7 +548,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
           side: geometry.userData.deck ? T.DoubleSide : T.FrontSide
         })
       );
-      paints.get(key).onBeforeCompile = geometry.attributes.thread ? fabricLight : snowLight;
+      paints.get(key).onBeforeCompile = geometry.attributes.thread ? clothPaint : snowLight;
     }
     const m = new T.Mesh(geometry, paints.get(key));
     m.castShadow = true;
@@ -517,7 +603,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
     const material = new T.MeshPhongMaterial({map,shininess:38,specular:0x557694});
-    material.onBeforeCompile = printLight;
+    material.onBeforeCompile = printPaint;
     return material;
   }
   let teamDeck;
@@ -612,7 +698,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
     } else {
       teamDeck ??= printed(FieldPrint.canvas(document, 1024, 416, FieldPrint.team));
       const board = teamDeck.clone();
-      board.onBeforeCompile = printLight;
+      board.onBeforeCompile = printPaint;
       board.color.set(top);
       deck.add(new T.Mesh(boardGeo, board));
     }
@@ -662,7 +748,13 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       box(torso, ink, 0,.05,-.221,.302,.022,.022);
     }
     oval(torso, trim, 0, 0.4, 0.062, 0.3, 0.15, 0.228);
-    oval(torso, coat, 0, 0.442, 0.062, 0.281, 0.126, 0.216);
+    if (!tailored) oval(torso, coat, 0, 0.442, 0.062, 0.281, 0.126, 0.216);
+    else for (const d of [-1,1]) {
+      // Padded throat, drawcord and crimped ferrule.
+      box(torso,trim,d*.125,.411,-.185,.151,.084,.062).rotation.z=d*.32;
+      box(torso,ink,d*.106,.343,-.219,.016,.12,.019).rotation.z=d*.15;
+      box(torso,accent,d*.115,.287,-.222,.025,.046,.026,true).rotation.z=d*.15;
+    }
     // Read a rival from the chase camera even when the nameplate is
     // occluded. These marks share the existing rigid instance buffers.
     if (!hero && !ghost) {
@@ -1078,7 +1170,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       coat, trim, accent, ink, lower, shoe: gear?.shoe, style: gear?.coat, upper: gear?.coat === 5 || riff ? trim : coat,
       shin: gear?.coat === 6 ? trim : ink, tape: gear?.coat === 6 ? 0xffd344 : accent,
       stripe: rook ? ink : mika ? 0xffcf10 : white
-    }, gpu);
+    }, gpu, finish);
     const limbs = [],
       plaits = [];
     for (const d of [-1, 1]) {
@@ -1100,6 +1192,19 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         box(boot, leather,0,.092,.142,.158,.048,.018);
       }
       box(boot, slate, 0, -.06, -.029, .186, .06, .302);
+      if (tailored) {
+        // The articulated tongue, toe bumper and heel tab come away with
+        // the boot during a one-foot kick. The highback stays on the deck.
+        const leather=shoe?.accent || accent;
+        box(boot,shoe?.shell || slate,0,-.021,-.174,.174,.064,.087).rotation.x=.14;
+        box(boot,leather,0,-.052,-.199,.166,.022,.048).rotation.x=.12;
+        box(boot,leather,0,.135,.109,.066,.108,.034).rotation.x=-.13;
+        if (!shoe?.value) {
+          box(boot,ink,0,.094,-.086,.15,.13,.084).rotation.x=.32;
+          for (const side of [-1,1])
+            box(boot,white,0,.102,-.131,.15,.015,.022).rotation.set(.31,0,.24*side);
+        }
+      }
       box(boot, white, 0, 0.038, -0.129, 0.174, 0.038, 0.06);
       if (hero && !ghost) {
         const mount = group(hardware);
@@ -1107,6 +1212,10 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         mount.rotation.y = -d*.16;
         oval(mount,trim,0,.086,.128,.118,.15,.036).rotation.x=-.21;
         box(mount,ink,0,-.079,0,.232,.034,.296);
+        // Split heel cup with a reflective rim and a ratchet on each boot.
+        box(mount,white,0,.192,.142,.134,.024,.023,true).rotation.x=-.21;
+        box(mount,slate,d*.113,.031,.077,.033,.091,.087).rotation.x=-.41;
+        box(mount,accent,d*.131,.035,.083,.014,.045,.045,true).rotation.x=.78;
         box(mount,white,d*.109,.041,.043,.025,.031,.12,true).rotation.x=-.3;
         box(mount,ink,0,.121,.158,.136,.07,.026).rotation.x=-.21;
         for (const side of [-1,1])
@@ -1150,7 +1259,21 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       const shinTape = !suit && hero && band(gear?.coat === 6 ? 0xffd344 : accent, rook ? .144 : .131, .56, .62);
       const stripe = !suit && band(rook ? ink : hero && d === 1 ? accent : white, rook ? .139 : .119, .4, .53);
       const cuff = !suit && band(trim, .101, .69, .81);
-      const mitt = oval(body, vesper ? white : ink, 0, 0, 0, .081*fit.sleeve, .102*depth, .077*fit.sleeve);
+      const leather=vesper ? white : ink;
+      const mitt = tailored ? group(body) : oval(body,leather,0,0,0,.081*fit.sleeve,.102*depth,.077*fit.sleeve);
+      if (tailored) {
+        // Local Y runs wrist to fingertip. Wrap a shaped palm over the
+        // grip, separating the index pad from the three curled fingers.
+        mitt.name='Gauntlet';
+        mitt.scale.set(fit.sleeve,depth,fit.sleeve);
+        oval(mitt,leather,0,-.007,0,.081,.094,.069);
+        box(mitt,leather,d*.018,.053,-.009,.103,.085,.102).rotation.x=-.27;
+        box(mitt,vesper ? 0xcdd7ef : slate,-d*.043,.052,-.011,.037,.092,.099).rotation.x=-.36;
+        box(mitt,trim,0,-.018,.05,.117,.079,.044).rotation.z=-d*.19;
+        box(mitt,accent,0,-.014,.074,.076,.018,.008).rotation.z=d*.29;
+        form(mitt,bandShape,leather,0,-.068,0,.094,.048,.09);
+        form(mitt,bandShape,accent,0,-.051,0,.092,.013,.088);
+      }
       const thumb = oval(body, vesper ? white : slate, 0, 0, 0, .041*depth, .061*depth, .041*depth);
       const finger = cosmo && d > 0 && oval(body, ink, 0, 0, 0, .025, .078, .025);
       const knee = !suit && oval(body, slate, 0, 0, 0, 0.131, 0.129, 0.131);
@@ -1166,6 +1289,11 @@ function riderFactory(T, scene, gpu = false, studio = false) {
           const hair = vesper
             ? oval(torso, i === 6 ? accent : 0xe4e6ff, 0, 0, 0, 0.057 - i * 0.003, 0.07 - i * 0.004, 0.106)
             : oval(torso, i===8 || i===4 ? 0xff338b : i===7 || i===3 ? white : ink, 0, 0, 0, 0.049 - i * 0.0016, 0.045 - i * 0.0014, 0.069 - i * 0.002);
+          if (tailored) {
+            // Interleave overlapping locks rather than a row of beads.
+            hair.scale.z*=1.16;
+            hair.scale.x*=i===9 ? .68 : i%2 ? .88 : 1.04;
+          }
           plaits.push({ d, i, hair });
         }
       // Two segments of equal length, bending toward the supplied hint.
@@ -1356,7 +1484,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       }
       for (const { d, i, hair } of plaits) {
         hair.position.set(
-          d * ((vesper ? 0.164 : 0.105) + 0.02 * i) +
+          d * ((vesper ? 0.164 : 0.105) + 0.02 * i + (i%2 ? -.007 : .007)) +
             i * (0.012 * Math.sin(7 * clock - i * 0.43) - 0.031 * p.lean - 0.018 * p.turn + 0.017 * p.counter),
           (vesper ? 0.714 : 0.61) -
             ((vesper ? 0.047 : 0.028) - 0.018 * p.speed) * i +
@@ -1378,6 +1506,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
     return { root, deck, pose, releasePrints };
   }
   makeRider.dispose = () => {
+    finish.dispose();
     for (const geometry of [ball, curl, tube, cube, ...shells.values(), patch, ...decks.values()]) geometry.dispose();
     for (const mat of paints.values()) mat.dispose();
     teamDeck?.map.dispose();
@@ -1389,6 +1518,47 @@ function riderFactory(T, scene, gpu = false, studio = false) {
   return makeRider;
 }
 
+// A distant clasp retains its flat panels, twelve bevels and eight
+// clipped corners. Reuse the same vertices and normals as the close mesh.
+// Switch the index range only, so no geometry or material upload is needed.
+function bevelRange(T, geometry) {
+  const p=geometry.attributes.position, lookup=[];
+  for (let i=0;i<p.count;i++) {
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const axis=Math.abs(x)>.49 ? 0 : Math.abs(y)>.49 ? 1 : Math.abs(z)>.49 ? 2 : -1;
+    if (axis<0 || Math.abs(x)+Math.abs(y)+Math.abs(z)>1.28) continue;
+    const octant=(x>0?1:0)|(y>0?2:0)|(z>0?4:0);
+    lookup[3*octant+axis]=i;
+  }
+  const indices=Array.from(geometry.index.array), first=indices.length;
+  const u=new T.Vector3(),v=u.clone(),w=u.clone();
+  function face(a,b,c) {
+    u.fromBufferAttribute(p,a);
+    v.fromBufferAttribute(p,b).sub(u);
+    w.fromBufferAttribute(p,c).sub(u);
+    if (v.cross(w).dot(u)>0) indices.push(a,b,c);
+    else indices.push(a,c,b);
+  }
+  function quad(a,b,c,d) {face(a,b,c);face(a,c,d);}
+  for (let i=0;i<8;i++) {
+    const k=3*i;
+    face(lookup[k],lookup[k+1],lookup[k+2]);
+    for (let axis=0;axis<3;axis++) {
+      const x=(axis+1)%3, y=(axis+2)%3;
+      if (!(i&(1<<axis))) {
+        const j=3*(i|(1<<axis));
+        quad(lookup[k+x],lookup[k+y],lookup[j+y],lookup[j+x]);
+      }
+      if (!(i&((1<<x)|(1<<y)))) {
+        quad(lookup[k+axis],lookup[k+3*(1<<x)+axis],
+          lookup[k+3*((1<<x)|(1<<y))+axis],lookup[k+3*(1<<y)+axis]);
+      }
+    }
+  }
+  geometry.setIndex(indices);
+  geometry.setDrawRange(0,first);
+  return first;
+}
 // Instance rigid accessories across the pack. Each articulated suit keeps
 // its own streaming vertex buffer and participates in the same visibility pass.
 function batchRiders(T, scene, crew) {
@@ -1437,6 +1607,7 @@ function batchRiders(T, scene, crew) {
     let geometry = batch.geometry;
     if (geometry.type === 'BoxGeometry' && material.isMeshPhongMaterial) {
       geometry=geometry.clone();
+      batch.bevel=bevelRange(T,geometry);
       batch.metal=new T.InstancedBufferAttribute(new Uint8Array(batch.capacity),1,true);
       geometry.setAttribute('metal',batch.metal);
       material.shininess=4;
@@ -1500,7 +1671,16 @@ function batchRiders(T, scene, crew) {
         if (node.castShadow && rider.casting !== false) bucket.casterEnd = mesh.count;
       }
     }
-    for (const { mesh, repaint, metal } of batches.values()) {
+    // Keep the denser roundover for a close camera and the locker.
+    const distance = scale ? -view.setFromMatrixPosition(crew[0].root.matrixWorld)
+      .applyMatrix4(camera.matrixWorldInverse).z : 0;
+    for (const batch of batches.values()) {
+      const { mesh, repaint, metal, bevel }=batch;
+      if (bevel) {
+        batch.coarse = scale>0 && distance>3.6 && scale/distance<(batch.coarse ? 208 : 190);
+        mesh.geometry.setDrawRange(batch.coarse ? bevel : 0,
+          batch.coarse ? mesh.geometry.index.count-bevel : bevel);
+      }
       mesh.visible = !!mesh.count;
       if (!mesh.visible) continue;
       batchRiders.upload(mesh.instanceMatrix, mesh.count);

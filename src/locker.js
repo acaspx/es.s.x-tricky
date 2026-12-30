@@ -212,7 +212,7 @@ const Locker = (() => {
       const rim = new T.DirectionalLight(0x74faff, 3);
       rim.position.set(-3, 2, -2);
       scene.add(key, rim, new T.HemisphereLight(0xffffff, 0xa4bfff, 1.8));
-      make = riderFactory(T, scene, false, true);
+      make = riderFactory(T, scene, false, true, renderer);
     } else c = canvas.getContext('2d');
     let current, outfit, draw, grab, yaw = 0;
     canvas.onpointerdown = e => {

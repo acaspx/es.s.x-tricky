@@ -438,7 +438,7 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   s.z += 1;
   s.time += 0.04;
   draw(s);
-  assert.equal(tracks.geometry.drawRange.count, 18); // channel and two lips
+  assert.equal(tracks.geometry.drawRange.count, 30); // two lips, their inside faces and the floor
   s.time = s.z = 0;
   draw(s);
   assert.equal(tracks.visible, false);
@@ -1043,4 +1043,117 @@ test('stance switches preserve outward faces and keep both boots on the bindings
     ghost.releasePrints();
   }
   make.dispose();
+});
+
+test('snow displacement follows edge load, slip and braking, with a quieter cut on ice', () => {
+  const cut = patch => Rhythm.cutSnow({v:32,...patch},{});
+  const straight = cut({});
+  const loaded = {lean:.87,sidecut:.8,edgeLoad:1,noseAngle:.35,looseSnow:.8};
+  const right = cut(loaded), left = cut({...loaded,lean:-.87,sidecut:-.8,noseAngle:-.35});
+  const ice = cut({...loaded,ice:1});
+  assert.equal(left.w,right.w);
+  assert.equal(left.bias,-right.bias);
+  assert.equal(left.tail,-right.tail);
+  assert.ok(right.lip>straight.lip && right.depth>straight.depth && right.ejection>straight.ejection);
+  assert.ok(ice.lip<right.lip*.1 && ice.depth<right.depth*.25 && ice.ejection<right.ejection*.25);
+  assert.ok(cut({braking:1}).w>straight.w*2);
+  assert.equal(cut({...loaded,v:0}).ejection,0);
+});
+
+test('the camera clears real triangles, misses a hollow arch and eases out after the obstruction', () => {
+  const clearFactory=vm.runInNewContext(source('alpine')+'\nchaseClearance');
+  const geometry=new THREE.BufferGeometry();
+  const points=new THREE.Float32BufferAttribute([-2,-2,4,2,-2,4,0,3,4],3);
+  geometry.setAttribute('position',points);
+  geometry.setIndex([0,1,2]);
+  const box=new THREE.Box3().setFromBufferAttribute(points);
+  const runs=[{mesh:{geometry},ranges:[{start:-64,spans:[{from:0,to:3,box}]}]}];
+  const eye=new THREE.Vector3(),target=new THREE.Vector3();
+  const boom=clearFactory(THREE,runs,()=>0);
+  const step=t=>boom(eye.set(0,0,6),target,t);
+  const hit=step(1);
+  assert.ok(hit>2 && eye.z<4 && eye.z>3);
+  // Keep the bounds overlapping while moving the triangle off the line.
+  points.setXYZ(0,-2,1,4);points.setXYZ(1,2,1,4);
+  const next=step(1.016);
+  assert.ok(next>0 && next<hit);
+  assert.equal(step(.1),0);
+  assert.equal(eye.z,6);
+  // A skinny post clips the right shoulder only.
+  points.setXYZ(0,.11,-2,4);points.setXYZ(1,.23,-2,4);points.setXYZ(2,.17,3,4);
+  assert.ok(step(.12)>0);
+  assert.equal(boom(eye.set(0,0,6),target,.14,true),0);
+  assert.equal(eye.z,6);
+  geometry.dispose();
+});
+
+test('BC1, ETC2 and red-channel fallback finishes mip correctly and release once per factory', () => {
+  const tile=vm.runInNewContext(source('crew')+'\nfinishTile');
+  for(const [suffix,format] of [['s3tc',THREE.RGB_S3TC_DXT1_Format],['etc',THREE.RGB_ETC2_Format],['none',THREE.RedFormat]]) {
+    const driver={extensions:{has:name=>name==='WEBGL_compressed_texture_'+suffix}};
+    const map=tile(THREE,driver);
+    assert.equal(map.format,format);
+    assert.equal(map.minFilter,THREE.LinearMipmapLinearFilter);
+    if (map.isCompressedTexture) {
+      assert.equal(map.mipmaps.length,8);
+      for (const [level,mip] of map.mipmaps.entries()) {
+        const side=128>>level;
+        assert.equal(mip.width,side);
+        assert.equal(mip.height,side);
+        assert.equal(mip.data.length,Math.ceil(side/4)**2*8);
+      }
+      assert.equal(map.mipmaps.reduce((n,m)=>n+m.data.length,0),10936);
+    } else {
+      assert.equal(map.image.data.byteLength,16384);
+      assert.ok(map.generateMipmaps);
+    }
+    map.dispose();
+    const scene=new THREE.Scene(),factory=riderFactory(THREE,scene,true,false,driver);
+    const rider=factory('nova'),submit=batchRiders(THREE,scene,[rider]);
+    const finishes=new Set();
+    for(const p of rider.parts) {
+      const pass={...THREE.ShaderLib.phong,uniforms:{}};
+      p.batch.mesh.material.onBeforeCompile(pass);
+      if (pass.uniforms.microFinish) finishes.add(pass.uniforms.microFinish.value);
+    }
+    assert.equal(finishes.size,1);
+    let released=0;
+    const [finish]=finishes;
+    assert.equal(finish.format,format);
+    finish.addEventListener('dispose',()=>released++);
+    submit.dispose();
+    rider.releasePrints();
+    assert.equal(released,0);
+    factory.dispose();
+    assert.equal(released,1);
+  }
+});
+
+test('close and chase hardware stays closed and outward facing in the same instance buffer', () => {
+  const scene=new THREE.Scene(),make=riderFactory(THREE,scene),rider=make('jett');
+  const submit=batchRiders(THREE,scene,[rider]);
+  const camera=new THREE.PerspectiveCamera(62,16/9,.01,100);
+  rider.pose({rider:'jett'},0);
+  const part=rider.parts.find(p=>p.batch.metal);
+  const geometry=part.batch.mesh.geometry, index=geometry.index;
+  for (const [z,count] of [[8,44],[2,108],[8,44]]) {
+    camera.position.z=z;camera.updateMatrixWorld();
+    submit(camera,1080);
+    assert.equal(geometry.index,index);
+    assert.equal(geometry.drawRange.count,3*count);
+    const faces=geometry.drawRange.start;
+    const at=i=>new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,index.getX(i));
+    const edges=new Map();
+    for (let k=faces;k<faces+3*count;k+=3) {
+      const a=at(k),b=at(k+1),c=at(k+2);
+      assert.ok(b.sub(a).cross(c.sub(a)).dot(a)>0);
+      for(let j=0;j<3;j++) {
+        const u=index.getX(k+j),v=index.getX(k+(j+1)%3);
+        const key=Math.min(u,v)+','+Math.max(u,v);
+        edges.set(key,(edges.get(key)||0)+1);
+      }
+    }
+    assert.ok([...edges.values()].every(uses=>uses===2));
+  }
+  rider.releasePrints();submit.dispose();make.dispose();
 });

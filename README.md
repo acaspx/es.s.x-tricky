@@ -8,6 +8,10 @@ Seven mountains. Eight riders. Five rivals who remember the score. Carve through
 
 [First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Graphics and camera](docs/Graphics.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
+## New in 0.48.0
+
+Take a hard turn in Whiteout Pass and switch edges. The old plume disperses behind you as your new line cuts the snow. In the Locker, check the padded gloves and boot hardware, then try a one-foot release in Big Air. The [playtest log](docs/Playtest.md) covers browser frame timing and the seven-course checks.
+
 ## First run
 
 Already have a playtest invite? Open the game in your browser and pick **Story Mode → Nova → Start as Nova**. If you prefer raw speed, try Dom.

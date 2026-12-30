@@ -201,7 +201,7 @@ const Podium = (() => {
     const rim=new T.DirectionalLight(0x78c9ff,3.1), key=new T.DirectionalLight(0xffefdf,2.44);
     key.position.set(-3,5,4);rim.position.set(1,2,-2);
     scene.add(key,rim,new T.HemisphereLight(0xf0f6ff,0xbed6ff,1.76));
-    const make=riderFactory(T,scene), models=riders.map(r=>make(r.rider,r.gear));
+    const make=riderFactory(T,scene,false,false,renderer), models=riders.map(r=>make(r.rider,r.gear));
     const submit=batchRiders(T,scene,models);
     return {
       pose(i,p,x,y,size){
