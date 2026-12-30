@@ -272,6 +272,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
         poly([point(side*11,a),point(side*11,b),crest(b),crest(a)],side===1?'#b9502966':'#ffc26f78');
       }
     }
+    // The same pockets as the mesh renderer, blended into the snow strips.
+    for (let x=-9; x<10; x+=2) {
+      const depth=Ride.driftAt(x,(a+b)/2);
+      if (!depth) continue;
+      c.globalAlpha = depth*(.54+.12*Math.sin(a*.65+x*2.8));
+      band(x-1,x+1,dunes ? '#ffe4a7' : '#fffafa');
+      c.globalAlpha=1;
+    }
     if (everest || Ride.lineAt((a+b)/2) || trail.glaze.some(p=>p.start<b && p.end>a)) {
       const stride = quality || z-ground<22 ? 2 : 4;
       for (let x=-10+stride*.5; x<10; x+=stride) {

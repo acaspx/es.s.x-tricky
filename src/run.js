@@ -7,6 +7,7 @@ const Run = (() => {
     'h',
     'lean',
     'carveLean',
+    'noseAngle',
     'wallLoad',
     'sidecut',
     'approach',

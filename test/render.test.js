@@ -972,3 +972,35 @@ test('all eight studio models have high-resolution prints while races keep their
   }
   assert.equal(names.size,8);
 });
+
+test('stance switches preserve outward faces and keep both boots on the bindings', () => {
+  const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
+  const matrix = new THREE.Matrix4();
+  for (const rider of Ride.roster.ids) {
+    const hero=make(rider), ghost=make(rider,undefined,true);
+    const submit=batchRiders(THREE,scene,[hero,ghost]);
+    const boots=hero.root.getObjectsByProperty('name','Boot');
+    const mounts=hero.root.getObjectByName('Bindings').children;
+    for(const stance of ['regular','goofy','regular']) {
+      for(const state of [{v:36,noseAngle:.51,lean:.8},{air:1,airLength:2.3,special:.5}]) {
+        for(const model of [hero,ghost]) model.pose({rider,stance,...state},1);
+        submit();
+        for (const mesh of scene.children) if(mesh.isInstancedMesh) {
+          for(let i=0;i<mesh.count;i++) {
+            mesh.getMatrixAt(i,matrix);
+            assert.ok(matrix.determinant()>0,rider+' '+stance+' winding');
+          }
+        }
+        if (!state.air) for (const [i,boot] of boots.entries()) {
+          const mount=mounts[stance==='regular'?1-i:i];
+          const pos=node=>new THREE.Vector3().setFromMatrixPosition(node.matrixWorld);
+          assert.ok(pos(boot).distanceTo(pos(mount))<1e-5);
+        }
+      }
+    }
+    submit.dispose();
+    hero.releasePrints();
+    ghost.releasePrints();
+  }
+  make.dispose();
+});

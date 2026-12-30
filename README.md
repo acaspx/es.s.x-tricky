@@ -12,6 +12,8 @@ Seven mountains. Eight riders. Five rivals who remember the score. Carve through
 
 Already have a playtest invite? Open the game in your browser and pick **Story Mode → Nova → Start as Nova**. If you prefer raw speed, try Dom.
 
+**Which foot leads?** Choose Regular (left) or Goofy (right) in **Settings → Controls → Stance**. Try a long S-turn on Whiteout Pass. Watch the nose tip into the bend, let the tail follow, then cut back across the ice.
+
 **Playing on a phone?** Slide from one arrow to the other without lifting your thumb. The gap lets the board run straight. Hold closer to the gap for a gentle edge. Try it on Big Air, then open **Choose course → Practice lines** and chase your first clear.
 
 **Desktop playtest** · Extract the whole ZIP. Double-click **index.html** in the extracted folder. Keep your main save in the hosted game. Local file saves stay separate and some audio effects need a server.

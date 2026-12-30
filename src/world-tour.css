@@ -119,10 +119,7 @@
 .wtOutcome {display:flex;position:absolute;flex-direction:column;left:4%;top:50%;width:55%;transform:translateY(-50%);gap:.44em;text-shadow:0 2px 5px #001131}
 .wtOutcome strong {font-size:clamp(37px,min(6.7dvh,6.1vw),78px);margin-bottom:.1em}
 .wtOutcome b {font-size:1.42em;color:var(--lime);font-style:italic}
-.wtCall,.wtNews {display:flex;gap:.5em 1.1em;flex-wrap:wrap;align-items:center;margin:var(--space) var(--space) 0}
-.wtCall b {color:var(--lime);font-size:1.35em}
-.wtCall strong {font-size:1.28em;font-style:italic}
-.wtCall span {margin-left:auto;color:#c7e8ff}
+.wtNews {display:flex;gap:.5em 1.1em;flex-wrap:wrap;align-items:center;margin:var(--space) var(--space) 0}
 .wtNews {border-top:1px solid #779edf66;padding-top:.8em;margin-top:0;line-height:1.25}
 .wtNews b {color:#ffe15c}
 .wtNews span {color:#daeeff;font-size:.92em}
@@ -204,8 +201,6 @@
   .wtNames span {font-size:12px}
   .wtNames strong {font-size:30px}
   .wtNames {padding-bottom:3.5%}
-  .wtCall {font-size:.9em}
-  .wtCall span {margin-left:0}
   .wtOutcome {width:49%}
   .wtCrown .wtImage {background-position:55% 40%}
   .wtStaging {height:auto;align-self:center;grid-template-rows:auto min(36dvh,74vw) auto auto .42em}
@@ -225,8 +220,7 @@
   .wtBrief {grid-area:3/2;margin-top:0;font-size:14px}
   .wtResults .wtHero {grid-area:1/1/4/2;min-height:46dvh}
   .wtResults .wtQuote {grid-area:4/1/5/3}
-  .wtNews {grid-area:3/2;font-size:.9em}
-  .wtCall {grid-area:2/2;font-size:.85em;margin-top:0}
+  .wtNews {grid-area:2/2/4/3;font-size:.9em}
   .wtOutcome {font-size:.85em;gap:.16em}
   .wtOutcome strong {font-size:2.1em}
   .wtNames strong {font-size:25px}
@@ -325,16 +319,6 @@
 .wtTipText,.wtUnlockHint {flex:1;text-transform:none;font-size:.95em;line-height:1.22;text-align:left}
 .wtTipText kbd {font:inherit;font-size:.88em;display:inline-block;color:#072153;background:linear-gradient(white,#a5ebff);
   border-radius:.27em .09em;padding:0 .33em;box-shadow:0 2px #4080c0,0 3px 0 #081f4e}
-.wtTipControls {display:flex;gap:.27em}
-.wtTipControls button {
-  width:max(32px,1.68em);height:max(32px,1.68em);display:grid;place-items:center;
-  background:#061941a3;color:#bff3ff;border:1px solid #70c2ff7a;border-radius:.36em .09em;
-}
-.wtTipControls button:is(:hover,:focus-visible) {color:var(--ink);background:var(--cyan);outline-offset:1px}
-.wtTipPause:before {content:"";width:.5em;height:.66em;border-inline:.16em solid currentColor;transform:skew(-8deg)}
-.wtTipPause.paused:before {width:0;height:0;border:.36em solid transparent;border-left:.56em solid currentColor;border-right:0}
-.wtTipNext {line-height:1}
-.wtTipNext:before {content:"";width:.48em;height:.48em;border:solid currentColor;border-width:.16em .16em 0 0;transform:translateX(-12%) rotate(45deg)}
 .wtRoster {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.35em;margin:var(--space) var(--space) 0}
 .wtTile {position:relative;border:1px solid #779ccd;border-radius:.56em .12em;height:clamp(56px,min(10.6dvh,10vw),116px)}
 .wtTile span {font-size:clamp(13px,16cqw,22px);text-shadow:0 1px 2px #000}
@@ -365,7 +349,7 @@
   .wtMoveTitle {flex-wrap:wrap;gap:0 .32em;margin-bottom:.22em}
   .wtMove svg {display:none}
   .wtMoveTitle span {font-size:12px}
-  .wtCaption {display:grid;grid-template-columns:auto 1fr auto;gap:.3em .65em;font-size:15px;padding-block:.43em}
+  .wtCaption {display:grid;grid-template-columns:auto 1fr;gap:.3em .65em;font-size:15px;padding-block:.43em}
   .wtTipText {grid-row:2;grid-column:1/-1;min-height:2.5em}
   .wtUnlockHint {grid-column:2/-1}
 }
@@ -480,9 +464,12 @@
   font-style:italic;text-shadow:0 1px #fff6;border-radius:0 4px 0 0;
 }
 .wtHub .wtHero {
-  height:min(31dvh,32vw,345px);margin:clamp(7px,1.25dvh,13px) var(--space) 0;
+  height:min(34dvh,35vw,373px);margin:clamp(7px,1.25dvh,13px) var(--space) 0;
   border:1px solid #acdfff;border-bottom:0;border-radius:12px 3px 0 0;
 }
+/* Keep the full hairline above the name bar on wider displays. */
+.wtHub .wtImage {background-position:50% 20%}
+.wtHub .wtGuest i,.wtHub .wtOpponent i {top:38%;translate:-50% -38%}
 .wtHub .wtGuest {background:linear-gradient(127deg,#27579d,#0b234d)}
 :is(.wtStaging,.wtHub) .wtGuest i {clip-path:none}
 .wtHub .wtVersus {filter:drop-shadow(0 3px 1px #050b22a8)}
@@ -686,4 +673,42 @@
   .wtSheets .wtSheet {padding:.37em .25em}
   .wtSheet .wtBadge {display:none}
   .wtStanding,.wtChase {padding:.35em .7em}
+}
+
+
+/* The gear is part of the result. The default action is always visible. */
+.wtResults .wtLevel {gap:.64em}
+.wtGain {color:var(--lime);font-style:italic;white-space:nowrap}
+.wtNews .wtRecord {margin-left:auto;color:var(--cyan)}
+.wtFinish:has(.wtGrant) .wtImage {
+  background:var(--brush),linear-gradient(109deg,#031027 4%,#102b66 50%,#0879db 50.15% 51%,#65eeff 51.15% 51.6%,#093679 51.75%);
+}
+.wtFinish:has(.wtGrant) .wtImage:after {display:none}
+.wtGrant {
+  position:absolute;inset:0 0 0 48%;isolation:isolate;overflow:hidden;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;
+  padding:1.05em .6em 1.12em 10%;clip-path:polygon(22% 0,100% 0,100% 100%,3% 100%);
+  background:radial-gradient(ellipse at 61% 50%,#e8fbff,#64cbff 38%,#207ce0 65%,#073a9c);
+}
+.wtGrant:before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(#d7ffff61 1.25px,transparent 1.45px) 0 0/7px 7px;
+  mask-image:linear-gradient(135deg,transparent 39%,black);
+}
+.wtGrant .wtKicker {background:var(--lime);color:#071733;padding:.21em .86em;transform:skew(-11deg);letter-spacing:.1em}
+.wtGrant canvas {width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 .35em .22em #05225678)}
+.wtGrant strong {font-size:1.6em;font-style:italic;text-align:center;line-height:1;
+  -webkit-text-stroke:.12em #041b49;paint-order:stroke fill;text-shadow:0 .08em #052459}
+.wtFinish:has(.wtGrant) .wtOutcome {width:47%}
+.wtFinish:has(.wtGrant) .wtOutcome strong {font-size:clamp(26px,min(5.8dvh,5vw),72px)}
+@media(max-width:640px),(max-height:600px) and (min-aspect-ratio:6/5) {
+  .wtResults .wtLevel {flex-wrap:wrap;gap:.4em .64em}
+  .wtResults .wtLevel span {margin-left:auto;letter-spacing:0}
+  .wtResults .wtTrack {order:1;flex-basis:100%}
+  .wtGrant {padding:.75em .34em .75em 9%}
+  .wtGrant strong {font-size:1.16em}
+  .wtGrant .wtKicker {font-size:.74em}
+  .wtFinish:has(.wtGrant) .wtOutcome {font-size:.86em;gap:.35em}
+  .wtFinish:has(.wtGrant) .wtOutcome strong {font-size:1.98em}
+  .wtNews .wtRecord {margin-left:0}
 }

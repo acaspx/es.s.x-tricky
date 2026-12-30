@@ -24,13 +24,14 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const nova = hero && rider.rider === 'nova';
   const motion=Rhythm.pose(rider, rider.time||0,nova);
   const { move, fit } = motion, crouch=.88-motion.top;
-  const yaw = spin+motion.boardYaw;
+  // The projector uses positive depth toward the camera.
+  const yaw = spin-motion.boardYaw;
   const pitch=flip+motion.crash*pi+move.flip;
   const id = hero && rider.rider, profile = hero && Ride.roster.get(id);
   // On snow rotate about the edge of the deck in board space. Only
   // airborne rolls and presses should lift the full length of a tip.
   const onEdge=!air && !rail && !down && !special;
-  const tilt=onEdge ? -.24*motion.tilt : motion.bank+move.bank;
+  const tilt=motion.lead*(onEdge ? -.24*motion.tilt : motion.bank+move.bank);
   const terrain=onEdge && Number.isFinite(rider.z) && typeof Ride!=='undefined' ?
     Ride.crossSlope(rider.x,rider.z)+(rider.h ? Ride.lipBank(rider)/(1+Ride.width(rider.z)/11) : 0) : 0;
   const rollFace=Math.atan(terrain), faceSin=sin(rollFace), faceCos=cos(rollFace);
@@ -44,6 +45,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const origin = motion.air ? .78 - crouch * .6 : .14;
   const lift = onEdge ? .17*abs(edgeSin)+.8*abs(st) : 0;
   const transform = ([a, b, d]) => {
+    a *= motion.lead;
     b -= origin;
     if (onEdge) {
       const height = b*edgeCos + d*edgeSin;
@@ -154,6 +156,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   // Nose and tail, sidewall, die-cut deck graphic
   const rim = FieldPrint.rims[FieldPrint.shape(id, rider.gear?.board)] || FieldPrint.rims[0];
   const board = ([u, v, w]) => {
+    w *= motion.lead;
     if (motion.contact) return transform(Rhythm.deckPoint(move,u,v,w,[0,0,0]));
     if(!special && !motion.arch) return transform([u,v,w]);
     const {rx,ry,rz}=move;
@@ -211,6 +214,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     knee[1] += .036*sign*motion.weight;
     knee[2] += .046*motion.flex;
     hip[2] -= .035*motion.flex;
+    if (motion.orbit) {
+      const t=motion.orbit;
+      knee[0] += (sign*.33-knee[0])*t;
+      knee[1] += ((hip[1]+foot[1])*.5+.055*sign-knee[1])*t;
+      knee[2] += (.32+.09*sign-knee[2])*t;
+    }
     if (motion.lotus) {
       knee[2] -= .15*motion.lotus;
       knee[0] += .097*sign*motion.lotus;

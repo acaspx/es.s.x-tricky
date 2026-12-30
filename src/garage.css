@@ -285,7 +285,7 @@ body:not(.still) #raceSignal:is([data-signal=Go],[data-signal=Finish]) strong { 
   background:linear-gradient(0deg,#04112cfa,#06132c94 24%,transparent 55%);
 }
 #scoutCaption {display:grid; justify-items:start; gap:.35em; text-transform:uppercase; color:white}
-#scoutTag, #scoutNote, #skipFlyover, #stance, #riderLine {
+#scoutTag, #scoutNote, #skipFlyover, #weightHint, #riderLine {
   font:700 clamp(16px,min(2vw,3vh),34px)/1.1 var(--type);
   text-transform:uppercase; letter-spacing:.04em; white-space:nowrap;
 }
@@ -296,12 +296,12 @@ body:not(.still) #raceSignal:is([data-signal=Go],[data-signal=Finish]) strong { 
 }
 #scoutNote {color:#b1faff}
 #scoutTime {position:absolute; left:0; bottom:0; width:100%; height:5px; background:var(--lime); transform-origin:left}
-#skipFlyover, #stance, #riderLine {
+#skipFlyover, #weightHint, #riderLine {
   background:#081936ec; color:#fff; padding:.55em 1em; border-radius:.42em;
 }
 #skipFlyover {pointer-events:auto; cursor:pointer; font-size:clamp(16px,1.55vw,28px); border:0}
 #skipFlyover:hover, #skipFlyover:focus-visible {color:#101e39; background:var(--lime)}
-#stance, #riderLine {
+#weightHint, #riderLine {
   position:absolute; left:50%; bottom:6%; transform:translateX(-50%) skew(-8deg);
   color:var(--lime); word-spacing:.25em;
 }

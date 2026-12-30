@@ -63,21 +63,25 @@ const TourStage = (() => {
     const q=el('div','wtQuote');
     const name=Roster.get(data.rider).name;
     const line=champion ? ({
-      nova:'Same as when we were kids. You got home first. Kestrel’s yours, Nova.',
-      jett:'You pick the track tonight, Dom. I’ll carry your board.'
-    })[data.rider] || 'That’s my title and my gold board. You earned them, '+name+'.'
+      nova:'Just like old times, Nova. Next race, you’re chasing me!',
+      jett:'You shook the whole ridge, Dom! I’m coming back for that crown.'
+    })[data.rider] || 'Damn, '+name+', you’re good. I’ll be back to claim this slope!'
       : player ? WorldTour.reply(data,i) : WorldTour.quote(data,i);
     q.append(el('b','',player?name:WorldTour.opponent(data).name),el('span','', '“'+line+'”'));
     return q;
   }
-  function meter(after, before=after) {
+  function meter(after, before=after, rider='') {
     const wrap=el('div','wtLevel');
     const gauge=el('div','wtTrack');
     const fill=el('div','wtFill');
     fill.style.setProperty('--prev', (before.stars/9*100)+'%');
     fill.style.width=(after.stars/9*100)+'%';
     gauge.append(fill);
-    wrap.append(el('strong','',after.rank),gauge,el('span','',after.xp+' / 900 XP'));
+    const gain=after.xp-before.xp;
+    wrap.append(el('strong','',after.rank));
+    if (gain) wrap.append(el('b','wtGain','+'+gain+' XP'));
+    wrap.append(gauge,el('span','',(rider ? rider+' · ' : '')+after.xp+' / 900 XP'));
+    wrap.title='Best results only · Each new star adds 100 XP, up to 300 per event for this rider.';
     return wrap;
   }
   function chapter(data,i,choose) {
@@ -210,20 +214,28 @@ const TourStage = (() => {
     banner.append(el('span','wtKicker',r.record ? 'New event best' : event.title),
       el('strong','',title),el('b','',mark),el('span','',detail),success ? medal(r.level) : el('span','wtKicker','Goal missed'));
     hero.append(el('div','wtImage'),banner);
-    casting(hero,data.rider,r.name!=='Kai');
+    if (r.unlocked) {
+      const prize=WorldTour.prizes[i];
+      const grant=el('div','wtGrant');
+      grant.dataset.slot=prize.slot;
+      const art=Locker.thumbnail(document,data.rider,prize.slot,prize.value);
+      art.setAttribute('aria-hidden','true');
+      grant.append(el('b','wtKicker','Unlocked'),art,el('strong','',event.reward));
+      hero.append(grant);
+    } else casting(hero,data.rider,r.name!=='Kai');
     if(success) fireworks(hero);
-    const row=el('div','wtCall');
     const {wins,losses}=WorldTour.record(data);
     const change=r.change;
     const comparison=change===0 ? 'Matched best' : (change>0?'+':'−')+
       (score ? Ride.format(Math.abs(change))+' pts' : Math.abs(change).toFixed(2)+' s')+' vs best';
-    row.append(el('b','',success ? r.earned ? '+'+r.earned+' XP' : 'Best · '+WorldTour.rating[WorldTour.grade(record)] : 'Retry'),
-      el('strong','',r.after.rank!==r.before.rank ? 'Rank up  /  '+r.after.rank :
-        r.promoted ? 'Rating up' :
-        r.record ? 'Personal best' : success ? 'Run complete' : WorldTour.goal(data,i)),
-      el('span','',change!=null ? comparison : score ? 'Freestyle' : Roster.get(s.rider).name+'  '+wins+' – '+losses+'  '+r.name));
-    panel.append(hero,speech(data,i,false,crown && r.unlocked),row,meter(r.after,r.before));
+    const rider=Roster.get(s.rider).name;
+    panel.append(hero,speech(data,i,false,crown && r.unlocked),meter(r.after,r.before,rider));
     const news=el('div','wtNews');
+    if (change!=null) news.append(el('b','',comparison));
+    if (r.unlocked) {
+      news.append(el('span','wtRule','100 XP per new star · 300 per event'));
+      if (!score) news.append(el('span','wtRecord',rider+'  '+wins+' – '+losses+'  '+r.name));
+    }
     for (const id of recruits) {
       const card=el('button','wtRecruit');
       card.dataset.pilot=id;
@@ -232,14 +244,13 @@ const TourStage = (() => {
       card.onclick=()=>browse(id);
       news.append(card);
     }
-    if (r.unlocked) news.append(el('b','',event.reward+' unlocked'));
     if (extras.length) news.append(el('span','',extras.join('   ·   ')));
-    if (!news.childElementCount) news.append(el('span','',success ?
+    if (!r.unlocked && !extras.length) news.append(el('span','',success ?
       record.diamond ? 'Best  /  '+stat(i,record.best) : nextMedal(record,i) : event.tip));
     panel.append(news);
     return panel;
   }
-  function prize(i,owner,kit,best,first) {
+  function prize(i,owner,kit,best) {
     const id=best.rider;
     const item=WorldTour.prizes[i], deck=item.slot==='board';
     const panel=el('section','wtPanel wtVault');
@@ -249,7 +260,7 @@ const TourStage = (() => {
     view.height=deck?500:780;
     view.setAttribute('aria-label',item.name+(deck?' board':' jacket')+' · Drag to rotate');
     const text=el('div','wtDescription');
-    text.append(el('span','wtKicker',first?'New gear unlocked':owner?'In your locker':'Reward preview'),
+    text.append(el('span','wtKicker',owner?'In your locker':'Reward preview'),
       el('strong','',item.name),el('b','', Roster.get(id).name+'  /  '+(deck ? FieldPrint.lengthCM(id,item.value)+' cm board' : 'Jacket')),
       el('p','',owner ? ['Cut for the opening gates at Kestrel Ridge.','An icy mint shell with violet panels.','A gold race deck for the rider who beat Kai.'][i] : item.goal));
     studio.append(view,el('span','wtDrag',deck?'Tap to flip  ·  Drag to turn':'Drag to turn'));
@@ -280,19 +291,8 @@ const TourStage = (() => {
   function proTips(best,controls) {
     const strip=el('div','wtCaption');
     const label=el('b','wtTipLabel','Pro tip'), text=el('span','wtTipText');
-    const buttons=el('div','wtTipControls');
-    const pause=el('button','wtTipPause'), next=el('button','wtTipNext');
-    next.setAttribute('aria-label','Next pro tip');
-    next.title='Next pro tip';
-    buttons.append(pause,next);
-    let paused=!!best.reduced, rider, move, mode, index=0, elapsed=0, last;
-    function updatePause() {
-      const action=paused?'Play pro tips':'Pause pro tips';
-      pause.title=action;
-      pause.setAttribute('aria-label',action);
-      pause.classList.toggle('paused',paused);
-    }
-    function show(manual=false) {
+    let rider, move, mode, index=0, elapsed=0, last;
+    function show() {
       mode=controls.mode();
       const key=(code,pad,touch)=>el('kbd','',mode==='pad'?pad:mode==='touch'?touch:controls.binding(code));
       const grab=()=>key('KeyX','X',best.scheme==='assist'?'Trick':'Grab');
@@ -310,19 +310,12 @@ const TourStage = (() => {
         ()=>[rider.name+'  ·  '+rider.perk+'.']
       ];
       index%=tips.length;
-      text.setAttribute('aria-live',manual?'polite':'off');
+      text.setAttribute('aria-live','off');
       text.replaceChildren(...tips[index]());
       if (!best.reduced && elapsed) text.animate?.([{opacity:.45},{opacity:1}],{duration:260});
       elapsed=0;
       last=undefined;
     }
-    pause.onclick=()=>{
-      paused=!paused;
-      last=undefined;
-      updatePause();
-    };
-    next.onclick=()=>{ index++;show(true); };
-    updatePause();
     return {
       strip,
       select(profile,equipped,access,total) {
@@ -333,7 +326,7 @@ const TourStage = (() => {
         }
         move=equipped;
         elapsed=index=0;
-        strip.replaceChildren(label,text,buttons,stars(total,9));
+        strip.replaceChildren(label,text,stars(total,9));
         show();
       },
       // Share the visible preview clock. Time away from the tab never
@@ -341,7 +334,7 @@ const TourStage = (() => {
       draw(ms) {
         if (!rider) return;
         if (mode!==controls.mode()) show();
-        if (paused) return;
+        if (best.reduced) return;
         if (last!==undefined && ms-last<1000) elapsed+=ms-last;
         last=ms;
         if (elapsed>=10000) {index++;show();last=ms;}

@@ -169,7 +169,7 @@
         <h1><img src="assets/peakshredx.svg" width="926" height="144" alt="PeakShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
         <div class="edition">
-          <span>V. 0.45.0</span>
+          <span>V. 0.46.0</span>
           <a href="https://github.com/acaspx" target="_blank" rel="noopener noreferrer"
              aria-label="by acaspx on GitHub (opens in a new tab)">
             <svg aria-hidden="true"><use href="#peaks"/></svg>
@@ -376,7 +376,7 @@
           <button type="button" id="skipFlyover">Skip</button>
           <i id="scoutTime"></i>
         </div>
-        <div id="stance" hidden></div>
+        <div id="weightHint" hidden></div>
       </div>
       <div id="raceSignal" role="status" aria-live="polite" hidden>
         <div aria-hidden="true"><i></i><i></i><i></i></div>
@@ -660,6 +660,10 @@
           </select></label
         >
         <p id="schemeInfo"></p>
+        <label>Stance<select id="stance">
+          <option value="regular">Regular · Left foot forward</option>
+          <option value="goofy">Goofy · Right foot forward</option>
+        </select></label>
         <label
           >Game speed<select id="pace">
             <option value="1">100%</option>

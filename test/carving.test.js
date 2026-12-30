@@ -103,7 +103,7 @@ test('a v17 challenge plays on its recorded terrain and restores the widened cou
   Ride.setCourse(0,'v17');
   const s=Ride.practice('sprint','jett');
   const log=Challenges.begin(s);
-  assert.equal(log.bytes[0],22);
+  assert.equal(log.bytes[0],23);
   log.bytes[0]=17;
   while (!s.finish && s.time<30) {
     const k={...Ride.empty(),x:s.time<.32?-.8:0,boost:s.time<.65};
@@ -344,4 +344,28 @@ test('a buffered assisted jump stays on all 63 ordinary flight ramps up to the l
     }
   }
   assert.equal(total,63);
+});
+
+
+test('every mountain has a bypassable soft line, clear of ice and tunnel floors',()=>{
+  for(const id of Ride.courses.keys()){
+    Ride.setCourse(id);
+    let deepest=0, sample;
+    for(let z=100;z<Ride.length;z+=3) for(let x=-8;x<=8;x+=2){
+      const d=Ride.driftAt(x,z);
+      assert.ok(d>=0 && d<=1);
+      if(Ride.iceAt(x,z)===1 || Ride.shelter(x,z)===1) assert.equal(d,0);
+      if (d>deepest) {deepest=d;sample={x,z};}
+    }
+    assert.ok(deepest>.8,'Missing drift on '+Ride.courses[id].name);
+    assert.ok(Ride.driftAt(-sample.x,sample.z)<.1);
+    const current=rider({...sample,v:30}), previous=rider({...sample,v:30,oldGlide:true});
+    let peak=0;
+    for(let i=0;i<26;i++){
+      tick(current);tick(previous);
+      peak=Math.max(peak,current.looseSnow);
+    }
+    assert.ok(current.v<previous.v-.4 && peak>.35,Ride.courses[id].name);
+  }
+  Ride.setCourse(0);
 });

@@ -76,7 +76,7 @@ test('every equipped signature has its own description, icon and rider-specific 
       assert.equal(superRow.children[1].children[1].textContent,superMove.name);
       assert.equal(superRow.children[2].textContent,superMove.move);
       assert.ok(v.tip().includes(move.signature));
-      assert.equal(v.strip.children[3]['aria-label'],'2 of 9 stars');
+      assert.equal(v.strip.children[2]['aria-label'],'2 of 9 stars');
       v.reel.shift(1);
     }
     v.reel.dispose();
@@ -86,8 +86,7 @@ test('every equipped signature has its own description, icon and rider-specific 
 
 test('tips use visible time and switch between remapped keyboard, touch and pad controls',()=>{
   const v=carousel();
-  const [, ,controls]=v.strip.children;
-  const [pause,next]=controls.children;
+  assert.deepEqual(v.strip.children.map(c=>c.className),['wtTipLabel','wtTipText','wtStars']);
   v.advance(9900);
   assert.match(v.tip(),/Enter.*Comet Kick/);
   v.now+=60000;
@@ -95,16 +94,12 @@ test('tips use visible time and switch between remapped keyboard, touch and pad 
   assert.match(v.tip(),/Comet Kick/);
   v.advance(100);
   assert.match(v.tip(),/Hold H/);
-  pause.onclick();
-  v.advance(25000);
-  assert.match(v.tip(),/Hold H/);
-  next.onclick();
+  v.advance(10000);
   assert.match(v.tip(),/J \+ H/);
   v.mode='touch'; v.advance(10);
   assert.match(v.tip(),/Jump \+ Trick/);
   v.mode='pad'; v.advance(10);
   assert.match(v.tip(),/A \+ X/);
-  pause.onclick();
   v.advance(10000);
   assert.match(v.tip(),/A \+ RT/);
   v.advance(30000);
@@ -113,13 +108,12 @@ test('tips use visible time and switch between remapped keyboard, touch and pad 
   assert.match(v.tip(),/RB.*Comet Kick/);
 });
 
-test('reduced motion starts paused, manual browsing works and locked hints stay visible',()=>{
+test('reduced motion keeps a static tip and locked hints stay visible without controls',()=>{
   const v=carousel({reduced:true,locked:'jett',scheme:'pro'});
   v.mode='touch';
   v.advance(30000);
   assert.match(v.tip(),/Special.*Comet Kick/);
-  v.strip.children[2].children[1].onclick();
-  assert.match(v.tip(),/Hold Grab/);
+  assert.equal(v.strip.children[2].className,'wtStars');
   v.reel.shift(1);
   v.advance(40000);
   assert.equal(v.tip(),'Win a cup');
@@ -156,10 +150,11 @@ test('a rematch shows the right rival, current result and delta even after a slo
   Object.assign(s,{finish:true,time:164.25,place:2});
   s.chapter.margin=-6;
   const r=WorldTour.award(d,s);
-  const [hero,quote,summary]=stage.result(d,s,r,[],[],()=>{}).children;
+  const [hero,quote,,news]=stage.result(d,s,r,[],[],()=>{}).children;
   assert.equal(hero.children[1].children[1].textContent,'Sol wins');
   assert.equal(quote.children[0].textContent,'Sol');
-  assert.equal(summary.children[2].textContent,'+2.25 s vs best');
+  assert.equal(news.children[0].textContent,'+2.25 s vs best');
+  assert.ok(!hero.children.some(c=>c.className==='wtGrant'));
   assert.equal(d.events[2].best,162);
   assert.equal(d.replay.length,0);
 });
@@ -190,4 +185,25 @@ test('World Tour replays show the next attainable medal and retire the target at
   assert.match(stage.objective(data,1),/Diamond.*250,000/);
   Object.assign(row,{diamond:true,best:275400});
   assert.equal(stage.objective(data,1),'Beat your best · 275,400 pts');
+});
+
+
+test('each first clear shows the actual gear, rank first and incremental rider XP',()=>{
+  const d=WorldTour.restore(null,'cosmo');
+  Ride.setCourse(0);
+  for(let i=0;i<3;i++){
+    const s=Ride.start(WorldTour.events[i].mode,'cosmo');
+    WorldTour.setup(s,d,i);
+    Object.assign(s,{finish:true,time:145.61,place:1,score:300000});
+    s.chapter.margin=561;
+    const r=WorldTour.award(d,s);
+    const [hero,quote,bar]=stage.result(d,s,r,[],[],()=>{}).children;
+    const grant=hero.children.find(c=>c.className==='wtGrant');
+    assert.equal(grant.dataset.slot,WorldTour.prizes[i].slot);
+    assert.equal(grant.children[2].textContent,WorldTour.events[i].reward);
+    assert.equal(bar.children[0].textContent,r.after.rank);
+    assert.equal(bar.children[1].textContent,'+300 XP');
+    assert.equal(bar.children.at(-1).textContent,'Cosmo · '+(i+1)*300+' / 900 XP');
+    if (i===2) assert.match(quote.children[1].textContent,/back to claim this slope/);
+  }
 });

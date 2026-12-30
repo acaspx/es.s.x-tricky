@@ -27,11 +27,15 @@ const Rhythm = (() => {
     const reach = windowAt(u,0,.12,.88,1);
     m.x = .37*high;
     m.y = 2.035*high;
-    m.z = -reach*(.91-.74*high);
+    // Pass in front of the visor on the way up and on the return.
+    // Only pull the deck over the shoulder once it clears the helmet.
+    m.z = -reach*(.91-.74*windowAt(u,.27,.35,.65,.73));
     m.ry = 4*PI*ramp(u,.30,.70);
     m.rx = -.1*high;
-    m.spread = .17*high;
-    m.lift = .27*reach;
+    // Fold the front shin below the hip. Leave the other boot trailing
+    // as a counterweight instead of stacking the generic split on this tuck.
+    m.spread = .048*high;
+    m.lift = .21*reach;
     m.bank = -.31*high;
   }
 
@@ -269,6 +273,12 @@ const Rhythm = (() => {
     out[0] = d*(p.fit.stance+m.spread) + .09*p.extension*p.accent.dip;
     out[1] = .138 + m.lift*(1+d*.3) + p.extension*Math.max(0,d*p.accent.knee);
     out[2] = d*p.extension*p.accent.scissor - (.31-d*.064)*p.lotus;
+    if (p.orbit) {
+      const spring = p.orbit * sin(2*PI*(p.phase-.12));
+      out[0] = d*(p.fit.stance + m.spread) - .055*p.orbit;
+      out[1] = .138 + m.lift + (d>0 ? .106 : -.064)*p.orbit + .032*d*spring;
+      out[2] = (d>0 ? .034 : .238)*p.orbit + .05*spring;
+    }
     // Switch the leading boot as the deck fans past the rider.
     if (p.fan) {
       out[1] += d*.19*p.fan;
@@ -326,7 +336,13 @@ const Rhythm = (() => {
       id = rivals[s.name];
       nova = id === 'nova';
     }
-    const lean = (s.lean || 0) + 0.13 * (s.carveLean || 0),
+    // All choreography is authored with the right foot at +X. Convert
+    // transverse inputs once into that space. World steering never flips.
+    const lead = s.stance === 'regular' ? -1 : 1;
+    const carve = (s.carveLean || 0)*lead;
+    const lean = (s.lean || 0)*lead + .13*carve,
+      axis = s.edgeAxis == null ? lean : s.edgeAxis*lead,
+      sidecut = s.sidecut == null ? lean : s.sidecut*lead,
       // Open the old hand fully before the opposite arm takes over.
       reach = (s.hand || 0) * (s.swapFrom ? smooth(Math.abs(s.swapAge-.08)/.074) : 1),
       tilt = s.balance || 0;
@@ -346,7 +362,7 @@ const Rhythm = (() => {
     const folded = s.windup || 0;
     const u = releaseCatch(clamp(s.special || 0));
     const kick = sin(u * PI);
-    const turn = s.edgeChange || 0,
+    const turn = (s.edgeChange || 0)*lead,
       speed = s.tuck ?? Number(!!s.boost);
     const crash = s.down ? sin((PI * s.down) / 0.82) : 0;
     const bend = (s.squat || 0) * (0.7 + 0.46 * (s.powder || 0));
@@ -390,7 +406,7 @@ const Rhythm = (() => {
         if (id === 'riff') { move.spread += .16 * peak; move.ry = -.54 * peak; }
         if (id === 'vesper') { move.z -= 0.28 * peak; move.ry -= 0.67 * peak; }
       } else if (id === 'nova') { move.y -= 0.17 * peak; move.spread += 0.16 * peak; move.rz -= 0.32 * peak; }
-      else if (id === 'jett') move.spread += .11*peak;
+      else if (id === 'jett') move.lift += .035*peak;
       else if (id === 'mika') { move.spread = 0.21 * peak; move.lift = 0.18 * peak; move.bank -= 0.31 * Math.sin(2 * PI * u) * peak; }
       else if (id === 'rook') { move.lift = 0.34 * peak; move.spread = -0.14 * peak; move.flip -= 0.38 * peak; }
       else if (id === 'riff') move.bank -= .28 * peak;
@@ -420,7 +436,7 @@ const Rhythm = (() => {
     // Carry the last bit of weight through the pop, relax it for the grab.
     const drive = (s.reduced ? 0 : (1 - rail) * (1 - dance) * transfer) *
       smooth(((s.v || 0) - 6) / 21);
-    const arc = drive * Math.max(-1, Math.min(1, .7 * (s.carveLean || 0) + .3 * lean));
+    const arc = drive * Math.max(-1, Math.min(1, .7 * carve + .3 * lean));
     const pressure = arc * arc;
     const contact = (1-rail)*transfer*smooth(((s.v||0)-6)/21);
     const skid = (s.ice || 0)*contact*lean;
@@ -429,8 +445,8 @@ const Rhythm = (() => {
     // Pressure moves from the knees to the pelvis to the shoulders. During
     // a reversal the trailing hand still follows the previous arc.
     const flow = drive * (1 - reach) * (1 - folded);
-    const change = flow * ((s.edgeAxis ?? lean) - (s.carveLean ?? lean));
-    const weight = flow * (.5 * lean + .32 * (s.carveLean || 0) + .18 * (s.edgeAxis || 0));
+    const change = flow * (axis - carve);
+    const weight = flow * (.5 * lean + .32 * carve + .18 * axis);
     const wallFlex = flow * (s.wallLoad || 0);
     const flex = .24*wallFlex + flow * (.26 * edge + .24 * brake + .20 * speed + .3 * (s.compression || 0));
     const settle = flow * (1 - .4 * speed);
@@ -439,18 +455,18 @@ const Rhythm = (() => {
     const rebound = flow * Math.sin(PI*clamp((s.rebound || 0)/.26))**2;
     // The board sets first. Load the outside knee and let the shoulders
     // settle later. All pulses use simulation time so a hitch cannot prolong them.
-    const bite = flow * edge * (s.carveLean ?? lean);
+    const bite = flow * edge * carve;
     const release = Math.min(1,Math.abs(change));
     // A planted turn compresses the legs and trails the inside glove.
     // Release the hand before crossing flat or reaching for a grab.
-    const edgeHold=flow*(s.sidecut || 0)*(1-release)*smooth(Math.abs(arc));
+    const edgeHold=flow*(s.sidecut || 0)*lead*(1-release)*smooth(Math.abs(arc));
     const tuckIn=flow*(s.approach || 0);
     // On a straight, trail the elbows and lower the shoulders into the wind.
     // Open the leading arm back up for balance as pressure builds on an edge.
     const sprint = flow * (s.boostFlow || 0) * speed * (1 - .8*brake) * (1 - Math.min(1,pressure));
     // As the rider releases one edge, lead the board with the head and
     // unwind the shoulders through flat. Preserve loaded grab targets.
-    const look = flow * ((s.edgeAxis ?? lean) - (s.sidecut ?? lean)) * (1-brake);
+    const look = flow * (axis - sidecut) * (1-brake);
     const switchWeight = Math.min(1,Math.abs(look));
     const impactAge = s.landingTime >= 0 ? s.time - s.landingTime : -1;
     const settleHit = impactAge > 0 ? flow*(s.powder||0)*sin(PI*clamp(impactAge/.32))**2 : 0;
@@ -486,7 +502,7 @@ const Rhythm = (() => {
       -.078*sprint + .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
       .17*change - .065*bite - .15*weight + .10*settle + stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
-      -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
+      -0.51 * lead * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
       (id === 'vesper' ? 0.38 : id === 'mika' ? -0.21 : 0) +
       (id === 'jett' ? 0.65 * kick : 0) +
       (id === 'riff' ? -.23 + .35 * kick : 0) +
@@ -505,12 +521,15 @@ const Rhythm = (() => {
       (tip ? 0.47 : 0.32) * side * reach - 0.08 * counter -
       0.1 * turn;
     const shift = .043 + .08 * speed + .085 * folded + .075 * set + .038*flex - .05*weight;
+    // Let the nose set the line before the torso catches it. On a speed
+    // check the deck comes across the fall line. Keep rail and grab axes
+    // separate so airborne yaw never changes the scored rotation.
+    const heading = s.noseAngle == null ? lean*.55 : s.noseAngle*lead;
+    const align = smooth(((s.v || 0)-5)/19)*(1-rail)*(1-floating);
     const boardYaw =
-      .76 + .14*tuckIn - .075*edgeHold - contact*(.06*lean+.034*(s.edgeAxis||0)) + .12*skid - .082*turn*contact + .36 * speed + .25 * press - 0.56 * counter - 0.23 * offAxis -
-      0.47 * brake -
-      (0.31 + 0.095 * edge) * lean -
-      0.72 * rail -
-      0.15 * turn +
+      .76 + align*(.56+.07*tuckIn) - heading*(1-rail) + .12*skid +
+      (.36-.17*align)*speed + .25*press - .56*counter - .23*offAxis -
+      (.47+.27*align)*brake - .72*rail +
       0.25 * floating * (nova ? 1 : -1) +
       0.19 * folded;
     const bank =
@@ -525,6 +544,8 @@ const Rhythm = (() => {
     // Each rig owns one output, so an entire pack can change edges or
     // land together without creating a new object for every pose.
     out.id = id;
+    out.lead = lead;
+    out.orbit = rotorMove ? windowAt(u,.075,.32,.68,.925) : 0;
     out.clock = t;
     out.celebrate = s.celebrate;
     out.variation = variation;
@@ -555,12 +576,15 @@ const Rhythm = (() => {
     out.look = look;
     out.hips = hips;
     out.pitch = pitch;
-    out.twist = twist;
+    out.twist = twist - .31*align + .23*heading;
     out.roll = roll;
     out.shift = shift;
     out.boardYaw = boardYaw;
-    out.bank = bank;
-    out.head = head;
+    // Positive rotation about the nose rolls the upper body onto
+    // the new edge. Let the rider unbank through the pop.
+    const rideBank = (.23 + .13*edge)*lean + .092*edgeHold - .095*skid - .24*tilt;
+    out.bank = mix(bank,rideBank,contact);
+    out.head = head - .07*align + .45*heading;
     out.grip = grip;
     out.lean = lean;
     out.rail = rail;
@@ -580,6 +604,7 @@ const Rhythm = (() => {
     out.bend = bend;
     out.nova = nova;
     finishPose(out, s);
+    out.boardYaw *= lead;
     return out;
   }
 
@@ -688,6 +713,7 @@ const Rhythm = (() => {
     if (p.id === 'jett' && !alt && !p.superMove) {
       const t = p.rotor = windowAt(u,.16,.32,.68,.84);
       p.top = mix(p.top,1.01,t);
+      p.hips *= 1-t;
       p.pitch *= 1-t;
       p.roll *= 1-t;
       p.twist = mix(p.twist,-.24,t);
@@ -863,7 +889,7 @@ const Rhythm = (() => {
     if (p.rotor || p.clutch) {
       if (p.superMove) superArm(p,d,hand);
       else signatureArm(p,d,hand);
-      if (p.rotor && d < 0) return blendArm(hand,p.rotor,-.87,top+.13,.24);
+      if (p.rotor && d < 0) return blendArm(hand,p.rotor,-.8,top+.14+.08*sin(2*PI*p.phase),.18);
       const at = deckPoint(p.move, p.rotor ? 0 : .48*d,
         p.rotor ? -.063 : .046, p.rotor ? 0 : -.17, p.target ??= []);
       return blendArm(hand,p.rotor || p.clutch,at[0],at[1],at[2]);

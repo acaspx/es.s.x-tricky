@@ -52,6 +52,39 @@ const Ride = (() => {
   }
   const iceAt = (x,z) => Math.max(mountains.iceAt(course,x,z,!!classicTerrain),
     glaze(x,z)*(course===6 ? .69 : .94));
+  // Windblown pockets fan out from alternating shoulders. Keep both the
+  // fast line and the landing clear. The renderers sample this same field.
+  const drifts = new Array(length + 1);
+  function bakeDrifts() {
+    drifts.fill(undefined);
+    let side = course % 2 ? 1 : -1;
+    for (let z = 218 + 17*course; z < length-120; z += 207) {
+      const half = 33 + (z % 13);
+      if (lineAt(z) || gapAt(z) || mountains.cover(course,z) ||
+          ramps.some(f => f.end > z-half-45 && f.z < z+half+32)) continue;
+      drifts.fill({z, half, side, x: 2.4 + (z % 5)*.85}, z-half,z+half+1);
+      side *= -1;
+    }
+  }
+  function driftAt(x,z,ice) {
+    const patch=drifts[Math.floor(z)];
+    if (!patch || lineAt(z)) return 0;
+    ice ??= iceAt(x,z);
+    if (ice>=1) return 0;
+    const u=(z-patch.z)/patch.half;
+    const across=Math.abs(x*patch.side-patch.x-2.8*u);
+    const depth=(1-smooth(Math.abs(u))) * (1-smooth((across-1)/3.6));
+    return depth*(1-ice)*(1-mountains.shelter(course,x,z));
+  }
+
+  // Speed cost in m/s. Give back glide on descents and in tunnels. A
+  // clean arc costs less than scrubbing the tail across the direction of travel.
+  function resistance(x,z,ice,slope,depth,slip) {
+    const glide = Math.max(ice, .85*mountains.shelter(course,x,z),
+      .86*smooth((-slope-.035)/.24));
+    return smooth((z-108)/56)*((1-glide)*(1.12+1.4*clamp(slope*4,0,1)+
+      1.55*clamp(slip,0,1)) + depth*4.6);
+  }
   let course = 0;
   let classicTerrain = false;
   // Pre-18 challenges replay on the recorded course, including its narrower
@@ -277,6 +310,12 @@ const Ride = (() => {
     const load=s.edgeAxis*(1-.38*s.ice)*(1-.22*s.looseSnow);
     s.sidecut+=(load-s.sidecut)*(1-Math.exp(-rate*t));
     const bite=Math.min(1,Math.abs(s.sidecut));
+    // The edge loads before the centre of mass has caught up. On grip,
+    // the front contact can pull a small correction through the old arc.
+    if (!s.oldGlide && !brake) {
+      const crossing=clamp(Math.abs(s.edgeAxis-s.vx/speed),0,1);
+      response *= 1 + .115*crossing*(1-s.ice)*(1-s.looseSnow);
+    }
     const trim=1-Math.abs(input);
     const radius=brake ? 1 : 1-.205*trim*(1-bite);
     const goal=Math.atan2(drift*radius,speed);
@@ -863,6 +902,7 @@ const Ride = (() => {
     bakeDescent();
     bake();
     bakeWalls();
+    bakeDrifts();
     indexContacts();
     return course;
   }
@@ -939,7 +979,7 @@ const Ride = (() => {
       rooftops: 0,
       cliff: null,
       skims: 0,
-      carveLean: 0, curveSlip: 0, wallLoad: 0,
+      noseAngle: 0, carveLean: 0, curveSlip: 0, wallLoad: 0,
       sidecut: 0, approach: 0, cleanTakeoff: 0,
       wallSide: 0, wallRise: 0, wallDelay: 0, wallAirs: 0, wallLands: 0,
       deck: null,
@@ -1693,7 +1733,11 @@ const Ride = (() => {
     s.moveDuration = 1.01;
     s.committed = s.time - s.lastChoice <= 0.8 || perfect || !!s.buffer || !!s.railLink;
     if (gap) force += 0.65 + 0.06 * gap.drop;
-    if (!oldDescent && gap?.span >= 64 && !sky) force += .32*smooth((s.v-19)/6);
+    if (!oldDescent && gap?.span >= 64 && !sky) {
+      // The two long gaps need the extra fraction of a second lost to snow
+      // drag. Scale it out on a slow entry so they still require an approach.
+      force += (s.oldGlide ? .32 : .56)*smooth((s.v-19)/6);
+    }
     s.stale = source === 'flat' && s.flatCooldown > 0;
     // Terrain always pays in full. It cannot reset the flat jump cooldown.
     if (source === 'flat') s.flatCooldown = 4.8;
@@ -2752,8 +2796,10 @@ const Ride = (() => {
       // Past the last crest the field has to earn the pass. Fade out
       // catch-up, then charge the same speed cost for leaning into turns.
       const final = clamp((a.z - courses[course].finale.start) / 240, 0, 1);
+      const drag = s.oldGlide || a.air || a.down ? 0 :
+        resistance(a.x,a.z,ice,grade(a.x,a.z),driftAt(a.x,a.z,ice),0);
       a.v +=
-        (a.pace + .12 + .18 * course + ice * 2.7 + (cup ? .42 : 0) +
+        (a.pace - drag + .12 + .18 * course + ice * 2.7 + (cup ? .42 : 0) +
           (s.time < 3 ? 12 : 0) +
           (a.takeoff?.drop ? 4 : 0) + (a.z > length - 260 ? 1.8 : 0) +
           (a.surge ? 6 : a.challenge ? 4.1 : 0) +
@@ -3080,6 +3126,7 @@ const Ride = (() => {
     if (contact && carry) target = Math.max(target, 30 + carry * 11) + 2 * carry;
     const wall = carving ? wallHeight(s.x,s.z) : 0;
     s.wallLoad += ((contact ? clamp(wall/3,0,1) : 0)-s.wallLoad)*(1-Math.exp(-13*t));
+    const patch = contact && !s.oldGlide && !s.h && !s.onShelf ? driftAt(s.x,s.z,s.ice) : 0;
     const powder = clamp((Math.abs(s.x) - 8.3) / 2, 0, 1) * (1-.85*s.wallLoad);
     // Model pressure on the downhill edge independently of steering. It
     // peaks as the board cuts across its old velocity and relaxes on release.
@@ -3088,12 +3135,19 @@ const Ride = (() => {
       ? clamp(((Math.abs(s.lean) * 0.65 + 0.42 * slip + carry * 0.4) * s.v) / 26, 0, 1)
       : 0;
     s.edgeLoad += (pressure - s.edgeLoad) * Math.min(1, t * 14);
-    s.looseSnow += ((contact ? powder : 0) - s.looseSnow) * Math.min(1, t * 11);
+    s.looseSnow += ((contact ? Math.max(patch,powder) : 0) - s.looseSnow) * Math.min(1, t * 11);
     s.braking += (Number(contact && brake) - s.braking) * Math.min(1, t * 10);
     if (contact && !brake) {
       // Convert speed into height up the transition and return it on exit.
       if (wall) target -= 4.8*s.wallLoad*clamp(Math.sign(s.x)*s.vx/13,-1,1);
       target += clamp(-slope * 14, -2.4, 3.2) - powder * powder * (course === 2 ? 1.35 : 3.6);
+    }
+    if (contact && !brake && edgeRide && !s.oldGlide && !s.onShelf && !s.h) {
+      const scrub = Math.abs(s.noseAngle - Math.atan2(s.vx,Math.max(16,s.v)));
+      const climbing = wall ? clamp(Math.sign(s.x)*s.vx/13,0,1)*s.wallLoad : 0;
+      const cost = resistance(s.x,s.z,s.ice,slope,patch,scrub) + 1.35*climbing;
+      // Save the run-in energy for a charged lip and keep boost worth using.
+      target -= cost * (run ? .25 : s.boost || s.burst || carry ? .66 : 1);
     }
     // Reward chaining a paid boost into a pad or a clean trick landing.
     if (s.boost && s.burst && !s.surge && !s.oldSummit && !s.practice)
@@ -3426,6 +3480,16 @@ const Ride = (() => {
     while (s.wreckage.length && s.time - s.wreckage[0].time > .72) s.wreckage.shift();
     const cut = s.rail || s.air || s.down ? 0 : clamp(edgeRide ? .68*s.vx/15.2+.32*s.sidecut : s.vx/15.2, -1, 1);
     s.carveLean += (cut - s.carveLean) * (1 - Math.exp(-t * 12));
+    // Steering leads the mass. Blend the loaded edge with the actual track
+    // angle. On glass the tail keeps sliding after the nose changes direction.
+    // Carry that angle off the lip and release it over the first part of flight.
+    const onSnow = !s.rail && !s.air && !s.down;
+    const pathAngle = Math.atan2(s.vx,Math.max(18,s.v));
+    const turnIn = s.edgeAxis - s.sidecut;
+    const nose = onSnow ? clamp(.77*pathAngle + .25*s.sidecut +
+      (.37+.12*s.ice)*turnIn + .13*s.edgeAxis*s.braking,-.78,.78) : 0;
+    const follow = onSnow ? (nose*s.noseAngle < 0 ? 32 : 23) - 4*s.looseSnow : 14;
+    s.noseAngle += (nose-s.noseAngle)*(1-Math.exp(-t*follow));
     // Fixed-clock damping keeps the camera consistent at different refresh
     // rates. Bound the lag so the landing and takeoff remain in frame.
     s.cameraH = clamp(
@@ -3675,6 +3739,7 @@ const Ride = (() => {
       next.night = previous.night;
       next.reduced = previous.reduced;
       next.gear = previous.gear;
+      next.stance = previous.stance;
       next.prevBoost = previous.prevBoost;
       next.prevGrab = previous.prevGrab;
       next.prevJump = next.lockJump = previous.prevJump;
@@ -3703,7 +3768,7 @@ const Ride = (() => {
     shelter: (x,z) => mountains.shelter(course,x,z),
     cavernLight,
     chaseHeight,
-    iceAt, lineAt, fastLineX, glaze, outsideBank, chuteView,
+    iceAt, driftAt, lineAt, fastLineX, glaze, outsideBank, chuteView,
     format,
     sky: mountains.sky,
     lighting: mountains.lighting,

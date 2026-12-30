@@ -348,6 +348,7 @@ const Showcase = (() => {
       const s = playback.present(frames[index], frames[min(index + 1, frames.length - 1)], time / Ride.dt - index, buffer);
       s.rider = id;
       s.gear = gear;
+      s.stance = preferences.stance;
       s.night = night;
       s.reduced = still;
       last = now;

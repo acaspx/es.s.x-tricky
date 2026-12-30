@@ -456,6 +456,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     // Use the handling field itself, sampled once when the strip is built.
     {
       const ice = p.frost = Ride.iceAt(x,z);
+      const drift = Ride.driftAt(x,z,ice);
+      if (drift) {
+        const ridge = .5+.5*Math.sin(z*.65+x*2.8);
+        p.tint.lerp(color(dunes ? 0xffe4a7 : 0xfffafa), drift*(.58+.36*ridge));
+      }
       if (ice && !dunes) {
         const glint = Math.pow(.5 + .5 * Math.sin(x * 2.3 + z * .44 + Math.sin(z*.2)), 8);
         p.tint.lerp(color(0x258fdb), ice * (.76 - .26*glint));

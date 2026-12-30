@@ -17,6 +17,7 @@ INFO = f"""PeakShredX  /  v{VERSION}  /  Desktop playtest
 3. Try Big Air, then choose a course and open Practice Lines. Ready for Kai?
    Choose Story Mode and start the World Tour.
 
+Choose Regular or Goofy in Settings > Controls > Stance.
 Arrow keys steer. Tap X in Assisted mode for a trick. Shift toggles boost.
 Press P to pause. How to Play covers gamepads, keyboard bindings and manual tricks.
 

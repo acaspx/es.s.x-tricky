@@ -1,6 +1,12 @@
-# Playtest log · 0.42.0
+# Playtest log · 0.46.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Stance and carving · 0.46.0
+
+The same 136 scripted scenarios ran across seven courses on 0.45.0 and 0.46.0. Mean finish time on the 52 drive runs increased from 173.80 to 176.53 seconds. All 28 hands-off runs scored zero. The seven timed and seven cutback runs had zero bails. In a separate timed-grab sweep, all eight riders cleared all seven courses without a bail after adjusting lift on the longest gaps. These checks measure the simulation. They do not measure device frame rates or human difficulty.
+
+The stance tests compare the same inputs in both stances, boot positions against binding geometry, face orientation on instanced meshes and playback of a real 0.45.0 sprint. The browser preview retained Goofy after a reload. Reward layouts were checked with sample results at 390 and 812 pixels wide.
 
 ## Tour ratings · 0.42.0
 

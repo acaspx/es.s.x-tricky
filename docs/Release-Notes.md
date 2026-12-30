@@ -2,6 +2,15 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.46.0 · Follow the nose
+
+- Pick **Regular** or **Goofy** in **Settings → Controls → Stance**. The board leads into the carve, the shoulders follow, and the tail slides longer on ice.
+- Look for soft patches on all seven mountains. Save speed by taking the firm line. The longest gaps still reward a fast approach.
+- Dom tucks his front knee and brings the board clear of his visor before the overhead spin. Look for the catch in **Locker → Moves**.
+- Home and World Tour share a portrait style. Tips cycle automatically, and the duel shows more of both riders.
+- See new gear on the results screen. **Equip now** is optional. Choose **Next** to move on. Your rank, XP gain and total appear together.
+- Personal ghosts remember the lead foot. Challenge links recorded in earlier releases keep their original handling.
+
 ## 0.45.0 · Above the crowd
 
 - Open **Locker → Moves** and watch the catch. Dom spins the board overhead on one palm. Yuna swings Wild Spin around her front boot. Cosmo scratches the deck back before the second spin.

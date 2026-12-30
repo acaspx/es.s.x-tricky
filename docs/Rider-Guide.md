@@ -4,13 +4,13 @@
 
 ## Kestrel Ridge with Kai
 
-Choose **Story Mode** and pick a rider. The Open Qualifier unlocks Northstar for a podium. In Skyline Jam, 18,000 points earns the Polar Flare jacket. Beat Kai in the Rival Duel for Goldwing. Each event has three stars. Only improvements to your best result add XP. You can switch riders and return to an earlier chapter later.
+Choose **Story Mode** and pick a rider. The Open Qualifier unlocks Northstar for a podium. In Skyline Jam, 18,000 points earns the Polar Flare jacket. Beat Kai in the Rival Duel for Goldwing. Each new star on that rider’s best result earns 100 XP, up to 300 per event and 900 across the three events. Improving a Bronze to Gold adds 200 XP. Matching your best adds zero. Platinum and Diamond improve your medal and can earn you an Ace title at the same 900 XP. You can switch riders and return to an earlier chapter later.
 
 Choose **Quick Race** in the same rider menu to race on the mountain you selected at home.
 
 ## Chasing Platinum and Diamond
 
-Finish the Rival Duel and continue through the gear reveal to **Tour ratings**. Return any time by choosing the same rider in Story Mode. The game highlights your lowest medal unless a full replay is in progress. Select any card for its target and use the middle button for a single event. Bronze, Silver and Gold correspond to one, two and three stars. The event cards show your highest medal. Platinum and Diamond each require a three-star finish and the corresponding target in one run. The home tile keeps the nine stars for XP. Earn three Diamonds with one rider for **Diamond Ace**.
+New gear appears on the results screen. Choose **Equip now** to wear it, or keep your current kit. After winning the Rival Duel, choose **Next** for **Tour ratings**. Return any time by choosing the same rider in Story Mode. The game highlights your lowest medal unless a full replay is in progress. Select any card for its target and use the middle button for a single event. Bronze, Silver and Gold correspond to one, two and three stars. The event cards show your highest medal. Platinum and Diamond each require a three-star finish and the corresponding target in one run. The home tile keeps the nine stars for XP. Earn three Diamonds with one rider for **Diamond Ace**.
 
 | Kestrel Ridge event | Platinum target | Diamond target | Line to try |
 |---|---|---|---|
@@ -46,6 +46,10 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 | Restart, mute, full screen | R, M, F | Y to restart offline, menus for sound and screen |
 
 In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
+
+Choose **Settings → Controls → Stance** before you drop in. Regular puts your left foot forward and Goofy puts your right foot forward. The setting applies to all riders on this device. Your steering inputs and trick timing stay the same. Set it between runs for recorded races and challenges.
+
+Roll onto one edge before a bend and let the board run flat as you switch sides. A sharp correction drags the tail and costs speed. The lighter, loose patches on the shoulders slow you more. Ride the firmer line around them, then carry your speed through an icy tunnel or down a steep approach. Climbing a bank costs momentum. Aim back down before you reach the lip.
 
 From **Settings** on the menu or pause screen, change the nine riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
 

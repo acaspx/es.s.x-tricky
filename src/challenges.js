@@ -4,7 +4,7 @@
 const Challenges = ((ride, ghosts) => {
   const ids = ['sprint', 'carve', 'hidden', 'switch', 'press', 'sky', 'fork0', 'fork1', 'fork2', 'fork3', 'fork4', 'fork5', 'fork6', 'fork7', 'fork8', 'fork9', 'fork10', 'fork11'];
   const maxTicks = 30 * 120;
-  const version = 22;
+  const version = 23;
   function section(id) {
     if (!ids.includes(id)) throw RangeError('Unknown challenge');
     return ride.practice(id, 'nova').practice;
@@ -39,7 +39,7 @@ const Challenges = ((ride, ghosts) => {
     // Preserve the lower nibble of v1–4. v5 adds Pro and the cosmetic
     // variation, so another rider sees the move that set the time.
     const config = Number(s.assist) + 2 * ride.roster.ids.indexOf(s.rider) +
-      (s.pro && !s.assist ? 16 : 0) + (s.gear?.variation === 1 ? 32 : 0);
+      (s.pro && !s.assist ? 16 : 0) + (s.gear?.variation === 1 ? 32 : 0) + (s.stance === 'regular' ? 64 : 0);
     return {
       bytes: [version, s.course, id, config],
       ticks: 0
@@ -77,7 +77,7 @@ const Challenges = ((ride, ghosts) => {
       (b[0] === 1 && b[3] > 3) ||
       !ride.courses[b[1]] ||
       !ids[b[2]] || (b[0] < 17 && b[2] >= 16) || (b[0] < 16 && b[2] >= 14) || (b[0] < 12 && b[2] >= 12) || (b[0] < 7 && b[2] >= 10) ||
-      (b[0] < 5 ? b[3] >= 16 : b[3] >= 64 || (b[3] & 17) === 17) ||
+      (b[0] < 5 ? b[3] >= 16 : b[3] >= (b[0] < 23 ? 64 : 128) || (b[3] & 17) === 17) ||
       (b[3] & 15) >= 2 * ride.roster.ids.length
     )
       throw Error('Unknown replay');
@@ -93,6 +93,8 @@ const Challenges = ((ride, ghosts) => {
     s.assist = assist;
     s.pro = header.pro;
     if (header.variation) s.gear = { variation: 1 };
+    s.stance = b[3] & 64 ? 'regular' : 'goofy';
+    s.oldGlide = b[0] < 23;
     s.oldResponse = b[0] < 22;
     s.oldGrips = b[0] < 20;
     s.oldLine = b[0] < 19;

@@ -216,13 +216,17 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
 
   const axis = new T.Vector3(), bend = new T.Vector3(), binormal = new T.Vector3();
   const center = new T.Vector3(), radial = new T.Vector3(), direction = new T.Vector3();
-  function sweep(limb, a, b, c) {
+  function sweep(limb, a, b, c, lead) {
     const rows = limb%2 ? arm : leg;
     const half = Math.max(.001, axis.subVectors(c,a).length()*.5);
     axis.normalize();
     bend.lerpVectors(a,c,.5).sub(b).negate();
     const height = bend.length();
     bend.normalize();
+    // Form a right-handed frame after changing stance. A reflected
+    // instance matrix would reverse face winding in the whole suit.
+    axis.x *= lead;
+    bend.x *= lead;
     binormal.crossVectors(axis,bend).normalize();
     // Limit the inner fabric to the bend radius. At full compression
     // Monk's and Dom's inseams otherwise fold through themselves.
@@ -230,6 +234,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
     if (gpu) {
       const at = 16 * limb;
       a.toArray(frames, at);
+      frames[at] *= lead;
       frames[at+3] = half;
       axis.toArray(frames, at+4);
       frames[at+7] = Math.min(1, inside);
@@ -242,7 +247,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
     let at = stride * limb * 3, lastSlope;
     for (let i = 0; i < rings; i++) {
       const { t, radius, rise, slope, tilt, scale } = rows[i];
-      center.copy(a).addScaledVector(axis,t*half).addScaledVector(bend,height*rise);
+      center.set(lead*a.x,a.y,a.z).addScaledVector(axis,t*half).addScaledVector(bend,height*rise);
       // Outside the elbow/knee the rings have a common tangent.
       if (slope !== lastSlope) {
         direction.copy(axis).multiplyScalar(half).addScaledVector(bend,height*slope).normalize();
@@ -1123,13 +1128,15 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         const inside = d * p.weight;
         // Change the knee pole with the pelvis, maintaining separation
         // as the rider lies lengthwise and both legs kick off the tail.
-        if (p.worm) joint(.416*fit.legs, d*.48*(1-p.worm)-.15*p.worm,
+        if (p.orbit) joint(.416*fit.legs,
+          d*(.48-.21*p.orbit), -.1+.22*p.orbit, -1);
+        else if (p.worm) joint(.416*fit.legs, d*.48*(1-p.worm)-.15*p.worm,
           -.1-.29*p.worm, p.worm*(1+.92*d)-1);
         else joint(.416 * fit.legs,
           d * (.48 + p.lotus*1.8 - .14*p.flex) + .26*p.lean + .24*p.weight + .6*p.counter + .22*p.turn,
           -.1 + .17*inside + d*.1*p.change, -1 + d*p.counter*.44 - .18*inside);
         if (p.worm) b.y = Math.max(b.y,.157*p.worm);
-        if (suit) suit.sweep(first, a, b, c);
+        if (suit) suit.sweep(first, a, b, c, p.lead);
         else {
           thigh(a, b);
           const lowerLeg = shin(b, c);
@@ -1139,6 +1146,11 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         boot.position.copy(c);
         boot.rotation.set(p.arch ? p.move.rx : p.move.lift - .66*c.z,
           -d*.16-p.move.lift-1.43*p.worm, d*p.move.lift-1.14*p.worm, 'ZXY');
+        if (p.orbit) {
+          boot.rotation.x += (.21+d*.12-boot.rotation.x)*p.orbit;
+          boot.rotation.y += (-d*.15-boot.rotation.y)*p.orbit;
+          boot.rotation.z *= 1-.71*p.orbit;
+        }
         if (p.pivot && d > 0) boot.rotation.set(p.move.rx,p.move.ry-.16,p.move.rz,'XYZ');
         if (p.back || p.free) {
           const kick = d < 0 ? p.free : 0;
@@ -1169,7 +1181,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         else joint(.4 * fit.height, d * (.66 + .1*p.settle) - .12*p.weight,
           -.68 + .07 * inside, .86 + .42*p.reach + .17*p.settle - .07*d*p.change);
         if (p.worm) b.y = Math.max(b.y,.14*p.worm);
-        if (suit) suit.sweep(first + 1, a, b, c);
+        if (suit) suit.sweep(first + 1, a, b, c, p.lead);
         else {
           stripe(sleeve(a, b), a, b);
           cuff(forearm(b, c), b, c);
@@ -1198,6 +1210,10 @@ function riderFactory(T, scene, gpu = false, studio = false) {
     });
     const along = new V(0, 0, 1), strand = new V();
     const edgeAxis = new V(1, 0, 0);
+    // The renderer instances the individual meshes. Keep every submitted
+    // transform right-handed, including gloves, bindings and ghost limbs.
+    // The deck reverses across its width to keep the nose at the lead boot.
+    const reflected = body.children.filter(child => child !== deck);
     const stance = {};
     function pose(s, t) {
       const p = Rhythm.pose(s, t, nova, id, stance);
@@ -1207,7 +1223,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       const pivotHeight = p.air ? 0.74 : 0.13;
       pivot.position.y = pivotHeight + Math.abs(p.tilt) * 0.092;
       body.position.y = -pivotHeight;
-      pivot.rotation.set((s.flip || 0) + p.crash * 3.2 + move.flip, s.spin || 0, p.bank + move.bank, 'XYZ');
+      pivot.rotation.set((s.flip || 0) + p.crash * 3.2 + move.flip, s.spin || 0, p.lead*(p.bank + move.bank), 'XYZ');
       // Bank about the length of the actual deck. Rolling the whole
       // chassis about world Z buries a tip on a heel-side turn. A butter
       // rotates about the rear contact patch instead of the board centre.
@@ -1218,7 +1234,12 @@ function riderFactory(T, scene, gpu = false, studio = false) {
         pivot.rotation.z = 0;
         pivot.position.y = pivotHeight + .17 * Math.abs(Math.sin(tilt)) + .8 * Math.abs(Math.sin(tailLift));
       }
-      body.rotation.set(0, p.boardYaw, tailLift, 'YXZ');
+      // Reflect the local skeleton, never the spin axis or terrain.
+      // A second reflection preserves the print on the deck and jacket.
+      body.scale.x = p.lead;
+      deck.scale.z = p.lead;
+      torso.scale.x = p.fit.width;
+      body.rotation.set(0, p.boardYaw, p.lead*tailLift, 'YXZ');
       if (tilt) body.rotateOnAxis(edgeAxis, tilt);
       deck.position.set(move.x, move.y, move.z);
       // Power Chord swings in the frontal plane after rolling the base out.
@@ -1234,6 +1255,7 @@ function riderFactory(T, scene, gpu = false, studio = false) {
       head.rotation.set(-p.pitch * .64 + .36 * p.reach - .2 * tilt - .22*p.worm + .18*p.point*p.disco,
         p.head - .20 * p.turn, -p.roll * .58, 'YXZ');
       for (const limb of limbs) limb(p);
+      for (const child of reflected) child.scale.x = p.lead*Math.abs(child.scale.x);
       if (suit) suit.commit();
       let previous;
       const clock = s.reduced ? 0 : t;

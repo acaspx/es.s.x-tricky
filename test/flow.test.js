@@ -33,7 +33,7 @@ test('the Arch input survives a challenge and a ghost without widening legacy fr
   const s = Ride.practice('carve','cosmo'), k = Ride.empty();
   s.assist = false;
   const log = Challenges.begin(s);
-  assert.equal(log.bytes[0],22);
+  assert.equal(log.bytes[0],23);
   let sample;
   while (!s.finish && log.ticks < Challenges.maxTicks) {
     k.arch = !!s.air;
@@ -42,7 +42,7 @@ test('the Arch input survives a challenge and a ghost without widening legacy fr
     Ride.tick(s,k);
     if (s.arch === 1) sample = s.time-.1;
   }
-  assert.equal(log.bytes[0],22);
+  assert.equal(log.bytes[0],23);
   const replay = Challenges.resolve(Challenges.encode(log));
   assert.equal(replay.time,s.time);
   assert.equal(replay.score,s.score);
@@ -51,6 +51,29 @@ test('the Arch input survives a challenge and a ghost without widening legacy fr
   assert.equal(pose.hand,0);
   log.bytes[0] = 14;
   assert.throws(()=>Challenges.resolve(Challenges.encode(log)),/Invalid input/);
+});
+
+test('prior challenge links retain their finish time and new ones retain the chosen stance', () => {
+  Ride.setCourse(1);
+  // A sprint recorded directly by the 0.45.0 build.
+  const old = Challenges.resolve('FgEAAhkJJ38JJ38B_38B_38B_38B9Q');
+  assert.equal(Math.round(old.time * 120), 1088);
+  assert.equal(Ghost.playback(old.track, 0).stance, 'goofy');
+  for (const stance of ['regular','goofy']) {
+    const s = Ride.practice('sprint','jett'), k = Ride.empty();
+    s.stance = stance;
+    const log = Challenges.begin(s);
+    while (!s.finish && log.ticks < Challenges.maxTicks) {
+      k.x = s.time < .32 ? -.8 : 0;
+      k.boost = s.time < .65;
+      Challenges.input(log,k);
+      Ride.tick(s,k);
+    }
+    const replay = Challenges.resolve(Challenges.encode(log));
+    assert.equal(replay.time,s.time);
+    assert.equal(Ghost.playback(replay.track, 0).stance,stance);
+  }
+  Ride.setCourse(0);
 });
 
 test('Prism Funk keeps palms on the deck while the wave reaches the ankles', () => {

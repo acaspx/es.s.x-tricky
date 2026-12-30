@@ -163,6 +163,7 @@
     rider: 'nova',
     keys: { ...defaults },
     scheme: 'assist',
+    stance: 'regular',
     pace: '1',
     reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
     graphics: 'auto',
@@ -310,6 +311,7 @@
   Object.assign(best, Roster.courseRecord(best));
   selectCourse(best.course);
   const access = (id) => Roster.progress(id, best);
+  if (best.stance !== 'goofy') best.stance = 'regular';
   if (!access(best.rider).open) best.rider = 'nova';
   function renderGearStats(host, id, kit) {
     const { stats } = Roster.loadout(id, kit);
@@ -390,7 +392,7 @@
   }
   function showHome() {
     const kit = outfit();
-    const key = [best.rider, kit.coat, kit.board, kit.boots, kit.variation, best.course, best.light, best.reduced, best.graphics].join('/');
+    const key = [best.rider, kit.coat, kit.board, kit.boots, kit.variation, best.stance, best.course, best.light, best.reduced, best.graphics].join('/');
     if (key !== homeKit) {
       pausedFilm = false;
       reel.restart();
@@ -779,6 +781,7 @@
         : line
           ? Ride.practice(line, best.rider)
           : Ride.start(mode, best.rider));
+    state.stance = best.stance;
     if (world) {
       lastFocus=$('race');
       WorldTour.setup(state,tourData(),worldIndex,series);
@@ -857,7 +860,7 @@
   }
 
   // Callers declare the default action first. Keep those handles stable
-  // even when the reward changes from Equip to Continue. DOM order, Tab
+  // even when a secondary action is disabled. DOM order, Tab
   // and the visible left-to-right order agree in every footer.
   let menuActions=[];
   function arrangeActions(primary=menuActions[0]) {
@@ -898,6 +901,7 @@
         : null;
     state.assist = state.challenge?.assist ?? best.scheme === 'assist';
     state.pro = state.challenge?.pro ?? best.scheme === 'pro';
+    state.stance = best.stance;
     state.reduced = best.reduced;
     if (!state.challenge) {
       state.boostLatch = false;
@@ -958,9 +962,11 @@
         $('details').scrollTop = 0;
       };
     });
+    if (paused && recording) $('stance').disabled = true;
     if (state?.challenge) {
       // A replay uses a single scheme. Keep sound, graphics, layout and
       // accessibility settings available during a timed section.
+      $('stance').disabled = true;
       $('scheme').disabled = true;
       $('scheme').title = 'Change controls between challenge runs';
     }
@@ -1730,7 +1736,7 @@
       tourSound('shard');
       chapter(j,true);
     });
-    const inspect=()=>showPrize(i,false,()=>chapter(i));
+    const inspect=()=>showPrize(i,()=>chapter(i));
     preview.onclick=inspect;
     const event=WorldTour.events[i];
     const ready=locked ? status.next : i;
@@ -1740,32 +1746,29 @@
       panel,[[cue,()=>launchWorld(ready)],['Riders',openStory],['Back',menu]]);
     if (focusTab) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   }
-  function showPrize(i, first, next) {
+  function equipPrize(item, button, focus) {
+    best.gear[best.rider]={...best.gear[best.rider],[item.slot]:item.value};
+    store();
+    tourSound('shard');
+    button.textContent='Equipped';
+    button.disabled=true;
+    focus.focus({preventScroll:true});
+  }
+  function showPrize(i, next) {
     closePrize();
     const item=WorldTour.prizes[i], owner=!!tourData().events[i].stars;
     const equipped=gearFor(best.rider)[item.slot]===item.value;
-    const {panel,display}=TourStage.prize(i,owner,gearFor(best.rider),best,first);
+    const {panel,display}=TourStage.prize(i,owner,gearFor(best.rider),best);
     prizeView=display;
     menuReturn=next;
     const buttons=[];
-    if (owner) buttons.push([equipped?'Equipped':'Equip now',()=>{
-      best.gear[best.rider]={...best.gear[best.rider],[item.slot]:item.value};
-      store();
-      tourSound('shard');
-      const equip=menuActions[0];
-      equip.textContent='Equipped';
-      equip.disabled=true;
-      if (first) arrangeActions(menuActions[1]);
-      else menuActions[1].focus({preventScroll:true});
-    }]);
-    buttons.push([first?'Continue':'Back',next]);
+    if (owner) buttons.push([equipped?'Equipped':'Equip now',()=>equipPrize(item,menuActions[0],menuActions[1])]);
+    buttons.push(['Back',next]);
     dialog(owner?'Tour reward':'Prize locker','World Tour  /  '+WorldTour.events[i].title,panel,buttons);
-    if (equipped) {
+    if (owner && equipped) {
       menuActions[0].disabled=true;
-      if (first) arrangeActions(menuActions[1]);
-      else menuActions[1].focus({preventScroll:true});
+      menuActions[1].focus({preventScroll:true});
     }
-    if (first) tourSound('surge');
   }
   function launchWorld(i,series=false) {
     closePrize();
@@ -1816,10 +1819,10 @@
     }
     extras.push(...winsSince(before,s.rider).filter(name=>name!==WorldTour.events[r.index].reward));
     const next=()=>r.after.complete ? ratings(r.completed || (r.series && r.stars) ? null : r.index) : chapter(r.stars ? r.after.next : r.index);
-    const reveal=()=>showPrize(r.index,true,next);
+    const equip=()=>equipPrize(WorldTour.prizes[r.index],menuActions[1],menuActions[0]);
     menuReturn=next;
     const back=[r.after.complete?'Tour ratings':'World Tour',next];
-    const buttons=r.unlocked ? [['Reveal reward',reveal],['Retry',restart],back]
+    const buttons=r.unlocked ? [['Next',next],['Equip now',equip],['Retry',restart]]
       : r.series && r.stars && !r.completed
         ? [['Next · '+WorldTour.events[r.index+1].title,()=>launchWorld(r.index+1,true)],back]
         : r.stars ? [back,['Retry',restart]] : [['Retry',restart],back];
@@ -2293,7 +2296,7 @@
     render(gridPose);
     signal(Run.signal(s, count));
     hide($('scout'), !scout);
-    hide($('stance'), !!scout);
+    hide($('weightHint'), !!scout);
     hide($('skipFlyover'), !!s.online);
     if (scout) {
       show('scoutTag', scout === 1 ? course.sector : course.park.name + '  /  Cliff jump');
@@ -2303,7 +2306,7 @@
       show('skipFlyover', padActive ? 'A  ·  Skip' : touchScreen.matches ? 'Skip' : 'Enter  ·  Skip');
       $('scoutTime').style.transform = 'scaleX(' + Math.min(1, Math.max(0, (Run.introSeconds - count) / 4)) + ')';
     } else {
-      show('stance', s.chapter ? trailHint : padActive ? 'Left stick  ·  Shift weight' : '←   Shift weight   →');
+      show('weightHint', s.chapter ? trailHint : padActive ? 'Left stick  ·  Shift weight' : '←   Shift weight   →');
     }
   }
   let displayPose = {};
@@ -3293,7 +3296,7 @@
   function moveFocus(dx, dy) {
     if (scene==='story') {
       if(dx) return carouselShift(dx);
-      const options=[...$('dialog').querySelectorAll('.wtTipControls button, #actions button')]
+      const options=[...$('dialog').querySelectorAll('#actions button')]
         .filter(b=>!b.disabled);
       const index=options.indexOf(document.activeElement);
       options[(index+dy+options.length)%options.length].focus();

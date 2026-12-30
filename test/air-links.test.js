@@ -291,3 +291,55 @@ test('all 24 move paths are distinct, seekable and return to both bindings', () 
   }
   assert.equal(paths.size,24);
 });
+
+
+test('lead foot mirrors the rig, never the control axis, grip or steering cost',()=>{
+  Ride.setCourse(0);
+  const runs=['regular','goofy'].map(stance=>Object.assign(Ride.start('race','jett'),{stance,v:29,z:15}));
+  const k=Ride.empty();
+  let prev=0;
+  for(let i=0;i<130;i++){
+    k.x=i<36?1:i<72?-1:0;
+    for (const s of runs) Ride.tick(s,k);
+    const [a,b]=runs, left=Rhythm.pose(a), right=Rhythm.pose(b);
+    assert.deepEqual([a.v,a.x,a.z],[b.v,b.x,b.z]);
+    assert.equal(left.lead,-1);
+    assert.equal(right.lead,1);
+    assert.equal(a.noseAngle,b.noseAngle);
+    assert.ok(Math.abs(a.noseAngle-prev)<.17);
+    prev=a.noseAngle;
+    for(const p of [left,right]){
+      assert.ok(p.lead*Math.sin(p.boardYaw)>0);
+      if (i===30) assert.ok(p.lead*Math.cos(p.boardYaw)>.2);
+      if (i===68) assert.ok(p.lead*Math.cos(p.boardYaw)<-.2);
+    }
+    if(i===30) assert.ok(a.noseAngle>.5);
+    if(i===68) assert.ok(a.noseAngle<-.5);
+  }
+  assert.ok(Math.abs(prev)<.025);
+  const track=Ghost.begin(runs[0]);
+  assert.equal(Ghost.playback(track,0).stance,'regular');
+  const s=Ride.practice('sprint','jett');
+  s.stance='regular';
+  const log=Challenges.begin(s);
+  assert.equal(log.bytes[3]&64,64);
+});
+
+test('Dom tucks at the hip without a split or a crossing boot through the overhead spin',()=>{
+  for(const bigAir of [true,false]) for(const stance of ['regular','goofy']){
+    let last;
+    for(let i=0;i<=180;i++){
+      const p=Rhythm.pose({rider:'jett',stance,special:i/180,bigAir,air:1,airLength:2.4});
+      const lead=Rhythm.foot(p,1),trail=Rhythm.foot(p,-1);
+      assert.ok(lead[0]>.24 && trail[0]<-.24 && lead[0]-trail[0]<.83);
+      if(p.move.y>p.top+.33 && p.move.y<p.top+.94)
+        assert.ok(p.move.z < -.53, 'deck clears the visor on release and catch');
+      if(p.rotor===1){
+        assert.ok(lead[1]<p.top-.48 && lead[1]>trail[1]+.1);
+        assert.ok(Math.abs(lead[2])<.1 && trail[2]>.16);
+      }
+      if(last) assert.ok(Math.hypot(...lead.map((n,j)=>n-last[j]))<.045);
+      last=lead;
+    }
+  }
+});
