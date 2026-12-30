@@ -101,7 +101,7 @@ test('radio follows the actual race, gives the rider space, then calls the highl
     const win = mode==='race' && place===1;
     radio.finish(win);
     radio.stop();
-    assert.deepEqual(calls.slice(old), [mid,'wall','crowded',win?'upset':'finishLine']);
+    assert.deepEqual(calls.slice(old), [mid,'wall','crowded',win?'win':'finishLine']);
   }
   const s = Ride.start('style','cosmo');
   s.gear = { variation: 1 };

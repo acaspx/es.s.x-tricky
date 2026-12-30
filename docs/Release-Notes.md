@@ -2,6 +2,12 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.49.0 · Mountain Radio
+
+- Hear the new host introduce each mountain, call tricks and congratulate race winners over applause. The three combo voices and rider reactions stay the same.
+- Preview the win and intro by cycling the voice test in **Settings → Sound**. Select **First Chair** for a laid-back soundtrack.
+- Songs now play at matched levels, crossfade according to each ending and ease down under speech. A short music tail follows you onto the results screen.
+
 ## 0.48.0 · Edge tracks
 
 - Carve across powder and change edges. The outside spray keeps travelling from the first turn while the new edge cuts its own groove. A brake check pushes wider shoulders of snow. Ice leaves a lighter scratch.

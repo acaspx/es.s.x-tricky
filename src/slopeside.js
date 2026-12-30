@@ -54,6 +54,10 @@ function slopeside(ctx, destination) {
     node.gain.setTargetAtTime(0, ctx.currentTime, tau);
     node.source.stop(ctx.currentTime + tau * 5);
   }
+  // Rider cues are separate music masters. Level them before the fade so
+  // a change of rider doesn't change the balance with Mountain Radio.
+  const accents = {vesper:.794, riff:.902, zen:1.035, cosmo:.955,
+    jett:.966, nova:.955, mika:.933, rook:.977};
   function music(id, full, volume) {
     const key = 'stings/' + id;
     if (!buffers.has(key) || !volume) return;
@@ -61,8 +65,10 @@ function slopeside(ctx, destination) {
     const node = flourish = source(key, ctx.destination);
     const length = full ? node.source.buffer.duration : 1.35;
     node.until = ctx.currentTime + length;
-    node.gain.value = volume * (full ? .009 : .0058);
-    if (!full) node.gain.setTargetAtTime(0, node.until - .32, .08);
+    const peak = volume * (full ? .0078 : .0056) * (accents[id] || 1);
+    node.gain.value = 0;
+    node.gain.setTargetAtTime(peak,ctx.currentTime,.01);
+    node.gain.setTargetAtTime(0,node.until - (full ? .34 : .27),.06);
     node.source.start(0, 0, length);
     node.source.onended = () => { if (flourish === node) flourish = null; };
   }

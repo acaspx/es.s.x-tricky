@@ -1,6 +1,10 @@
-# Playtest log · 0.48.0
+# Playtest log · 0.49.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Mountain Radio · 0.49.0
+
+All 338 automated tests passed. The new cases cover the win call on seven mountains, music trims, failed and superseded streams, the results fade on retry and native volume changes in the desktop download. See the [audio report](Mountain-Radio.md) for offline listening checks, measurements and the hardware checks that remain.
 
 ## Edge tracks · 0.48.0
 

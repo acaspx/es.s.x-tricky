@@ -10,9 +10,21 @@ const Soundscape = (() => {
   function track(selection, course, slot = 0) {
     if (selection === 'mountain') return playlist[((lead[course] || 0) + slot) % playlist.length];
     if (playlist.includes(selection)) return selection;
-    if (['lift', 'neon', 'kickflip', 'run'].includes(selection)) return selection;
+    if (['lift', 'neon', 'kickflip', 'run', 'firstchair'].includes(selection)) return selection;
     return course >= 2 ? 'neon' : 'lift';
   }
+  // Integrated stereo loudness, then seconds of natural decay at the tail.
+  // Match the original files on playback. No additional MP3 generation.
+  const masters = {
+    switchback: [-16.3, .86], sundog: [-15.8, .95], cipher: [-16.4, .69],
+    sugar: [-15.2, 0], lift: [-16.7, .48], neon: [-16.9, 0],
+    kickflip: [-16.4, 0], run: [-18.3, 0], sunup: [-17.8, 0],
+    firstchair: [-17.1, 1.46]
+  };
+  const trims = Object.fromEntries(Object.entries(masters).map(([name, [lu]]) =>
+    [name, Math.pow(10, (-17 - lu) / 20)]));
+  const trim = key => trims[key] ?? 1;
+  const blend = key => 1.85 + (masters[key]?.[1] ?? 0);
   function smooth(n) {
     const t = Math.max(0, Math.min(1, n));
     return t * t * (3 - 2 * t);
@@ -99,14 +111,17 @@ const Soundscape = (() => {
     out.rate = c.grain + .37 * speed + .11 * load + .1 * ice - .08 * powder;
     return out;
   }
-  return { track, mix, surface, ambient };
+  return { track, mix, surface, ambient, trim, blend };
 })();
 if (typeof module !== 'undefined') module.exports = Soundscape;
 
 // Two streamed songs, crossfaded on the audio clock. Keep the previous
 // deck audible until the next one actually starts, even on a slow link.
-function radioDeck(primary, advance) {
+function radioDeck(primary, advance, upcoming) {
   const decks = [primary, new Audio()], gains = [];
+  const key = url => url?.split('/').pop().split('.')[0];
+  const trim = el => Soundscape.trim(key(el.getAttribute('src')));
+  const blend = el => Soundscape.blend(key(el.getAttribute('src')));
   let ctx, bus, index=0, active=false, radio=true, goal=0, revision=0, pending=false, timer;
   function attach(context, destination) {
     ctx=context;
@@ -139,67 +154,119 @@ function radioDeck(primary, advance) {
     }
     param.linearRampToValueAtTime(target,now+seconds);
   }
+  // Offline builds cannot route file: media through a Web Audio graph.
+  // Use the same envelopes on their elements only while a ramp is in flight.
+  let tick, nativeLevel = 0, lastTick = 0, fadeStart, fadeTime, from, resultAt;
+  const weight = [0,0];
+  function nativeFade(seconds) {
+    fadeStart = performance.now();
+    fadeTime = seconds * 1000;
+    from = weight.slice();
+    refresh();
+  }
+  function refresh() {
+    clearTimeout(tick);
+    const now = performance.now(), dt = Math.max(0, now-lastTick);
+    lastTick = now;
+    const tail = resultAt == null ? 0 : Math.max(0,1-(now-resultAt)/3800);
+    const target = active ? goal : .23*goal*tail;
+    nativeLevel += (target-nativeLevel) * (1-Math.exp(-dt / (target<nativeLevel ? 30 : 105)));
+    if (Math.abs(nativeLevel-target)<.001) nativeLevel=target;
+    const t = Math.min(1,(now-fadeStart)/fadeTime);
+    for (let i=0; i<2; i++) {
+      const a = i===index ? Math.sin(t*Math.PI/2) : 1-Math.cos(t*Math.PI/2);
+      weight[i] = from[i] + ((i===index ? trim(decks[i]) : 0)-from[i])*a;
+      decks[i].volume = Math.min(1,nativeLevel*weight[i]);
+    }
+    if (t<1 || nativeLevel!==target || tail>0) tick=setTimeout(refresh,25);
+  }
   let returnUntil = -1;
   function level(value, talking=false) {
     const next=Math.min(1,Math.max(0,value));
     const now = ctx?.currentTime ?? 0;
     if (talking) returnUntil = now+.24;
-    const tau = talking ? .012 : now<returnUntil && next>goal ? .11 : .032;
+    const tau = talking ? .018 : now<returnUntil && next>goal ? .14 : .048;
     if (goal===next) return;
     goal=next;
     if (!active) return;
     if (ctx) bus.gain.setTargetAtTime(goal,ctx.currentTime,tau);
-    else decks[index].volume=goal;
+    else if (!pending && from) refresh();
   }
   function play(url, rotate, reset=false) {
     radio=rotate;
+    resultAt=null;
     const changed=decks[index].getAttribute('src')!==url || reset;
     if (!changed && active && !decks[index].paused) return;
     clearTimeout(timer);
-    if (changed) index=1-index;
+    // A new selection can supersede a pending request. Reuse its silent
+    // deck instead of cutting off the only audible one.
+    if (changed && !pending) index=1-index;
     const next=decks[index], prev=decks[1-index];
     if (next.getAttribute('src')!==url) next.src=url;
     if (changed) next.currentTime=0;
     if (ctx && changed) ramp(gains[index],0,.008);
-    next.loop=!radio && !ctx;
+    if (ctx && !active) ramp(bus.gain,goal,.14);
+    next.loop=false;
     const token=++revision;
     active=pending=true;
-    if (!ctx) next.volume=goal;
+    // Loop the outgoing stream as a safety net for a stalled play promise.
+    if (!prev.paused && !prev.ended) prev.loop=true;
+    if (!ctx) {
+      clearTimeout(tick);
+      if (changed) weight[index]=0;
+      next.volume = Math.min(1,nativeLevel*weight[index]);
+    }
     next.play().then(()=>{
       if (token!==revision) return;
       pending=false;
-      if (!ctx) return prev.pause();
       const overlap=!prev.paused && !prev.ended;
-      const duration=overlap ? Math.min(1.25,Math.max(.08,prev.duration-prev.currentTime || .5)) : .38;
-      // Trim the brighter masters to within half a LU of the lead track.
-      const trim = url.endsWith('/sugar.mp3') ? .89 : url.endsWith('/sundog.mp3') ? .95 : 1;
-      ramp(gains[index],trim,duration,overlap);
-      ramp(gains[1-index],0,duration,overlap);
-      bus.gain.setTargetAtTime(goal,ctx.currentTime,.05);
-      timer=setTimeout(()=>prev.pause(),duration*1000+40);
+      const duration=overlap ? Math.min(blend(prev),Math.max(.1,prev.duration-prev.currentTime || .5)) : .38;
+      if (ctx) {
+        ramp(gains[index],trim(next),duration,overlap);
+        ramp(gains[1-index],0,duration,overlap);
+        // Cancel the scheduled end of a results fade before resuming.
+        ramp(bus.gain,goal,.105);
+      } else nativeFade(duration);
+      timer=setTimeout(()=>{if (token===revision) prev.pause();},duration*1000+40);
     }).catch(()=>{
       if (token!==revision) return;
       pending=false;
       if (prev.paused || prev.ended) {active=false;return;}
       // Keep the last stream if a new request fails mid-song.
       index=1-index;
-      if (ctx) ramp(gains[index],1,.12);
-      else prev.volume=goal;
+      if (ctx) ramp(gains[index],trim(prev),.12);
+      else nativeFade(.12);
       prev.loop=true;
       radio=false;
     });
   }
-  function stop(hard) {
+  function stop(hard, results=false) {
+    const tail = active && results && !hard;
     revision++;
     pending=active=false;
     clearTimeout(timer);
     const pause=()=>decks.forEach(d=>d.pause());
-    if (!ctx || hard) {
+    resultAt=null;
+    if (hard) {
       if (ctx) ramp(bus.gain,0,.008);
+      else {
+        clearTimeout(tick);
+        nativeLevel=0;
+        weight.fill(0);
+      }
       pause();
     } else {
-      ramp(bus.gain,0,.28);
-      timer=setTimeout(pause,300);
+      // Keep a quiet bed under the first result line, then let it resolve.
+      // A retry cancels both the fade and the pending pause.
+      if (ctx && tail) {
+        ramp(bus.gain,Math.min(bus.gain.value,.23*goal),.16);
+        bus.gain.linearRampToValueAtTime(0,ctx.currentTime+3.8);
+      } else if (ctx) ramp(bus.gain,0,.56);
+      else if (from) {
+        if (tail) resultAt=performance.now();
+        refresh();
+      }
+      timer=setTimeout(pause,tail ? 3850 : 580);
     }
   }
   function end(el) {
@@ -210,7 +277,18 @@ function radioDeck(primary, advance) {
   for (const el of decks) {
     el.onended=()=>end(el);
     el.ontimeupdate=()=>{
-      if (ctx && el.duration>8 && el.duration-el.currentTime<1.6) end(el);
+      if (!active || pending || el!==decks[index] || !(el.duration>8)) return;
+      const left=el.duration-el.currentTime;
+      // Only prefetch the next rotation near the handoff, never all tracks.
+      const spare=decks[1-index];
+      if (left < blend(el)+.36) end(el);
+      else if (left<10 && radio && upcoming && spare.paused) {
+        const url=upcoming();
+        if (url && spare.getAttribute('src')!==url) {
+          spare.preload='auto';
+          spare.src=url;
+        }
+      }
     };
   }
   return {attach,play,stop,level};

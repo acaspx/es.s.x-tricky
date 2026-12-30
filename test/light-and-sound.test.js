@@ -213,7 +213,7 @@ test('returning players fetch matching voice takes for decoded and streaming aud
     })({announcer:true,voiceLevel:45},{});
     booth.warmRanks({createBufferSource(){},decodeAudioData:async bytes=>bytes},3);
     booth.preview(3);
-    const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=41');
+    const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=49');
     assert.equal(requested.at(-1), expected);
     assert.equal(requested.filter(url=>url===expected).length,2);
     for (const key of ['icy','frosty','peak']) {
@@ -248,4 +248,138 @@ test('replay rivals never trigger a Kai introduction, overtake or result',()=>{
   assert.deepEqual(calls.slice(-3),['win','finish','crowd']);
   assert.ok(!calls.some(c=>/kai|duel/i.test(c)));
   assert.ok(!caption.textContent);
+});
+
+test('first across the line wins over a PB, a nine-star sweep or a late pass on all seven mountains',()=>{
+  const calls=[], caption={}, prefs={announcer:true,captions:true,voiceLevel:60};
+  class Voice {
+    paused=true;
+    pause(){this.paused=true;}
+    play(){this.paused=false;calls.push(path.basename(this.src,'.mp3'));return Promise.resolve();}
+  }
+  const booth=read('booth','commentary',{Audio:Voice})(prefs,caption);
+  for (const course of Ride.courses.keys()) {
+    Ride.setCourse(course);
+    const s=Ride.start('race');
+    booth.begin(s);
+    booth.stop();
+    Object.assign(s,{time:92,z:Ride.length*.985,place:1,rivals:[],events:[]});
+    booth.observe(s);
+    const count=calls.length;
+    booth.finish(true,true);
+    assert.deepEqual(calls.slice(count),['win']);
+    assert.equal(caption.textContent,'Congratulations on winning the race, get ready for the next Peak!');
+    assert.ok(booth.winning());
+    booth.stop();
+    assert.equal(booth.winning(),false);
+    booth.finish(false,true);
+    assert.notEqual(calls.at(-1),'win');
+    const result={index:2,stars:3,before:{stars:8},after:{stars:9}};
+    booth.chapterResult(result,true);
+    assert.equal(calls.at(-1),'win');
+    booth.chapterResult({...result,index:1},false);
+    assert.equal(calls.at(-1),'sweep');
+  }
+  const count=calls.length;
+  prefs.mute=true;
+  booth.finish(true,false);
+  prefs.mute=false;
+  prefs.announcer=false;
+  booth.finish(true,false);
+  assert.equal(calls.length,count);
+  Ride.setCourse(0);
+});
+
+test('the music masters align to -17 LUFS, with extra overlap for decaying tails',()=>{
+  const radio=require(path.join(src,'soundscape'));
+  const tracks={switchback:-16.3, sundog:-15.8, cipher:-16.4, sugar:-15.2, lift:-16.7,
+    neon:-16.9, kickflip:-16.4, run:-18.3, firstchair:-17.1, sunup:-17.8};
+  for (const [id,lu] of Object.entries(tracks)) {
+    if (id!=='sunup') assert.equal(radio.track(id,0,1),id);
+    assert.ok(Math.abs(17+lu+20*Math.log10(radio.trim(id)))<.01);
+    assert.ok(fs.statSync(path.join(src,'../assets',id+'.mp3')).size>800000);
+  }
+  assert.ok(radio.blend('sundog')>radio.blend('neon'));
+});
+
+test('a slow spare deck survives rapid track changes and a failed load without losing the outgoing song',async()=>{
+  const tracks=[], gains=[], timers=new Set();
+  class Audio {
+    constructor(){tracks.push(this);}
+    paused=true;
+    currentTime=0;
+    duration=72;
+    getAttribute(){return this.src;}
+    pause(){this.paused=true;}
+    play(){this.paused=false;return new Promise((ok,no)=>Object.assign(this,{ok,no}));}
+  }
+  const connect=to=>to;
+  const ctx={currentTime:0,createMediaElementSource:()=>({connect}),createGain(){
+    const gain={cancelAndHoldAtTime(){},linearRampToValueAtTime(v){this.value=v;},setTargetAtTime(v){this.value=v;}};
+    gains.push(gain);
+    return {gain,connect};
+  }};
+  const make=read('soundscape','radioDeck',{Audio,
+    setTimeout(fn){timers.add(fn);return fn;},clearTimeout(fn){timers.delete(fn);}});
+  const url=id=>'assets/'+id+'.mp3';
+  const deck=make(new Audio(),()=>deck.play(url('sugar'),true),()=>url('sugar'));
+  const [b,a]=tracks;
+  deck.attach(ctx,{});
+  deck.level(.7);
+  deck.play(url('cipher'),true);
+  a.ok();await Promise.resolve();
+  a.currentTime=63;a.ontimeupdate();
+  assert.equal(b.src,url('sugar'));
+  assert.ok(b.paused);
+  a.currentTime=71;a.ontimeupdate();
+  const stale=b.ok;
+  deck.play(url('run'),false);
+  assert.equal(a.src,url('cipher'));
+  assert.ok(!a.paused && a.loop);
+  stale();await Promise.resolve();
+  b.no(new Error('offline'));await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(!a.paused && a.loop && gains[2].value>0);
+  deck.stop(false,true);
+  deck.play(url('cipher'),false);
+  a.ok();await Promise.resolve();
+  for (const fn of timers) fn();
+  assert.ok(!a.paused && b.paused && gains[0].value>0);
+  deck.stop(true);
+  assert.ok(a.paused && b.paused && gains[0].value===0);
+});
+
+test('downloaded builds use a timed element-volume crossfade with immediate hard mute',async()=>{
+  let now=1000;
+  const timers=new Map(), tracks=[];
+  const advance=ms=>{
+    now+=ms;
+    for (const [f,due] of [...timers]) if (due<=now) {timers.delete(f);f();}
+  };
+  class Audio {
+    constructor(){tracks.push(this);}
+    paused=true;
+    currentTime=0;
+    duration=70;
+    getAttribute(){return this.src;}
+    pause(){this.paused=true;}
+    play(){this.paused=false;return Promise.resolve();}
+  }
+  const factory=read('soundscape','radioDeck',{Audio,performance:{now:()=>now},
+    setTimeout(fn,ms){timers.set(fn,now+ms);return fn;},clearTimeout(fn){timers.delete(fn);}});
+  const deck=factory(new Audio(),()=>{});
+  const [b,a]=tracks;
+  deck.level(.7);
+  deck.play('assets/neon.mp3',false);
+  await Promise.resolve();
+  advance(900);
+  assert.ok(a.volume>.65);
+  a.currentTime=68;
+  a.ontimeupdate();await Promise.resolve();
+  advance(925);
+  assert.ok(a.volume>.45 && b.volume>.45);
+  advance(1100);
+  assert.ok(a.paused && !b.paused && b.volume>.65);
+  deck.stop(true);
+  advance(3000);
+  assert.ok(a.paused && b.paused);
 });

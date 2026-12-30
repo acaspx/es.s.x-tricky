@@ -12,6 +12,7 @@
     trailHint;
   const crowd = $('crowd');
   const ovation = $('ovation');
+  let podiumBus;
   function classicStage() {
     return lostContext || best.graphics==='classic' || (best.graphics==='auto' && slowDevice);
   }
@@ -23,10 +24,14 @@
       ovation.pause();
     }
   }
-  function cheerPodium() {
+  function cheerPodium(wonRace = false) {
     if (best.mute || !best.effects || document.hidden) return;
     crowd.pause();
-    ovation.volume=best.effects*(booth.active() ? .004 : .006);
+    // The crowd has a soft attack and is quieter under the longer win call.
+    // Keep it on Effects, independent of both Voice and the radio switch.
+    const level = best.effects * (wonRace ? .00155 : .00255);
+    if (podiumBus) podiumBus.gain.value = level;
+    else ovation.volume = level;
     ovation.currentTime=0;
     ovation.play().catch(()=>{});
   }
@@ -132,7 +137,7 @@
   const mix = { solo: 0, effects: 1 };
   // Keep a signature flourish from double-ducking a long jump, including
   // when resuming mid-flight. User volume and mute remain authoritative.
-  const scoreDuck = level => Math.max(slopes?.duck() ?? 1, .84 * (level?.float || 0));
+  const scoreDuck = level => Math.max(slopes?.duck() ?? 1, .54 + .3 * (level?.float || 0));
   const keys = Run.keyHolds(),
     fingers = new Map(),
     taps = new Set(),
@@ -155,7 +160,7 @@
     quality = 1,
     slowDevice = false,
     lostContext = false;
-  let ctx, wind, windGain, filter, musicFilter, lowCut, effectsBus, railTone, railGain;
+  let ctx, wind, windGain, filter, musicFilter, lowCut, presence, effectsBus, railTone, railGain;
   let best = {
     time: 0,
     score: 0,
@@ -288,7 +293,9 @@
       .map((prize) => prize.name + (prize.slot === 'coat' ? ' jacket' : ' board') +
         (prize.value === 6 ? ' +1 ' + Roster.get(id).weakest : ''));
   }
-  const booth = commentary(best, $('caption'));
+  const booth = commentary(best, $('caption'), () => {
+    if (document.body.dataset.view === 'menu') syncMenuMusic();
+  });
   const outfit = () => gearFor(best.rider);
   const mountainName = () => Ride.courses[Ride.course].name;
   let ghostKey;
@@ -440,7 +447,11 @@
     return cheers[id][n];
   }
   riderMic.preload = 'auto';
-  riderMic.onended = () => { if (scene === 'ride' && state) prepareLine(state.rider); };
+  riderMic.onended = () => {
+    if (scene === 'ride' && state) prepareLine(state.rider);
+    if (document.body.dataset.view === 'menu') syncMenuMusic();
+  };
+  riderMic.onplaying = riderMic.onpause = () => { if (document.body.dataset.view === 'menu') syncMenuMusic(); };
   function riderLine(id) {
     const line = prepareLine(id);
     const [lead,duration,trim] = booth.riderTiming(id + ((takes[id] || 0) % cheers[id].length));
@@ -467,10 +478,14 @@
       crowd.volume *= .33;
     }
   }
+  function songURL(slot) {
+    const course=preview ? best.course : (state?.course ?? best.course);
+    return 'assets/' + Soundscape.track(best.track,course,slot) + '.mp3';
+  }
   const radio = radioDeck(music, () => {
     playIndex++;
     syncAudio();
-  });
+  }, () => songURL(playIndex+1));
   function setupAudio() {
     if (!window.AudioContext || best.mute) return;
     if (ctx) {
@@ -480,6 +495,11 @@
     ctx = new AudioContext({latencyHint:'interactive'});
     // Keep file:// playback native where an origin-restricted source can be silent.
     if (location.protocol !== 'file:' && ctx.createMediaElementSource) {
+      // Some mobile media elements leave the system volume fixed.
+      // Keep applause and the streamed host on independent gain nodes.
+      podiumBus = ctx.createGain();
+      ctx.createMediaElementSource(ovation).connect(podiumBus).connect(ctx.destination);
+      booth.attach(ctx);
       musicFilter = ctx.createBiquadFilter();
       musicFilter.type = 'lowpass';
       musicFilter.frequency.value = 18500;
@@ -488,8 +508,19 @@
       lowCut = ctx.createBiquadFilter();
       lowCut.type = 'highpass';
       lowCut.frequency.value = 24;
+      // Broad, shallow curves preserve the kick and make space around
+      // consonants instead of darkening the entire song when the host talks.
+      lowCut.Q.value = musicFilter.Q.value = -.3;
+      const air = ctx.createBiquadFilter();
+      air.type = 'highshelf';
+      air.frequency.value = 8900;
+      air.gain.value = .85;
+      presence = ctx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 2450;
+      presence.Q.value = .78;
       radio.attach(ctx, lowCut);
-      lowCut.connect(musicFilter).connect(ctx.destination);
+      lowCut.connect(musicFilter).connect(presence).connect(air).connect(ctx.destination);
     }
     effectsBus = ctx.createGain();
     const safety = ctx.createDynamicsCompressor();
@@ -529,9 +560,10 @@
   function syncMenuMusic() {
     const allowed = unlocked && document.body.dataset.view === 'menu' && !preview &&
       best.menuMusic && !best.mute && !document.hidden && !!best.musicLevel;
-    const target = allowed ? best.musicLevel * .007 : 0;
+    const duck = booth.active() || !riderMic.paused;
+    const target = allowed ? best.musicLevel * .007 * Soundscape.trim('sunup') * (duck ? .36 : 1) : 0;
     if (!unlocked) return;
-    if (allowed) setupAudio();
+    if (allowed && (!ctx || ctx.state === 'suspended')) setupAudio();
     if (!ctx || location.protocol === 'file:' || fallback) {
       lounge.volume = target;
       if (allowed) lounge.play().catch(() => { unlocked = false; });
@@ -546,7 +578,7 @@
     if (!loungeBus) return;
     clearTimeout(stopLoop);
     const now = ctx.currentTime;
-    loungeBus.gain.setTargetAtTime(target,now,allowed ? .21 : best.mute || document.hidden ? .004 : .14);
+    loungeBus.gain.setTargetAtTime(target,now,allowed ? (duck ? .03 : .23) : best.mute || document.hidden ? .004 : .14);
     if (allowed && !loop) {
       if (!decode) decode = fetch(lounge.src).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
       decode.then(buffer => {
@@ -567,10 +599,16 @@
       },700);
     }
   }
-  for (const event of ['pointerdown','keydown','click']) window.addEventListener(event, () => {
+  let greeted = false;
+  for (const type of ['pointerdown','keydown','click']) window.addEventListener(type, event => {
     if (!unlocked || ctx?.state === 'suspended') {
       unlocked = true;
       syncMenuMusic();
+      if (!greeted && scene === 'menu' && !best.mute && best.announcer &&
+          best.voiceLevel && !document.hidden && !$('sound').contains(event.target)) {
+        greeted = true;
+        booth.call('lobby',true);
+      }
     }
   }, true);
   document.addEventListener('visibilitychange', syncMenuMusic);
@@ -579,7 +617,7 @@
     if (best.mute || !best.announcer || document.hidden || !best.voiceLevel) booth.stop();
     if (!best.riderVoices || !best.voiceLevel) riderMic.pause();
     const active = (scene === 'ride' || scene === 'count' || preview) && !best.mute && !document.hidden;
-    const track = 'assets/' + Soundscape.track(best.track, preview ? best.course : (state?.course ?? best.course), playIndex) + '.mp3';
+    const track = songURL(playIndex);
     if (scene !== 'ride' || best.mute || document.hidden) {
       crowd.pause();
       ovation.pause();
@@ -597,7 +635,7 @@
     const riding = !preview && (scene === 'ride' || scene === 'count');
     const level = riding && state ? Soundscape.mix(state, booth.active(), mix, Ride.shade(state.z,state.x)) : null;
     if (!level) mix.solo = 0;
-    radio.level(best.musicLevel * 0.01 * (level?.music ?? 0.75) *
+    if (active) radio.level(best.musicLevel * 0.01 * (level?.music ?? 0.75) *
       scoreDuck(level) * (riderMic.paused ? 1 : .31));
     crowd.volume = best.effects * 0.003 * (level?.effects ?? 1);
     booth.level(level?.effects ?? 1);
@@ -610,10 +648,11 @@
       if (riding && state) slopes?.prepare(state.rider,state.course);
       if (effectsBus) glide(effectsBus.gain, level?.effects ?? 1, ctx.currentTime, 0.012);
       if (lowCut) glide(lowCut.frequency, level?.bass ?? 24, ctx.currentTime, .05);
+      if (presence) glide(presence.gain,0,ctx.currentTime,.11);
       if (musicFilter) glide(musicFilter.frequency, level?.cutoff ?? 18500, ctx.currentTime, 0.05);
       radio.play(track,best.track==='mountain');
     } else {
-      radio.stop(best.mute || document.hidden);
+      radio.stop(best.mute || document.hidden,scene === 'result');
       if (railGain) glide(railGain.gain, 0, ctx.currentTime, 0.01);
       if (effectsBus) glide(effectsBus.gain, best.mute ? 0 : 1, ctx.currentTime, 0.01);
       if (windGain) glide(windGain.gain, 0, ctx.currentTime, 0.01);
@@ -699,7 +738,7 @@
       return;
     }
     if (!ctx || best.mute || !best.effects || !noises[name] || mix.solo === 1) return;
-    if ((name === 'signature' && !state?.air) || name === 'rush' || (name === 'finish' && !state?.practice)) {
+    if ((name === 'signature' && !state?.air) || name === 'rush' || (name === 'finish' && state?.mode !== 'race' && !state?.practice)) {
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
     }
@@ -786,6 +825,7 @@
       lastFocus=$('race');
       WorldTour.setup(state,tourData(),worldIndex,series);
     }
+    if (!best.mute && best.effects && state.mode === 'race') ovation.preload = 'auto';
     if (!best.mute && best.announcer && best.voiceLevel) {
       setupAudio();
       booth.warmRanks(location.protocol === 'file:' ? null : ctx,state.course,state);
@@ -1023,7 +1063,7 @@
     };
     // Audition the actual landing calls without changing the run's
     // shout cooldown, commentary history or player settings.
-    const radioChecks = ['Icy','Frosty','Peak','Radio'];
+    const radioChecks = ['Icy','Frosty','Peak','Radio','Win','Intro'];
     let nextCall = 0;
     function previewLine(rider) {
       if (best.mute) {
@@ -1039,7 +1079,11 @@
         riderMic.pause();
         const name = radioChecks[nextCall];
         if (name === 'Radio') booth.preview(paused ? state.course : best.course);
-        else booth.call(name.toLowerCase(),true);
+        else if (name === 'Intro') booth.call('lobby',true);
+        else {
+          booth.call(name.toLowerCase(),true);
+          if (name === 'Win') cheerPodium(true);
+        }
         nextCall = (nextCall+1)%radioChecks.length;
         $('testVoice').textContent = 'Test ' + radioChecks[nextCall];
       }
@@ -1828,11 +1872,12 @@
         : r.stars ? [back,['Retry',restart]] : [['Retry',restart],back];
     dialog('Kestrel Ridge',r.completed?'Tour complete':WorldTour.events[r.index].title,
       TourStage.result(tourData(),s,r,extras,recruits,openStory),buttons);
+    const wonRace = s.mode === 'race' && s.place === 1;
+    booth.chapterResult(r, wonRace);
     if (r.stars) {
-      cheerPodium();
-      tourSound(r.index===2?'stomp':'surge');
+      cheerPodium(wonRace);
+      if (!wonRace) tourSound(r.index===2?'stomp':'surge');
     }
-    booth.chapterResult(r);
   }
 
   function tableFor(history, id) {
@@ -1966,7 +2011,9 @@
           : 'Save to advance or retry for more points.'
       )
     );
-    booth.call(rank !== 0 ? 'finish' : s.mode === 'race' ? 'win' : 'crowd');
+    const wonRace = rank === 0 && s.mode === 'race';
+    booth.call(wonRace ? 'win' : rank === 0 ? 'crowd' : 'finish');
+    if (wonRace) cheerPodium(true);
     function commit() {
       const before = Locker.rewards(id, best);
       const locked = Roster.ids.filter(name=>!access(name).open);
@@ -2210,14 +2257,17 @@
       const gear = me ? s.gear : Locker.remoteKit({rider, coat: 1+Cup.rivals.indexOf(name)%3, board:1});
       return {rider, gear, name:me ? Roster.get(rider).name : name, me};
     });
-    if (championship) booth.call(win && venue === 'Peak Cup' ? 'cupChamp' : win ? 'upset' : 'finish');
+    if (championship && !booth.winning()) {
+      booth.call(win && venue === 'Peak Cup' ? 'cupChamp' : win ? 'upset' : 'finish');
+    }
     const {title}=Podium.outcome(riders,championship);
     const rank=order.indexOf(s.rider);
     const subtitle=rank<0 ? venue : venue+' · '+labels[rank]+' place';
     dialog(title,subtitle,Podium.create(riders,best.reduced,bonus,classicStage()), [
       [championship || s.round != null ? 'Standings' : 'Race results',next]
     ]);
-    cheerPodium();
+    // Saving a Cup round can open its podium while the winner is speaking.
+    if (ovation.paused) cheerPodium(!championship && win);
   }
 
   function show(id, value) {
@@ -3165,7 +3215,6 @@
       const panel = document.createElement('div');
       panel.innerHTML = '<div id="rosterList"></div><p id="roomHint" role="status"></p>';
       dialog('Across the line', mountainName() + ' · Private race', panel, [['Menu', menu]]);
-      booth.call('finish');
     }
     const sorted = playerRows(info, true);
     const final = sorted.every((p) => p.done || p.out);
@@ -3181,7 +3230,9 @@
         rider:p.rider, gear:Locker.remoteKit(p), name:'P'+p.id+' '+Roster.get(p.rider).name, me:p.id===info.me
       }));
       $('details').prepend(Podium.create(winners,best.reduced,false,classicStage()));
-      cheerPodium();
+      // Final rankings can change while another client reports its time.
+      booth.call(place === 0 ? 'win' : 'finish');
+      cheerPodium(place === 0);
     }
   }
   window.addEventListener('pagehide', () => network?.close());
@@ -3261,9 +3312,15 @@
     if (scene === 'ride' || scene === 'count') showPause();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
+    if (!document.hidden) {
+      if ((scene==='ride' && state?.online) || preview) syncAudio();
+      return;
+    }
     clearInput();
+    radio.stop(true);
+    riderMic.pause();
     ovation.pause();
+    booth.stop();
     if (scene === 'ride' || scene === 'count') showPause();
   });
   window.addEventListener('resize', () => {
@@ -3681,6 +3738,10 @@
         if (ctx) {
           const now = ctx.currentTime;
           if (lowCut) glide(lowCut.frequency, mix.bass, now, .048);
+          if (presence) {
+            const speech=booth.active() || !riderMic.paused;
+            glide(presence.gain, speech ? -2.6 : 0, now, speech ? .025 : .16);
+          }
           if (musicFilter) glide(musicFilter.frequency, mix.cutoff, now, 0.06);
           glide(effectsBus.gain, mix.effects, now, 0.012);
           glide(railTone.frequency, mix.railHz, now, 0.038);
