@@ -307,6 +307,7 @@ const TourStage = (() => {
         ()=>['Keep cyan full and link different tricks to build your pink Super meter.'],
         ()=>['With both meters full, press ',special(true),' at a pink ramp lip for '+rider.superMove.name+'.'],
         ()=>['Link three different moves to trigger Rush and get four seconds of free boost.'],
+        ()=>['Tap ',grab(),' on a rail for Bluntslide. Add ',jump(),' for Crossbow.'],
         ()=>[rider.name+'  ·  '+rider.perk+'.']
       ];
       index%=tips.length;

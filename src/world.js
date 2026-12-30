@@ -562,7 +562,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     if (type === 'rail') {
       // A cable carries as many as 47 spans. Cull below the viewport
       // before projecting the supports and reflections.
-      const last = point(x, end, (f.airOnly || 2) + 1);
+      const last = point(x, end, (f.kicker?.height || f.airOnly || 2) + 1);
       if (end-ground<30 && last[1] > H*1.25 && eye-rise(end)>15) return;
     }
     let near = Math.max(z, camZ + 1);
@@ -573,7 +573,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
         const j = Math.max(near, z + i * step), k = Math.min(end, z + (i + 1) * step);
         if (k <= j) continue;
         const swap = (j+k)/2 >= f.switchAt && (j+k)/2 < f.switchEnd;
-        const pop = Ride.popBand(f,(j+k)/2);
+        const pop = Ride.popBand(f,(j+k)/2) || (f.kicker && (j+k)/2>=end-9);
         const trim = pop || f.receiver ? '#ffcb20' : swap ? '#39f4ff' : '#ff4a6e';
         const a = sx(j, 0.6), b = sx(k, 0.6);
         stroke(sx(j, 0), sx(k, 0), a[2] * 0.38, '#a4c5eb');
@@ -592,7 +592,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
           }
           continue;
         }
-        if (f.shape === 'box') {
+        if ((f.shape === 'box' || f.kicker)) {
           poly([sx(j,0.66,-0.62),sx(j,0.66,0.62),sx(k,0.66,0.62),sx(k,0.66,-0.62)],trim,ink,2);
           if (pop) {
             const tip = sx(k,.69);

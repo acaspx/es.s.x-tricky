@@ -1,6 +1,14 @@
-# Playtest log · 0.49.0
+# Playtest log · 0.50.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Launch rails · 0.50.0
+
+All 342 automated tests passed. The control checks cover tapping Trick on snow, holding it into flight, pressing the rail combo in both orders, releasing it without a jump, and popping on a fresh Jump input in Assisted, Manual and Pro.
+
+All 168 simulated launch exits landed cleanly in Assisted. The test covered three rails per course across the seven mountains, regular and goofy stance, entry speeds of 24 and 44 m/s, and both automatic launches and timed pops. Each timed pop added more than 2 m/s to launch speed. The suit checks exercised 2,728 poses including the transition between Bluntslide and Crossbow.
+
+Counting stock full-detail scene meshes before batching across all eight playable riders, the total fell from 1,449 to 799 parts and from 304,700 to 194,016 triangles. These counts measure model complexity. Real-device frame pacing and touch feel still need a hardware pass.
 
 ## Mountain Radio · 0.49.0
 

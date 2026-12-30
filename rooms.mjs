@@ -51,6 +51,8 @@ function move(player, s, elapsed) {
   player.stunt = s.air && !s.special ? number(s.stunt,-1,1) : 0;
   player.grabType = ['TAIL', 'NOSE', 'MELON'].includes(s.grabType) ? s.grabType : 'INDY';
   player.rail = !!s.rail;
+  player.grindEdge = player.rail ? number(s.grindEdge,0,1) : 0;
+  player.grindCross = player.rail ? number(s.grindCross,0,1) : 0;
   player.boost = !!s.boost;
   player.corkDir = s.corkDir === -1 ? -1 : 1;
   player.air = !!s.air;

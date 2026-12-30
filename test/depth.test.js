@@ -180,7 +180,7 @@ test('all fifteen upper objectives can be earned with actual board contacts and 
   for (const [i, z] of [149, 388, 1122].entries()) {
     const rail = Ride.features.find((f) => f.type === 'rail' && f.z === z);
     earn(approach(z - 14, rail.x), i, (s) =>
-      s.rail ? { x: s.press ? 0 : -1, grab: !!s.press } : { grab: early(s) }
+      s.rail ? { x: s.press ? 0 : -1, jump: !!s.press } : { grab: early(s) }
     );
   }
   Ride.setCourse(3);

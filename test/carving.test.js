@@ -103,7 +103,7 @@ test('a v17 challenge plays on its recorded terrain and restores the widened cou
   Ride.setCourse(0,'v17');
   const s=Ride.practice('sprint','jett');
   const log=Challenges.begin(s);
-  assert.equal(log.bytes[0],23);
+  assert.equal(log.bytes[0],24);
   log.bytes[0]=17;
   while (!s.finish && s.time<30) {
     const k={...Ride.empty(),x:s.time<.32?-.8:0,boost:s.time<.65};

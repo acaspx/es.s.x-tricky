@@ -587,6 +587,12 @@ const Ride = (() => {
     if (f === skyline) return f.x - 4.6 * Math.sin(Math.PI * t) ** 2;
     if (legacy) return f.x;
     const side = Math.sign(f.x);
+    if (f.kicker) {
+      // Tangent-continuous bends keep the board inside the shelf boundary.
+      const wave = Math.sin(Math.PI*t);
+      const bend = f.kicker.lobes===2 ? .59+.46*Math.cos(3*Math.PI*t) : 1;
+      return f.x - side*f.kicker.sweep*wave*wave*bend;
+    }
     if (f.takeoff) {
       // The final bend crosses the gold band with an inward tangent.
       const wave = Math.sin(Math.PI*t);
@@ -630,12 +636,23 @@ const Ride = (() => {
   add('jump', 1540, -0.6, 5.6);
   add('pad', 1544, 7.6, 2.35);
 
+  // Keep the terminal tangent at the last section, even when a tick
+  // crosses the end. Both views and the first airborne pose sample it.
+  function railPitch(f,z) {
+    const d=clamp(z,f.z+.5,f.end-.5);
+    return Math.atan(railHeight(f,d+.5)-railHeight(f,d-.5));
+  }
   function railHeight(f, z, legacy = false) {
     const t = clamp((z - f.z) / (f.end - f.z), 0, 1);
     if (f.airOnly) {
       const u = clamp((t - .6) / .4, 0, 1);
       const wave = f.shape === 'cable' ? 1.55 * Math.sin(2 * Math.PI * t) ** 2 : 0;
       return .65 + (f.airOnly - .65 + wave) * (1 - u * u * (3 - 2 * u));
+    }
+    if (f.kicker && !legacy) {
+      const crown = Math.sin(f.kicker.lobes*Math.PI*t);
+      const lip = Math.max(0,(t-.70)/.30);
+      return .65 + f.kicker.height*(.62*crown*crown + lip*lip);
     }
     if (f.receiver) return .65 + 1.14 * clamp(Math.min(t,1-t)*6,0,1);
     if (f.takeoff) return .65 + f.lift * Math.sin(Math.PI*t)**2;
@@ -676,7 +693,7 @@ const Ride = (() => {
       };
     }
   }
-  function setCourse(id, originalTerrain = false) {
+  function setCourse(id, originalTerrain = false, oldRails = !!originalTerrain) {
     oldDescent = !!originalTerrain;
     oldPiste = oldDescent && originalTerrain!=='v20';
     classicTerrain = originalTerrain==='v13' ? originalTerrain : originalTerrain===true;
@@ -690,7 +707,7 @@ const Ride = (() => {
     features.splice(original.length);
     for (const base of original) {
       const f = Object.assign(features[base.id], base);
-      f.switchAt = f.switchEnd = f.sweep = undefined;
+      f.switchAt = f.switchEnd = f.sweep = f.kicker = undefined;
       f.gap = null;
       // Keep the tutorial lip and Skyline Express in the same places.
       if (!course || f.z < 100 || (f.z >= 785 && f.z < 970)) continue;
@@ -844,6 +861,22 @@ const Ride = (() => {
         f.w = Math.min(f.w, Math.abs(f.x) - 0.85);
       }
     }
+    // Recut three existing runs without changing feature IDs. The upper
+    // line curls away from the shelf, the second climbs past the wire,
+    // and the last launches over the runout clear of the Cutback gates.
+    if (!oldRails) {
+      function recut(z, span, height, sweep, lobes) {
+        const f = features.find(r=>r.type==='rail' && r.z===z);
+        f.end=z+span;
+        f.kicker={height, sweep, lobes};
+      }
+      recut([1067,1079,1122,1067,1067,1067,1067][course],
+        [79,86,60,82,76,85,78][course],4.8+.33*course,2.3+.18*course,1);
+      recut(wire.start+10,[96,88,103,94,104,98,110][course],
+        7.2+.4*course,3.1+.14*course,2);
+      recut([4224,3354,3354,3564,4224,3354,3354][course]+ext.shift,
+        84+2*course,6.4+.45*course,3.6+.22*course,course%2+1);
+    }
     ramps.length = rings.length = 0;
     let rail = course, jump = course;
     for (const f of features) {
@@ -864,6 +897,7 @@ const Ride = (() => {
         const shape = ['twin', 'snake', 'kink', 'rainbow', 'box'][rail++ % 5];
         f.shape = f === skyline ? 'express' : f.z >= 140 && f.z < 185 ? 'box' : shape;
         if (f.shape === 'snake' && (Math.abs(f.x) > 6.4 || forkAt(f.z))) f.shape = 'twin';
+        if (f.kicker) f.shape = 'launch';
         if (f.gallery) f.shape = ['twin','kink','snake','rainbow','snake','twin','snake'][course];
         // The outside arc must stay on the main run. Otherwise shelfTick
         // blocks the rider but offset() projects the rail down the shelf.
@@ -1086,6 +1120,8 @@ const Ride = (() => {
       press: 0,
       balance: 0,
       pressHeld: 0,
+      grindEdge: 0, grindCross: 0, grindMode: 0, grindBonus: 0, grindHold: 0,
+      popWait: 0, popZ: 0, oldRails: false,
       railSwitch: 0, railBonus: 0, railSwaps: 0, earlySwitch: false, oldFlow: false,
       entryX: 0,
       entryHeight: 0,
@@ -1361,7 +1397,7 @@ const Ride = (() => {
       s.sequence.length = s.linePoints = 0;
       s.trickSet.clear();
       // Give a repeated flat hop 5% of base value, rounded to tens.
-      // Otherwise spamming Trick can beat clean ramp timing on long runs.
+      // Otherwise spamming Jump can beat clean ramp timing on long runs.
       const small = Math.max(10, Math.round((base * 0.05) / 10) * 10);
       s.points = small;
       s.score += small;
@@ -1372,7 +1408,9 @@ const Ride = (() => {
     // Repeating a one-button grab cannot relight a chain, refill Rush,
     // or turn a free animation change into an automatic sprint.
     if (combo?.basicRepeat) {
-      const pts = Math.max(10, Math.round(base * (s.ring ? 2 : 1) * (s.gripMiss ? 0.018 : 0.05)) * 10);
+      const assistedRepeat = s.assist && !s.oldRails && !s.lipGrab;
+      const rate = assistedRepeat ? (s.gripMiss ? .012 : .034) : (s.gripMiss ? .018 : .05);
+      const pts = Math.max(10, Math.round(base * (s.ring ? 2 : 1) * rate) * 10);
       if (s.ring) s.stars++;
       s.points = pts;
       s.score += pts;
@@ -1499,10 +1537,53 @@ const Ride = (() => {
     }
   }
 
+  // Space alone pops. In Assisted, reserve seven simulation ticks for
+  // the second thumb. Judge painted bands at the original press position.
+  function grindInput(s,k,t) {
+    const tap = k.grab && !s.prevGrab;
+    const jump = k.jump && !s.prevJump;
+    const combo = k.grab && k.jump && (tap || jump);
+    if (combo || tap || (!s.railTime && k.grab)) {
+      const level = k.jump ? 2 : 1;
+      s.railIntent = true;
+      if (level===2) {
+        s.popWait = s.windup = s.buffer = s.load = 0;
+        s.lockJump = true;
+      }
+      if (level!==s.grindMode || !s.grindHold) {
+        s.grindMode = level;
+        s.grindHold = level===2 ? .57 : .36;
+        sound(s,level===2 ? 'switchRail' : 'press');
+      }
+    } else if (s.assist && jump) {
+      s.popWait = .058;
+      s.popZ = s.z;
+    }
+    if (s.assist && s.popWait) {
+      s.popWait = Math.max(0,s.popWait-t);
+      if (!s.popWait || !k.jump || s.z+s.v*t>=s.rail.end) {
+        s.popWait=0;
+        s.buffer=.42;
+        s.load=1;
+      }
+    }
+    s.grindHold = Math.max(0,s.grindHold-t);
+    if (!s.grindHold && !k.grab) s.grindMode=0;
+  }
+  function grindPose(s,t) {
+    const active = s.rail && !s.down ? s.grindMode : 0;
+    const rate = Math.min(1,t*(active ? 15 : 19));
+    s.grindEdge += (Number(!!active)-s.grindEdge)*rate;
+    s.grindCross += (Number(active===2)-s.grindCross)*rate;
+    // Bank only completed poses. Upgrading replaces the base award.
+    if (active===2 && s.grindCross>.94) s.grindBonus=1250;
+    else if (active===1 && s.grindEdge>.87 && !s.grindBonus) s.grindBonus=480;
+    if (!active && s.grindEdge<.001) s.grindEdge=s.grindCross=0;
+  }
   function railPoints(s) {
     if (!s.oldLine && !s.railIntent && !s.press && !s.buffer) return 0;
     const rate = s.rail.end - s.rail.z >= 50 ? 680 : 500;
-    return Math.floor(s.railTime * rate) + (s.press ? 360 : 0) + s.railBonus;
+    return Math.floor(s.railTime * rate) + (s.press ? 360 : 0) + s.railBonus + s.grindBonus;
   }
   // Transfer through neutral, then hold the opposite edge at the cyan
   // band. Each physical rail can pay this bonus once, including on a pop.
@@ -1531,7 +1612,8 @@ const Ride = (() => {
   function leaveRail(s, previousZ) {
     const f = s.rail;
     // Include the paint crossed during this input tick, even at boost speed.
-    const timed = s.buffer > 0 && (f.cutback || f.takeoff) && previousZ <= f.popEnd && s.z >= f.popStart;
+    const at = s.assist && !s.oldRails ? s.popZ : previousZ;
+    const timed = s.buffer > 0 && (f.cutback || f.takeoff) && at <= f.popEnd && at + (s.z-previousZ) >= f.popStart;
     const pop = timed && f.takeoff;
     const switched = !s.oldLine && s.railBonus > 0;
     const cut = timed && f.cutback && switched && s.cutGates === 2;
@@ -1544,9 +1626,15 @@ const Ride = (() => {
     // lateral velocity through the flight, then test an actual crossing.
     // Early or late attempts still receive a regular, safe pop.
     const tangent = pop ? (railX(f,s.z+1)-railX(f,s.z-1))*.5 : 0;
-    const force = s.buffer ? 10 + s.load * 2 : 5.7;
+    const lip = f.kicker && s.z >= f.end-9;
+    const force = lip ? 14.5 + 2*smooth((s.v-24)/18) + (s.buffer ? 2+s.load : 0)
+      : s.buffer ? 10 + s.load * 2 : 5.7;
     offRail(s, cut);
     launch(s,force,'rail');
+    if (f.kicker) s.takeoffPitch=railPitch(f,s.z);
+    if (lip) {
+      sound(s,'releaseRail');
+    }
     if (cut) sound(s,'precision');
     if (!pop) return;
     s.transferTarget = f.targetId;
@@ -1563,6 +1651,8 @@ const Ride = (() => {
     // The shortcut is a physical route. Only a controlled grind earns points.
     if (sky) s.shortcuts++;
     const points = railPoints(s);
+    const grind = s.grindBonus;
+    s.grindMode=s.grindHold=s.grindBonus=s.popWait=0;
     if (!points && !s.oldLine) {
       s.freeSlides++;
       s.rail = null;
@@ -1580,7 +1670,7 @@ const Ride = (() => {
     s.grinds++;
     bank(
       s,
-      cut ? 'CUTBACK' : s.railBonus ? 'PRESS SWITCH' : s.press
+      cut ? 'CUTBACK' : grind===1250 ? 'CROSSBOW' : grind ? 'BLUNTSLIDE' : s.railBonus ? 'PRESS SWITCH' : s.press
         ? (s.press > 0 ? 'NOSE' : 'TAIL') + ' PRESS'
         : sky
           ? 'SKYLINE EXPRESS'
@@ -1588,7 +1678,7 @@ const Ride = (() => {
             ? 'SKY GRIND'
             : 'BOARDSLIDE',
       points,
-      (high ? 'sky' : 'rail') + (s.press || '') + (s.railBonus ? '-switch' : '')
+      (high ? 'sky' : 'rail') + (s.press || '') + (s.railBonus ? '-switch' : '') + (grind ? '-'+grind : '')
     );
     award(s, 'rail');
     if (s.press) award(s, 'press');
@@ -2061,6 +2151,10 @@ const Ride = (() => {
           if (s.legacy) s.charge = 42;
           sound(s, 'signature');
         }
+        if (quickGrab && !s.oldRails && !s.gripMiss && !credited && chosen) {
+          // A clean lip tap keeps momentum even when the move is a repeat.
+          s.burst = Math.max(s.burst, .68);
+        }
         if (quickGrab && credited) {
           s.v = Math.max(31, s.v);
           if (!lane && !s.swapFrom && !cleared && !summitBonus && !link && !s.shelfLaunch)
@@ -2163,8 +2257,10 @@ const Ride = (() => {
     // Long gorge jumps leave room for a switch, tweak and cork after
     // the catch. Shorter jumps still give the emote its full beat.
     const comboRoom = s.sky && left >= 3.2 ? 1.5 : .16;
+    // Settle the catch before a short flat hop can meet a rail.
+    const flatDuration = s.oldRails ? .98 : .95;
     s.moveDuration = superMove ? (s.oldLayout ? Math.min(left - comboRoom, superDuration) : superDuration) :
-      s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : (!oldDescent && s.launchFrom==='flat' ? .98 : 1.01);
+      s.bigAir ? (s.sky ? Math.min(left - .32, 1.76) : 1.38) : (!oldDescent && s.launchFrom==='flat' ? flatDuration : 1.01);
     s.special = .001;
     sound(s, superMove ? 'super' : 'orbit');
   }
@@ -2202,7 +2298,9 @@ const Ride = (() => {
     s.styleTipTime = 0;
     const launchAssist = !full || s.oldLayout || s.practice?.id === 'super' ||
       ramps.some(f => f.sky && s.z >= f.z - s.v * .24 && s.z < f.end && Math.abs(f.x - s.x) <= f.w);
-    if (!s.air && launchAssist) {
+    // A signature may preload a ramp, but never initiates a flat or
+    // rail jump. On snow the queued move waits for a real takeoff.
+    if (!s.air && launchAssist && (s.oldRails || superWindow(s))) {
       s.buffer = 0.42;
       s.load = 1;
     }
@@ -2280,7 +2378,7 @@ const Ride = (() => {
     // Reward a timed first grip. Holding through the lip or drumming the
     // button on the approach is still allowed, but earns no timing bonus.
     if (!s.oldAir && s.launchFrom === 'ramp' && s.air < 0.18 && !s.signature &&
-        k.grab && !s.prevGrab && s.time - s.lastGrip > 0.45) s.lipGrab = true;
+        k.grab && !s.prevGrab && s.time - s.lastGrip > (s.assist && !s.oldRails ? 1.05 : .45)) s.lipGrab = true;
     if (s.swapFrom) {
       s.swapAge += t;
       // Extend the second grip while held. Only a completed extension
@@ -2310,7 +2408,10 @@ const Ride = (() => {
       }
       if (s.switchBuffer > 0 && switchOpen(s)) switchGrab(s, { x: s.switchX, y: s.switchY });
     }
-    // A trick tap at the lip carries into the air. Choose a rotation that can finish.
+    // A held approach becomes an aerial command on the first airborne
+    // tick. A released snow tap never survives to the lip.
+    if (!s.oldRails && s.assist && s.air<=t+.00011 && k.grab && !s.chord && !s.signatureQueue)
+      s.queueTrick=.12;
     const trickTap = s.assist && !s.swapFrom && !s.autoGrab && s.queueTrick > 0;
     if (trickTap) {
       s.queueTrick = 0;
@@ -2506,6 +2607,8 @@ const Ride = (() => {
     s.used.add(f.id);
     s.deck = null;
     s.rail = f;
+    s.grindMode=s.grindHold=s.grindBonus=s.popWait=0;
+    if (!s.oldRails) s.queueTrick=0;
     s.railIntent = s.oldLine || s.aimTime > 0 || (transfer && s.airIntent) ||
       (f === skyline && !!s.boost);
     s.earlySwitch = false;
@@ -2990,11 +3093,13 @@ const Ride = (() => {
       s.windY = winding ? Math.sign(k.y) : Math.max(0, k.y);
       s.windTime = 0.12;
     }
+    const grinding = s.rail && !s.oldRails;
+    if (grinding) grindInput(s,k,t);
     if (s.assist) {
       if (boost && !s.prevBoost) s.boostLatch = !s.boostLatch && s.charge > 0;
       const trick = k.grab && !s.prevGrab;
-      if (trick && !s.down && !(s.air && (s.autoGrab || s.swapFrom))) s.queueTrick = 0.65;
-      if (!s.chord && (!s.air || s.airLength - s.air < 0.14) && ((k.jump && !s.prevJump) || (trick && !s.air))) {
+      if (trick && (s.oldRails || s.air) && !s.down && !(s.air && (s.autoGrab || s.swapFrom))) s.queueTrick = .65;
+      if (!grinding && !s.chord && (!s.air || s.airLength - s.air < .14) && ((k.jump && !s.prevJump) || (s.oldRails && trick && !s.air))) {
         s.buffer = 0.42;
         s.load = 1;
       }
@@ -3037,7 +3142,7 @@ const Ride = (() => {
     // Entering a rail on a chosen line counts. Coasting into it does not.
     // Keep the approach window across takeoff. On the rail use a press or pop.
     if (!s.down && !s.rail && !winding && Math.abs(k.x) >= .23) s.aimTime = 1.2;
-    if (!s.down && (Math.abs(k.x) >= .23 || k.jump || k.grab || k.special || brake || boost))
+    if (!s.down && (Math.abs(k.x) >= .23 || k.jump || (k.grab && (s.air || s.rail || s.oldRails)) || k.special || brake || boost))
       s.activeRide = true;
     const carry = s.carry / 0.8;
     const carve = carry * carry * s.carveSide;
@@ -3099,6 +3204,7 @@ const Ride = (() => {
     s.boostFlow = s.down ? 0 : s.boostFlow + (power - s.boostFlow) * Math.min(1, (power ? 19 : 14) * t);
     const tuck = s.boost && !s.air && !s.rail ? 1 : straight;
     s.tuck += (tuck - s.tuck) * Math.min(1, 8 * t);
+    if (!s.oldRails && (s.rail || s.grindEdge)) grindPose(s,t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);
     if (!s.rail) {
       if (s.butter) s.balance += (-1 - s.balance) * Math.min(1, 12 * t);
@@ -3819,7 +3925,7 @@ const Ride = (() => {
     laneMarks,
     laneOpen,
     corkOpen,
-    railHeight,
+    railHeight, railPitch,
     rings,
     length,
     dt,

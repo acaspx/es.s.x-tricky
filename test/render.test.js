@@ -345,8 +345,10 @@ test('printed boards keep both faces, team colours and distinct kit maps in a mi
   for (const { node, batch } of boards) assert.equal(batch.mesh.material.map, node.material.map);
   for (const r of group.slice(0, 4)) {
     const patches = r.parts.filter((p) => p.node.geometry.type === 'PlaneGeometry');
-    assert.equal(patches.length, 2);
-    assert.equal(patches[0].batch, patches[1].batch);
+    assert.equal(patches.length,0);
+    const shells = r.parts.filter(p => p.node.name==='Race shell');
+    assert.equal(shells.length,1);
+    assert.equal(shells[0].batch.mesh.material.map,shells[0].node.material.map);
     const resources = new Set(r.parts.map((p) => p.node.material.map).filter(Boolean));
     assert.equal(resources.size, 2);
     for (const map of resources) map.addEventListener('dispose', () => resources.delete(map));
@@ -828,6 +830,7 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
       pose({air:.1+1.8*f,airLength:2,stunt:f});
       pose({air:.1+1.8*f,airLength:2,stunt:-f});
       pose({showBoard:true,deckSpan:1,salute:.74*f});
+      pose({v:32,rail:true,grindPose:1,grindEdge:1,grindCross:f});
       for (const variation of [0,1])
         pose({ variation, air:.1+2*f, airLength:2.2, special:f, bigAir:true });
       pose({ air:.1+2*f, airLength:2.3, special:f, bigAir:true, superMove:true });
@@ -1002,8 +1005,18 @@ test('all eight studio models have high-resolution prints while races keep their
       const submit=batchRiders(THREE,scene,[model]);
       model.pose({...Ride.start('style',id),salute:.5},.35);
       submit();
-      const widths=new Set(model.parts.filter(p=>p.node.material.map).map(p=>p.node.material.map.image.width));
-      assert.deepEqual([...widths].sort((a,b)=>a-b),studio?[512,2048]:[256,1024]);
+      const maps=model.parts.filter(p=>p.node.material.map);
+      const scale=studio ? 2 : 1;
+      assert.equal(maps.length,2);
+      for (const {node} of maps) {
+        const image=node.material.map.image;
+        assert.equal(image.width,1024*scale);
+        assert.equal(image.height,(node.name==='Race shell' ? 512 : 416)*scale);
+      }
+      const shell=maps.find(p=>p.node.name==='Race shell').node.geometry;
+      assert.ok(shell.attributes.position.count<900);
+      for (const v of shell.attributes.uv.array) assert.ok(v>=0 && v<=1);
+      assert.ok(model.parts.length<150,id+' accessory budget');
       submit.dispose();
       model.releasePrints();
       model.root.removeFromParent();
@@ -1022,7 +1035,8 @@ test('stance switches preserve outward faces and keep both boots on the bindings
     const boots=hero.root.getObjectsByProperty('name','Boot');
     const mounts=hero.root.getObjectByName('Bindings').children;
     for(const stance of ['regular','goofy','regular']) {
-      for(const state of [{v:36,noseAngle:.51,lean:.8},{air:1,airLength:2.3,special:.5}]) {
+      for(const state of [{v:36,noseAngle:.51,lean:.8},{air:1,airLength:2.3,special:.5},
+          {v:30,rail:true,grindPose:1,grindEdge:1},{v:30,rail:true,grindPose:1,grindEdge:1,grindCross:1}]) {
         for(const model of [hero,ghost]) model.pose({rider,stance,...state},1);
         submit();
         for (const mesh of scene.children) if(mesh.isInstancedMesh) {

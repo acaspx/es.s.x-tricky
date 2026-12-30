@@ -954,7 +954,7 @@ body[data-view="run"]:has(#overlay[hidden]) .saveAlerts { display: none; }
   @keyframes iceLand { from { transform: translateY(.2em) skewX(-22deg) scale(.56); opacity:.28; } }
 }
 #hud #touch #airJump {display:none}
-#hud[data-phase=air] #touch.simple #airJump {
+#hud #touch.simple #airJump {
   display:block;
   position:absolute;
   bottom:calc(100% + 8px);

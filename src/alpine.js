@@ -1474,13 +1474,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     if (z > endZ) continue;
     if (f.type === 'rail') {
       const express = f === Ride.skyline;
-      const twin = f.shape === 'twin', wide = f.shape === 'box';
+      const twin = f.shape === 'twin', wide = (f.shape === 'box' || f.kicker);
       const width = f.airOnly ? .9 : express ? 1.39 : wide ? 1.24 : twin ? 0.29 : 0.54;
       const trim = f.airOnly || express ? gold : f.shape === 'snake' ? violet : f.shape === 'kink' ? orange : pink;
       const top = (d, dx = 0) => path(Ride.railX(f, d) + dx, d, Ride.railHeight(f, d) - 0.12);
       for (let i = z; i < end; i += 2) {
         const next = Math.min(i + 2, end);
-        const pop = Ride.popBand(f,i+1);
+        const pop = Ride.popBand(f,i+1) || (f.kicker && i+1>=end-9);
         const swap = i+1 >= f.switchAt && i+1 < f.switchEnd;
         const mark = (i < f.switchAt && next >= f.switchAt) || (i < f.switchEnd && next >= f.switchEnd);
         for (const dx of twin ? [-0.36, 0.36] : [0]) {
@@ -3010,7 +3010,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const dx = Ride.railX(rail, z1) - Ride.railX(rail, z0);
         const dy = Ride.railHeight(rail, z1) - Ride.railHeight(rail, z0);
         yaw += w * (Math.atan(Math.tan(yaw) + dx) - yaw);
-        slope += w * (Math.atan(Math.tan(slope) + dy) - slope);
+        if (rail.kicker) slope += Ride.railPitch(rail,a.z) * clamp((a.z-rail.z)/3,0,1);
+        else slope += w * (Math.atan(Math.tan(slope) + dy) - slope);
       }
       const wallExit = a.wallSide && a.air < .23;
       const bank = wallExit ? a.takeoffBank : Ride.crossSlope(a.x,a.z);

@@ -236,3 +236,17 @@ test('a mixed lobby preserves six seats including Kenneth and Cosmo and falls ba
     ['nova', 'rook', 'vesper', 'riff', 'zen', 'cosmo']
   );
 });
+
+test('room snapshots bound rail poses and clear them at takeoff',async()=>{
+  const {setTime,call}=controlled();
+  const host=await call({action:'create'});
+  await call({action:'join',code:host.code});
+  const {startAt}=await call(as(host,'start'));
+  for(const [time,rail] of [[1,true],[2,false]]) {
+    setTime(startAt+time*1000);
+    const state={time,z:20*time,rail,grindEdge:1.2,grindCross:.54};
+    const p=(await call(as(host,'sync',state))).players[0];
+    assert.equal(p.grindEdge,rail ? 1 : 0);
+    assert.equal(p.grindCross,rail ? .54 : 0);
+  }
+});

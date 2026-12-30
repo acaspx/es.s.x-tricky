@@ -265,6 +265,12 @@ const Rhythm = (() => {
   }
   function foot(p, d, out = [0,0,0]) {
     const m = p.move;
+    if (p.showBoard) {
+      out[0] = d*p.fit.stance*.72;
+      out[1] = .138;
+      out[2] = 0;
+      return out;
+    }
     if (p.back || p.free) {
       deckPoint(m, d*p.fit.stance, .138, 0, out);
       if (d < 0 && p.free) blendArm(out, p.free, -.86, .77+.112*p.sweep, -.47+.085*p.sweep);
@@ -470,6 +476,12 @@ const Rhythm = (() => {
     const switchWeight = Math.min(1,Math.abs(look));
     const impactAge = s.landingTime >= 0 ? s.time - s.landingTime : -1;
     const settleHit = impactAge > 0 ? flow*(s.powder||0)*sin(PI*clamp(impactAge/.32))**2 : 0;
+    // Bindings stay pinned. Lead with the nose, sink the hips into a
+    // blunt, then unwind the shoulders across the steel for Crossbow.
+    const blunt = (s.grindEdge || 0)*rail;
+    const cross = (s.grindCross || 0)*rail;
+    out.blunt=blunt;
+    out.cross=cross;
     const catchRail = s.reduced ? 0 : rail*sin(PI*clamp((s.railTime||0)/.22))**2;
     const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
@@ -488,7 +500,7 @@ const Rhythm = (() => {
       0.26 * reach +
       0.07 * floating +
       (nova ? 0.092 : 0.189) * speed +
-      0.07 * rail +
+      0.07 * rail + .068*blunt + .035*cross +
       0.15 * crash +
       0.05 * open;
     const fit = build(id);
@@ -574,12 +586,12 @@ const Rhythm = (() => {
     out.move = move;
     out.top = top;
     out.look = look;
-    out.hips = hips;
-    out.pitch = pitch;
-    out.twist = twist - .31*align + .23*heading;
-    out.roll = roll;
+    out.hips = hips + .118*blunt - .19*cross;
+    out.pitch = pitch + .14*blunt + .12*cross;
+    out.twist = twist - .39*blunt + .92*cross - .31*align + .23*heading;
+    out.roll = roll - .14*blunt + .34*cross;
     out.shift = shift;
-    out.boardYaw = boardYaw;
+    out.boardYaw = boardYaw + .69*blunt - 1.67*cross;
     // Positive rotation about the nose rolls the upper body onto
     // the new edge. Let the rider unbank through the pop.
     const rideBank = (.23 + .13*edge)*lean + .092*edgeHold - .095*skid - .24*tilt;
@@ -812,6 +824,9 @@ const Rhythm = (() => {
     hand[2] += .115 * d * p.arc;
     hand[1] -= .32 * d * rail * tilt;
     hand[2] += .23 * d * rail * tilt;
+    hand[1] += d * (.32*p.blunt - .85*p.cross);
+    hand[0] -= d * (.14*p.blunt + .13*p.cross);
+    hand[2] += d * (.18*p.blunt - .57*p.cross);
     // Vary the reach of a neutral carve before blending to an absolute
     // grab or signature target. A short rider can still reach the same tip.
     hand[0] = hips + (hand[0] - hips) * (.5 + .5*p.fit.width);

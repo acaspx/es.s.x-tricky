@@ -135,7 +135,7 @@ test('all 126 ghost challenges can be completed and their input links rebuild th
         if (id === 'switch') k.grab ||= R.switchOpen(s);
         if (id === 'press' && s.rail) {
           k.x = s.press ? 0 : -1;
-          k.grab = !!s.press;
+          k.jump = !!s.press;
         }
         if (id === 'sky') {
           k.boost = s.time < 0.1;

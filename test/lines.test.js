@@ -52,7 +52,7 @@ test('a grab switch remembers a slightly early tap, never scores before landing 
 test('flat jumps, held buttons and late taps cannot earn a grab switch', () => {
   const flat = Ride.start('style');
   flat.assist = true;
-  single(flat, { grab: true });
+  single(flat, { jump: true });
   rideUntil(flat, (s) => s.air > 0.54);
   assert.equal(Ride.switchOpen(flat), false);
   single(flat, { grab: true });
@@ -134,7 +134,8 @@ test('all practice starts, finishes, and immediate retries use the active terrai
           if (line.id === 'flight') return { special: !!s.air && s.air < 0.04, x: Ride.laneOpen(s) ? 1 : 0 };
           if (line.id === 'signature') return { special: !!s.air && s.air < 0.04 };
           if (line.id === 'switch') return { grab: !!s.air && (s.air < 0.05 || Ride.switchOpen(s)) };
-          if (line.id === 'press' && s.rail) return { x: s.press ? 0 : -1, grab: !!s.press };
+          if (line.id === 'press' && s.rail) return { x: s.press ? 0 : -1, jump: !!s.press };
+          if (line.id==='press' && s.air) return {grab:s.air<.04};
           if (line.stat === 'gapTricks') return { boost: s.time < 0.1, grab: !!s.air && s.air < 0.04 };
           if (line.id === 'sky') return { boost: s.time < 0.1, x: s.time < 0.21 ? -1 : 0 };
           return {};
@@ -248,7 +249,8 @@ test('the whole Summit Tour can be cleared, goal bonuses count once, and each pa
       (s) => {
         if (i === 0) return { grab: !!s.air && (s.air < 0.04 || Ride.switchOpen(s)) };
         if (i === 1) {
-          if (s.rail) return { x: s.press ? 0 : 1, grab: !!s.press };
+          if (s.air) return {grab:s.air<.04};
+          if (s.rail) return { x: s.press ? 0 : 1, jump: !!s.press };
           if (!s.air && s.z < 170) return { x: Ride.clamp((4.7 - s.x - s.vx * 0.08) / 1.5, -1, 1) };
         }
         if (i === 4) return {

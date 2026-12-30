@@ -18,7 +18,7 @@ INFO = f"""PeakShredX  /  v{VERSION}  /  Desktop playtest
    Choose Story Mode and start the World Tour.
 
 Choose Regular or Goofy in Settings > Controls > Stance.
-Arrow keys steer. Tap X in Assisted mode for a trick. Shift toggles boost.
+Arrow keys steer. Space jumps. Hold X in air. On rails, tap X or use Space + X. Shift toggles boost.
 Press P to pause. How to Play covers gamepads, keyboard bindings and manual tricks.
 
 Private rooms need the hosted game. File mode uses simpler audio. Local saves

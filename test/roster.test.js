@@ -88,7 +88,7 @@ test('earning the signature through real landings, spending on a separate input 
     assert.ok(s.boost);
     tick(s, { boost: true });
     const points = s.score;
-    tick(s, { special: true });
+    tick(s, { jump: true, special: true });
     until(s, (s) => s.signature, { special: true });
     assert.equal(s.stylePower, 0);
     assert.equal(s.score, points);

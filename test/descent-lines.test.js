@@ -121,5 +121,5 @@ test('a saved 0.37.1 sprint replays on the older descent and restores the new mo
   assert.equal(replay.score,2860);
   assert.equal(Math.round(replay.time/Ride.dt),947);
   assert.ok(Ride.lineAt(735));
-  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],23);
+  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],24);
 });

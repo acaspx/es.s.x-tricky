@@ -27,14 +27,14 @@ test('all mountains leave the park entrances clear and return rails to snow leve
         assert.ok(Math.abs(Ride.railX(f, f.end)) < Ride.edge);
       } else for (const z of [f.z, f.end]) {
         assert.ok(Math.abs(Ride.railX(f, z) - f.x) < 1e-6);
-        assert.ok(Math.abs(Ride.railHeight(f, z) - 0.65) < 1e-6);
+        assert.ok(Math.abs(Ride.railHeight(f, z) - .65 - (f.kicker && z===f.end ? f.kicker.height : 0)) < 1e-6);
       }
       const z = f.z + (f.end - f.z) / 4;
       if (['twin', 'snake'].includes(f.shape)) assert.notEqual(Ride.railX(f, z), f.x);
       if (['rainbow', 'kink'].includes(f.shape)) assert.ok(Ride.railHeight(f, z) > 2);
     }
   }
-  assert.deepEqual([...shapes].sort(), ['box', 'cable', 'express', 'helix', 'kink', 'perch', 'rainbow', 'snake', 'twin']);
+  assert.deepEqual([...shapes].sort(), ['box', 'cable', 'express', 'helix', 'kink', 'launch', 'perch', 'rainbow', 'snake', 'twin']);
 });
 
 test('pine sweep charges a close cut once, penalizes clips and respects older replays', () => {

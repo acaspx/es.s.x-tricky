@@ -68,6 +68,7 @@
 #menu #menuTools #tools button { font-size:clamp(18px,1.9vw,34px); }
 #menu #locker { flex-direction:row; }
 #menu #locker .legend { padding:0; gap:.46em; justify-content:center; font-size:inherit; }
+#menu #locker .legend b { font-size:1.13em; letter-spacing:.045em; }
 #menu #locker .legend::after { display:none; }
 #menu #locker .productShot, #menu .deckInfo { display:none; }
 #menu #locker:hover .deckInfo { background:none; color:inherit; }
@@ -75,7 +76,7 @@
 @media(min-width:760px) and (min-height:510px) {
   #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 18% 17% 14%; }
   #menu #locker {
-    display:grid; grid-template-columns:17% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
+    display:grid; grid-template-columns:19% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
     column-gap:.5vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
     background:#061b4c99;
   }

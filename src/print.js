@@ -206,6 +206,110 @@ const FieldPrint = (() => {
     }
     c.restore();
   }
+  // One wrap, unbroken under the arms. UV seam at x=0, back at 256,
+  // front at 768. Patterns, piping and hardware all mip down together.
+  function jersey(c,id,gear) {
+    const r=roster.get(id), base=gear?.color || r.color, trim=gear?.trim || r.trim;
+    const edition=gear?.coat || 0, edge=edition===6 ? '#ffcf44' : r.deck;
+    const pearl='#fff7e8', dark='#12162e';
+    block(c,base,0,0,1024,512);
+    function panel(fill,...coords) {
+      c.fillStyle=fill;
+      c.beginPath();
+      c.moveTo(coords[0],coords[1]);
+      for(let i=2;i<coords.length;i+=2) c.lineTo(coords[i],coords[i+1]);
+      c.closePath();
+      c.fill();
+    }
+    function sweep(tint,w,start,end,curve) {
+      c.beginPath();
+      c.moveTo(0,start);
+      c.bezierCurveTo(68,start,curve,250,208,end);
+      c.lineWidth=w;
+      c.strokeStyle=tint;
+      c.stroke();
+    }
+    for (const x of [256,768]) {
+      for (const d of [-1,1]) {
+        c.save();
+        c.translate(x,0);
+        c.scale(d,1);
+        panel(trim,120,504,158,305,193,129,257,88,257,504);
+        if (id==='nova') {
+          sweep(pearl,44,128,399,126);
+          sweep('#60ffdc',16,126,366,142);
+          sweep(trim,6,157,429,117);
+        } else if (id==='jett') {
+          panel(dark,0,122,221,67,202,185,112,176,163,314,0,202);
+          panel(edge,51,123,178,99,93,145,127,202);
+          for(let i=0;i<3;i++) flash(c,120+i*12,375-i*29,86,12,ice);
+        } else if (id==='mika') {
+          panel(ice,0,70,210,70,160,224,114,151,0,194);
+          panel(edge,10,210,122,161,151,221,114,186);
+          panel(dark,0,409,165,358,203,511,0,511);
+        } else if (id==='rook') {
+          panel(dark,0,110,250,110,211,206,0,163);
+          panel(pearl,0,84,250,75,240,130,0,119);
+          block(c,trim,118,284,76,120);
+          block(c,base,121,287,70,111);
+          block(c,dark,116,282,78,32);
+          block(c,edge,146,303,12,6);
+        } else if (id==='vesper') {
+          sweep(ice,65,346,87,203);
+          sweep(edge,8,395,102,187);
+          sweep(trim,9,288,76,187);
+        } else if (id==='riff') {
+          panel(trim,0,71,256,77,256,173,116,145,0,202);
+          for (let j=0;j<11;j++) for (let k=0;k<2;k++)
+            block(c,(k+j)%2 ? dark : ice,142+k*22-j*3,168+j*22,22,22);
+        } else if (id==='zen') {
+          for (let i=0;i<3;i++)
+            panel([pearl,trim,edge][i],0,316+i*24,206,192+i*24,206,212+i*24,0,336+i*24);
+          for(let n=0;n<6;n++) {
+            const u=n*34;
+            panel(pearl,u,133,u+17,113,u+34,133,u+17,153);
+            panel(trim,u+7,133,u+17,121,u+27,133,u+17,145);
+          }
+        } else {
+          const rays=[trim,'#ff8b17','#ffe052','#51ffed',dark];
+          rays.forEach((color,i)=>sweep(color,27,410-i*24,243-i*37,115+i*17));
+        }
+        // Reflective side seam and pocket openings.
+        panel('#ffffff80',205,128,209,128,154,428,149,428);
+        if (x===768 && id!=='rook') {
+          panel(dark,80,408,87,412,126,320,119,316);
+          block(c,ice,112,325,7,22);
+        }
+        c.restore();
+      }
+    }
+    // Each unlocked jacket keeps its palette and finish across all riders.
+    const neck = edition===7 || id==='rook' ? pearl : trim;
+    block(c,neck,0,0,1024,86);
+    block(c,edge,0,80,1024,6);
+    block(c,dark,0,456,1024,56);
+    block(c,edition===6 ? edge : trim,0,456,1024,11);
+    for(let i=0;i<1024;i+=8) block(c,'#ffffff63',i,469,5,2);
+    if (edition===8 || edition===4) {
+      for(const x of [256,768]) for(const d of [-1,1])
+        for (let i=0;i<3;i++) block(c,i===1 ? edge : ice,x+d*(99+i*11)-4,88,8,85);
+    }
+    block(c,dark,759,0,18,469);
+    for(let y=0;y<469;y+=6) block(c,'#adbed2',763,y,10,2);
+    block(c,ice,762,61,12,36);
+    block(c,dark,765,70,6,15);
+    emblem(c,id,256,247,90,dark,ice);
+    emblem(c,id,256,247,80,ice,dark);
+    flash(c,168,351,188,38,dark);
+    type(c,r.name.toUpperCase()+'   /   '+r.number,ice,256,367,32,152,'center');
+    emblem(c,id,835,201,33,ice,dark);
+    if(id==='cosmo' || id==='zen') {
+      for(let i=-12;i<=12;i++) disk(c,768+i*8,252-i*i*.97,5,i%3 ? '#ffba35' : pearl);
+      disk(c,768,262,23,'#fbb327');
+      disk(c,768,262,16,dark);
+      disk(c,768,262,10,edge);
+    }
+  }
   function bib(c, id) {
     const r = roster.get(id);
     // Transparent die-cut print directly on the shell.
@@ -850,6 +954,6 @@ const FieldPrint = (() => {
     }
     return samples.get(key);
   }
-  return { sign, pylon, bib, deck, emblem, team, canvas, sample, shape, span, lengthCM, section, outline, rims, profiles };
+  return { sign, pylon, bib, jersey, deck, emblem, team, canvas, sample, shape, span, lengthCM, section, outline, rims, profiles };
 })();
 if (typeof module !== 'undefined') module.exports = FieldPrint;

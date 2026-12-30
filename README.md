@@ -8,6 +8,10 @@ Seven mountains. Eight riders. Five rivals who remember the score. Carve through
 
 [First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Graphics and camera](docs/Graphics.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
+## New in 0.50.0
+
+Tap **X** on a rail for a Bluntslide or press **Space + X** for Crossbow. Ride the raised gold ends of 21 new launch lines for big air. **Space** jumps and **X** grabs in flight. Visit the Locker for a close look at the eight new jacket cuts and prints.
+
 ## New in 0.49.0
 
 Try the new Mountain Radio host and listen for the applause when you win a race. The mix evens out the volume across songs, brings the music back smoothly after each call and keeps the beat under big jumps. Select **First Chair** in Sound for a mellower ride. Read the [audio report](docs/Mountain-Radio.md) for the measurements and listening checks.
@@ -61,7 +65,7 @@ Choose **Kestrel Ridge → Practice lines → Fir Switch**. Cross the first viol
 ## The first chair challenge
 
 1. **Take the low road.** The board picks up speed on its own. Lean into the first turn and straighten up as you exit. Steer through the short gold stripe under each blue gate for an Apex line.
-2. **Leave the ground.** In Assisted, tap **X** as the nose of your board reaches the ramp lip. Change your grip when the switch cue appears.
+2. **Leave the ground.** In Assisted, tap **Space** at the lip and hold **X** once airborne. Change your grip when the switch cue appears.
 3. **Bring home Northstar.** Finish in the top three in the Open Qualifier. Inspect your new board, equip it and take it into Skyline Jam.
 
 The nine stars under Story Mode belong to your current rider. Earn all nine for **Ridge Ace**. A fresh rider gets a fresh rivalry.
@@ -87,7 +91,9 @@ The nine stars under Story Mode belong to your current rider. Earn all nine for 
 | Carve or spin | A / D | Left stick sideways |
 | Tuck or brake | W / S | Left stick forward or back |
 | Jump | Space | A |
-| Grab | Hold X | Hold X |
+| Grab in air | Hold X | Hold X |
+| Bluntslide on a rail | X | X |
+| Crossbow on a rail | Space + X | A + X |
 | Backdraft in air | Space + X | A + X |
 | Kickout in air | Space + Shift | A + RT |
 | Boost | Shift | Right trigger |
@@ -96,7 +102,7 @@ The nine stars under Story Mode belong to your current rider. Earn all nine for 
 
 **Gold means you’re spending boost.** The percentage under your speed shows how much is left. A cyan trail and a countdown mean you’re riding on free boost. Try linking a long combo, then save your reserve for the finish.
 
-On a phone, use the on-screen controls. **Settings → Extra touch buttons** gives you separate Jump and Flip controls. The [full guide](docs/Rider-Guide.md) covers Pro takeoffs, transfers, secret routes, unlocks and multiplayer.
+On a phone, press Jump and Trick together on a rail for Crossbow. Enable **Settings → Extra touch buttons** for a dedicated Flip control. The [full guide](docs/Rider-Guide.md) covers Pro takeoffs, transfers, secret routes, unlocks and multiplayer.
 
 ## Give us your worst landing
 

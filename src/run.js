@@ -37,6 +37,8 @@ const Run = (() => {
     'edgeAxis',
     'looseSnow',
     'braking',
+    'grindEdge',
+    'grindCross',
     'grindPose'
   ];
   const turns = ['spin', 'flip'];

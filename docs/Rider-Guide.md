@@ -28,14 +28,16 @@ Open **index.html** in a recent desktop browser. All game assets and scripts are
 
 For online rooms, a consistent storage origin and the full adaptive soundtrack, run `npm start` with Node 22.13 or newer at the repository root and visit [localhost](http://127.0.0.1:8000/). The game stores personal bests, race splits, rider badges and preferences locally when browser storage is available.
 
-Start with **Assisted** controls. The board accelerates on its own. Aim for the middle ramp and tap **X** at takeoff. Steer onto a blue pad or tap **Shift** to spend boost. Press **R** to try again immediately.
+Start with **Assisted** controls. The board accelerates on its own. Aim for the middle ramp, tap **Space** at the lip and hold **X** in the air. Steer onto a blue pad or tap **Shift** to spend boost. Press **R** to try again immediately.
 
 | Action | Default keyboard | Standard gamepad |
 | --- | --- | --- |
 | Steer on snow or spin in air | Left / right or A / D | Stick or D-pad horizontally |
 | Tuck / brake on snow, flip in air | Up / down or W / S | Stick or D-pad vertically |
 | Jump | Space | A |
-| Trick or grab | X | X |
+| Grab in air | Hold X | Hold X |
+| Bluntslide on a rail | Tap X | Tap X |
+| Crossbow on a rail | Space + X | A + X |
 | Backdraft in air | Hold Space + X | Hold A + X |
 | Kickout in air | Hold Space + Shift | Hold A + right trigger |
 | Arch hold | V | Left trigger |
@@ -45,13 +47,13 @@ Start with **Assisted** controls. The board accelerates on its own. Aim for the 
 | Pause or resume | P or Esc | Start |
 | Restart, mute, full screen | R, M, F | Y to restart offline, menus for sound and screen |
 
-In **Assisted**, tap jump for a charged takeoff, tap Trick to jump and perform a move, and tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A tap just before an aligned ramp carries into the launch in Assisted mode.
+In **Assisted**, tap Jump for a charged takeoff. Trick only works on rails or in the air. Tap Boost to toggle. Late spins and flips are blocked. In **Manual**, hold jump and release it at the lip. Hold grab in the air or boost when needed. A late rotation can wipe you out. In **Pro**, set your edge first. Hold Jump and aim a spin or flip without steering. Release Jump and center the stick for one rotation. All three schemes share records. Standard gamepad mappings depend on the browser and controller. Enable optional dual-motor feedback in Settings. A Jump tap just before an aligned ramp carries into the launch in Assisted mode.
 
 Choose **Settings → Controls → Stance** before you drop in. Regular puts your left foot forward and Goofy puts your right foot forward. The setting applies to all riders on this device. Your steering inputs and trick timing stay the same. Set it between runs for recorded races and challenges.
 
 Roll onto one edge before a bend and let the board run flat as you switch sides. A sharp correction drags the tail and costs speed. The lighter, loose patches on the shoulders slow you more. Ride the firmer line around them, then carry your speed through an icy tunnel or down a steep approach. Climbing a bank costs momentum. Aim back down before you reach the lip.
 
-From **Settings** on the menu or pause screen, change the nine riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens the assisted layout combines Jump and Trick. Enable **Extra touch buttons** for a separate Jump and Flip.
+From **Settings** on the menu or pause screen, change the nine riding keys, game speed, tips, motion, touch layout, graphics, soundtrack and separate music, voice and effects levels. Slowing play changes the simulation rate for riders, timing windows and the race clock together. On touchscreens, Jump and Trick are separate. Enable **Extra touch buttons** for a dedicated Flip control.
 
 ## Air links
 
@@ -59,7 +61,7 @@ Once you’re airborne, hold Grab to keep your hand on the board. In Assisted mo
 
 On touch, press the middle of either steering arrow for a full carve. Slide toward the gap for a softer turn, through the center to ride straight, and onto the other arrow to switch edges. You can hold a trick with your other thumb.
 
-Use Jump with Trick or Boost. In Assisted mode the extra Jump button appears above the left pad once you leave the snow. Rebinding Jump, Grab or Boost also changes the combinations. Each grip needs about a quarter second at the start of a jump. Allow a little longer to switch, since your board has to come back under you. The rider starts to level out during the last quarter second. In Manual and Pro, an unfinished rotation can still cost you the whole landing.
+Use Jump with Trick or Boost. In Assisted mode the Jump button sits above the left pad. Rebinding Jump, Grab or Boost also changes the combinations. Each grip needs about a quarter second at the start of a jump. Allow a little longer to switch, since your board has to come back under you. The rider starts to level out during the last quarter second. In Manual and Pro, an unfinished rotation can still cost you the whole landing.
 
 | Call | What earns it |
 | --- | --- |
@@ -154,8 +156,8 @@ Open **Choose course → Practice lines**. The seven courses have 101 lines in a
 | Signature session | Start with full signature power and press Enter near the center ramp. | Land your signature move. |
 | Super session | You have two full bars. Use Special on the center lip and leave time to catch the board. | Land your Super. |
 | Air link | In the air hold Jump with Trick. Once Backdraft locks, keep Jump held and switch to Boost. | Land both moves in one jump. |
-| Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
-| Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
+| Double grab | Ride over the middle ramp. Tap Trick just after takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
+| Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Jump, then hold Trick in the air. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |
 | Cliff jump | Ride between the pink flags straight over the roof and land below the cliff. | Earn 500 base points for a clean clearance in practice. Check your height and airtime at the finish. |
 | High wire | Line up with the gold jump and ride off without boosting. | Land on the suspended cable for a boost refill and hold the grind to score. |
@@ -169,14 +171,18 @@ In Manual or Pro, hold Grab for the first grip. Release it and tap again in the 
 
 **Aim for the gold stripe.** Set the edge before the first blue gate. Change edges as you clear it, then aim for the second stripe. You can still get a clean line through the blue flags if you miss the center. Braking or crashing cancels the extra speed.
 
-**Try the Cutback.** The first entry under Practice lines takes you straight to the new route. Pass both violet gates on snow, turning across the slope immediately after the first gate. Hold left or right to press as the board catches the rail. Change sides at the cyan paint and hold until the press switches. On gold, tap Trick in Assisted or release a charged Jump in Manual or Pro. A clean exit adds 1,500 base points and carries speed for up to 2.4 seconds.
+**Ride a launch rail.** Each mountain has three long, curved rails with raised gold exits. Ride to the end for automatic air. For extra height, release Trick first and use Jump alone on the gold. In Manual or Pro, charge Jump ahead of the gold and release there.
 
-**Try a switch transfer.** Take the low tunnel at the final fork. Switch your press on cyan, pop on gold and land on the second rail for 2,000 base points. A regular transfer still pays 1,250. A rail you drift onto is a free slide until you press or pop.
+**Add a grind trick.** Tap Trick to lock a Bluntslide for 480 base points. Use Jump and Trick together for Crossbow, worth 1,250 instead. Tap either combo early enough to finish the pose. Releasing the buttons keeps you grinding. Only your best trick pays on each rail.
+
+**Try the Cutback.** The first entry under Practice lines takes you straight to the new route. Pass both violet gates on snow, turning across the slope immediately after the first gate. Hold left or right to press as the board catches the rail. Change sides at the cyan paint and hold until the press switches. On gold, tap Jump in Assisted or release a charged Jump in Manual or Pro. A clean exit adds 1,500 base points and carries speed for up to 2.4 seconds.
+
+**Try a switch transfer.** Take the low tunnel at the final fork. Switch your press on cyan, pop on gold and land on the second rail for 2,000 base points. A regular transfer still pays 1,250. A rail you drift onto is a free slide until you press, trick or pop.
 
 
 At 266 m, 1,198 m, 2,050 m, 4,650 m, 5,016 m and 5,504 m, each course splits into two paths. The signs appear 98 m ahead. Steer to the side you want before the split. Once you pass the divider, the paths stay separate until they merge. Rollers change speed, turns bank and loose snow near the edges slows the board.
 
-- **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick at takeoff, then again at the switch prompt.
+- **High** rewards landing a trick off the ramp with 700 extra base points once per fork. Try **Kestrel Ridge → Trail map → Fir Crest**. In Assisted, tap Trick just after takeoff, then again at the switch prompt.
 - **Low** rewards weaving between the blue posts. The first gate you clear adds 8 boost. Clear both for 25 more and a longer burst of speed.
 
 After 1,920 m, each mountain has one more objective. Skim two pines in Cedar Hollow, hit two pads at 108 km/h in Sunstrike, press two rails in Night Market, land a grab switch from a ramp in Glacier Run or land two tricks in Medeu Bowl. Each pays 1,800 points in Trick Run and adds 12 boost.

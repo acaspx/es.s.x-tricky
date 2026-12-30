@@ -26,7 +26,9 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   const { move, fit } = motion, crouch=.88-motion.top;
   // The projector uses positive depth toward the camera.
   const yaw = spin-motion.boardYaw;
-  const pitch=flip+motion.crash*pi+move.flip;
+  const lip=rail?.kicker ? Ride.railPitch(rail,rider.z)*Math.min(1,(rider.z-rail.z)/3) :
+    air && rider.launchFrom==='rail' ? (rider.takeoffPitch || 0)*Math.max(0,1-air/.23) : 0;
+  const pitch=flip+motion.crash*pi+move.flip+lip;
   const id = hero && rider.rider, profile = hero && Ride.roster.get(id);
   // On snow rotate about the edge of the deck in board space. Only
   // airborne rolls and presses should lift the full length of a tip.
@@ -209,7 +211,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     return upright;
   };
   for (const sign of[-1, 1]) {
-    const foot = Rhythm.foot(motion,sign), knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
+    const foot = Rhythm.foot(motion,sign), knee = [motion.hips*.5+.047*motion.arc+sign * (fit.stance + .06) * (motion.showBoard ? .75 : 1), 0.48 - 0.45 * crouch, 0.12 + crouch * 0.76], hip = [motion.hips+sign * 0.14, top - 0.03, -0.05 - crouch * 0.23];
     knee[0] += .065*motion.weight + .038*motion.change;
     knee[1] += .036*sign*motion.weight;
     knee[2] += .046*motion.flex;
@@ -231,7 +233,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       for(let i=0;i<3;i++) { knee[i]=bent[i]; hip[i]=joint[i]; }
     }
     knee[1]+=.33*(motion.arch+motion.back)+.18*motion.free;
-    part(foot, knee, .108*fit.pants, .125*fit.pants, dark, light, ink, 0.01);
+    part(foot, knee, (id==='cosmo' ? .134 : .111)*fit.pants, .103*fit.pants, dark, light, ink, 0.01);
     if(hero) {
       const a=transform(foot), b=transform(knee);
       layer((a[2]+b[2])/2-.02,()=>{
@@ -243,7 +245,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
         c.restore();
       });
     }
-    part(knee, hip, .125*fit.pants, .137*fit.pants, mid, light, dark, 0.02);
+    part(knee, hip, .103*fit.pants, .126*fit.pants, mid, light, dark, 0.02);
     const ankle = motion.pivot && sign > 0 ? move.rx : motion.back || motion.free ? move.rx - (sign < 0 ? .92*motion.free : 0) : 0;
     const sole = z => [foot[0],foot[1]-.008-z*sin(ankle),foot[2]+z*cos(ankle)];
     part(sole(-.13), sole(.146), .11, .092, ink, mid, '#02091c', -.04);
@@ -306,12 +308,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     for(let i=0;i<3;i++) elbow[i]+=hint[i]*amount;
     if (prone) elbow[1] = Math.max(elbow[1],.14*prone);
     const contrast = rider.gear?.coat===5 || id==='riff' || (nova && sign>0);
-    part(arm, elbow, .106*fit.sleeve, .096*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
+    part(arm, elbow, .096*fit.sleeve, .083*fit.sleeve, contrast ? shadow : color, bright, shadow, 0, true);
     if (rider.gear?.coat >= 4) {
       const piping = rider.gear.coat === 6 ? '#ffce42' : bright;
-      part(mix(arm,elbow,.22), mix(arm,elbow,.4), .114*fit.sleeve, .11*fit.sleeve, piping, piping, shadow, 0, true);
+      part(mix(arm,elbow,.22), mix(arm,elbow,.4), .1*fit.sleeve, .095*fit.sleeve, piping, piping, shadow, 0, true);
     }
-    part(elbow, glove, .096*fit.sleeve, .071*fit.sleeve, color, bright, shadow, -0.012);
+    part(elbow, glove, .083*fit.sleeve, .066*fit.sleeve, color, bright, shadow, -0.012);
     const g = transform(glove);
     // The mitten overlaps its cuff even when the hand reaches away
     // from the camera and the arm is almost entirely foreshortened.
@@ -323,7 +325,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   }
   const waist = spine([motion.hips-.03, top - 0.1, -0.055],-.03);
   const neck = spine([motion.hips-.3*motion.roll+.06, shoulder + 0.03, 0.082 + crouch * 0.22],.41);
-  part(waist, neck, .238*fit.width, .247*fit.width, color, bright, shadow, 0.026);
+  part(waist, neck, .193*fit.width, .245*fit.width, color, bright, shadow, 0.026);
   const emblem = transform([motion.hips-.2*motion.roll-.085, top + 0.174, -0.18]);
   if (!prone && !motion.arch && cy > 0.12 && cp > -0.65) {
     layer(emblem[2] - 0.021, () => {
@@ -341,8 +343,8 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
   }
   const hood = transform(spine([motion.hips-.3*motion.roll+.05, shoulder + 0.005, 0.009],.39));
   layer(hood[2] - 0.076, () => {
-    dot(hood, 0.245, 0.134, shadow, ink, -tilt);
-    seg(push(hood, -0.145, -0.015), push(hood, 0.115, 0.008), color, 0.13);
+    dot(hood, 0.20, 0.109, shadow, ink, -tilt);
+    seg(push(hood, -0.118, -0.015), push(hood, 0.10, 0.008), color, 0.10);
     seg(push(hood, -0.134, -0.055), push(hood, 0.035, -0.051), bright, 0.021);
   });
   const hd = transform(spine([motion.hips-.39*motion.roll+.093, shoulder + 0.225, 0.12 + crouch * 0.23],.64));
@@ -350,6 +352,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     c.save();
     c.translate(hd[0], hd[1]);
     c.rotate(-tilt + pitch);
+    c.scale(.9, .9);
     if(id==='vesper'){
       dot([0,-.026],.279,.316,'#6928ba',ink);
       for(const d of [-1,1]) for(let i=0;i<10;i++)

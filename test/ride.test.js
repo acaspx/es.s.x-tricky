@@ -145,11 +145,14 @@ test('finish freezes results and a repeated run gives identical results', () => 
   assert.equal(Ride.clock(63.485), '01:03.48');
 });
 
-test('one assisted tap launches and banks a move without a held input', () => {
+test('only Jump launches and a subsequent air trick banks without a held input', () => {
   const s = Ride.start('style', 'nova');
   s.assist = true;
   advance(s, Ride.dt, { grab: true });
+  assert.equal(s.air,0);
+  advance(s, Ride.dt, { jump:true });
   assert.ok(s.air);
+  advance(s, Ride.dt, { grab:true });
   advance(s, 1.6);
   assert.equal(s.landed, 1);
   assert.ok(s.score >= 800 && s.bails === 0);
@@ -176,7 +179,7 @@ test('all signatures require power and finish with the same reward', () => {
     const s = Ride.start('style', rider);
     s.stylePower = 100;
     s.assist = true;
-    advance(s, 0.08, { special: true });
+    advance(s, 0.08, { jump: true, special: true });
     assert.equal(Ride.names(s), Ride.signatures[rider]);
     advance(s, 1.5);
     assert.equal(s.specials, 1);
@@ -255,6 +258,7 @@ test('three different moves earn Rush, repeating a move cannot refill it', () =>
   s.chain = 2;
   s.link = 4;
   s.assist = true;
+  advance(s, Ride.dt, { jump: true });
   advance(s, 0.05, { grab: true });
   advance(s, 1.52);
   assert.equal(s.rushes, 1);
@@ -281,7 +285,9 @@ test('earlier finishers stay ahead even if the last simulation step overshoots t
 test('assisted route timing beats button mashing, manual combinations have room to score higher', () => {
   const mash = play('style', (s) => {
     s.assist = true;
-    return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
+    const tap = Math.round(s.time / Ride.dt) % 40 === 0;
+    // Mash flat hops and air grabs without requesting a scored rail combo.
+    return { jump: tap && !s.air, grab: tap && !!s.air };
   });
   const timed = play('style', (s) => {
     s.assist = true;
@@ -393,20 +399,21 @@ test('SOL targets a boost pad and REX starts a limited counterattack', () => {
   assert.ok(rex.challenge > 0 && rex.recover > rex.challenge);
 });
 
-test('assisted trick pressed 120 ms before the lip waits for the ramp, including at low speed', () => {
+test('assisted Jump pressed 120 ms before the lip waits for the ramp, including at low speed', () => {
   for (const speed of [14, 26, 39]) {
     const s = Ride.start('style');
     Object.assign(s, { assist: true, v: speed, z: 60 - speed * 0.12 });
-    advance(s, Ride.dt, { grab: true });
+    advance(s, Ride.dt, { jump: true });
     assert.equal(s.air, 0);
     for (let i = 0; i < 120 && !s.air; i++) Ride.tick(s, Ride.empty());
+    advance(s,Ride.dt,{grab:true});
     assert.ok(s.air && s.launchHeight > 0.7 && s.launchSpeed >= 18);
     advance(s, 0.25);
     assert.ok(s.autoGrab && s.spin);
   }
   const s = Ride.start();
   Object.assign(s, { assist: true, z: 57, v: 26, x: 7 });
-  advance(s, Ride.dt, { grab: true });
+  advance(s, Ride.dt, { jump: true });
   assert.ok(s.air && !s.launchHeight);
 });
 
@@ -452,7 +459,8 @@ test('deliberate timing beats repeated flat hops in both time and points on ever
       for (const rider of Ride.roster.ids) {
         const mash = play('style', (s) => {
           s.assist = true;
-          return { grab: Math.round(s.time / Ride.dt) % 40 === 0 };
+          const tap = Math.round(s.time / Ride.dt) % 40 === 0;
+          return { jump: tap && !s.air, grab: tap && !!s.air };
         }, rider);
         const timed = play('style', (s) => {
           s.assist = true;

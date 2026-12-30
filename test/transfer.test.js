@@ -86,7 +86,7 @@ function transfer(i,scheme,speed,phase,record=false) {
     if(speed===2) k.boost=true;
     const before=s.x;
     if(s.rail?.takeoff){
-      if(s.assist) k.grab=s.z>=attempt;
+      if(s.assist) k.jump=s.z>=attempt;
       else k.jump=(s.z>=5580 && s.z<attempt && phase<2);
     }
     if(record) Challenges.input(log,k);

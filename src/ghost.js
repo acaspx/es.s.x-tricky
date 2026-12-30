@@ -38,6 +38,8 @@ const Ghost = (() => {
     // first used. Historic nine-field frames and expression bits stay intact.
     if (s.stunt && !track.grips) track.grips = Array(track.frames.length/stride).fill(0);
     track.grips?.push(Math.round((s.stunt || 0)*100));
+    if (s.grindEdge && !track.grinds) track.grinds=Array(track.frames.length/stride).fill(0);
+    track.grinds?.push(Math.round(s.grindEdge*255) | (Math.round(s.grindCross*255)<<8));
     track.expression?.push(pack(s));
     // The two grips are mutually exclusive. Use the sign to preserve
     // the full 12 Hz analog fade without widening legacy samples.
@@ -55,6 +57,9 @@ const Ghost = (() => {
       track.frames.length <= stride * framesPerSecond * 480 &&
       track.frames.length % stride === 0 &&
       track.frames.every(Number.isFinite) &&
+      (track.grinds === undefined || (Array.isArray(track.grinds) &&
+        track.grinds.length===track.frames.length/stride &&
+        track.grinds.every(v=>Number.isInteger(v) && v>=0 && v<=65535))) &&
       (track.grips === undefined || (Array.isArray(track.grips) &&
         track.grips.length === track.frames.length/stride &&
         track.grips.every(v=>Number.isInteger(v) && Math.abs(v)<=100))) &&
@@ -80,6 +85,11 @@ const Ghost = (() => {
       if (i === 4 || i === 5) diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       if (i >= 7 && diff < -0.5) diff = 0;
       pose[fields[i]] = a + diff * weight;
+    }
+    if (track.grinds) {
+      const a=track.grinds[start/stride], b=track.grinds[next/stride];
+      pose.grindEdge=((1-weight)*(a&255)+weight*(b&255))/255;
+      pose.grindCross=((1-weight)*(a>>8)+weight*(b>>8))/255;
     }
     if (track.grips) {
       const a=track.grips[start/stride], b=track.grips[next/stride];

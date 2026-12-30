@@ -19,6 +19,7 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   let lastScore=0, first=0, t=0, rails=0, turns=0;
   while(!s.finish && s.time<360){
     const strike=!!s.air&&(s.air<.03 || R.switchOpen(s));
+    keys.jump=false;
     keys.grab=policy==='timed'||drive?strike:
       policy==='mash' ? t%40===0 : false;
     keys.y=(drive||policy==='tuck')&&!s.air ? 1 : 0;
@@ -33,7 +34,7 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
     }
     if(policy==='cutback' && s.rail===rail) {
       keys.x=s.z>rail.switchAt ? -1 : 1;
-      keys.grab=s.z>rail.popStart+2;
+      keys.jump=s.assist ? s.z>rail.popStart+2 : s.z<rail.popStart+2;
     }
     if (diamond && index>0 && s.air) {
       keys.special=s.stylePower===100;

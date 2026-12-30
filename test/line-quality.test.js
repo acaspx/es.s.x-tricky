@@ -90,8 +90,7 @@ function cutback(i,scheme,variation='clean') {
     const pop=f.popStart+(variation==='early' ? -2 : 2);
     step(s,{
       x:s.rail ? press : s.air ? 0 : steer,
-      grab:!!s.rail && s.assist && s.z>=pop && variation!=='late',
-      jump:!!s.rail && !s.assist && s.z>=f.z+9 && s.z<pop
+      jump:!!s.rail && (s.assist ? s.z>=pop && variation!=='late' : s.z>=f.z+9 && s.z<pop)
     });
   }
   assert.ok(s.finish);
@@ -117,7 +116,7 @@ test('the sixth fork pays for a switched transfer only after landing on the seco
     s.assist=true;
     while(!s.finish && s.time<30) {
       if(!s.precisionTransfers) assert.equal(s.switchTransfers,0);
-      step(s,{x:s.rail===f ? s.z>f.switchAt ? -1 : 1 : 0,grab:pop && s.rail===f && s.z>=f.popStart+2});
+      step(s,{x:s.rail===f ? s.z>f.switchAt ? -1 : 1 : 0,jump:pop && s.rail===f && s.z>=f.popStart+2});
     }
     assert.ok(s.finish);
     assert.equal(s.railSwaps,1);
@@ -186,4 +185,105 @@ test('a frozen 0.34 sprint still finishes at its recorded tick',()=>{
   const replay=Challenges.resolve('EgAAAhkJJ38JJ38B_38B_38B_38B1A');
   assert.equal(Math.round(replay.time*120),1055);
   assert.equal(replay.score,0);
+});
+
+const schemes = [{assist:true},{assist:false},{assist:false,pro:true}];
+function enterRail(f,control,v=30,stance='regular') {
+  const s=Object.assign(R.start('style','nova'),control,{v,stance,z:f.z-.04,x:f.x});
+  step(s);
+  assert.equal(s.rail,f);
+  return s;
+}
+
+test('Trick on snow cannot pop or preload a grab, and a held Trick wakes up in flight',()=>{
+  R.setCourse(0);
+  for (const control of schemes) {
+    const s=Object.assign(R.start('style'),control);
+    for (let n=0;n<84;n++) {
+      step(s,{grab:n<37 || n%5===0});
+      assert.ok(!s.air && !s.buffer && !s.windup && !s.queueTrick && !s.activeRide);
+    }
+    for (let n=0;n<550 && !s.air;n++) step(s);
+    assert.equal(s.launchFrom,'ramp');
+    for(let n=0;n<12;n++) step(s);
+    assert.ok(!s.autoGrab && !s.held);
+    for(let n=0;n<30;n++) step(s,{grab:true});
+    assert.ok(s.held>.18);
+    const held=Object.assign(R.start('style'),control,{z:66,v:27});
+    for(let n=0;n<110 && !held.air;n++) step(held,{grab:true});
+    assert.ok(held.air && held.launchFrom==='ramp');
+    for(let n=0;n<24;n++) step(held,{grab:true});
+    assert.ok(held.held>.15);
+  }
+});
+
+test('rail taps, upgrades and both chord orders stay on steel until a fresh Jump',()=>{
+  R.setCourse(0);
+  const f=R.features.find(r=>r.kicker);
+  for(const control of schemes) for(const lead of ['grab','jump','both']) {
+    const s=enterRail(f,control);
+    const Ghost=require(path.join(src,'ghost'));
+    const track=Ghost.begin(s);
+    const hold=(frames,input)=>{
+      for(let i=0;i<frames;i++){
+        step(s,input);
+        Ghost.record(track,s);
+        assert.ok(s.rail===f && !s.air && !s.buffer);
+      }
+    };
+    hold(12,{});
+    if (lead==='grab') {
+      hold(1,{grab:true});
+      hold(24,{});
+      assert.equal(s.grindBonus,480);
+      assert.ok(s.grindEdge>.9);
+      hold(2,{grab:true});
+    }
+    if (lead==='jump') hold(4,{jump:true});
+    hold(1,{jump:true,grab:true});
+    hold(36,{});
+    assert.equal(s.grindBonus,1250);
+    assert.ok(s.grindCross>.95);
+    assert.ok(Ghost.valid(track));
+    const pose=Ghost.playback(track,s.time-.09);
+    assert.ok(pose.grindCross>.9);
+    for (let n=0;n<4;n++) hold(3,{jump:n%2===0,grab:n%2===0});
+    hold(14,{});
+    assert.equal(s.grindBonus,1250);
+    assert.equal(R.railPoints(s),Math.floor(680*s.railTime)+1250);
+    step(s,{jump:true});
+    step(s);
+    assert.ok(s.air && !s.rail && !s.buffer);
+    assert.equal(s.grinds,1);
+    assert.equal(s.grindBonus,0);
+    assert.equal(s.launchFrom,'rail');
+  }
+});
+
+test('21 launch rails bend, lift and land at both speeds and stances, with extra height for a gold pop',()=>{
+  try {
+    for(const id of R.courses.keys()){
+      R.setCourse(id);
+      const rails=R.features.filter(f=>f.kicker);
+      assert.equal(rails.length,3);
+      for(const f of rails) {
+        assert.ok(f.end-f.z>=60 && R.railHeight(f,f.end)>5);
+        assert.ok(Math.abs(R.railX(f,(f.z+f.end)/2)-f.x)>1.5);
+        for(const stance of ['regular','goofy']) for(const v of [24,44]){
+          let auto;
+          for(const pop of [false,true]){
+            const s=enterRail(f,{assist:true},v,stance);
+            for(let n=0;n<650 && s.rail;n++)
+              step(s,{grab:s.railTime<.3,jump:pop && s.z>f.end-3});
+            assert.ok(!s.rail && s.air && s.z>=f.end-3);
+            assert.ok(s.takeoffPitch>0 && s.airLength>1.9 && s.grinds===1);
+            if(!pop) auto=s.launchSpeed;
+            else assert.ok(s.launchSpeed>auto+2);
+            for(let n=0;n<540 && s.air;n++) step(s);
+            assert.ok(!s.air && !s.down && !s.bails && s.z>f.end+46,R.courses[id].name+' '+f.z);
+          }
+        }
+      }
+    }
+  } finally { R.setCourse(0); }
 });

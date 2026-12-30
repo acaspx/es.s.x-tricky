@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.50.0 · Launch rails
+
+- Space is your jump key. X grabs in the air and starts a Bluntslide on rails. Press both together on a rail for Crossbow. On touch, use Jump and Trick. On a controller, use A and X.
+- Ride three longer rails on each course. Each one curves into a gold launch. Pop on the gold for more height.
+- All eight riders have new fitted jackets, continuous side panels and individual cuts. Open the larger Locker label to see the details up close.
+- Replay older challenges on their original rails with their original input timing.
+
 ## 0.49.0 · Mountain Radio
 
 - Hear the new host introduce each mountain, call tricks and congratulate race winners over applause. The three combo voices and rider reactions stay the same.

@@ -104,7 +104,9 @@ test('tips use visible time and switch between remapped keyboard, touch and pad 
   assert.match(v.tip(),/A \+ RT/);
   v.advance(30000);
   assert.match(v.tip(),/RB.*Starburst/);
-  v.advance(30000);
+  v.advance(20000);
+  assert.match(v.tip(),/X.*Bluntslide.*A.*Crossbow/);
+  v.advance(20000);
   assert.match(v.tip(),/RB.*Comet Kick/);
 });
 

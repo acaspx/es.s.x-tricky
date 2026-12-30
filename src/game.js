@@ -947,7 +947,7 @@
       state.boostLatch = false;
       state.coilX = state.coilY = state.windTime = state.windup = state.load = state.buffer = state.queueTrick = 0;
       state.prevJump = state.prevGrab = state.prevBoost = state.autoGrab = state.prevSpecial = false;
-      state.signatureQueue = 0;
+      state.popWait = state.signatureQueue = 0;
     }
     $('hud').dataset.layout = best.hudLayout;
     $('touch').style.setProperty('--pad-alpha', best.touchOpacity / 100);
@@ -962,7 +962,7 @@
       [binding('ArrowLeft') + ' ' + binding('ArrowRight'), 'Steer / Spin'],
       [binding('Space'), state.assist ? 'Jump' : 'Hold / Release'],
       [binding('ArrowUp') + ' ' + binding('ArrowDown'), 'Tuck / Brake · Flip'],
-      [binding('KeyX'), state.assist ? 'Auto trick' : 'Grab']
+      [binding('KeyX'), state.assist ? 'Air / Rail trick' : 'Grab / Rail trick']
     ]) {
       const el = document.createElement('b');
       el.textContent = key;
@@ -1018,7 +1018,7 @@
       }[best.hudLayout];
       $('schemeInfo').textContent =
         best.scheme === 'assist'
-          ? 'Tap Trick to jump and land a move. Tap Boost to switch it on or off. Late rotations are blocked.'
+          ? 'Tap Jump for air. Hold Trick in flight or tap it on a rail. Tap Boost to toggle.'
           : best.scheme === 'pro'
             ? 'Line up first. Hold Jump to lock steering. Aim a spin or flip, then release Jump. Down winds a backflip while charging.'
             : 'Steer while charging. Release Jump to launch. Hold Grab or Boost. Late rotations can cause a wipeout.';
@@ -1157,8 +1157,8 @@
     $('jumpGuide').textContent = assisted ? 'Tap to jump' : pro ? 'Hold to aim, release to jump' : 'Hold to charge, release to jump';
     if (pro) $('flipGuide').textContent = 'Tuck or brake on snow. Hold Jump and aim to wind a flip.';
     $('trickGuide').textContent = assisted
-      ? 'Tap for a trick or hold in the air to grab'
-      : 'Hold to grab in the air';
+      ? 'Hold in air or tap on a rail'
+      : 'Hold for a grab or tap on a rail';
     $('boostGuide').textContent = (assisted ? 'Tap to toggle boost' : 'Hold to boost') + ' · Watch the bar below your speed';
     $('move').textContent = Roster.moveFor(best.rider, outfit().variation).signature;
     const { gold, platinum } = Run.targets[Ride.course];
@@ -1577,7 +1577,7 @@
       airpair: 'After takeoff hold Jump + Trick until Backdraft locks. Keep Jump held and switch from Trick to Boost for Kickout.',
       cutback: s.cutGates < 2 ? 'Cross both violet gates on snow. Turn toward the opposite flag as soon as you pass the first.' :
         !s.railSwaps ? 'Hold a press on the rail. Switch sides on cyan and hold until the press changes.' :
-        'Pop on the gold end of the rail. Tap Trick in Assisted or release Jump in Manual and Pro.',
+        'Pop on the gold end of the rail. Tap Jump in Assisted or release Jump in Manual and Pro.',
       super: 'Hit Return, RB or Special on the center lip. You need 2.24 s of air to catch the board.',
       signature: 'Press Enter, RB or Special at takeoff. Your signature meter starts full here.',
       switch: 'Take the middle ramp. Start a grab at takeoff, then tap again near the top of the jump.',
@@ -2708,6 +2708,8 @@
       const cut = s.rail.cutback && s.cutGates === 2 && s.railBonus;
       const launchCue = (s.rail.takeoff || cut) && s.z <= s.rail.popEnd && s.z >= s.rail.popStart - .74*s.v;
       const name = launchCue ? (onGold ? 'Pop now' : cut ? 'Cutback' : 'Rail transfer') :
+        s.grindMode===2 ? 'Crossbow' : s.grindMode ? 'Bluntslide' :
+        s.rail.kicker && s.z>s.rail.end-18 ? 'Launch rail' :
         s.rail.receiver && s.switchTransfers ? 'Switch transfer +2,000' :
         s.rail.receiver && s.precisionTransfers ? 'Transfer +1,250' : s.railBonus ? 'Press switch' : s.press
         ? s.press > 0
@@ -2726,15 +2728,18 @@
       const canSwap = s.press && !s.railBonus && s.rail.switchEnd - s.z >= (Ride.switchTime * (1-s.railSwitch)) * s.v;
       const cue = canSwap && s.z >= s.rail.switchAt - .42*s.v;
       const hint = launchCue
-        ? (s.assist ? 'Tap ' + trick : s.windup || onGold ? 'Release ' + jump : 'Hold ' + jump) +
+        ? (s.assist ? 'Tap ' + jump : s.windup || onGold ? 'Release ' + jump : 'Hold ' + jump) +
           (onGold ? ' · Catch gold' : s.assist || s.windup ? ' on gold' : ' · Release on gold')
+        : s.rail.kicker && s.z>s.rail.end-18 ? jump + ' on gold for extra air'
+        : s.grindMode===2 ? (s.grindBonus===1250 ? '+1,250 · Ride it out' : 'Lock it in')
+        : s.grindMode ? jump + ' + ' + trick + ' · Crossbow'
         : s.railBonus ? '+' + s.railBonus + ' · +12 boost on exit'
         : cue && s.earlySwitch ? 'Release · Switch on cyan'
         : cue ? (s.press > 0 ? '← Tail' : 'Nose →') + (s.z < s.rail.switchAt ? ' on cyan' : ' · Hold now')
-        : !points ? 'Hold a press or pop to score'
+        : !points ? trick + ' · Grind trick'
         : sky ? 'Ride to the end'
-        : s.press ? (s.assist ? trick : 'Release ' + jump) + ' · Pop out'
-        : 'Hold ' + steer + ' to press';
+        : s.press ? (s.assist ? jump : 'Release ' + jump) + ' · Pop out'
+        : trick + ' · Slide   ' + jump + ' + ' + trick + ' · Crossbow';
       say(
         name,
         (best.showCombo && points ? format(points) + ' pts' : '') +
@@ -2780,8 +2785,8 @@
         else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
           tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature);
         else if (!s.signature && !s.swapFrom && s.held <= 0.12)
-          tip = touch && !padActive ? (s.assist ? 'Tap Trick' : 'Hold Grab')
-            : s.assist ? 'Tap ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
+          tip = touch && !padActive ? (s.assist ? 'Hold Trick' : 'Hold Grab')
+            : s.assist ? 'Hold ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
       }
       say(
         (s.ring ? '2× ' : '') +
@@ -2808,11 +2813,11 @@
       say('', attempt.label + ' · ' + Ride.clock(attempt.target.time));
     else if (line?.id === 'press') say('', 'Stay straight · Hold ' + steer + ' on the rail');
     else if (line?.id === 'switch')
-      say('', 'Center ramp · ' + (s.assist ? 'Tap ' : 'Hold ') + trick + ' at takeoff');
+      say('', 'Center ramp · Hold ' + trick + ' in air');
     else if (gapAhead) say('');
     else if (s.z > 815 && s.z < 882) say('', '← Skyline · Boost left at 98 km/h');
     else if (goal) say('');
-    else if (s.z < 60 && s.assist) say('', touch ? 'Tap Trick for air' : 'Tap ' + trick + ' to trick');
+    else if (s.z < 60 && s.assist) say('', jump + ' to jump · Hold ' + trick + ' in air');
     else if (s.z < 60)
       say('', s.mode === 'race' ? 'Blue for speed  /  Center for air' : 'Center ramp  /  Spin in the air');
     else say('');
