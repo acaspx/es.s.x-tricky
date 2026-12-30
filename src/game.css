@@ -1185,6 +1185,10 @@ body:has(#overlay:not([hidden])) #caption {
   background: #204173;
   padding: 18px;
 }
+.lines button.nextDrill {
+  box-shadow: inset 4px 0 var(--lime);
+  background: linear-gradient(105deg,#1455a7,#15335d);
+}
 .lines button:focus-visible,
 .lines button:hover {
   background: #125cc8;

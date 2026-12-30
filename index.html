@@ -7,9 +7,9 @@
     <title>PeakShredX • Arcade Snowboarding</title>
     <link rel="preload" as="image" href="assets/peakshredx.svg" />
     <link rel="icon" href="assets/psx.svg" />
-    <link rel="preload" as="image" fetchpriority="high" href="assets/summit-duo.webp" />
-    <link rel="preload" as="image" fetchpriority="high" href="assets/faces-a.webp" />
-    <link rel="preload" as="image" fetchpriority="high" href="assets/faces-b.webp" />
+    <link rel="preload" as="image" fetchpriority="high" href="assets/team-grid.webp" />
+    <link rel="manifest" href="assets/game.webmanifest" />
+    <link rel="apple-touch-icon" href="assets/app-192.png" />
     <script>
       // Request the returning player's actual mountain before the renderer and audio load.
       (() => {
@@ -26,9 +26,6 @@
         document.head.append(photo);
       })();
     </script>
-    <link rel="prefetch" as="image" href="assets/peaks/liwa.webp" />
-    <link rel="prefetch" as="image" href="assets/ridge.png" />
-    <link rel="prefetch" as="image" href="assets/aurora.png" />
     <link rel="stylesheet" href="src/game.css" />
     <link rel="stylesheet" href="src/plates.css" />
     <link rel="stylesheet" href="src/interface.css" />
@@ -172,7 +169,7 @@
         <h1><img src="assets/peakshredx.svg" width="926" height="144" alt="PeakShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
         <div class="edition">
-          <span>V. 0.43.0</span>
+          <span>V. 0.44.0</span>
           <a href="https://github.com/acaspx" target="_blank" rel="noopener noreferrer"
              aria-label="by acaspx on GitHub (opens in a new tab)">
             <svg aria-hidden="true"><use href="#peaks"/></svg>
@@ -510,6 +507,7 @@
       </div>
       <details><summary>Controller &amp; touch</summary>
       <p class="padGuide">
+        Touch · Slide between the arrows to change edges. Ease toward the gap for a gentler carve.
         Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, LB tail press, Start pause, Y restart offline. In
         Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
       </p>

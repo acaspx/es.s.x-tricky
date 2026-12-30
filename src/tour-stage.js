@@ -100,7 +100,7 @@ const TourStage = (() => {
     const info=el('div','wtInfo');
     info.append(el('span','wtKicker',locked?'Clear '+WorldTour.events[i-1].title+' first':
       row.attempts ? 'Best  ·  '+(i===1 ? Ride.format(row.best)+' pts' : Ride.clock(row.best)) : 'Event goal'),
-      el('strong','',row.stars && !row.diamond ? nextMedal(row,i) : WorldTour.goal(data,i)));
+      el('strong','',objective(data,i)));
     const prize = WorldTour.prizes[i];
     const preview=el('button','wtPrize');
     preview.setAttribute('aria-label','View '+event.reward);
@@ -126,6 +126,11 @@ const TourStage = (() => {
       return WorldTour.rating[row.stars+1]+' · '+(i===1 ? 'Score '+target+' pts' : target);
     }
     return (row.platinum?'Diamond':'Platinum')+' · '+challenge(i,row.platinum);
+  }
+  function objective(data,i) {
+    const row=data.events[i];
+    if (row.diamond) return 'Beat your best · '+stat(i,row.best);
+    return row.stars ? nextMedal(row,i) : WorldTour.goal(data,i);
   }
   function ratings(data,selected,onSelect) {
     const panel=el('section','wtPanel wtHub wtRatings');
@@ -168,7 +173,7 @@ const TourStage = (() => {
     const bottom=el('div','wtForecast'), body=el('div','');
     const course=Ride.courses[0];
     body.append(el('span','wtKicker',course.conditions+'   ·   '+course.temperature+'°C   ·   '+course.wind+' km/h'),
-      el('strong','',e.title),el('b','',WorldTour.goal(data,i)),el('p','',e.tip));
+      el('strong','',e.title),el('b','',objective(data,i)),el('p','',e.tip));
     const button=el('button','wtSkip','Skip intro');
     button.onclick=skip;
     bottom.append(body,button);
@@ -439,5 +444,5 @@ const TourStage = (() => {
       dispose() {stand.dispose();}
     };
   }
-  return { progress,chapter,ratings,load,result,prize,carousel};
+  return { progress,chapter,objective,ratings,load,result,prize,carousel};
 })();

@@ -249,6 +249,7 @@ const Showcase = (() => {
 
   function film(el, preferences) {
     const back = el.getContext('2d');
+    const compact = typeof matchMedia === 'function' && matchMedia('(pointer: coarse), (max-aspect-ratio: 1/1)');
     const sky = new Image();
     let frames, id, gear, course, night, poster, takeoff, touchdown;
     let stage, layer, gl, classic, fallback = false;
@@ -304,7 +305,7 @@ const Showcase = (() => {
       gl = layer.getContext('webgl2', { alpha: true, antialias: true });
       if (!gl) { release(); return false; }
       el.after(layer);
-      stage = alpine(layer, gl, [{ id, gear }], true, { end: frames.at(-1).z, frame: track });
+      stage = alpine(layer, gl, [{ id, gear }], true, { end: frames.at(-1).z, frame: track, compact: !!compact?.matches });
       return true;
     }
     function background(s) {
@@ -330,7 +331,7 @@ const Showcase = (() => {
         pausedFor += now - pausedAt;
         pausedAt = undefined;
       }
-      if (!dirty && (paused || still || now - last < 1000 / 65)) return;
+      if (!dirty && (paused || still || now - last < (compact?.matches ? 32 : 1000 / 65))) return;
       if (!el.clientWidth || !el.clientHeight) return;
       // Normal speed into the jump, slow motion for the board release,
       // then a real-time landing. Match the camera cuts to actual airtime.
@@ -357,8 +358,10 @@ const Showcase = (() => {
             if (resize || classic) {
               classic = null;
               stage.resize();
-              el.width = Math.round(el.clientWidth * 2);
-              el.height = Math.round(el.clientHeight * 2);
+              const scale = compact?.matches
+                ? min(2, window.devicePixelRatio || 1, Math.sqrt(650000 / (el.clientWidth * el.clientHeight))) : 2;
+              el.width = Math.round(el.clientWidth * scale);
+              el.height = Math.round(el.clientHeight * scale);
               resize = false;
             }
             background(s);
@@ -379,6 +382,13 @@ const Showcase = (() => {
     }
     return {
       select, draw, restart,
+      suspend() {
+        if (!compact?.matches) return;
+        // Release the hidden preview before the full race allocates a context.
+        release();
+        el.width = el.height = 1;
+        dirty = true;
+      },
       dispose() {
         observer?.disconnect();
         sky.onload = null;

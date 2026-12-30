@@ -13,7 +13,7 @@
   const crowd = $('crowd');
   const ovation = $('ovation');
   function classicStage() {
-    return best.graphics==='classic' || (best.graphics==='auto' && slowDevice);
+    return lostContext || best.graphics==='classic' || (best.graphics==='auto' && slowDevice);
   }
   function clearCeremony() {
     const panel=$('details').querySelector('.ceremony');
@@ -72,6 +72,12 @@
     retired = null;
     previousRenderer.dispose?.();
   }
+  function freshCanvas() {
+    const old = $('world');
+    const fresh = old.cloneNode(false);
+    fresh.removeAttribute('style');
+    old.replaceWith(fresh);
+  }
   function graphicsForRun() {
     const lineup = [
       { id: state.rider, gear: state.gear },
@@ -92,13 +98,10 @@
       // during an Auto fallback can stall an otherwise recoverable run.
       if (switching) retired = render;
       else render.dispose?.();
-      const old = $('world');
-      const fresh = old.cloneNode(false);
-      fresh.removeAttribute('style');
-      old.replaceWith(fresh);
+      freshCanvas();
     }
     graphics = best.graphics;
-    const fallback = slowDevice && graphics === 'auto';
+    const fallback = lostContext || (slowDevice && graphics === 'auto');
     render = createCourse($('world'), fallback ? 'classic' : graphics, lineup, fallback);
     if ($('world').dataset.graphics === '3D')
       $('world').addEventListener(
@@ -110,7 +113,9 @@
             return;
           }
           if (scene === 'count' || scene === 'ride') showPause();
-          best.graphics = 'classic';
+          // A memory interruption should never overwrite a saved graphics choice.
+          lostContext = true;
+          graphics = null;
           graphicsForRun();
           render(state);
         },
@@ -131,7 +136,8 @@
   const keys = Run.keyHolds(),
     fingers = new Map(),
     taps = new Set(),
-    inputClock = Run.inputClock();
+    inputClock = Run.inputClock(),
+    steering = Run.steeringPad(inputClock);
   const labels = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
   const format = Ride.format;
   const touchScreen = matchMedia('(pointer:coarse),(max-aspect-ratio:1/1)');
@@ -147,7 +153,8 @@
   const budgetStep = { deferred: 0 };
   let meter = Run.meter(),
     quality = 1,
-    slowDevice = false;
+    slowDevice = false,
+    lostContext = false;
   let ctx, wind, windGain, filter, musicFilter, lowCut, effectsBus, railTone, railGain;
   let best = {
     time: 0,
@@ -291,7 +298,7 @@
     if (!Ride.available(id, best)) return;
     best.records[best.course] = { time: best.time, score: best.score, splits: best.splits };
     best.course = Ride.setCourse(id);
-    Object.assign(best, { score: 0, time: 0, splits: [] }, best.records[best.course]);
+    Object.assign(best, Roster.courseRecord(best.records[best.course]));
     ghostKey = 'driftline.ghost.v1.' + Ride.length + (best.course ? '.' + best.course : '');
     replay = null;
     $('ghostWarning').hidden = true;
@@ -300,10 +307,11 @@
       if (Ghost.valid(saved) && saved.time === best.time) replay = saved;
     } catch {}
   }
+  Object.assign(best, Roster.courseRecord(best));
   selectCourse(best.course);
   const access = (id) => Roster.progress(id, best);
   if (!access(best.rider).open) best.rider = 'nova';
-  function ratings(host, id, kit) {
+  function renderGearStats(host, id, kit) {
     const { stats } = Roster.loadout(id, kit);
     const base = Roster.get(id).stats;
     const key = [id, kit.coat, kit.board].join('/');
@@ -733,19 +741,20 @@
     if ($('tools').parentElement !== dock) dock.append($('tools'));
     $('overlay').hidden = true;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    taps.clear();
-    inputClock.clear();
-    keys.clear();
-    fingers.clear();
-    chord = false;
-    boostAt = 0;
-    for (const b of document.querySelectorAll('#touch button')) b.classList.remove('active');
+    clearInput();
     syncAudio();
   }
 
   function menu() {
     view('menu');
     state = gridPose = null;
+    if (render && touchScreen.matches) {
+      // Keep fast retries on the active course. Give its buffers back before
+      // constructing a second WebGL scene on a compact device.
+      freshCanvas();
+      render.dispose?.();
+      render = null;
+    }
     network?.close();
     network = null;
     Ride.setCourse(best.course);
@@ -793,6 +802,7 @@
     displayPose = {};
     meter = Run.meter();
     show('fps', '');
+    reel.suspend();
     graphicsForRun();
     $('world').setAttribute('aria-label', mountainName() + ' downhill course');
     if (live) {
@@ -822,7 +832,7 @@
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
     trailHint = state.practice ? state.practice.goal : challenge.next?.eligible ? challenge.hint : '';
-    if (world) trailHint=WorldTour.goal(tourData(),worldIndex);
+    if (world) trailHint=TourStage.objective(tourData(),worldIndex);
     if (round != null) {
       const event = calendarEvents()[round];
       trailHint =
@@ -981,7 +991,10 @@
       el[prop] = best[el.id];
       el.oninput = () => {
         if (el.id === 'track') playIndex = 0;
-        if (el.id === 'graphics') slowDevice = false;
+        if (el.id === 'graphics') {
+          slowDevice = lostContext = false;
+          graphics = null;
+        }
         best[el.id] = el.type === 'range' ? Number(el.value) : el[prop];
         if (el.id==='captions' && !best.captions) {
           $('caption').textContent='';
@@ -1418,13 +1431,18 @@
     );
   }
 
+  function practicePath(current) {
+    return Run.practicePath(Ride.practiceLines(), Ride.course, best.lines, current);
+  }
   function practiceMenu() {
     const paused = scene === 'pause';
     menuReturn = paused ? showPause : mountains;
     scene = 'practice';
     const choices = document.createElement('div');
     choices.className = 'lines';
-    for (const line of [Ride.cutbackLine(), Ride.practice('airpair', best.rider).practice, ...Ride.lines(), Ride.practice('super', best.rider).practice]) {
+    const path = practicePath();
+    let suggested;
+    for (const line of path.lines) {
       const option = document.createElement('button');
       const title = document.createElement('strong'),
         target = document.createElement('span'),
@@ -1432,20 +1450,26 @@
       title.textContent = line.title;
       target.textContent = line.goal;
       const bestLine = best.lines[Ride.course + '-' + line.id];
-      record.textContent = bestLine
+      if (path.next === line) {
+        suggested = option;
+        option.classList.add('nextDrill');
+      }
+      record.textContent = path.cleared(line)
         ? 'Clear · ' + format(bestLine) + ' pts'
-        : Math.round(line.end - line.start) + ' m';
+        : (path.next === line ? 'Up next · ' : '') + Math.round(line.end - line.start) + ' m';
       option.append(title, target, record);
       option.onclick = () => start('style', false, null, line.id);
       choices.append(option);
     }
     dialog(
       'Practice lines',
-      mountainName() + (paused ? ' · Starting a line ends this run' : ' · Separate from full runs'),
+      mountainName() + (paused ? ' · Starting a line ends this run' : ' · ' + path.count + ' / ' + path.lines.length + ' cleared'),
       choices,
       [['Back', menuReturn]]
     );
-    choices.firstChild.focus({ preventScroll: true });
+    const focus = suggested || choices.firstChild;
+    focus.focus({ preventScroll: true });
+    focus.scrollIntoView({ block: 'nearest' });
   }
   function finishFork(s) {
     const line = s.practice,
@@ -1485,12 +1509,13 @@
     const line = s.practice,
       success = s[line.stat] > 0;
     const key = Ride.course + '-' + line.id;
-    const previous = best.lines[key];
+    const previous = Number.isFinite(best.lines[key]) && best.lines[key] >= 0 ? best.lines[key] : null;
     if (success && (previous == null || s.score > previous)) {
       best.lines[key] = s.score;
       store();
     }
     const tips = {
+      carve: 'Land a grab with a turn. Release your edge in the air, then tap left or right when the carve prompt appears.',
       airpair: 'After takeoff hold Jump + Trick until Backdraft locks. Keep Jump held and switch from Trick to Boost for Kickout.',
       cutback: s.cutGates < 2 ? 'Cross both violet gates on snow. Turn toward the opposite flag as soon as you pass the first.' :
         !s.railSwaps ? 'Hold a press on the rail. Switch sides on cyan and hold until the press changes.' :
@@ -1515,19 +1540,23 @@
       tips.flight = 'Near the peak, release steering. When the arrows appear, tap left for speed or right for style.';
     }
     summary.textContent = success
-      ? format(s.score) + ' pts  ·  ' + (previous >= s.score ? 'Best ' + format(previous) : 'New line best')
+      ? format(s.score) + ' pts  ·  ' + (previous != null && previous >= s.score ? 'Best ' + format(previous) : 'New line best')
       : tips[line.id] || tips[line.stat];
     info.append(summary);
     if ((line.id === 'flight' || line.id === 'drop') && s.bestHeight)
       info.append(node('p', s.bestHeight.toFixed(1) + ' m high  ·  ' + s.bestAir.toFixed(2) + ' s airborne'));
     if (best.showFPS && meter.samples) info.append(node('p', timing(''), 'padGuide'));
     if (success && s.bestLine.length) info.append(s.bestLine.join('  /  '));
-    const lines = [Ride.cutbackLine(), Ride.practice('airpair', best.rider).practice, ...Ride.lines()];
-    const next = lines[(lines.findIndex((l) => l.id === line.id) + 1) % lines.length];
-    dialog(success ? 'Line complete' : missedLane ? 'Lane missed' : 'Try again', mountainName() + ' · ' + line.title, info, [
-      ['Retry', restart],
-      ['Next line', () => start('style', false, null, next.id)],
-      ['Trick Run', () => start('style')],
+    const path = practicePath(line.id);
+    const retry = ['Retry', restart], run = ['Trick Run', () => start('style')];
+    const advance = path.next ? ['Next · ' + path.next.title, () => start('style', false, null, path.next.id)] : run;
+    const firstClear = success && previous == null;
+    const title = firstClear && !path.next ? 'All lines cleared' :
+      success ? 'Line complete' : missedLane ? 'Lane missed' : 'Try again';
+    const label = mountainName() + ' · ' + line.title + ' · ' + path.count + '/' + path.lines.length;
+    dialog(title, label, info, [
+      ...(success ? [advance, retry] : [retry, run]),
+      ['Practice lines', practiceMenu],
       ['Menu', menu]
     ]);
   }
@@ -1601,6 +1630,7 @@
   let carouselShift;
   function openStory(initial) {
     menu();
+    reel.suspend();
     scene='story';
     lastFocus=$('race');
     menuReturn=menu;
@@ -1624,21 +1654,21 @@
       if (quick) start('race');
       else chapter();
     };
-    const reel=TourStage.carousel(best,access,gearFor,choose,
+    const carouselView=TourStage.carousel(best,access,gearFor,choose,
       Roster.ids.includes(initial) ? initial : best.rider, {
         mode: () => padActive ? 'pad' : touchScreen.matches ? 'touch' : 'keys',
         binding
       });
-    prizeView=reel;
-    carouselShift=reel.shift;
-    dialog('Choose rider','World Tour',reel.panel,[
+    prizeView=carouselView;
+    carouselShift=carouselView.shift;
+    dialog('Choose rider','World Tour',carouselView.panel,[
       ['Start story',()=>proceed(false)],['Quick race',()=>proceed(true)],['Back',menu]
     ]);
     const quick=menuActions[1];
     quick.className='wtQuick';
     quick.append(node('small',mountainName()));
     quick.title=mountainName()+' · '+(best.time?'Best '+Ride.clock(best.time):'5 rivals');
-    reel.init();
+    carouselView.init();
   }
   function closePrize() {
     carouselShift=null;
@@ -1961,6 +1991,13 @@
     const s = state,
       race = s.mode === 'race';
     if (s.online) return standings(network.snapshot());
+    if (Run.idleRound(s)) {
+      view('result');
+      menuReturn = s.chapter ? () => chapter(s.chapter.index) : cup;
+      return dialog('No run recorded', mountainName(),
+        node('p', 'Steer, brake, boost or try a trick to enter the standings. Your progress is unchanged.'),
+        [['Retry', restart], ['Back', menuReturn]]);
+    }
     if (s.chapter) return worldFinish(s);
     if (s.challenge) return finishChallenge(s);
     if (s.practice) return finishLine(s);
@@ -2682,7 +2719,8 @@
         else if (!s.swapFrom && !s.signature && !s.stale && ready && left > 1.04)
           tip = specialKey + (s.launchFrom === 'ramp' && left >= 1.78 ? ' · Apex' : ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature);
         else if (!s.signature && !s.swapFrom && s.held <= 0.12)
-          tip = s.assist ? 'Tap ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
+          tip = touch && !padActive ? (s.assist ? 'Tap Trick' : 'Hold Grab')
+            : s.assist ? 'Tap ' + trick + ' to trick' : 'Hold ' + trick + ' to grab';
       }
       say(
         (s.ring ? '2× ' : '') +
@@ -2702,6 +2740,7 @@
     else if (line?.id === 'super') say('', specialKey + ' · ' + superMove.name + ' at takeoff');
     else if (line?.id === 'airpair' && !s.airPairs) say('Air link', 'In air · ' + jump + ' + ' + trick + ' then ' + jump + ' + ' + boostKey);
     else if (line?.id === 'signature') say('', specialKey + ' · ' + Roster.moveFor(s.rider, s.gear?.variation).signature + ' at takeoff');
+    else if (line?.id === 'airpair') say('', 'At takeoff · Hold ' + jump + ' + ' + trick);
     else if (line?.id === 'carve') say('', 'Center ramp · ' + trick + ' at takeoff, then tap a turn');
     else if (line?.id === 'hidden' && s.z < shelf.start) say('', line.goal);
     else if (line?.id === 'sprint' && s.time < 2.3)
@@ -2810,6 +2849,7 @@
   // to the worn item. Only Equip writes a preview back to the profile.
   function locker(inspecting = best.rider, preview = false) {
     scene = 'locker';
+    reel.suspend();
     let slot = preview ? 'variation' : 'board';
     let selected = gearFor(inspecting)[slot];
     let stand, inspector, film, items;
@@ -2884,7 +2924,7 @@
       $('goalText').textContent = slot === 'variation' ? item.move : tip;
       $('pilotStatus').textContent = open ? profile.style + ' · ' + profile.perk : hint;
       $('pilotStatus').classList.toggle('locked', !open);
-      ratings($('lockerStats'), id, demo);
+      renderGearStats($('lockerStats'), id, demo);
       for (const [i, button] of [...gallery.children].entries()) {
         const status = !open || !items[i].open ? 'Locked' : items[i].superMove ? 'Super' : i === worn[slot] ? 'Equipped' : 'Owned';
         button.setAttribute('aria-pressed', selected === i);
@@ -3195,20 +3235,32 @@
     setupAudio();
     fx('tick');
   });
-  window.addEventListener('blur', () => {
+  function clearInput() {
     keys.clear();
+    steering.clear();
     fingers.clear();
     chord = false;
     boostAt = 0;
     taps.clear();
     inputClock.clear();
+    for (const b of document.querySelectorAll('#touch button.active')) b.classList.remove('active');
+  }
+  window.addEventListener('blur', () => {
+    clearInput();
     if (scene === 'ride' || scene === 'count') showPause();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) ovation.pause();
-    if (document.hidden && (scene === 'ride' || scene === 'count')) showPause();
+    if (!document.hidden) return;
+    clearInput();
+    ovation.pause();
+    if (scene === 'ride' || scene === 'count') showPause();
   });
   window.addEventListener('resize', () => {
+    if (steering.axis != null) {
+      steering.clear();
+      inputClock.steer(null, performance.now(), true);
+      highlightEdge();
+    }
     if (state) {
       render.resize?.();
       render(state);
@@ -3374,25 +3426,48 @@
     if (key !== 'ShiftLeft' && ![...fingers.values()].includes(key))
       inputClock.feed(key, false, e.timeStamp);
   });
-  for (const btn of document.querySelectorAll('[data-key]')) {
-    btn.onpointerdown = (e) => {
+  const leftEdge = document.querySelector('#touch [data-key=ArrowLeft]');
+  const rightEdge = document.querySelector('#touch [data-key=ArrowRight]');
+  function highlightEdge() {
+    leftEdge.classList.toggle('active', steering.axis < 0);
+    rightEdge.classList.toggle('active', steering.axis > 0);
+  }
+  for (const btn of document.querySelectorAll('#touch [data-key]')) {
+    const edge = btn === leftEdge || btn === rightEdge;
+    btn.onpointerdown = e => {
+      if (scene !== 'ride' && scene !== 'count') return;
       e.preventDefault();
       padActive = false;
       btn.setPointerCapture(e.pointerId);
-      fingers.set(e.pointerId, btn.dataset.key);
-      inputClock.feed(btn.dataset.key, true, e.timeStamp);
-      btn.classList.add('active');
+      if (edge) {
+        steering.start(e.pointerId, e.clientX, e.timeStamp,
+          leftEdge.getBoundingClientRect(), rightEdge.getBoundingClientRect());
+        highlightEdge();
+      } else {
+        fingers.set(e.pointerId, btn.dataset.key);
+        inputClock.feed(btn.dataset.key, true, e.timeStamp);
+        btn.classList.add('active');
+      }
     };
-    btn.onlostpointercapture =
-      btn.onpointercancel =
-      btn.onpointerup =
-        (e) => {
-          const key = fingers.get(e.pointerId);
-          fingers.delete(e.pointerId);
-          if (key && !keys.has(key) && ![...fingers.values()].includes(key))
-            inputClock.feed(key, false, e.timeStamp);
-          btn.classList.remove('active');
-        };
+    if (edge) btn.onpointermove = e => {
+      if (!btn.hasPointerCapture(e.pointerId)) return;
+      steering.move(e.pointerId, e.clientX, e.timeStamp);
+      highlightEdge();
+    };
+    btn.onlostpointercapture = btn.onpointercancel = btn.onpointerup = e => {
+      if (edge) {
+        steering.stop(e.pointerId, e.timeStamp, e.type !== 'pointerup');
+        highlightEdge();
+        return;
+      }
+      const key = fingers.get(e.pointerId);
+      if (!key) return;
+      fingers.delete(e.pointerId);
+      if ([...fingers.values()].includes(key)) return;
+      if (!keys.has(key)) inputClock.feed(key, false, e.timeStamp);
+      for (const peer of document.querySelectorAll('#touch [data-key="' + key + '"]'))
+        peer.classList.remove('active');
+    };
   }
   let navHeld = '',
     pad = null,

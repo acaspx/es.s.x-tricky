@@ -4,13 +4,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
   // The Classic path issues hundreds of small shapes per frame. Keep its
   // canvases together after a WebGL overload to avoid cross-device copies.
   const context=(surface,alpha=true)=>surface.getContext('2d',slowDevice ? {alpha,willReadFrequently:true} : {alpha});
-  const c = context(canvas,false), sky = new Image();
+  const c = context(canvas,false);
   const dunes=Ride.course===6,canyon=dunes||Ride.course===1,city=Ride.course===2,everest=Ride.course===5,storm=everest||Ride.course===3,talgar=Ride.course===4,trail=Ride.courses[Ride.course];
   const lightKey=Festival.lighting[Ride.course];
   const shadeInk='#'+lightKey.shade.toString(16).padStart(6,'0');
-  sky.src = Ride.sky(Ride.course, false);
-  const aurora=new Image();
-  aurora.src=Ride.sky(Ride.course, true);
+  // A cold start should only request the selected light and mountain.
+  const skies = new Map();
   let night=false;
   const { clamp, rise, length } = Ride, pi = Math.PI;
   const bend = z => trail.sweep * Ride.bend(z);
@@ -877,7 +876,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
       c.translate(-W * 0.5, -H * 0.5);
     }
     rect(-0.1 * W, -0.1 * H, 1.2 * W, 1.2 * H, talgar ? '#354a91' : '#cae9ff');
-    const vista=night?aurora:sky;
+    let vista = skies.get(night);
+    if (!vista) {
+      vista = new Image();
+      vista.src = Ride.sky(Ride.course, night);
+      skies.set(night, vista);
+    }
     if (vista.naturalWidth) {
       const w = Math.max(W * 1.28, H * (storm || talgar || (!night && (city || canyon)) ? 2.6 : 1.94)), h = w * vista.naturalHeight / vista.naturalWidth;
       const x=(W-w)*.5-angle*W*.114, y=horizon-h*(night&&!storm?.57:.65)+H*.067*fly;

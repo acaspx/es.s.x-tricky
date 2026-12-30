@@ -177,3 +177,17 @@ test('event cards replace star rows with the best named metal and leave locks in
     assert.equal(tabs.children[2].children[1].textContent,'Locked');
   }
 });
+
+test('World Tour replays show the next attainable medal and retire the target at Diamond',()=>{
+  const data=WorldTour.restore(null,'nova');
+  assert.equal(stage.objective(data,0),'Finish in the top 3');
+  const row=data.events[1];
+  Object.assign(row,{stars:2,best:40000});
+  assert.equal(stage.objective(data,1),'Gold · Score 45,000 pts');
+  row.stars=3;
+  assert.match(stage.objective(data,1),/Platinum.*120,000/);
+  Object.assign(row,{platinum:true,best:120000});
+  assert.match(stage.objective(data,1),/Diamond.*250,000/);
+  Object.assign(row,{diamond:true,best:275400});
+  assert.equal(stage.objective(data,1),'Beat your best · 275,400 pts');
+});

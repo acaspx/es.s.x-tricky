@@ -3615,13 +3615,21 @@ const Ride = (() => {
       start:line.gates[0].z-35, x:line.gates[0].x, v:28, end:rail.end+54
     };
   }
+  // Keep these in learning order. The menu, restart and recommendations
+  // share the same start positions, including the two full-meter sessions.
+  function practiceLines() {
+    const [signature, swap, press, sky, flight, ...terrain] = lines();
+    const [, carve] = drills();
+    const pair = { ...signature, id: 'airpair', title: 'Air link', stat: 'airPairs',
+      goal: 'Land Backdraft and Kickout in one jump' };
+    const superLine = { ...signature, id: 'super', title: 'Super session', stat: 'supers',
+      goal: 'Both bars full · Hit Special at the lip, allow 2.24 s' };
+    return [flight, swap, carve, press, signature, superLine, sky, ...terrain, pair, cutbackLine()];
+  }
   function practice(id, rider) {
-    const line = id === 'airpair' ? { ...lines()[0], id, title:'Air link', stat:'airPairs',
-      goal:'Land Backdraft and Kickout in one jump' } : id === 'cutback' ? cutbackLine() : id === 'super'
-      ? { ...lines()[0], id, title: 'Super session', stat: 'supers', goal: 'Both bars full · Hit Special at the lip, allow 2.24 s' }
-      : /^fork(?:[0-9]|1[01])$/.test(id)
+    const line = /^fork(?:[0-9]|1[01])$/.test(id)
       ? branchLine(Number(id.slice(4)))
-      : [...lines(), ...drills()].find((l) => l.id === id);
+      : practiceLines().find(l => l.id === id) || drills().find(l => l.id === id);
     if (!line) throw new RangeError('Unknown line');
     const s = start('style', rider);
     s.practice = line;
@@ -3736,7 +3744,7 @@ const Ride = (() => {
     superWindow,
     superTime,
     linkDuration, pressDuration,
-    lines,
+    lines, practiceLines,
     summit,
     total,
     practice,

@@ -53,7 +53,9 @@ From **Settings** on the menu or pause screen, change the nine riding keys, game
 
 Once you’re airborne, hold Grab to keep your hand on the board. In Assisted mode a quick tap still cues a trick. Hold Jump and Grab for **Backdraft**. Both hands reach behind you and pull the heels up. Keep Jump down and switch to Boost for **Kickout**. One boot swings clear while the other stays planted. You can start with either move.
 
-On touch, use Jump with Trick or Boost. In Assisted mode the extra Jump button appears above the left pad once you leave the snow. Rebinding Jump, Grab or Boost also changes the combinations. Each grip needs about a quarter second at the start of a jump. Allow a little longer to switch, since your board has to come back under you. The rider starts to level out during the last quarter second. In Manual and Pro, an unfinished rotation can still cost you the whole landing.
+On touch, press the middle of either steering arrow for a full carve. Slide toward the gap for a softer turn, through the center to ride straight, and onto the other arrow to switch edges. You can hold a trick with your other thumb.
+
+Use Jump with Trick or Boost. In Assisted mode the extra Jump button appears above the left pad once you leave the snow. Rebinding Jump, Grab or Boost also changes the combinations. Each grip needs about a quarter second at the start of a jump. Allow a little longer to switch, since your board has to come back under you. The rider starts to level out during the last quarter second. In Manual and Pro, an unfinished rotation can still cost you the whole landing.
 
 | Call | What earns it |
 | --- | --- |
@@ -137,11 +139,15 @@ Section records are separate from full runs. Choose Assisted, Manual or Pro befo
 
 ![Kestrel Ridge, Ember Canyon and Prism Heights concept art](../assets/mountains.webp)
 
-Choose the mountain name, then **Practice lines**. Each mountain has a Cutback, a cliff line, High wire, five core drills and a practice run for each gap. Each line has its own local best. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
+Open **Choose course → Practice lines**. The seven courses have 101 lines in all, each with its own local best. Start at **Up next** or choose any line. Clear it to jump directly to the next unfinished skill. Clear the whole mountain to take those moves into Trick Run. These drills never spend your World Tour attempts. Press **R**, gamepad **Y** or **Retry** to skip the countdown and return to the approach. Leaving a paused full run to start a drill ends that run.
 
 | Line | Try it in Assisted | Scoring |
 | --- | --- | --- |
-| Signature session | Start with full signature power and press Shift + Return near the center ramp. | Land your signature move. |
+| Big Air | Grab off the center ramp, then tap a direction when the lane arrows appear. | Land your trick in the speed or style lane. |
+| Edge control | Let the board leave the ramp, grab, then tap a turn when you see Carve. | Carry your edge into the landing. |
+| Signature session | Start with full signature power and press Enter near the center ramp. | Land your signature move. |
+| Super session | You have two full bars. Use Special on the center lip and leave time to catch the board. | Land your Super. |
+| Air link | In the air hold Jump with Trick. Once Backdraft locks, keep Jump held and switch to Boost. | Land both moves in one jump. |
 | Double grab | Ride over the middle ramp. Tap Trick at takeoff, then tap again when the turquoise prompt appears. Add a direction on the second tap to choose a grip. | A clean switch earns 600 base points. One switch per qualifying jump. |
 | Press to air | Wait for the rail, then hold left for a tail press or right for a nose press. When the name changes, tap Trick to jump into another move. | Lock a press for 360 base points. Pop out and land a trick for 480 more before multipliers. |
 | Skyline Express | Steer left and boost onto the gold rail at 98 km/h or faster. Stay on until the end. | Earn the elevated grind and an exit burst. |

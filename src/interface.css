@@ -498,7 +498,7 @@ body[data-view='run'] #caption {
     color: var(--cyan);
     width: 100%;
   }
-  #hud #touch button[data-key]:is(.active, :active),
+  #hud #touch button[data-key].active,
   #hud #touch :is(#specialButton, #trickButton, #archButton):is(.active, :active) {
     background: var(--lime);
     border-color: white;
@@ -974,4 +974,16 @@ body[data-view="run"]:has(#overlay[hidden]) .saveAlerts { display: none; }
 body[data-view=run]:has(#iceStamp:not([hidden])) #caption {
   left:50%;
   bottom:max(8px,2dvh);
+}
+
+/* Reserve the centre of a short phone for the board and landing line.
+   Air time stays visible. The results screen still reports jump height. */
+@media (orientation:portrait) and (max-height:740px) and (max-width:460px) {
+  #hud { --feed-width: 38vw; }
+  #hud #energy { width:min(var(--gauge-width),37vw); }
+  #hud[data-phase='air'] #message { padding:.38em .48em; }
+  #hud #flightReadout span:first-child { display:none; }
+  #hud #flightReadout:not([hidden]) { justify-content:flex-end; }
+  #hud #laneChoice:not([hidden]) { flex-wrap:wrap; }
+  #hud #trickFeed #chainInfo { font-size:14px; }
 }

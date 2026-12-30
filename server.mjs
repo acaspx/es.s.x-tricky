@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { rooms, schema } from './rooms.mjs';
 const types = {
   html: 'text/html',
+  webmanifest: 'application/manifest+json',
   js: 'text/javascript',
   css: 'text/css',
   webp: 'image/webp',

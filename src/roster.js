@@ -244,6 +244,15 @@ const Roster = (() => {
         return { open: id === 'nova' || id === 'jett' || id === 'cosmo', hint: '' };
     }
   }
+  // Course entries are data, never a patch to the active profile.
+  function courseRecord(raw) {
+    const time = Number.isFinite(raw?.time) && raw.time > 0 ? raw.time : 0;
+    const score = Number.isSafeInteger(raw?.score) && raw.score > 0 ? raw.score : 0;
+    const splits = Array.isArray(raw?.splits) && raw.splits.length <= 3 &&
+      raw.splits.every((t,i,a) => Number.isFinite(t) && t > (i ? a[i-1] : 0) && t <= time)
+      ? raw.splits.slice() : [];
+    return { time, score, splits };
+  }
   function restoreProfile(defaults, saved) {
     const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
     if (!record(saved)) return false;
@@ -274,6 +283,6 @@ const Roster = (() => {
     Object.assign(defaults, saved);
     return true;
   }
-  return { get, moveFor, ids, loadout, champions, progress, forDistance, restoreProfile };
+  return { get, moveFor, ids, loadout, champions, progress, forDistance, courseRecord, restoreProfile };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

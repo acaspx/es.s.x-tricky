@@ -6,11 +6,15 @@
 
 Seven mountains. Eight riders. Five rivals who remember the score. Carve through the trees, switch your press inside an ice tunnel, then take a snowboard into the desert.
 
-[First run](#first-run) · [Rider guide](docs/Rider-Guide.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
+[First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
 ## First run
 
 Already have a playtest invite? Open the game in your browser and pick **Story Mode → Nova → Start as Nova**. If you prefer raw speed, try Dom.
+
+**Playing on a phone?** Slide from one arrow to the other without lifting your thumb. The gap lets the board run straight. Hold closer to the gap for a gentle edge. Try it on Big Air, then open **Choose course → Practice lines** and chase your first clear.
+
+**Desktop playtest** · Extract the whole ZIP. Double-click **index.html** in the extracted folder. Keep your main save in the hosted game. Local file saves stay separate and some audio effects need a server.
 
 For a local run, open [index.html](index.html) from a downloaded copy of the repo. For private race rooms and the full audio mix, use Node.js 22.13 or newer.
 
@@ -91,6 +95,8 @@ If you clip through a ramp, lose a combo or see a blank mountain, tell us the **
 ## Under the board
 
 The game runs a 120 Hz simulation with WebGL and a Classic canvas fallback. Run `npm run check` for the regression suite. Explore the [development guide](docs/Development.md) or [review the playtests](docs/Playtest.md).
+
+Build the desktop ZIP with `python3 scripts/package-desktop.py` from a clean checkout. It includes the browser game, credits and riding guide. The script checks the asset paths and archive integrity and leaves any existing archive alone.
 
 ## Assets and licenses
 

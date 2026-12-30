@@ -374,6 +374,7 @@
   .wtModel {height:min(106cqh,64cqw);bottom:-1%}
   .wtCard {width:23%;height:44%}
   .wtCard span {font-size:15px}
+  .wtCycle {width:44px;height:44px;top:35%;font-size:30px}
   .wtRoster {grid-template-columns:repeat(4,minmax(0,1fr))}
   .wtTile {height:clamp(46px,7.5dvh,68px)}
 }

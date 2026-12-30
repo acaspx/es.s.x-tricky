@@ -335,6 +335,21 @@ const Run = (() => {
     while (target > m.hist[bin] && bin < m.hist.length - 1) target -= m.hist[bin++];
     return { fps: Math.round(m.samples / m.duration), p95: bin * 0.5 };
   }
+  function practicePath(lines, course, records, current) {
+    const cleared = line => {
+      const mark = records[course + '-' + line.id];
+      return Number.isFinite(mark) && mark >= 0;
+    };
+    const remaining = lines.filter(line => !cleared(line));
+    const index = lines.findIndex(line => line.id === current);
+    return {
+      lines, cleared, count: lines.length - remaining.length,
+      next: lines.slice(index + 1).find(line => !cleared(line)) || remaining[0]
+    };
+  }
+  function idleRound(s) {
+    return !s.online && !s.activeRide && !!(s.chapter || s.round != null);
+  }
   // Arrow keys, WASD and both Shift keys can address the same action.
   // Release only once its last physical key is up, even after a rebind.
   function keyHolds() {
@@ -357,6 +372,41 @@ const Run = (() => {
       },
       clear() { physical.clear(); }
     };
+  }
+  // Measure only on press. Capturing the pointer lets one thumb change edges
+  // without lifting. The middle gap is flat and each button centre is full edge.
+  function steeringPad(clock) {
+    const fingers = new Map();
+    let value = null;
+    function sample(time, cancel) {
+      let next = null;
+      for (const finger of fingers.values()) next = finger.axis;
+      if (value === next) return;
+      value = next;
+      clock.steer(value, time, cancel);
+    }
+    function move(id, x, time) {
+      const finger = fingers.get(id);
+      if (!finger) return;
+      const d = x - finger.center;
+      const edge = Math.min(1, Math.max(0, (Math.abs(d) - finger.dead) / finger.range));
+      finger.axis = edge ? Math.sign(d) * edge : 0;
+      sample(time);
+    }
+    function start(id, x, time, left, right) {
+      const dead = Math.max(3, (right.left - left.right) / 2);
+      fingers.set(id, { center: (left.right + right.left) / 2, dead,
+        range: Math.max(1, Math.min(left.width, right.width) * .44) });
+      move(id, x, time);
+    }
+    function stop(id, time, cancel = false) {
+      if (fingers.delete(id)) sample(time, cancel);
+    }
+    function clear() {
+      fingers.clear();
+      value = null;
+    }
+    return { start, move, stop, clear, get axis() { return value; } };
   }
   // DOM events use the same time origin as animation frames. Replay transitions
   // at each physics boundary. Even a down/up pair within one tick reaches it once.
@@ -382,13 +432,17 @@ const Run = (() => {
         heldPad[name] = pad[name];
       }
     }
-    let x = 0, y = 0, intent = 0;
+    let x = 0, y = 0, intent = 0, touch = null, tap = null;
+    function steer(value, time, cancel = false) {
+      enqueue({ steering: true, value, time, cancel });
+    }
     function read(step, air) {
       const l = down('ArrowLeft'), r = down('ArrowRight');
       // Small analog corrections on snow should not become spins at
       // takeoff. Once engaged, keep a deliberate spin through stick noise.
-      intent = air && Math.abs(x) >= (intent * x > 0 ? 0.27 : 0.35) ? Math.sign(x) : 0;
-      step.x = l || r ? (l && (!r || left > right) ? -1 : 1) : air && !intent ? 0 : x;
+      const axis = touch ?? tap ?? x;
+      intent = air && Math.abs(axis) >= (intent * axis > 0 ? 0.27 : 0.35) ? Math.sign(axis) : 0;
+      step.x = l || r ? (l && (!r || left > right) ? -1 : 1) : air && !intent ? 0 : axis;
       step.y = Number(down('ArrowUp')) - Number(down('ArrowDown')) || y;
       step.arch = down('KeyV') || down('arch');
       step.butter = down('KeyC') || down('butter');
@@ -411,9 +465,14 @@ const Run = (() => {
     }
     function advance(time) {
       pressed.clear();
+      tap = null;
       while (cursor < queue.length && queue[cursor].time <= time + 0.001) {
         const event = queue[cursor++];
-        if (event.stick) {
+        if (event.steering) {
+          // Preserve very short taps, never a cancelled touch or a stale turn.
+          if (touch === null || event.cancel || event.value === 0) tap = event.value;
+          touch = event.value;
+        } else if (event.stick) {
           x = event.x;
           y = event.y;
         } else if (event.down) {
@@ -427,13 +486,14 @@ const Run = (() => {
     }
     function clear() {
       held.clear();
+      tap = touch = null;
       x = y = intent = heldPad.x = heldPad.y = padTime = left = right = sequence = 0;
       for (const name of buttons) heldPad[name] = false;
       pressed.clear();
       cursor = queue.length = 0;
     }
     const down = key => held.has(key) || pressed.has(key);
-    return { feed, advance, clear, down, poll, read };
+    return { feed, steer, advance, clear, down, poll, read };
   }
   // Keep the approaching hazard independent from the current trick. Defer
   // optional guidance rather than writing over a fork or a jump warning.
@@ -527,7 +587,7 @@ const Run = (() => {
     frame,
     stalled,
     timing,
-    inputClock,
+    inputClock, steeringPad, practicePath, idleRound,
     keyHolds,
     navigation,
     comboLife, pointsPopup, landingDetail

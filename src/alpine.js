@@ -2516,9 +2516,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       lit.color.set(s.night ? 0x7599db : 0xffffff);
       width = w;
       height = h;
+      const dpr = window.devicePixelRatio || 1;
+      const pixelBudget = shot ? (shot.compact ? 650000 : 1920 * 1200)
+        : full ? 3840 * 2160 : quality === 1 ? 1580000 : quality ? 874000 : 450000;
       const ratio = Math.min(
-        shot ? Math.max(2.25, window.devicePixelRatio || 1) : window.devicePixelRatio || 1,
-        Math.sqrt((shot ? 1920 * 1200 : full ? 3840 * 2160 : quality === 1 ? 1580000 : quality ? 874000 : 450000) / (w * h))
+        shot ? (shot.compact ? Math.min(2, dpr) : Math.max(2.25, dpr)) : dpr,
+        Math.sqrt(pixelBudget / (w * h))
       );
       // setPixelRatio followed by setSize allocates the framebuffer twice.
       if (

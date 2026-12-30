@@ -9,3 +9,4 @@ coverage/
 
 # Local output from npm run review:runs
 /runs.json
+/PeakShredX-*.zip

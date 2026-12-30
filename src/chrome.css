@@ -200,3 +200,25 @@
     100% {transform:none}
   }
 }
+
+/* One small atlas for all eight thumbnails. Large portraits keep the original art. */
+:is(.pilotList button,.wtTile)[data-pilot] {
+  --portraits:url(../assets/team-grid.webp);
+  --portrait-size:200% 400%;
+}
+:is(.pilotList button,.wtTile)[data-pilot=mika] {--tile:0 33.3333%}
+:is(.pilotList button,.wtTile)[data-pilot=rook] {--tile:100% 33.3333%}
+:is(.pilotList button,.wtTile)[data-pilot=vesper] {--tile:0 66.6667%}
+:is(.pilotList button,.wtTile)[data-pilot=riff] {--tile:100% 66.6667%}
+
+/* Four riders across keep every face and name visible within thumb reach. */
+@media (max-width: 540px) and (min-height: 555px) and (orientation: portrait) {
+  #menu #homeRiders {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:5px 4px;
+    font-size:clamp(11px,3.25vw,14px);
+  }
+  #menu #homeRiders .photo {height:clamp(28px,4.3dvh,44px);max-height:none}
+  #menu #homeRiders b {padding:.16em 0}
+  #menu #homeRiders .champion::after {font-size:14px}
+}

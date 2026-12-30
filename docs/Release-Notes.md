@@ -2,6 +2,15 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.44.0 · Find your edge
+
+- Slide between the arrows on touch screens. Feather a turn, let the board run flat and roll onto the opposite edge without lifting your thumb.
+- Follow **Up next** through 101 practice lines across seven mountains. New clears lead to the next unfinished skill. A miss keeps Retry in reach.
+- Chase the next medal from the World Tour briefing. After Diamond, take on your own best. An untouched Cup or story run leaves standings unchanged.
+- Open the Locker from home and compare gear stats. Champion stars float over portraits. Small phones show two rows of four riders.
+- Menu previews use smaller mobile buffers and release them before play. A lost graphics context leaves your saved graphics preference intact.
+- For the desktop playtest, extract the folder and open **index.html**. Rejoin the hosted game for private rooms and full audio.
+
 ## 0.43.0 · Cut to fit
 
 - Spot Azul by the upturned brim and turquoise bandana. Nova wears a pearl bow and races with mint piping and beaded braids.
