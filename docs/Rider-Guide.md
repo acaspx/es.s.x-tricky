@@ -8,15 +8,15 @@ Choose **Story Mode** and pick a rider. The Open Qualifier unlocks Northstar for
 
 Choose **Quick Race** in the same rider menu to race on the mountain you selected at home.
 
-## Chasing Platinum
+## Chasing Platinum and Diamond
 
-Finish the Rival Duel and continue through the gear reveal to **Tour ratings**. Return any time by choosing the same rider in Story Mode. The game highlights your lowest medal unless a full replay is in progress. Select any card for its target and use the middle button for a single event. Bronze, Silver and Gold correspond to one, two and three stars. Platinum requires a three-star finish and an extra challenge in that same run.
+Finish the Rival Duel and continue through the gear reveal to **Tour ratings**. Return any time by choosing the same rider in Story Mode. The game highlights your lowest medal unless a full replay is in progress. Select any card for its target and use the middle button for a single event. Bronze, Silver and Gold correspond to one, two and three stars. The event cards show your highest medal. Platinum and Diamond each require a three-star finish and the corresponding target in one run. The home tile keeps the nine stars for XP. Earn three Diamonds with one rider for **Diamond Ace**.
 
-| Kestrel Ridge event | Platinum target | Line to try |
-|---|---|---|
-| Open Qualifier | Win in 2:45.00 or faster | Link the blue gates and spend boost on the exits. |
-| Skyline Jam | Score at least 120,000 | Change grips on long airs and land your combos before the next feature. |
-| Rival Duel | Win by at least 75 m in 2:43.00 or faster | Take the cutback rail and pop off the end for a fast exit. |
+| Kestrel Ridge event | Platinum target | Diamond target | Line to try |
+|---|---|---|---|
+| Open Qualifier | Win in 2:45.00 or faster | Win in 2:42.00 or faster | Link the blue gates and spend boost on the exits. |
+| Skyline Jam | Score at least 120,000 | Score at least 250,000 | Change grips on long airs and land your combos before the next feature. |
+| Rival Duel | Win by at least 75 m in 2:43.00 or faster | Win by at least 85 m in 2:42.00 or faster | Take the cutback rail. Use the free boost from a landed signature on the way out. |
 
 Choose **Replay tour** to face Sol, then Bea, Rex, Azul and eventually Kai again. Keep the same rival for the whole tour. Beat the original goal to advance. **Resume** picks up at the next unfinished event, even after a reload. Individual retries leave that place intact. The time or score beside a medal is your lifetime best for that rider and event. It can come from a different attempt. A slower run never takes a medal away. Each opponent has a separate head-to-head record.
 
@@ -116,7 +116,7 @@ It excludes GPU rendering, DOM, audio and display timing.
 
 The field guide on the menu continues onto the snow. Look for blue compass banners on **Kestrel Ridge**, orange waveforms on **Ember Canyon**, pink skyline bars on **Prism Heights**, cyan contour lines on **Whiteout Pass** and forked floodlights on **Talgar Lights**. Cyan and gold still mark the two lines at a fork. Violet diamonds mark the hidden entrances.
 
-Each rider has a jacket graphic, a distinct helmet or hood and a matching Factory board. In 3D, board tracks widen when you lean and break on airtime and rails. Watch the crowd cheer, birds bank and an airship drift over Prism. Reduced motion holds the new scenery still and disables the new 3D tracks.
+Each rider has a jacket graphic, a distinct helmet or hood and a signature board. In 3D, board tracks widen when you lean and break on airtime and rails. Watch the crowd cheer, birds bank and an airship drift over Prism. Reduced motion holds the new scenery still and disables the new 3D tracks.
 
 The start lights count down from red **Ready** to yellow **Set** and green **Go**. Quick restarts skip the wait. The clock and race result lock at the line before the short finish animation. Reduced motion skips the roll-out.
 
@@ -224,7 +224,7 @@ Riley counts saved Peak titles in any order. Repeat titles with one rider count 
 
 Select a portrait to see your rider carve into the first jump on the selected mountain. The card plays the signature drill with your jacket, boots, board and move. The camera cuts from the chase view to a slower angle on the trick and returns for the landing. Pause the reel on the rider card. A locked rider opens a preview without changing your selection. **Preview** opens a slow demonstration. Select the move name to replay it. **Practice signature** starts a short run with a full meter for the equipped rider.
 
-Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. The home panel shows your equipped board. Open the Locker to browse the Boards tab. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with Factory. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
+Open **Locker** to preview any rider, choose between two signatures, pick a jacket and equip a board. Both signatures share timing, scores and the same badge. Choose **Practice signature** to try your pick with a full meter. The home panel shows your equipped board. Open the Locker to browse the Boards tab. Drag the 3D board or choose **Flip board** to inspect either face. Locked boards show their requirements. Previewing a board never changes your ride. Select **Equip** to keep one you own. Each rider starts with a signature board. Pick Nova for the mint comet trails on Starbow, Yuna for the cherry blossoms on Sakura or Riley for the chiseled nose on Razor. Board shape is cosmetic and keeps the same handling bonuses as before. Earn one, three and five different career badges to unlock Wildfire, Glacier and Solar. The five badges are Rush, Skyline, the rider’s signature move, a race win and Trick Run gold. Complete the run to bank them. Drag the rider under **Jackets** to see the back. Compare the three stats before equipping. Use arrow keys or the D-pad to move between tiles, Enter or A to select and Escape or B to go back.
 
 **Mountain mix** rotates through Switchback, Sun Dog, Lift Cipher and Sugar Rush. Your mountain sets the opening track. Choose **Classic mix** for the original pair or select any track to keep it playing. The music softens in shade and stays on through takeoff and landing. Wind builds behind it on long jumps. Each rider has a brief musical cue during a signature or super. Landing a super triggers the rider’s own voice. Kenneth calls out “Pura chill!”
 

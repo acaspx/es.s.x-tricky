@@ -6,6 +6,7 @@ const R=require('../../src/ride');
 const W=require('../../src/world-tour');
 const assert=require('node:assert/strict');
 const shots=[];
+const diamond=process.argv.includes('--diamond');
 function run(course,id,mode,policy,data,index,scheme='assist') {
   R.setCourse(course);
   const s=R.start(mode,id), keys=R.empty();
@@ -34,6 +35,10 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
       keys.x=s.z>rail.switchAt ? -1 : 1;
       keys.grab=s.z>rail.popStart+2;
     }
+    if (diamond && index>0 && s.air) {
+      keys.special=s.stylePower===100;
+      keys.x=1;
+    } else keys.special=false;
     const grinding=!!s.rail;
     R.tick(s,keys);
     if (data) W.observe(s,R.length);
@@ -48,21 +53,21 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   const out={scheme,course,id,mode,policy,time:+s.time.toFixed(2),place:s.place,first:+first.toFixed(1),score:s.score,
     stars:reward?.stars,margin:s.chapter?.margin,bails:s.bails,lastForkGates:s.gates,rails,turns,landed:s.landed,switches:s.switches,pads:s.pads,grinds:s.grinds,wall:s.wallAirs,gaps:s.gaps,mastery:s.mastered.length,
     apexLines:s.racingLines,cutbacks:s.cutbacks,freeSlides:s.freeSlides,pressTransfers:s.switchTransfers};
-  if (data && process.argv.includes('--ratings')) {
+  if (data && (diamond || process.argv.includes('--ratings'))) {
     out.rival=reward.name;
     out.grade=W.rating[reward.level];
-    assert.equal(reward.level,4,id+' vs '+reward.name+' in '+W.events[index].title);
+    assert.ok(reward.level>=(diamond?5:4),id+' vs '+reward.name+' in '+W.events[index].title);
   }
   shots.push(out);
   return out;
 }
 // Optional mastery suite. Keep the default 136-run comparison unchanged.
-if (process.argv.includes('--ratings')) {
+if (diamond || process.argv.includes('--ratings')) {
   for (const id of R.roster.ids) {
     let data=W.restore(null,id);
     for (let n=0;n<5;n++) {
       if (n) assert.ok(W.startReplay(data));
-      for (const [i,policy] of ['gates','guide','cutback'].entries()) {
+      for (const [i,policy] of [diamond?'cutback':'gates',diamond?'high':'guide','cutback'].entries()) {
         run(0,id,W.events[i].mode,policy,data,i);
         data=W.restore(JSON.parse(JSON.stringify(data)),id);
       }

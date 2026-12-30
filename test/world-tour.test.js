@@ -182,7 +182,7 @@ test('legacy champions retain progress, Kai records and verifiable medals only',
   assert.equal(W.status(d).platinums,1);
   assert.equal(d.clears,1);
   assert.equal(W.opponent(d,true).name,'Sol');
-  assert.equal(W.restore({...d,replay:[{mark:150,grade:5}]}).replay,null);
+  assert.equal(W.restore({...d,replay:[{mark:150,grade:6}]}).replay,null);
   assert.equal(W.restore({...d,replay:[{mark:150,grade:1},{mark:100,grade:4}]}).replay,null);
 });
 
@@ -240,5 +240,28 @@ test('race splits follow the fastest event run and jam targets track the riderâ€
   jam.score=88000;
   assert.match(W.live(jam),/32,000 to 120K/);
   jam.score=121000;
-  assert.match(W.live(jam),/Platinum/);
+  assert.match(W.live(jam),/129,000 to 250K/);
+});
+
+test('Diamond requires a complete winning run and preserves the nine-star XP ceiling',()=>{
+  const d=W.restore();
+  const attempt=(i,values,margin)=>W.award(d,event(d,i,values,margin)).level;
+  assert.equal(attempt(0,{place:2,time:159}),2);
+  assert.equal(attempt(0,{place:1,time:162.01}),4);
+  assert.equal(W.grade(W.restore(d).events[0]),4);
+  assert.equal(attempt(0,{place:1,time:162}),5);
+  assert.equal(attempt(1,{score:249999}),4);
+  assert.equal(attempt(1,{score:250000}),5);
+  assert.equal(attempt(2,{time:162.01},90),4);
+  assert.equal(attempt(2,{time:160},84),4);
+  assert.equal(W.grade(W.restore(d).events[2]),4);
+  assert.equal(attempt(2,{time:162},85),5);
+  assert.equal(attempt(2,{time:155},-1),0);
+  const saved=W.restore(JSON.parse(JSON.stringify(d)));
+  assert.deepEqual(saved.events.map(W.grade),[5,5,5]);
+  assert.equal(W.status(saved).rank,'Diamond ace');
+  assert.equal(W.status(saved).xp,900);
+  assert.equal(W.startReplay(saved),true);
+  assert.equal(W.award(saved,event(saved,0,{place:1,time:161},1,true)).level,5);
+  assert.equal(W.restore(saved).replay[0].grade,5);
 });

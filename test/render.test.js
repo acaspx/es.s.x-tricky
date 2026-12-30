@@ -806,12 +806,12 @@ test('tailored limbs stay closed through both signatures, deep flexion and edge 
   t.diagnostic(poses + ' poses with closed surfaces and outward winding');
 });
 
-test('all 56 kits have distinct binding-free, sealed deck profiles and release them once', () => {
+test('all 72 kits have distinct binding-free, sealed deck profiles and release them once', () => {
   const Locker = require('../src/locker');
   const scene = new THREE.Scene(), make = riderFactory(THREE,scene);
   const shapes = new Map(), silhouettes = new Set();
   let released = 0;
-  for (const rider of Ride.roster.ids) for (let board=0; board<7; board++) {
+  for (const rider of Ride.roster.ids) for (let board=0; board<9; board++) {
     const kit = Locker.remoteKit({ rider, board, coat:board });
     const m = make(rider,kit);
     assert.equal(m.deck.children.length,1);
@@ -829,9 +829,9 @@ test('all 56 kits have distinct binding-free, sealed deck profiles and release t
     m.root.removeFromParent();
   }
   assert.equal(released,0);
-  assert.equal(silhouettes.size,56);
+  assert.equal(silhouettes.size,72);
   make.dispose();
-  assert.equal(released,56);
+  assert.equal(released,72);
 });
 
 test('the locker camera keeps the entire model visible while rotating, hopping and saluting', () => {
@@ -947,4 +947,28 @@ test('joint uniforms preserve suit geometry and normals through carves and super
     }
     update.dispose();
   }
+});
+
+test('all eight studio models have high-resolution prints while races keep their normal atlases',()=>{
+  const Locker=require('../src/locker');
+  const names=new Set();
+  for (const studio of [true,false]) {
+    const scene=new THREE.Scene(), make=riderFactory(THREE,scene,false,studio);
+    for (const id of Ride.roster.ids) {
+      const gear=Locker.kit(id);
+      names.add(gear.boardName);
+      assert.equal(Locker.catalogue(id,{})[0].name,gear.boardName);
+      const model=make(id,gear);
+      const submit=batchRiders(THREE,scene,[model]);
+      model.pose({...Ride.start('style',id),salute:.5},.35);
+      submit();
+      const widths=new Set(model.parts.filter(p=>p.node.material.map).map(p=>p.node.material.map.image.width));
+      assert.deepEqual([...widths].sort((a,b)=>a-b),studio?[512,2048]:[256,1024]);
+      submit.dispose();
+      model.releasePrints();
+      model.root.removeFromParent();
+    }
+    make.dispose();
+  }
+  assert.equal(names.size,8);
 });

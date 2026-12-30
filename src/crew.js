@@ -128,7 +128,11 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
     }
     if (id==='rook' && i<9) return (i+side)%5<2 ? ink : coat;
     if (id==='jett' && i<13 && (side===2 || side===3)) return i>8 ? accent : ink;
-    if (id==='nova' && limb===3 && i<10) return i===7 || i===8 ? accent : trim;
+    if (id==='nova' && i<12) {
+      if (side===2 || i===8) return 0x6affdf;
+      if (side===3 || i===7) return 0xfff4fb;
+      return limb===3 && i<7 ? trim : coat;
+    }
     if (id==='riff' && i>=8 && i<=13) return (side+Math.floor(i/2))%2 ? trim : ink;
     if (id==='mika' && i>6 && i<13 && Math.abs(i-9)<=Math.abs(side-5)*.57) return accent;
     if (id==='vesper' && i>=3 && i<15 && (side+i)%8<2) return stripe;
@@ -267,13 +271,15 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
 }
 
 
-function riderFactory(T, scene, gpu = false) {
+function riderFactory(T, scene, gpu = false, studio = false) {
   const V = T.Vector3,
     up = new V(0, 1, 0),
     white = 0xf6fbff,
     ink = 0x0c1230,
     slate = 0x262e52;
-  const ball = new T.SphereGeometry(1, 16, 12);
+  // The turntable has one rider and a close camera. Racing keeps the
+  // precomputed index order and the original texture and vertex budgets.
+  const ball = new T.SphereGeometry(1, studio ? 24 : 16, studio ? 18 : 12);
   // A shared ridged curl. Rotate the instances to break up the silhouette.
   const curl = ball.clone();
   const hair = curl.attributes.position;
@@ -283,10 +289,10 @@ function riderFactory(T, scene, gpu = false) {
     const scale = 1 + (1-y*y)*(.088*Math.sin(5*angle+5*y)+.052*Math.sin(9*y+2*Math.cos(3*angle)));
     hair.setXYZ(i, x*scale, y*scale, z*scale);
   }
-  curl.setIndex(MeshLayout.ball.indices);
+  if (!studio) curl.setIndex(MeshLayout.ball.indices);
   curl.computeVertexNormals();
   const tube = new T.CylinderGeometry(0.88, 1, 1, 12);
-  ball.setIndex(MeshLayout.ball.indices);
+  if (!studio) ball.setIndex(MeshLayout.ball.indices);
   tube.setIndex(MeshLayout.tube.indices);
   // Fillet the hard edges of buckles, lenses and boot panels once per
   // factory. The shared corners still go through the same instance pass.
@@ -437,7 +443,7 @@ function riderFactory(T, scene, gpu = false) {
         return [id, [r.color, r.deck, hats[id], r.trim]];
       })
     ),
-    AZUL: [0x0083ed, 0x72fff8, 0x102978, 0x0031ac],
+    AZUL: [0x006ee8, 0x38fbea, 0x101f47, 0x073783],
     KAI: [0x53e531, 0xd6ff00, 0xff5d1a, 0x0e7934],
     SOL: [0xffb000, 0xff483a, ink, 0x955319],
     REX: [0xff3346, 0x38fbff, 0xffce3d, 0xab1640],
@@ -477,18 +483,31 @@ function riderFactory(T, scene, gpu = false) {
     head.scale.set(depth / fit.width, depth / fit.height, 1);
     const prints = [];
     if (hero && !ghost) {
-      const art = FieldPrint.sample(document, id, gear);
+      const art = studio ? null : FieldPrint.sample(document,id,gear);
+      const scale = studio ? 2 : 1;
       const board = printed(
-        FieldPrint.canvas(document, 1024, 416, (c) => {
-          c.drawImage(art.top, 0, 0);
-          c.drawImage(art.base, 0, 192);
+        FieldPrint.canvas(document, 1024*scale, 416*scale, (c) => {
+          if (studio) {
+            c.scale(scale,scale);
+            FieldPrint.deck(c,id,gear);
+            c.save();
+            c.translate(0,192);
+            FieldPrint.deck(c,id,gear,true);
+            c.restore();
+          } else {
+            c.drawImage(art.top,0,0);
+            c.drawImage(art.base,0,192);
+          }
           c.fillStyle = '#091838';
           c.fillRect(0, 384, 1024, 32);
           c.fillStyle=top;c.fillRect(0,388,1024,6);
           c.fillStyle='#c2e5ff';c.fillRect(0,407,1024,8);
         })
       );
-      const bib = printed(art.bib);
+      const bib = printed(studio ? FieldPrint.canvas(document,512,512,c=>{
+        c.scale(2,2);
+        FieldPrint.bib(c,id);
+      }) : art.bib);
       bib.alphaTest = .42;
       prints.push(board, bib);
       const snowboard = new T.Mesh(boardGeo, board);
@@ -566,7 +585,21 @@ function riderFactory(T, scene, gpu = false) {
         if (id === 'REX') box(torso, ink, side*.226, .334, 0, .14, .14, .295).rotation.z = -side*.3;
       }
       if (id === 'KAI') box(head, hat, 0, .127, -.154, .373, .027, .236);
-      if (id === 'AZUL') box(head, accent, 0, .25, 0, .054, .081, .267).rotation.x = -.13;
+      if (id === 'AZUL') {
+        // Upturned brim, hat cord and concho above the blue goggles.
+        oval(head,hat,0,.139,0,.324,.026,.293);
+        oval(head,hat,0,.223,.012,.179,.111,.159);
+        oval(head,accent,0,.179,0,.188,.023,.184);
+        oval(head,white,0,.185,-.181,.033,.033,.012);
+        box(head,trim,0,.185,-.194,.028,.028,.009).rotation.z=Math.PI/4;
+        oval(torso,0x00c9cb,0,.474,-.102,.266,.099,.167);
+        for(const d of [-1,1]) {
+          oval(head,hat,d*.284,.172,0,.086,.026,.219).rotation.z=d*.48;
+          oval(head,ink,d*.158,-.013,.098,.066,.155,.095).rotation.z=d*.38;
+          box(torso,white,d*.131,.302,.186,.244,.019,.048).rotation.z=d*.36;
+          box(torso,accent,d*.067,.387,-.214,.177,.031,.034).rotation.z=d*.58;
+        }
+      }
       if (id === 'BEA') oval(head, accent, 0, .298, .058, .075, .075, .075);
     }
     if (gear?.coat >= 4 && gear.coat <= 6) {
@@ -582,7 +615,7 @@ function riderFactory(T, scene, gpu = false) {
     const fitted = nova || mika || vesper;
     head.position.set(.04, fitted ? .662 : .646, -.062);
     head.rotation.y = -0.76;
-    const skin = nova ? 0xbe6941 : mika ? 0xf6ac79 : vesper ? 0xffcfa7 :
+    const skin = id==='AZUL' ? 0xf2ad79 : nova ? 0xbe6941 : mika ? 0xf6ac79 : vesper ? 0xffcfa7 :
       rook ? 0x874525 : cosmo ? 0xffcdb5 : zen ? 0xbc683e : riff ? 0xf5b48e : 0xd78450;
     oval(head, skin, 0, -.012, -.012, .16, .192, .175);
     if (tailored) {
@@ -606,6 +639,9 @@ function riderFactory(T, scene, gpu = false) {
           oval(head, 0x301c29, d*.036, -.158, -.11, .059, .043, .048);
         }
       }
+    } else if(id==='AZUL') {
+      oval(head,skin,0,-.065,-.174,.026,.024,.029);
+      oval(head,white,.009,-.113,-.16,.053,.014,.012).rotation.z=.1;
     } else oval(head, ink, 0, -.06, 0, .167, .136, .18);
     oval(head, hat, 0, 0.102, 0.013, 0.189, 0.173, 0.197);
     form(head, bandShape, hat, 0, 0.094, 0, 0.205, 0.094, 0.199);
@@ -650,7 +686,7 @@ function riderFactory(T, scene, gpu = false) {
       oval(head, ink, 0, 0.026, -0.14, 0.202, 0.103, 0.089);
       oval(
         head,
-        zen ? 0x15e8cb : riff ? 0xff0a3a : nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
+        id==='AZUL' ? 0x128bff : zen ? 0x15e8cb : riff ? 0xff0a3a : nova ? 0x00d6fa : vesper ? 0xff13ac : mika ? 0xffcd06 : 0xff8a00,
         0,
         0.027,
         -0.157,
@@ -703,13 +739,49 @@ function riderFactory(T, scene, gpu = false) {
           oval(head, ink, d*.155, -.029, -.043, .031, .091, .068);
           box(torso, white, d*.222, .126, -.128, .029, .246, .04).rotation.z = -d*.34;
         }
-        form(head,tube,accent,0,.141,0,.191,.018,.192);
+        form(head,tube,0xff328e,0,.141,0,.196,.021,.197);
+        // Satin bow tied above the goggle strap, pearl knot, mint piping.
+        for (const d of [-1,1]) {
+          oval(head,0xf60772,.14+d*.049,.175+d*.012,-.123,.068,.058,.037).rotation.z=d*.42;
+          box(head,0xff4595,.14+d*.025,.132,-.136,.037,.099,.018).rotation.z=d*.48;
+          oval(head,0xffc543,.185*d,-.092,-.071,.02,.041,.017,true);
+          oval(head,white,.185*d,-.131,-.071,.014,.016,.014,true);
+          box(torso,0x71ffdf,.193*d,.271,.185,.032,.224,.048).rotation.z=-d*.46;
+        }
+        oval(head,white,.14,.175,-.158,.031,.031,.027,true);
       }
     }
     if (hero && !ghost) {
       for (const d of [-1, 1]) {
         box(head, trim, d*.125, .122, .132, .04, .046, .097).rotation.y = .56 * d;
         box(head, white, d*.087, .044, .192, .043, .011, .012).rotation.y = .48 * d;
+      }
+    }
+    // Small highlights follow the head or collar through every grab.
+    // Keep the kit accents independent of the equipped outer layer.
+    if (tailored) for(const d of [-1,1]) {
+      if (id==='jett') {
+        oval(head,accent,d*.303,0,.012,.009,.052,.052);
+        oval(head,ink,d*.311,0,.012,.009,.031,.031);
+        oval(head,white,d*.319,0,.012,.005,.009,.009);
+      } else if(mika) {
+        for(let j=0;j<3;j++)
+          box(head,white,d*.157,.204+.026*j,.064,.056-.012*j,.011,.012).rotation.z=d*.5;
+      } else if(rook) {
+        oval(head,ink,d*.263,-.027,.034,.014,.076,.068);
+        box(head,0xffcb51,d*.277,-.027,.034,.013,.062,.062).rotation.x=.785;
+      } else if(vesper) {
+        box(head,white,d*.068,.15,-.177,.145,.018,.026).rotation.z=d*.4;
+        box(head,0xff5da8,d*.123,.176,-.157,.037,.037,.034).rotation.z=.785;
+      } else if(riff) {
+        for(let j=-1;j<=1;j++)
+          box(head,accent,d*.291,.009,.012+.015*j,.007,j ? .026 : .052,.009);
+      } else if(zen) {
+        for(let j=0;j<3;j++)
+          box(head,j===1?white:0xff8737,d*(.036+j*.052),.112,.199-.018*j*j,.023,.023,.017).rotation.z=.785;
+      } else if(cosmo) {
+        oval(head,white,d*.116,.054,-.256,.006,.019,.006,true).rotation.z=.58;
+        box(torso,white,d*.031,.183,-.255,.009,.043,.012).rotation.z=d*.7;
       }
     }
     // A personal keepsake at the hip, visible from the chase camera.
@@ -1006,7 +1078,7 @@ function riderFactory(T, scene, gpu = false) {
         for (let i = 0; i < 10; i++) {
           const hair = vesper
             ? oval(torso, i === 6 ? accent : 0xe4e6ff, 0, 0, 0, 0.057 - i * 0.003, 0.07 - i * 0.004, 0.106)
-            : oval(torso, i === 8 || i === 4 ? accent : ink, 0, 0, 0, 0.049 - i * 0.0016, 0.045 - i * 0.0014, 0.069 - i * 0.002);
+            : oval(torso, i===8 || i===4 ? 0xff338b : i===7 || i===3 ? white : ink, 0, 0, 0, 0.049 - i * 0.0016, 0.045 - i * 0.0014, 0.069 - i * 0.002);
           plaits.push({ d, i, hair });
         }
       // Two segments of equal length, bending toward the supplied hint.

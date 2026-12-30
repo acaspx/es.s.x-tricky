@@ -4,7 +4,7 @@
 
 ![The Kestrel Ridge showdown](assets/kestrel-duel.webp)
 
-Seven mountains. Eight riders. One very opinionated rival. Carve through the trees, switch your press inside an ice tunnel, then take a snowboard into the desert.
+Seven mountains. Eight riders. Five rivals who remember the score. Carve through the trees, switch your press inside an ice tunnel, then take a snowboard into the desert.
 
 [First run](#first-run) · [Rider guide](docs/Rider-Guide.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
@@ -52,7 +52,7 @@ Choose **Kestrel Ridge → Practice lines → Fir Switch**. Cross the first viol
 
 The nine stars under Story Mode belong to your current rider. Earn all nine for **Ridge Ace**. A fresh rider gets a fresh rivalry.
 
-**Beat Kai? Your season just opened up.** Select your rider again to see **Tour ratings**. Pick a card to replay a single event, or line up against Sol, Bea, Rex and Azul on successive full tours. Three Platinum medals earn **Platinum Ace**. [See the targets](docs/Rider-Guide.md#chasing-platinum).
+**Beat Kai? Your season just opened up.** Select your rider again to see **Tour ratings**. Pick a card to replay a single event, or line up against Sol, Bea, Rex and Azul on successive full tours. Three Platinum medals earn **Platinum Ace**. Can you put up 250,000 in Skyline Jam and take both races at Diamond pace? [See the targets](docs/Rider-Guide.md#chasing-platinum-and-diamond).
 
 ## Pick your trouble
 

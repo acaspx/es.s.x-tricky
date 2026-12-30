@@ -18,12 +18,24 @@ const TourStage = (() => {
     }
     return row;
   }
+  function badge(level) {
+    const icon=el('i','wtBadge');
+    icon.dataset.level=level;
+    icon.setAttribute('aria-hidden','true');
+    return icon;
+  }
+  function medal(level) {
+    const tag=el('span','wtMedal');
+    tag.dataset.level=level;
+    tag.append(badge(level),el('span','',WorldTour.rating[level]));
+    return tag;
+  }
   function progress(host, status) {
     host.replaceChildren(el('b','wtRank',status.rank),stars(status.stars,9));
   }
   function casting(hero,id,solo=false) {
     hero.dataset.racer=id;
-    if (solo || (id!=='nova' && id!=='jett')) {
+    if (solo || id!=='jett') {
       const portrait=el('div','wtGuest');
       portrait.dataset.pilot=id;
       portrait.append(el('i'));
@@ -80,7 +92,7 @@ const TourStage = (() => {
       tab.setAttribute('aria-pressed', i===j);
       const disabled=j>status.next;
       tab.append(el('strong','',e.title),
-        disabled ? el('span','wtLock','Locked') : stars(data.events[j].stars));
+        disabled ? el('span','wtLock','Locked') : medal(WorldTour.grade(data.events[j])));
       tab.onclick=()=>choose(j);
       strip.append(tab);
     });
@@ -88,7 +100,7 @@ const TourStage = (() => {
     const info=el('div','wtInfo');
     info.append(el('span','wtKicker',locked?'Clear '+WorldTour.events[i-1].title+' first':
       row.attempts ? 'Best  ·  '+(i===1 ? Ride.format(row.best)+' pts' : Ride.clock(row.best)) : 'Event goal'),
-      el('strong','',WorldTour.goal(data,i)));
+      el('strong','',row.stars && !row.diamond ? nextMedal(row,i) : WorldTour.goal(data,i)));
     const prize = WorldTour.prizes[i];
     const preview=el('button','wtPrize');
     preview.setAttribute('aria-label','View '+event.reward);
@@ -103,16 +115,24 @@ const TourStage = (() => {
     return {panel,preview,locked};
   }
   const stat = (i,value) => i===1 ? Ride.format(value)+' pts' : Ride.clock(value);
-  function challenge(i) {
-    const goal=stat(i,WorldTour.limits[i]);
-    return i===1 ? 'Score '+goal : (i===2 ? 'Win by 75 m in ' : 'Win in ')+goal+' or faster';
+  function challenge(i,diamond=false) {
+    const goal=stat(i,(diamond ? WorldTour.diamondLimits : WorldTour.limits)[i]);
+    const margin=diamond ? WorldTour.diamondMargin : 75;
+    return i===1 ? 'Score '+goal : (i===2 ? 'Win by '+margin+' m in ' : 'Win in ')+goal+' or faster';
+  }
+  function nextMedal(row,i) {
+    if (row.stars<3) {
+      const target=WorldTour.events[i].stars[row.stars];
+      return WorldTour.rating[row.stars+1]+' · '+(i===1 ? 'Score '+target+' pts' : target);
+    }
+    return (row.platinum?'Diamond':'Platinum')+' · '+challenge(i,row.platinum);
   }
   function ratings(data,selected,onSelect) {
     const panel=el('section','wtPanel wtHub wtRatings');
     const status=WorldTour.status(data);
     const summary=el('div','wtStanding');
     summary.append(el('b','',status.rank),el('span','',data.clears+(data.clears===1?' tour':' tours')+' complete'),
-      el('strong','',status.platinums+' / 3 Platinum'));
+      el('strong','',status.diamonds ? status.diamonds+' / 3 Diamond' : status.platinums+' / 3 Platinum'));
     const list=el('div','wtSheets');
     list.setAttribute('role','group');
     list.setAttribute('aria-label','Choose an event to replay');
@@ -122,9 +142,7 @@ const TourStage = (() => {
       const level=WorldTour.grade(row);
       const card=el('button','wtSheet');
       card.dataset.level=level;
-      const badge=el('i','wtBadge','★');
-      badge.setAttribute('aria-hidden','true');
-      card.append(badge,el('strong','',WorldTour.events[i].title),el('b','',WorldTour.rating[level]),
+      card.append(badge(level),el('strong','',WorldTour.events[i].title),el('b','',WorldTour.rating[level]),
         el('span','','Best  '+stat(i,row.best)));
       const run=(data.replay || data.lastTour)?.[i];
       if (run) card.append(el('small','',(data.replay?'This':'Last')+' tour · '+WorldTour.rating[run.grade]+' · '+stat(i,run.mark)));
@@ -136,8 +154,8 @@ const TourStage = (() => {
     function select(i) {
       cards.forEach((card,j)=>card.setAttribute('aria-pressed',i===j));
       const row=data.events[i];
-      target.replaceChildren(el('b','',row.platinum?'New best':'Platinum'),
-        el('span','',row.platinum ? 'Beat '+stat(i,row.best)+' in '+WorldTour.events[i].title : challenge(i)));
+      target.replaceChildren(el('b','',row.diamond?'New best':row.platinum?'Diamond':'Platinum'),
+        el('span','',row.diamond ? 'Beat '+stat(i,row.best)+' in '+WorldTour.events[i].title : challenge(i,row.platinum)));
     }
     select(selected);
     panel.append(art(data),summary,list,target);
@@ -184,8 +202,8 @@ const TourStage = (() => {
       s.chapter.photo ? 'Photo finish · '+(r.won?'You':r.name)+' by '+(gap<.01?'<1':Math.floor(100*gap))+' cm' :
       (r.won?'Beat '+r.name+' by ':r.name+' led by ')+gap+' m';
     const banner=el('div','wtOutcome');
-    banner.append(el('span','wtKicker',r.level===4 ? '★ Platinum' : r.record ? 'New event best' : event.title),
-      el('strong','',title),el('b','',mark),el('span','',detail),stars(r.stars));
+    banner.append(el('span','wtKicker',r.record ? 'New event best' : event.title),
+      el('strong','',title),el('b','',mark),el('span','',detail),success ? medal(r.level) : el('span','wtKicker','Goal missed'));
     hero.append(el('div','wtImage'),banner);
     casting(hero,data.rider,r.name!=='Kai');
     if(success) fireworks(hero);
@@ -194,9 +212,9 @@ const TourStage = (() => {
     const change=r.change;
     const comparison=change===0 ? 'Matched best' : (change>0?'+':'−')+
       (score ? Ride.format(Math.abs(change))+' pts' : Math.abs(change).toFixed(2)+' s')+' vs best';
-    row.append(el('b','',success ? WorldTour.rating[r.level] : 'Retry'),
+    row.append(el('b','',success ? r.earned ? '+'+r.earned+' XP' : 'Best · '+WorldTour.rating[WorldTour.grade(record)] : 'Retry'),
       el('strong','',r.after.rank!==r.before.rank ? 'Rank up  /  '+r.after.rank :
-        r.promoted ? (r.earned ? '+'+r.earned+' XP' : 'Rating up') :
+        r.promoted ? 'Rating up' :
         r.record ? 'Personal best' : success ? 'Run complete' : WorldTour.goal(data,i)),
       el('span','',change!=null ? comparison : score ? 'Freestyle' : Roster.get(s.rider).name+'  '+wins+' – '+losses+'  '+r.name));
     panel.append(hero,speech(data,i,false,crown && r.unlocked),row,meter(r.after,r.before));
@@ -212,7 +230,7 @@ const TourStage = (() => {
     if (r.unlocked) news.append(el('b','',event.reward+' unlocked'));
     if (extras.length) news.append(el('span','',extras.join('   ·   ')));
     if (!news.childElementCount) news.append(el('span','',success ?
-      record.platinum ? 'Best  /  '+stat(i,record.best) : record.stars===3 ? 'Platinum  /  '+challenge(i) : 'Next star  /  '+event.stars[record.stars] : event.tip));
+      record.diamond ? 'Best  /  '+stat(i,record.best) : nextMedal(record,i) : event.tip));
     panel.append(news);
     return panel;
   }

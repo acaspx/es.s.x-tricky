@@ -346,7 +346,12 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     dot([0, 0], 0.195, 0.211, ink, ink);
     dot([-0.013, -0.028], 0.176, 0.169, nova ? '#f1fdff' : id==='rook' ? '#ffbc10' : id==='mika' ? '#00bca8' : dark);
     if (!hero) {
-      if (rider.name === 'AZUL') seg([-.034,-.18],[.02,-.258],color,.061);
+      if (rider.name === 'AZUL') {
+        poly([[-.181,-.13],[-.14,-.289],[.134,-.289],[.18,-.13]],'#102249',ink);
+        seg([-.148,-.173],[.149,-.173],'#39f6db',.024);
+        poly([[-.328,-.202],[-.234,-.149],[.221,-.149],[.325,-.202],[.243,-.088],[-.24,-.088]],'#12234d',ink);
+        dot([0,-.173],.022,.022,'#effaff');
+      }
       if (rider.name === 'KAI') seg([-.16,-.105],[.266,-.105],'#ff5d1a',.043);
       if (rider.name === 'BEA') dot([-.033,-.231],.073,.07,'#ff90fd',ink);
       if (rider.name === 'SOL') for (const d of [-1,1]) dot([d*.187,.007],.049,.091,color,ink);
@@ -390,8 +395,10 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
     }
     if (nova) {
       dot([-0.056,-0.211],0.069,0.068,'#fff',ink);
+      for (const d of [-1,1]) dot([.12+d*.045,-.163-d*.012],.051,.049,'#ff208a','#9f075a');
+      dot([.12,-.163],.023,.023,'#fff');
       for (const d of [-1,1]) {
-        for (let i=0;i<9;i++) dot([d*(0.13+i*0.025)-i*0.023,0.09+0.032*i+0.04*sin(i*0.7+air*7)],0.038,0.036,i===7?neon:ink);
+        for (let i=0;i<9;i++) dot([d*(0.13+i*0.025)-i*0.023,0.09+0.032*i+0.04*sin(i*0.7+air*7)],0.038,0.036,i===7||i===3?'#ff3285':i===6||i===2?'#fff':ink);
       }
     }
     poly([[-0.169, -0.074], [-0.125, -0.146], [-0.03, -0.19], [0.038, -0.182], [-0.061, -0.15], [-0.116, -0.066]], light);
@@ -410,7 +417,7 @@ function drawRider(c, rider, x, y, scale, color = '#ff5017', hero = false) {
       }
     } else if (face < 0.52) {
       const pos = turn * 0.158;
-      dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, nova || id==='vesper' || id==='mika' ? neon : '#ff7e09', ink);
+      dot([pos, 0.025], 0.035 + 0.143 * (1 - face) / 2, 0.081, rider.name==='AZUL' ? '#078dff' : nova || id==='vesper' || id==='mika' ? neon : '#ff7e09', ink);
       seg([pos - 0.027, 0.004], [pos + 0.031, -0.004], '#ffdd4d', 0.041);
       dot([pos + 0.02, -0.01], 0.012, 0.012, 'white');
     } else {

@@ -267,16 +267,6 @@ const FieldPrint = (() => {
   function basePrint(c, id, n, number, color, dark) {
     const name = roster.get(id).name.toUpperCase();
     switch (n) {
-      case 0:
-        block(c, color, 0, 0, 1024, 192);
-        for (const x of [155,869]) {
-          disk(c,x,96,71,dark);
-          emblem(c,id,x,96,57,color,dark);
-        }
-        c.transform(1,0,-.25,1,24,0);
-        flash(c,355,0,575,192,dark);
-        type(c,name,ice,512,91,150,351,'center');
-        break;
       case 1:
         block(c,gradient(c,['#500626','#ff2e0e','#ffcb1e'],true),0,0,1024,192);
         for (let i=0; i<9; i++) flash(c,280+96*i,0,78,192,dark);
@@ -424,7 +414,7 @@ const FieldPrint = (() => {
     c.beginPath(); c.rect(0,0,1024,192); c.clip();
     block(c, dark, 0,0,1024,192);
     if (n >= 7) {
-      // One die cut, two exclusive World Tour laminates. Both surfaces
+      // Two exclusive World Tour laminates. Both surfaces
       // are shared by the prize turntable, locker and race renderer.
       const gold = n === 8, highlight = gold ? '#fff4ab' : ice;
       const sky = gold ? ['#4c1445','#b93244','#ffa020','#ffe988'] : ['#131452','#5720bb','#ff499b','#42e9ff'];
@@ -450,8 +440,9 @@ const FieldPrint = (() => {
       c.restore();
       return;
     }
-    if (id === 'zen' && n === 0) {
-      marea(c, base);
+    if (n === 0) {
+      if (id==='zen') marea(c,base);
+      else signature(c,r,base);
       c.restore();
       return;
     }
@@ -464,19 +455,6 @@ const FieldPrint = (() => {
       return;
     }
     switch (n) {
-      case 0: {
-        // Screen-printed racing stripes with an oversized team die cut.
-        block(c, color, 0, 0, 1024, 192);
-        for (let i=0; i<11; i++) flash(c,135+i*86,0,44-i*2,192,i%3===2 ? ice : accent);
-        flash(c,343,0,572,192,dark);
-        for (let i=0;i<23;i++) flash(c,299+23*i,18,10,15,accent);
-        type(c,roster.get(id).name.toUpperCase(),ice,519,83,114,230,'center');
-        type(c,'P E A K S H R E D X   /   ' + serial,color,515,139,21,207,'center');
-        emblem(c,id,146,94,76,dark,ice);
-        disk(c,877,96,63,dark);
-        type(c,r.number,color,877,87,121,107,'center');
-        break;
-      }
       case 1: {
         block(c, gradient(c, ['#340526','#eb2410','#ff812f','#ffde47'], true),0,0,1024,192);
         for (let j=0;j<12;j++) {
@@ -581,8 +559,130 @@ const FieldPrint = (() => {
   }
 
 
-  // One sidecut per series. Positive x is the nose. Width and rocker
-  // are in the same board units as the rig. Compute only at kit creation.
+  // Rider editions use the whole laminate, particularly the areas visible
+  // outside the bindings. Paint once in deck coordinates for both renderers.
+  function signature(c,r,base) {
+    const fill = colors => block(c,gradient(c,colors,true),0,0,1024,192);
+    function star(x,y,size,color) {
+      c.beginPath();
+      for(let j=0;j<8;j++) {
+        const a=j*tau/8, radius=j%2 ? size*.25 : size;
+        c.lineTo(x+radius*Math.cos(a),y+radius*Math.sin(a));
+      }
+      c.fillStyle=color; c.fill();
+    }
+    function orbit(x,y,radius,width,color) {
+      c.beginPath(); c.arc(x,y,radius,0,tau);
+      c.strokeStyle=color; c.lineWidth=width; c.stroke();
+    }
+    c.save();
+    if (base) { c.translate(1024,192); c.rotate(Math.PI); }
+    switch(r.id) {
+      case 'nova': {
+        fill(base ? ['#360b6e','#fc0785','#87155d'] : ['#ec005a','#ff99da','#ff287e']);
+        for(const [width,tint] of [[88,'#ae005b'],[75,'#ffecfe'],[54,'#69ffed'],[31,'#005582'],[24,'#ff3583']]) {
+          c.beginPath(); c.moveTo(-10,180); c.bezierCurveTo(380,-190,610,390,1040,6);
+          c.lineWidth=width; c.strokeStyle=tint; c.stroke();
+        }
+        for(const x of [144,870]) {
+          for(let i=0;i<14;i++) disk(c,x+82*Math.cos(i*.45),96+67*Math.sin(i*.45),i%2?3:5,ice);
+          star(x,96,79,'#9e064e'); star(x,96,67,ice); star(x,96,38,'#00e2e0');
+          star(x+61,53,24,'#fffdcf'); star(x-63,128,15,ice);
+        }
+        break;
+      }
+      case 'jett':
+        fill(['#ff4100','#ffb11a','#ff3206']);
+        for(const x of [141,883]) {
+          disk(c,x,96,121,'#080c23');
+          for(let i=53;i<120;i+=7) orbit(x,96,i,2,'#514665');
+          disk(c,x,96,45,lime); disk(c,x,96,15,ink);
+          orbit(x,96,27,4,'#ff7109');
+        }
+        for(let i=0;i<55;i++) {
+          const h=12+Math.pow(Math.sin(i*.75),2)*71;
+          block(c,i%3 ? ink : lime,245+10*i,96-h,7,2*h);
+        }
+        break;
+      case 'mika':
+        fill(['#004959','#00bdb4','#083361']);
+        for(let i=0;i<13;i++) {
+          const x=80*i, y=94+52*Math.sin(i*.85);
+          for(const d of [-1,1]) {
+            orbit(x,y+116*d,81,3,'#62efdc');
+            orbit(x,y+118*d,72,2,'#62efdc');
+          }
+        }
+        for(const [x,y,size] of [[142,90,66],[223,141,30],[63,129,23],[876,101,61],[963,72,29],[789,64,32]]) {
+          c.save(); c.translate(x,y); c.rotate(y);
+          for(let j=0;j<5;j++) {
+            c.rotate(tau/5); c.beginPath(); c.moveTo(0,0);
+            c.bezierCurveTo(-size,-size*.64,0,-size*1.32,0,-size*.82);
+            c.bezierCurveTo(0,-size*1.32,size,-size*.64,0,0);
+            c.fillStyle=j%2 ? '#ff95c5' : '#fff0e1'; c.fill();
+          }
+          disk(c,0,0,size*.29,'#fc2079'); disk(c,0,0,size*.13,'#ffde6e'); c.restore();
+        }
+        break;
+      case 'rook':
+        fill(['#100f17','#553942','#12121c']);
+        for(const side of [-1,1]) {
+          c.save(); c.translate(512,96); c.scale(side,1);
+          for(let i=0;i<6;i++) {
+            const x=156+i*66;
+            c.beginPath(); c.moveTo(x,-105); c.lineTo(x+91,0); c.lineTo(x,105);
+            c.lineWidth=i%3===0?41:24; c.strokeStyle=['#ffbb29','#fff2bf','#dc580a'][i%3]; c.stroke();
+            for (const y of [-58,58]) disk(c,x+41,y,5,ink);
+          }
+          c.restore();
+        }
+        break;
+      case 'vesper':
+        fill(['#2e115e','#ae4bde','#111055']);
+        for(let i=0;i<120;i++) star((i*177)%1024,(i*i*43)%191,2+i%6,ice);
+        for (const x of [161,863]) {
+          orbit(x,96,79,2,'#fdc3fe'); orbit(x,96,73,1,ice);
+          disk(c,x,96,61,ice); disk(c,x+(x<512?21:-21),80,52,'#5d2498');
+          star(x,86,26,'#ffccff');
+          for(const d of [-1,1]) disk(c,x+d*106,96,12,'#ed9cff');
+        }
+        break;
+      case 'riff':
+        fill(['#080818','#760626','#18051a']);
+        c.save(); c.transform(1,-.14,-.34,1,0,95);
+        for(let i=0;i<27;i++) for(let j=-4;j<=4;j++)
+          if((i+j)%2) block(c,i%4===1?'#bbbad1':ice,i*42,j*42,42,42);
+        c.restore();
+        for(const x of [164,875]) {
+          c.beginPath(); c.moveTo(x,-4); c.lineTo(x+109,-4); c.lineTo(x+11,69);
+          c.lineTo(x+84,69); c.lineTo(x-99,198); c.lineTo(x-16,109); c.lineTo(x-102,109);
+          c.closePath(); c.lineWidth=17; c.strokeStyle='#120725'; c.stroke();
+          c.fillStyle='#ff063b'; c.fill();
+        }
+        break;
+      case 'cosmo': {
+        const spectrum=['#610ba6','#ff127a','#ff8817','#ebff26','#16ebd2','#1f3091'];
+        fill(spectrum);
+        for(const x of [105,917]) for(let j=18;j>=0;j--)
+          disk(c,x+27*Math.sin(j*.47),96+21*Math.cos(j*.52),j*15+10,spectrum[j%6]);
+        for(const x of [108,900]) {
+          star(x,96,57,'#fff8bc'); star(x+85,62,23,ice); star(x-63,121,12,ice);
+        }
+        break;
+      }
+    }
+    c.restore();
+    c.save();
+    c.translate(512,96); c.transform(1,0,-.2,1,0,0);
+    const w=base ? 422 : 261;
+    block(c,ink,-w/2,-60,w,120);
+    block(c,r.deck,-w/2,55,w,5);
+    type(c,(base?r.name:r.boardName).toUpperCase(),ice,0,base?-6:-12,base?118:63,w-28,'center');
+    if(!base) type(c,r.number+'  /  '+lengthCM(r.id)+' CM',r.deck,0,30,21,149,'center');
+    c.restore();
+    if(!base) inserts(c);
+  }
+
   // A maple stringer, sun disk and three bands of breaking surf. One
   // cached print serves the board browser, both renderers and the locker.
   function marea(c, base) {
@@ -653,9 +753,36 @@ const FieldPrint = (() => {
       return index;
     }));
   }
-  for (const boards of shapes.values()) boards.push(boards[6],boards[4]); // Diamond twin and beveled race cuts
+  // Keep the original kit indices. A separate end width and curvature
+  // at the nose allow directional decks without a second mesh or seam.
+  const editions = {
+    nova:   [.162, 0,    .28, .28, .10, 1.53, .109],          // star tips
+    jett:   [.179, 0,    .12, .12, .82, 2.7,  .080],          // blunt twin
+    mika:   [.158,-.047, .29, .16, .14, 2.6,  .089,.55,1],    // fan tail
+    rook:   [.181, .102, .11, .34, .84, 1,    .136,.31,1.7],  // square tail, shovel nose
+    vesper: [.151, .083, .22, .43, .45, 1.76, .128,.05,1],    // lance
+    riff:   [.171,-.064, .21, .25, .77, 1,    .095,.08,1],    // chisel
+    zen:    outlines[7],
+    cosmo:  [.176, .016, .38, .38, .07, 2.03, .121]           // capsule
+  };
+  for (const [id,boards] of shapes) {
+    const cut=editions[id];
+    outlines[boards[0]]=cut;
+    const [w,t,l,r,e,p,h]=cut;
+    // Northstar and Goldwing inherit the rider's running length and
+    // taper. Their upturns and tip widths differ from the badge boards.
+    for(const [offset,profile] of [
+      [4,[w*.98,t*.5,l*.8,r*.77,.18,1,h*.91,.12,1]],
+      [-2,[w*.97,t+.016,l*.65,r*.9,Math.max(.35,e),p,h*.86,.47,1.25]]
+    ]) {
+      boards.push(outlines.length);
+      lengths.push(lengths[boards[0]]+offset);
+      outlines.push(profile);
+    }
+  }
   function section(board, x) {
-    const [waist, taper, tail, nose, tip, power, lift] = outlines[board] || outlines[0];
+    const [waist, taper, tail, nose, end, curve, lift, front=end, arc=curve] = outlines[board] || outlines[0];
+    const tip=x<0 ? end : front, power=x<0 ? curve : arc;
     const u = Math.abs(x), l = x < 0 ? tail : nose;
     const k = Math.max(0, (u - 1 + l) / l);
     const w = (waist + (board === 7 ? -.018 : .036) * u * u) * (1 + taper * x);

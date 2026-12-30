@@ -140,7 +140,8 @@ test('tour ratings show all three bests and the selected challenge with the curr
   assert.match(target.children[1].textContent,/02:45.00/);
   list.children[1].onclick();
   assert.equal(selected,1);
-  assert.match(target.children[1].textContent,/120,000/);
+  assert.equal(target.children[0].textContent,'Diamond');
+  assert.match(target.children[1].textContent,/250,000/);
   list.children[2].onclick();
   assert.deepEqual(list.children.map(b=>b['aria-pressed']),['false','false','true']);
   assert.match(target.children[1].textContent,/75 m in 02:43.00/);
@@ -161,4 +162,18 @@ test('a rematch shows the right rival, current result and delta even after a slo
   assert.equal(summary.children[2].textContent,'+2.25 s vs best');
   assert.equal(d.events[2].best,162);
   assert.equal(d.replay.length,0);
+});
+
+test('event cards replace star rows with the best named metal and leave locks intact',()=>{
+  const data=WorldTour.restore();
+  for (let level=0;level<=5;level++) {
+    Object.assign(data.events[0],{stars:Math.min(level,3),platinum:level>=4,diamond:level===5});
+    const tabs=stage.chapter(data,0,()=>{}).panel.children[3];
+    const tag=tabs.children[0].children[1];
+    assert.equal(tag.className,'wtMedal');
+    assert.equal(tag.children[0].className,'wtBadge');
+    assert.equal(tag.children[0]['aria-hidden'],'true');
+    assert.equal(tag.children[1].textContent,WorldTour.rating[level]);
+    assert.equal(tabs.children[2].children[1].textContent,'Locked');
+  }
 });

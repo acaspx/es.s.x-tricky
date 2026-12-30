@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.43.0 · Cut to fit
+
+- Spot Azul by the upturned brim and turquoise bandana. Nova wears a pearl bow and races with mint piping and beaded braids.
+- Flip each rider’s starter board in the Locker. Starbow, Bassline, Sakura, Ironclad, Lunar Arc, Razor, Marea and Dayglow each have a distinctive outline. Northstar and Goldwing also get rider-specific cuts.
+- Inspect the new details at twice the texture resolution in the Locker and rider carousel. Races retain their existing atlas dimensions.
+- Look for the metal badge below each event title. Beat the [Diamond targets](Rider-Guide.md#chasing-platinum-and-diamond) to earn Diamond Ace. Existing Jam bests count. Race Diamonds need a new qualifying win because older saves lack proof of the finish. Gear, XP and prior ratings carry over.
+
 ## 0.42.0 · One more lap
 
 - Finish Kestrel Ridge to unlock **Tour ratings** for your rider. Replay a single event or run the full tour against the next rival. Full tours save between events.

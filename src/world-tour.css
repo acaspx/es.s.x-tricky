@@ -22,6 +22,11 @@
   #menu .events {grid-template-rows:repeat(2,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr))}
   #menu #race {grid-column:1/-1;justify-content:center;padding-inline:4.5%;background-position:50%,94% 32%;background-repeat:no-repeat;background-size:100%,71% auto;background-color:#160f45}
   #menu #race::before {background:linear-gradient(108deg,#41279c 4%,#09143e 33%,transparent 53%)}
+  #menu:not([data-selected=jett]) #race::before {
+    inset:0 34% 0 0;opacity:1;clip-path:polygon(0 0,100% 0,91% 100%,0 100%);
+    background:linear-gradient(104deg,#141839 20%,#0a0e42dc 48%,transparent 79%),
+      url(../assets/summit-duo.webp) right top / max(48%,151cqh) auto no-repeat;
+  }
   #menu #race strong {font-size:min(8.2cqw,41cqh)}
   #menu #race span {font-size:min(4.3cqw,25cqh)}
   #menu .events .eventCard:not(#race) {justify-content:center;padding-inline:6%;gap:1px}
@@ -114,8 +119,6 @@
 .wtOutcome {display:flex;position:absolute;flex-direction:column;left:4%;top:50%;width:55%;transform:translateY(-50%);gap:.44em;text-shadow:0 2px 5px #001131}
 .wtOutcome strong {font-size:clamp(37px,min(6.7dvh,6.1vw),78px);margin-bottom:.1em}
 .wtOutcome b {font-size:1.42em;color:var(--lime);font-style:italic}
-.wtOutcome .wtStars b {color:#6f88ac;font-style:normal}
-.wtOutcome .wtStars b.lit {color:#ffe263}
 .wtCall,.wtNews {display:flex;gap:.5em 1.1em;flex-wrap:wrap;align-items:center;margin:var(--space) var(--space) 0}
 .wtCall b {color:var(--lime);font-size:1.35em}
 .wtCall strong {font-size:1.28em;font-style:italic}
@@ -175,7 +178,6 @@
   .wtOutcome b {font-size:1.3em}
   .wtTabs button {grid-template-columns:1fr;text-align:center;justify-items:center;gap:.28em;padding:.65em .1em}
   .wtTabs button strong {font-size:clamp(14px,3.75vw,22px)}
-  .wtTabs .wtStars {font-size:.9em}
   .wtInfo strong {font-size:1.35em}
   .wtPanel {font-size:clamp(16px,3.3vw,24px)}
   .wtVault {grid-template-columns:1fr;padding:0}
@@ -237,13 +239,20 @@
   .wtStaging {font-size:16px}
 }
 /* Rider casting and the selection stage. */
+@media(min-width:581px), (min-aspect-ratio:6/5) {
+  #menu:not([data-selected=jett]) #race::before {
+    opacity:1;inset:0 46% 0 0;clip-path:polygon(0 0,100% 0,85% 100%,0 100%);
+    background:linear-gradient(15deg,#040b2d 3%,#071743ad 24%,transparent 65%),
+      url(../assets/summit-duo.webp) 52% 0 / max(100%,151cqh) auto no-repeat;
+  }
+}
 #menu[data-selected=jett] #race {background-image:linear-gradient(22deg,#040b2d 4%,#071743db 17%,transparent 52%),url(../assets/kestrel-dom.webp)}
 .wtHero[data-racer=jett] {--duel:url(../assets/kestrel-dom.webp)}
 .wtCrown[data-racer=jett] .wtImage {background-image:url(../assets/dom-win.webp)}
 .wtHero:has(.wtGuest) {container-type:size}
 .wtGuest {position:absolute;inset:0 46% 0 0;clip-path:polygon(0 0,100% 0,83% 100%,0 100%);overflow:hidden;background:linear-gradient(128deg,#0b3465,#1673b1);z-index:-1}
 .wtGuest i,.wtCard i,.wtTile i,.wtRecruit i {position:absolute;left:50%;top:50%;translate:-50% -50%;aspect-ratio:1.5;
-  width:max(101cqw,151cqh);background:var(--portraits) var(--tile)/201% 201% no-repeat}
+  width:max(101cqw,151cqh);background:var(--portraits) var(--tile)/var(--portrait-size) no-repeat}
 .wtGuest i {width:max(54cqw,151cqh);clip-path:polygon(0 0,99% 0,82% 100%,0 100%)}
 .wtFinish:has(.wtGuest) .wtImage {background:linear-gradient(114deg,#163c85,#060d2a)}
 .wtFinish .wtGuest {inset:0 0 0 39%;clip-path:polygon(19% 0,100% 0,100% 100%,0 100%);mask-image:linear-gradient(105deg,transparent 4%,#000 26%)}
@@ -474,7 +483,7 @@
   border:1px solid #acdfff;border-bottom:0;border-radius:12px 3px 0 0;
 }
 .wtHub .wtGuest {background:linear-gradient(127deg,#27579d,#0b234d)}
-.wtHub .wtGuest i {clip-path:none}
+:is(.wtStaging,.wtHub) .wtGuest i {clip-path:none}
 .wtHub .wtVersus {filter:drop-shadow(0 3px 1px #050b22a8)}
 .wtHub .wtNames span {background:#07142eeb;border-color:#b6ecff7d}
 .wtHub .wtQuote {
@@ -499,7 +508,6 @@
   border-color:#6bfaff;box-shadow:inset 0 0 0 1px #89f5ff,inset 0 -4px #02309ea1,0 3px 6px #0006;
 }
 .wtHub .wtTabs strong {text-shadow:.02em .08em #081632}
-.wtHub .wtStars {color:#e6f2ff;gap:.12em}
 .wtHub .wtBrief {
   grid-template-columns:minmax(0,.87fr) minmax(0,1.24fr);
   gap:.54em;margin-top:.64em;align-items:stretch;
@@ -570,7 +578,7 @@
   #dialog:has(.wtHub) #heading {padding-block:.28em}
 }
 
-/* The portraits share a single four-frame sheet. Each panel crops to its own half. */
+/* Each rival portrait crops to its own half of the matchup. */
 .wtOpponent {
   position:absolute;inset:0 0 0 46%;z-index:-1;overflow:hidden;container-type:size;
   clip-path:polygon(17% 0,100% 0,100% 100%,0 100%);background:#163064;
@@ -578,7 +586,7 @@
 .wtOpponent[data-name=Sol] {--face:0 0}
 .wtOpponent[data-name=Bea] {--face:100% 0}
 .wtOpponent[data-name=Rex] {--face:0 100%}
-.wtOpponent[data-name=Azul] {--face:100% 100%}
+.wtOpponent[data-name=Azul] i {background:url(../assets/summit-duo.webp) center bottom/100% 201% no-repeat}
 .wtOpponent i {
   position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(101cqw,151cqh);
   aspect-ratio:1.5;background:url(../assets/tour-rivals.webp) var(--face)/201% 201% no-repeat;
@@ -602,10 +610,6 @@
   background:var(--brush),linear-gradient(153deg,#48658a,#152d50 35%,#081430 86%);
   box-shadow:var(--machined);font-size:1em;line-height:1.1;color:#fff;letter-spacing:.02em;
 }
-.wtSheet[data-level="1"] {--metal:#ffac79}
-.wtSheet[data-level="2"] {--metal:#ddeaff}
-.wtSheet[data-level="3"] {--metal:#ffdc54}
-.wtSheet[data-level="4"] {--metal:#74fff9}
 .wtSheets .wtSheet[aria-pressed=true] {
   background:var(--brush),linear-gradient(116deg,#0375fc,#0b47b9 64%,#0a3c99 64%,#072469);
   border-color:#85f9ff;box-shadow:inset 0 0 0 1px #82efff,0 0 1em #008aff55;
@@ -614,16 +618,41 @@
   content:"✓";position:absolute;top:0;right:0;color:#081839;background:var(--lime);
   padding:.06em .27em .2em .4em;border-radius:0 3px 0 .65em;font-weight:900;
 }
-.wtSheet .wtBadge {
-  display:grid;place-items:center;position:relative;isolation:isolate;color:var(--metal);
-  width:1.7em;aspect-ratio:1;font:900 1.55em/1 Arial;margin-bottom:.08em;
-  clip-path:polygon(50% 0,96% 23%,96% 74%,50% 100%,4% 74%,4% 23%);
-  background:linear-gradient(145deg,white 10%,var(--metal) 48%,#475979 49%,var(--metal) 74%,white);
-  text-shadow:0 .07em #040b20;
+/* Split facets and a recessed centre keep earned medals readable at tab size. */
+:is(.wtSheet,.wtMedal)[data-level="0"] {--metal:#bfcee3;--shade:#587297}
+:is(.wtSheet,.wtMedal)[data-level="1"] {--metal:#ffbb84;--shade:#9e462a}
+:is(.wtSheet,.wtMedal)[data-level="2"] {--metal:#e3efff;--shade:#647999}
+:is(.wtSheet,.wtMedal)[data-level="3"] {--metal:#ffda46;--shade:#c25f05}
+:is(.wtSheet,.wtMedal)[data-level="4"] {--metal:#76fff2;--shade:#087ea9}
+:is(.wtSheet,.wtMedal)[data-level="5"] {--metal:#f5baff;--shade:#733cf3}
+.wtMedal {
+  display:inline-flex;gap:.36em;align-items:center;color:var(--metal);font-size:.9em;
+  letter-spacing:.055em;text-shadow:0 1px 2px #050d21;font-style:italic;
 }
-.wtBadge:before {
-  content:"";position:absolute;inset:9%;clip-path:inherit;z-index:-1;
-  background:linear-gradient(145deg,#132245,#405476 47%,#0b1c39 48%);
+.wtBadge {
+  display:inline-grid;place-items:center;position:relative;isolation:isolate;
+  width:1.35em;aspect-ratio:1;
+  clip-path:polygon(50% 0,88% 13%,100% 50%,86% 84%,50% 100%,14% 84%,0 50%,12% 13%);
+  background:conic-gradient(from .12turn,#fff,var(--metal),var(--shade),white,var(--metal),var(--shade),white);
+}
+.wtBadge:before,.wtBadge:after {content:"";position:absolute;clip-path:inherit}
+.wtBadge:before {inset:10%;background:linear-gradient(150deg,#071635,#335484 53%,#061631 54%)}
+.wtBadge:after {
+  inset:18%;background:linear-gradient(138deg,white 20%,var(--metal) 46%,var(--shade) 48%,var(--metal) 77%);
+  clip-path:polygon(0 83%,35% 23%,45% 42%,62% 7%,100% 83%,81% 83%,61% 46%,44% 83%,35% 64%,24% 83%);
+}
+.wtBadge[data-level="0"] {opacity:.65}
+.wtBadge[data-level="0"]:after {display:none}
+.wtBadge[data-level="4"] {clip-path:polygon(50% 0,97% 24%,97% 74%,50% 100%,3% 74%,3% 24%)}
+.wtBadge[data-level="4"]:after {clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+.wtBadge[data-level="5"] {clip-path:polygon(18% 8%,82% 8%,100% 38%,50% 99%,0 38%)}
+.wtBadge[data-level="5"]:after {inset:14%;clip-path:inherit;background:conic-gradient(from 30deg at 50% 38%,#fff 0 10%,#92faff 10% 25%,#347bff 25% 38%,#fff 38% 42%,#ab66ff 42% 64%,#f6cbff 64% 76%,#75fff3 76% 87%,#ddd4ff 87%)}
+.wtSheet .wtBadge {width:2.7em;margin-bottom:.08em}
+.wtTabs .wtMedal {font-size:.88em}
+.wtOutcome .wtMedal {font-size:1.08em}
+@media(max-width:530px) {
+  .wtTabs .wtMedal {font-size:.78em;letter-spacing:.02em;gap:.22em}
+  .wtHub .wtTabs button strong {font-size:clamp(12px,3.4vw,16px)}
 }
 .wtSheet strong {font-size:1.32em;font-style:italic;text-shadow:0 .075em #041435}
 .wtSheet b {font-size:1.12em;color:var(--metal);letter-spacing:.045em}

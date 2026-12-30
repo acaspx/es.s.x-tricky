@@ -31,14 +31,19 @@ const WorldTour = (() => {
     Math.max(0,data.clears - (data.replay || upcoming ? 0 : 1)) % opponents.length
   ];
   const record = data => data.records[opponent(data).name];
-  const rating = ['Unrated','Bronze','Silver','Gold','Platinum'];
+  const rating = ['Unrated','Bronze','Silver','Gold','Platinum','Diamond'];
   const limits = [165,120000,163];
-  const grade = row => row.platinum ? 4 : row.stars;
+  const diamondLimits = [162,250000,162];
+  const diamondMargin = 85;
+  const grade = row => row.diamond ? 5 : row.platinum ? 4 : row.stars;
   // A medal requires a single qualifying finish. Never combine an old
   // winning margin with a faster time from a loss.
   const centis = time => Math.floor(time * 100 + .00001);
   const platinum = (i,stars,mark) => stars===3 && (i===1 ? mark>=limits[i] :
     mark>0 && centis(mark)<=100*limits[i]);
+  function meetsDiamond(i,stars,mark) {
+    return stars===3 && (i===1 ? mark>=diamondLimits[i] : mark>0 && centis(mark)<=100*diamondLimits[i]);
+  }
   function goal(data,i) {
     return i===2 ? 'Beat '+opponent(data).name+' to the finish' : events[i].target;
   }
@@ -49,9 +54,10 @@ const WorldTour = (() => {
   }
   function validLeg(leg,i) {
     return Number.isFinite(leg?.mark) && leg.mark>0 && leg.mark<1e9 &&
-      Number.isInteger(leg.grade) && leg.grade>=1 && leg.grade<=4 &&
+      Number.isInteger(leg.grade) && leg.grade>=1 && leg.grade<=5 &&
       (i!==1 || leg.mark>=jamTargets[Math.min(2,leg.grade-1)]) &&
-      (leg.grade!==4 || platinum(i,3,leg.mark));
+      (leg.grade<4 || platinum(i,3,leg.mark)) &&
+      (leg.grade<5 || meetsDiamond(i,3,leg.mark));
   }
   function legs(raw,n) {
     if (!Array.isArray(raw) || raw.length!==n || n>3) return null;
@@ -81,8 +87,9 @@ const WorldTour = (() => {
         ? row.last : count(row.last);
       const splits = i!==1 && best && Array.isArray(row?.splits) && row.splits.length===3 &&
         row.splits.every((v,j,a)=>Number.isFinite(v) && v>(j?a[j-1]:0) && v<best) ? row.splits.slice() : [];
+      const eligible=platinum(i,stars,best) && (i===1 || row.platinum===true);
       data.events.push({ stars, best, attempts, last, splits,
-        platinum:platinum(i,stars,best) && (i===1 || row.platinum===true),
+        platinum:eligible, diamond:eligible && meetsDiamond(i,stars,best) && (i===1 || row.diamond===true),
         won:!!attempts && row.won === true, close:!!attempts && row.close === true,
         late:!!attempts && row.late === true, high:!!attempts && row.high === true });
     }
@@ -98,7 +105,8 @@ const WorldTour = (() => {
     const next = data.events.findIndex(row=>!row.stars);
     const rank = stars === 9 ? 4 : next < 0 ? 3 : next;
     const platinums=data.events.filter(row=>row.platinum).length;
-    return {stars, xp:stars*100, platinums, rank:platinums===3 ? 'Platinum ace' : ranks[rank],
+    const diamonds=data.events.filter(row=>row.diamond).length;
+    return {stars, xp:stars*100, platinums, diamonds, rank:diamonds===3 ? 'Diamond ace' : platinums===3 ? 'Platinum ace' : ranks[rank],
       complete:next<0, next:next<0 ? 2 : next};
   }
   function quote(data, index) {
@@ -224,13 +232,15 @@ const WorldTour = (() => {
       i===0 ? Math.max(0,4-s.place) : won ? 1 + Number(c.margin>=30) + Number(c.margin>=75) : 0;
     const mark = score ? s.score : s.time;
     const previous=row.best;
-    const level=platinum(i,stars,mark) ? 4 : stars;
+    const diamond=meetsDiamond(i,stars,mark) && (i!==2 || c.margin>=diamondMargin);
+    const level=diamond ? 5 : platinum(i,stars,mark) ? 4 : stars;
     const promoted=level>grade(row);
     const improved = !row.attempts || (!score && !row.best) || (score ? mark>row.best : mark<row.best);
     const record = improved && row.attempts>0 && (score || centis(previous)>centis(mark));
     const unlocked = !row.stars && stars>0;
     row.stars = Math.max(row.stars, stars);
-    if (level===4) row.platinum=true;
+    if (level>=4) row.platinum=true;
+    if (diamond) row.diamond=true;
     if (improved) {
       row.best = mark;
       if (!score) row.splits=s.splits.slice(0,3);
@@ -260,18 +270,18 @@ const WorldTour = (() => {
   function live(s) {
     const c = s.chapter;
     if (c.index===1) {
-      const next = jamTargets.find(goal=>s.score<goal) || (s.score<limits[1] ? limits[1] : 0);
-      const chasingBest = c.previous<limits[1] || s.score>=limits[1];
-      if (chasingBest && s.score>=45000 && s.score<=c.previous)
+      const next = jamTargets.find(goal=>s.score<goal) ||
+        (s.score<limits[1] ? limits[1] : s.score<diamondLimits[1] ? diamondLimits[1] : 0);
+      if (s.score>=45000 && s.score<=c.previous && (!next || c.previous<next))
         return (c.previous+1-s.score).toLocaleString('en-US')+' to beat best';
-      return next ? (next-s.score).toLocaleString('en-US')+' to '+(next/1000)+'K' :
-        c.previous ? 'Platinum · +'+(s.score-c.previous).toLocaleString('en-US')+' pts' : 'Platinum';
+      if (next) return (next-s.score).toLocaleString('en-US')+' to '+(next/1000)+'K';
+      return c.previous ? 'Diamond · +'+(s.score-c.previous).toLocaleString('en-US')+' pts' : 'Diamond';
     }
     const delta = Math.round(s.z-c.rival.z);
     const duel = c.index===2;
     return (duel ? 'Duel' : 'Top 3')+'  /  '+(c.rival.done ? c.name+' finished' : !delta ? 'Even with '+c.name :
       c.name+' '+Math.abs(delta)+' m '+(delta>0?'behind':'ahead'));
   }
-  return {events,prizes,restore,status,quote,reply,setup,observe,award,live,opponent,record,rating,limits,grade,goal,startReplay};
+  return {events,prizes,restore,status,quote,reply,setup,observe,award,live,opponent,record,rating,limits,diamondLimits,diamondMargin,grade,goal,startReplay};
 })();
 if (typeof module !== 'undefined') module.exports = WorldTour;

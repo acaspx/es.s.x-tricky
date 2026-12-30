@@ -1488,7 +1488,7 @@ body:not(.still) #powerGauge i {
 #pilotArt {container-type:size}
 #pilotArt::before {
   display:block;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:1.5;
-  width:max(101cqw,151cqh);background:var(--portraits) var(--tile)/201% 201% no-repeat
+  width:max(101cqw,151cqh);background:var(--portraits) var(--tile)/var(--portrait-size) no-repeat
 }
 #startNotice {
   position:fixed;z-index:20;bottom:8%;left:50%;transform:translateX(-50%);

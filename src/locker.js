@@ -184,7 +184,7 @@ const Locker = (() => {
       boots: shoe.value,
       shoe,
       coatName: jacket[0],
-      boardName: id === 'zen' && !board ? 'Marea' : base[0],
+      boardName: !board ? roster.get(id).boardName : base[0],
       color: jacket[1] || profile.color,
       trim: jacket[2] || profile.trim,
       deck: base[1] || profile.deck
@@ -212,7 +212,7 @@ const Locker = (() => {
       const rim = new T.DirectionalLight(0x74faff, 3);
       rim.position.set(-3, 2, -2);
       scene.add(key, rim, new T.HemisphereLight(0xffffff, 0xa4bfff, 1.8));
-      make = riderFactory(T, scene);
+      make = riderFactory(T, scene, false, true);
     } else c = canvas.getContext('2d');
     let current, outfit, draw, grab, yaw = 0;
     canvas.onpointerdown = e => {
@@ -323,7 +323,7 @@ const Locker = (() => {
     const worn = kit(id, best.gear?.[id], count, earned);
     const boards = decks
       .map(([name, , need], value) => ({
-        name: id === 'zen' && !value ? 'Marea' : name,
+        name: !value ? roster.get(id).boardName : name,
         value,
         open: count >= need,
         goal: 'Earn ' + need + (need === 1 ? ' badge' : ' badges')

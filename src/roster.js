@@ -4,6 +4,7 @@ const Roster = (() => {
   const riders = [
     {
       id: 'nova',
+      boardName: 'Starbow',
       name: 'Nova',
       role: 'Freestyle',
       signature: 'Comet Kick',
@@ -17,6 +18,7 @@ const Roster = (() => {
     },
     {
       id: 'jett',
+      boardName: 'Bassline',
       name: 'Dom',
       role: 'B-boy',
       bio: 'Dom · A hip-hop DJ who takes his footwork from the cypher to the slopes.',
@@ -31,6 +33,7 @@ const Roster = (() => {
     },
     {
       id: 'mika',
+      boardName: 'Sakura',
       name: 'Yuna',
       role: 'Pop slalom',
       bio: 'Yuna, 25 · An illustrator chasing the perfect line on and off the snow.',
@@ -45,6 +48,7 @@ const Roster = (() => {
     },
     {
       id: 'rook',
+      boardName: 'Ironclad',
       name: 'Monk',
       role: 'Big air',
       signature: 'Hammer Drop',
@@ -58,6 +62,7 @@ const Roster = (() => {
     },
     {
       id: 'vesper',
+      boardName: 'Lunar Arc',
       name: 'Elise',
       role: 'Night couture',
       bio: 'Elise, 28 · A runway stylist with a taste for moonlit ridge lines.',
@@ -72,6 +77,7 @@ const Roster = (() => {
     },
     {
       id: 'riff',
+      boardName: 'Razor',
       name: 'Riley',
       role: 'Park punk',
       signature: 'Power Chord',
@@ -85,6 +91,7 @@ const Roster = (() => {
     },
     {
       id: 'zen',
+      boardName: 'Marea',
       name: 'Kenneth',
       role: 'Mountain boho',
       bio: 'Kenneth Reyes · A meditation teacher from Oaxaca who reads a powder field like a wave.',
@@ -99,6 +106,7 @@ const Roster = (() => {
     },
     {
       id: 'cosmo',
+      boardName: 'Dayglow',
       name: 'Cosmo',
       role: 'Disco funk',
       bio: 'Cosmo · A vinyl collector who spins rare funk records at the summit lodge.',

@@ -59,7 +59,8 @@
 #dialog :is(#sportTabs,#gallery,#riderPick) button:not([aria-pressed=true],:hover) {background:var(--gunmetal);box-shadow:var(--machined)}
 #gallery[data-slot=boots] {grid-template-rows:repeat(2,minmax(0,1fr))}
 #gallery[data-slot=boots] canvas {height:clamp(44px,9dvh,105px)}
-[data-pilot] {--portraits:url(../assets/faces-a.webp)}
+[data-pilot] {--portraits:url(../assets/faces-a.webp);--portrait-size:201% 201%}
+[data-pilot=nova] {--portraits:url(../assets/summit-duo.webp);--portrait-size:100% 201%}
 :is([data-pilot=vesper],[data-pilot=riff],[data-pilot=zen],[data-pilot=cosmo]) {--portraits:url(../assets/faces-b.webp)}
 :is([data-pilot=nova],[data-pilot=vesper]) {--tile:0 0}
 :is([data-pilot=jett],[data-pilot=riff]) {--tile:100% 0}
@@ -68,7 +69,7 @@
 :is(#dialog #riderPick,#menu #homeRiders) [data-pilot] .photo {container-type:size}
 :is(#dialog #riderPick,#menu #homeRiders) [data-pilot] .photo::before {
   width:max(100%,150cqh);height:auto;aspect-ratio:1.5;left:50%;top:50%;
-  transform:translate(-50%,-50%);background:var(--portraits) var(--tile) / 201% 201% no-repeat;
+  transform:translate(-50%,-50%);background:var(--portraits) var(--tile) / var(--portrait-size) no-repeat;
 }
 /* One ink edge and a short bevel keep the counters open on small cards. */
 #menu .eventCard strong {
