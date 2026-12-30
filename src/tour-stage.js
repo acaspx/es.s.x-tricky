@@ -405,7 +405,7 @@ const TourStage = (() => {
       numbers.replaceChildren();
       for (const [label,value] of Object.entries(Roster.loadout(id,kit).stats)) {
         const line=el('div'),bar=el('i');
-        bar.style.setProperty('--stat',(value*10)+'%');
+        bar.style.setProperty('--stat',(Math.min(value,10)*10)+'%');
         line.append(el('span','',label),bar,el('b','',value));
         numbers.append(line);
       }

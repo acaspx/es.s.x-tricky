@@ -1,6 +1,12 @@
-# Playtest log · 0.50.0
+# Playtest log · 0.51.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Over the top · 0.51.0
+
+- Exercise both levels on seven courses. Check the overlap, wind cover, roof takeoff, landing and underpass clearance at six offsets and two approach speeds. Include the preceding rail exit in Ember Canyon.
+- Check eight riders against each of the three final boards. Cycle Kenneth and Cosmo on Boards, Jackets, Boots and Moves. Verify stable panel size and no overlap on small screens.
+- Open a fresh game with sound on. If autoplay is blocked, interact once. Return from the Locker and a race, then reload. Only a fresh launch should greet you again. Check mute and Voice level zero separately.
 
 ## Launch rails · 0.50.0
 

@@ -543,6 +543,19 @@ const Mountains = (() => {
       { ...gallery, side:-park.side },
       { start:5552, end:5704, side:park.side }
     ];
+    // At the second fork the gold deck folds back over the gate line.
+    // Metres along the fall line, rise of the deck, drop of the cut, lip
+    // height and colour of the recessed tunnel ribs.
+    const [roofStart,roofEnd,roofRise,cutDepth,lipH,trim] = [
+      [1244,1280,7.6, 9.5,3.25,0x69faff],
+      [1252,1284,8.8,11.8,4.25,0xffac54],
+      [1240,1284,8.4,10.6,3.65,0xff79ec],
+      [1248,1288,7.8,10.5,3.90,0x87faff],
+      [1244,1284,8.6,10.9,4.00,0x928aff],
+      [1244,1288,9.4,11.2,4.60,0x9eeaff],
+      [1240,1280,8.1,10.8,4.35,0xffce62]
+    ][i];
+    course.overpass={start:roofStart,end:roofEnd,rise:roofRise,depth:cutDepth,lip:lipH,trim,side:i===0?-1:1};
     course.art = 'assets/peaks/' + (i === 6 ? 'liwa' : 'view-'+i) + '.webp';
     course.climate = climates[i];
     const [approaches, arch, cut, turnsBySector] = routes[i];
@@ -689,7 +702,10 @@ const Mountains = (() => {
     }
     return null;
   }
-  function shelter(id,x,z) {
+  function shelter(id,x,z,levelled=true) {
+    const span=courses[id].overpass;
+    if (levelled && z>=span.start-12 && z<=span.end+12 && x*span.side<0)
+      return ease(phase(Math.min(z-span.start,span.end-z),-12,0));
     const roof = galleryAt(id,z,18);
     if (!roof || x*roof.side <= 0) return cover(id,z);
     return ease(phase(Math.min(z-roof.start,roof.end-z),-18,0));

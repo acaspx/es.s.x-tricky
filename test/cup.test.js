@@ -53,7 +53,11 @@ test('fork surfaces separate vertically and horizontally then rejoin with contin
       const z = (f.start + f.end) / 2,
         sign = Ride.route(f, 1).high ? 1 : -1;
       assert.ok(Ride.surface(sign * 4, z) > Ride.surface(-sign * 4, z) + 3);
-      assert.ok(Ride.offset(4, z) - Ride.offset(-4, z) > 16);
+      if (f.id===1) {
+        const dx=Ride.spread(5,z)+Ride.offset(5,z)-Ride.spread(-5,z)-Ride.offset(-5,z);
+        assert.ok(Math.abs(dx)<1, 'the roof is directly above the tunnel');
+        assert.ok(Ride.surface(sign*5,z)-Ride.surface(-sign*5,z)>14);
+      } else assert.ok(Ride.offset(4, z) - Ride.offset(-4, z) > 16);
       for (const edge of [f.start, f.end]) {
         assert.ok(Math.abs(Ride.tangent(4, edge)) < 0.004);
         assert.equal(Ride.offset(4, edge), 0);

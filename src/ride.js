@@ -74,18 +74,26 @@ const Ride = (() => {
     const u=(z-patch.z)/patch.half;
     const across=Math.abs(x*patch.side-patch.x-2.8*u);
     const depth=(1-smooth(Math.abs(u))) * (1-smooth((across-1)/3.6));
-    return depth*(1-ice)*(1-mountains.shelter(course,x,z));
+    return depth*(1-ice)*(1-mountains.shelter(course,x,z,!!overpass));
   }
 
   // Speed cost in m/s. Give back glide on descents and in tunnels. A
   // clean arc costs less than scrubbing the tail across the direction of travel.
   function resistance(x,z,ice,slope,depth,slip) {
-    const glide = Math.max(ice, .85*mountains.shelter(course,x,z),
+    const glide = Math.max(ice, .85*mountains.shelter(course,x,z,!!overpass),
       .86*smooth((-slope-.035)/.24));
     return smooth((z-108)/56)*((1-glide)*(1.12+1.4*clamp(slope*4,0,1)+
       1.55*clamp(slip,0,1)) + depth*4.6);
   }
-  let course = 0;
+  let course = 0, overpass = null;
+  // Keep input, ghost and online coordinates in their original lane space.
+  // Only the projection folds the downhill deck under the launch deck.
+  // Both reach a common tangent at the start and end of the split.
+  function crossing(z) {
+    if (!overpass || z<=1198 || z>=1330) return 0;
+    const u=Math.min(1,(z-1198)/(overpass.start-1198),(1330-z)/(1330-overpass.end));
+    return u*u*u*(10+u*(6*u-15));
+  }
   let classicTerrain = false;
   // Pre-18 challenges replay on the recorded course, including its narrower
   // shoulders. Room packets and stored ghosts still use the same lane units.
@@ -230,13 +238,17 @@ const Ride = (() => {
       // envelope. The two halves meet exactly at the keystone.
       const flare=small ? 0 : 1-smooth((z-cut[0])/80);
       const ribs=Math.sin(z*.115+i*1.72+course)*Math.cos(a);
-      const width=(small ? 13.4 : 16.2)+.52*ribs+4*flare-inset;
+      const taper=overpass ? (small ? .72 : 2.7)*(.55+.45*Math.sin(z*.14+course+side))*(1-flare) : 0;
+      const width=(small ? 13.4 : 16.2)+.52*ribs+4*flare-inset-taper;
       const y=(small ? 15 : 17)+flare*54+((small ? 10 : 14)+ribs-inset)*Math.sin(a);
       return [side*width*Math.cos(a),i===0 ? -2 : y];
     }
     const frozen = course!==1 && course!==2 && course!==6 && z>=1600;
     const rock = frozen && i!==9 ? Math.sin(z*.134 + i*3.18 + side)*1.82 : course===6 && i!==9 ? Math.sin(i*2.76 + z*.087 + side)*1.38 : 0;
-    const r = 21 + rock + Math.sin(z*.038)*1.7 - inset;
+    // Alternating buttresses pinch the side walls while leaving the arch
+    // above the flight envelope. Do not move the two keystones apart.
+    const neck=overpass ? (3.65+1.8*Math.sin(z*.064+course)+1.2*side*Math.cos(z*.132))*Math.cos(a)**2 : 0;
+    const r = Math.max(12.6,21+rock+Math.sin(z*.038)*1.7-neck)-inset;
     const x = side*r*Math.cos(a);
     const y = i === 0 ? -2 : 20 + (25 + rock - inset)*Math.sin(a);
     return [x,y];
@@ -249,6 +261,18 @@ const Ride = (() => {
     const rim=outer ? 6+relief+4*Math.cos(angle) : 1.25;
     const [x,y]=vaultPoint(side,i,z,-rim);
     return [x,y,outer ? 1.75+.7*relief : -.55];
+  }
+  // Cross-section in gate-lane space. Small alternating recesses catch
+  // light. The ceiling stays below the skiable snow and clears the rail.
+  function underpassPoint(i,z) {
+    const side=-overpass.side;
+    const half=i>4 ? 1 : -1;
+    const k=4-Math.abs(4-i);
+    const wave=Math.cos(.27*z+course+half*1.4);
+    const radius=[5.55,5.55,5.28+.16*wave,4.48+.35*wave,0][k];
+    const clearance=overpass.depth+overpass.rise-4.5;
+    const y=[-1.6,2.8,clearance*.63+.42*wave,clearance-1.5+.55*wave,clearance][k];
+    return [side*(5.85+half*radius),z,y];
   }
   // Stay on the low side of the divider, including at the inner wall.
   function galleryPoint(i, z, side = mountains.galleryAt(course,z,1)?.side ?? -courses[course].park.side) {
@@ -361,6 +385,10 @@ const Ride = (() => {
     if (z > r.start && z < r.end) return r.side * r.span * shelfWeight(x, z);
     const f = forkAt(z);
     if (!f) return 0;
+    if (overpass && f.id===1) {
+      const t=crossing(z);
+      return t ? -8.65*clamp(3*x,-t,t) : 0;
+    }
     const w = profile(f, z);
     // The upper line opens earlier on some mountains. The lower line
     // winds back through the turn. The envelope and its derivative vanish
@@ -386,6 +414,7 @@ const Ride = (() => {
   // Retain the undropped profile for shared Skyline runs recorded before gaps.
   const legacyBase = new Float32Array(length + 256);
   function bake() {
+    const plunge=(z,start,span,fall)=>fall*smooth((z-start)/span)*(1-smooth((z-start-span)/145));
     for (let z = 0; z < length + 256; z++) {
       const strength = clamp((z - 96) / 80, 0, 1);
       const phase = z * 0.053 + course * 2;
@@ -396,6 +425,13 @@ const Ride = (() => {
           0.28 * Math.sin(z * 0.103 + Math.sin(z * 0.042)) +
           0.12 * Math.cos(z * 0.15));
       legacyBase[z] = terrain[z * 3];
+      if (overpass) {
+        // Three different roll-ins. A long eased runout restores the datum
+        // well before the next cliff. The sampled grade drives speed and pitch.
+        terrain[z*3]-=plunge(z,1664+course*4,44+course%3*6,7.2+course*.35)
+          +plunge(z,2312+course*3,39+course%2*9,8+course*.4)
+          +plunge(z,4016+course%3*8,55-course*2,9+course*.38);
+      }
       for (const g of courses[course].gaps) terrain[z * 3] -= descent(g, z);
       const bank=classicTerrain ? 0 : clamp((z-300)/120,0,1);
       const cap=oldDescent ? .115+.049*bank : .115+.095*smooth((z-144)/80);
@@ -421,7 +457,10 @@ const Ride = (() => {
       const u = (z - shelf.start) / (shelf.end - shelf.start);
       height += shelfWeight(x, z) * (-shelf.drop + 0.75 * Math.sin(4 * Math.PI * u));
     }
-    if (f) {
+    if (overpass && f?.id===1) {
+      const t=crossing(z), side=clamp(x*overpass.side*3,-t,t);
+      height+=side*(side>0 ? overpass.rise : overpass.depth);
+    } else if (f) {
       const w = profile(f, z);
       const side = clamp(x * 3, -w, w);
       height += (w - Math.abs(side)) * 5.7 + highSide(f) * side * (course === 1 ? 3.1 : 2.4);
@@ -432,7 +471,8 @@ const Ride = (() => {
   const grade = (x, z, oldSkyline = false) =>
     (rise(z + 2) - rise(z - 2) + surface(x, z + 2, oldSkyline) - surface(x, z - 2, oldSkyline)) / 4;
   function constrain(a, f, sign) {
-    const margin = 1.7 * profile(f, a.z);
+    const edge = overpass && f.id===1 ? .45*smooth(Math.min(a.z-f.start,f.end-a.z)/8) : 0;
+    const margin = Math.max(edge,1.7 * profile(f, a.z));
     if (a.x * sign < margin) {
       a.x = sign * margin;
       if (a.vx * sign < 0) a.vx = 0;
@@ -693,11 +733,12 @@ const Ride = (() => {
       };
     }
   }
-  function setCourse(id, originalTerrain = false, oldRails = !!originalTerrain) {
+  function setCourse(id, originalTerrain = false, oldRails = !!originalTerrain, oldLines = oldRails) {
     oldDescent = !!originalTerrain;
     oldPiste = oldDescent && originalTerrain!=='v20';
     classicTerrain = originalTerrain==='v13' ? originalTerrain : originalTerrain===true;
     course = Number.isInteger(id) && courses[id] ? id : 0;
+    overpass = oldLines ? null : courses[course].overpass;
     for (const f of forks) {
       f.gates = gates(f);
       f.high = highSide(f);
@@ -859,7 +900,17 @@ const Ride = (() => {
       if (f.type === 'jump') {
         f.x = Math.sign(f.x) * Math.max(4.95, Math.abs(f.x));
         f.w = Math.min(f.w, Math.abs(f.x) - 0.85);
+        if (overpass && fork.id===1) {
+          f.z=overpass.start+4;
+          f.end=f.z+12+2*(course%3);
+        }
       }
+    }
+    // Give a full-boost flight time to settle before Ember's tunnel.
+    if (overpass && course===1) {
+      const feeder=features.find(f=>f.type==='jump' && f.z===1181);
+      feeder.z=1154;
+      feeder.end=1166;
     }
     // Recut three existing runs without changing feature IDs. The upper
     // line curls away from the shelf, the second climbs past the wire,
@@ -871,7 +922,7 @@ const Ride = (() => {
         f.kicker={height, sweep, lobes};
       }
       recut([1067,1079,1122,1067,1067,1067,1067][course],
-        [79,86,60,82,76,85,78][course],4.8+.33*course,2.3+.18*course,1);
+        [overpass?66:79,overpass?62:86,60,82,76,85,78][course],4.8+.33*course,2.3+.18*course,1);
       recut(wire.start+10,[96,88,103,94,104,98,110][course],
         7.2+.4*course,3.1+.14*course,2);
       recut([4224,3354,3354,3564,4224,3354,3354][course]+ext.shift,
@@ -1706,6 +1757,8 @@ const Ride = (() => {
     const u = clamp((z - f.z) / (f.end - f.z), 0, 1);
     // A rolled transition is tangent at the foot. The centre of the
     // glacier jump curls higher while the bypass shoulders stay low.
+    if (overpass && f.sky==='ridge' && forkAt(f.z)?.id===1 && !classic && !legacy)
+      return overpass.lip*u*u*(.72+.28*u);
     if (f.run && !classic && !legacy) {
       const lip=f.drop ? 5.85 : 1.6+3.05*skyLip(f,x);
       return lip*u*u*(.64+.36*u);
@@ -1870,6 +1923,14 @@ const Ride = (() => {
     force+= (cliff ? 2.35 : 1.65)*s.cleanTakeoff;
     if (sky==='gorge' && !oldDescent) force=Math.min(force,25.8+.7*smooth((s.cleanTakeoff-.36)/.56));
     s.approach=0;
+    // The low feeder is a step-down. At sprint speed shorten its pop
+    // before takeoff so a loaded jump clears the lintel, even near a wall.
+    // Keep the same gravity, rotations and landing prediction throughout.
+    if (overpass && s.z>1080 && s.z<1198 && source!=='rail' && force>10) {
+      const seconds=(overpass.start-s.z)/clamp(s.v+10,38,48);
+      const safe=8*seconds+(6-s.h)/seconds;
+      force=Math.min(force,Math.max(10,safe));
+    }
     s.launchHeight = s.h;
     s.launchSpeed = force;
     s.vy = force;
@@ -2691,7 +2752,7 @@ const Ride = (() => {
   }
   // Soften the light and filter changes at each portal using the same envelope.
   function cavernLight(z,x=0) {
-    return mountains.shelter(course,x,z);
+    return mountains.shelter(course,x,z,!!overpass);
   }
   // A high lip must not occupy the space between the tracking lens and boots.
   function chaseHeight(s) {
@@ -3730,10 +3791,12 @@ const Ride = (() => {
       id: 'fork' + key,
       key,
       title: r.name,
-      goal: r.high ? 'Land a trick off the high ramp' :
+      goal: f.id===1 && overpass ? (r.high ? 'Land a trick off the tunnel roof' : 'Clear both gates through the tunnel') :
+        r.high ? 'Land a trick off the high ramp' :
         f.id === 5 ? 'Clear both gates · Pop on gold for a transfer' : 'Ride between both pairs of flags',
-      start: f.id === 5 ? 5488 : f.start - 64,
-      end: Math.min(length, f.end + 24),
+      // Clear the feeder rail and its supports behind the practice camera.
+      start: f.id === 5 ? 5488 : f.id===1 && overpass ? f.start-6 : f.start-64,
+      end: Math.min(length, f.end + (f.id===1 && overpass && r.high ? 64 : 24)),
       // Offset the drill start for the cross-slope drift into the first rail.
       // This also lets players rehearse the pop without steering assistance.
       x: r.side * (f.id === 5 && !r.high ? [7.2,8.2,8.3,8.7,8.85,2.57,4.2][course] : 5),
@@ -3871,7 +3934,7 @@ const Ride = (() => {
     vault: z => mountains.vault(course,z),
     galleryAt: (z,fade) => mountains.galleryAt(course,z,fade),
     vaultPoint, portalPoint, gust: mountains.gust, cover: mountains.shelter, gallery:mountains.gallery, galleryPoint, railPoints, switchTime,
-    shelter: (x,z) => mountains.shelter(course,x,z),
+    shelter: (x,z) => mountains.shelter(course,x,z,!!overpass),
     cavernLight,
     chaseHeight,
     iceAt, driftAt, lineAt, fastLineX, glaze, outsideBank, chuteView,
@@ -3883,6 +3946,7 @@ const Ride = (() => {
     warning,
     insideGap,
     setCourse,
+    get overpass() { return overpass; }, crossing, underpassPoint,
     get course() {
       return course;
     },

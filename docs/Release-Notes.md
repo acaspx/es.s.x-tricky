@@ -2,6 +2,12 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.51.0 · Over the top
+
+- All seven courses have a stacked second fork, three steeper descents and reshaped cave interiors. The high line earns a trick bonus. Use the sheltered low line to hit both gates. Previous challenge versions retain their course rules.
+- The host gets a stronger vocoder and stereo mix on 82 calls. The opening greeting plays once per fresh session when sound is allowed. Returning to the menu and refreshing the tab leave it quiet.
+- The silver Locker uses full portrait tiles with names overlaid. The mastery board adds Boost, Northstar adds Turn and Goldwing adds Air. Each gives one point. Existing unlocks and selections carry over.
+
 ## 0.50.0 · Launch rails
 
 - Space is your jump key. X grabs in the air and starts a Bluntslide on rails. Press both together on a rail for Crossbow. On touch, use Jump and Trick. On a controller, use A and X.

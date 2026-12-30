@@ -148,8 +148,12 @@ const Roster = (() => {
     return choice === 1 ? r.alternate : r;
   }
   const ids = riders.map((r) => r.id);
-  // Each of the two endgame slots adds one point to the original low
-  // stat. Cache all three levels outside the 120 Hz physics loop.
+  // The final board row always reads Boost, Turn, Air. Base tens can
+  // overdrive by one point. Cache each combination outside the physics loop.
+  const boardStats = ['boost','turn','air'];
+  function gearStat(id,slot,value) {
+    return slot==='board' ? boardStats[value-6] : slot==='coat' && value===6 ? get(id).weakest : undefined;
+  }
   const handling = ({ boost, turn, air }) => ({
     boost: 39.5 + (boost - 7) * .65,
     turn: 10.4 + (turn - 7) * .95,
@@ -184,8 +188,10 @@ const Roster = (() => {
       const [signature, rotation, move] = variations[r.id];
       r.alternate = { signature, rotation, move };
       r.weakest = Object.keys(r.stats).reduce((a, b) => r.stats[a] <= r.stats[b] ? a : b);
-      r.levels = [0, 1, 2].map(points => {
-        const stats = { ...r.stats, [r.weakest]: Math.min(10, r.stats[r.weakest] + points) };
+      r.levels = Array.from({length:8},(_,i) => {
+        const stats = { ...r.stats };
+        if (i&1) stats[r.weakest]++;
+        if (i>1) stats[boardStats[(i>>1)-1]]++;
         return { stats, tuning: handling(stats) };
       });
       r.tuning = r.levels[0].tuning;
@@ -194,7 +200,9 @@ const Roster = (() => {
   );
   const get = (id) => profiles.get(id) || riders[0];
   function loadout(id, gear) {
-    return get(id).levels[Number(gear?.coat === 6) + Number(gear?.board === 6)];
+    const board=gear?.board;
+    const row=Number.isInteger(board) && board>=6 && board<=8 ? board-5 : 0;
+    return get(id).levels[row*2 + Number(gear?.coat === 6)];
   }
   function champions(best) {
     // Peak saves use the bare rider ID. Side cups use suffixed keys.
@@ -283,6 +291,6 @@ const Roster = (() => {
     Object.assign(defaults, saved);
     return true;
   }
-  return { get, moveFor, ids, loadout, champions, progress, forDistance, courseRecord, restoreProfile };
+  return { get, moveFor, ids, loadout, gearStat, champions, progress, forDistance, courseRecord, restoreProfile };
 })();
 if (typeof module !== 'undefined') module.exports = Roster;

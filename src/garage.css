@@ -132,11 +132,8 @@
 #dialog #riderPick {
   margin:1px 3px clamp(10px,1.6dvh,22px); gap:1%; font-size:clamp(14px,2.05dvh,21px);
 }
-#dialog #riderPick button {display:grid; grid-template-columns:46% 1fr; align-items:center;}
 #dialog #riderPick .photo { width:100%; height:clamp(38px,6.9dvh,74px); aspect-ratio:auto; }
 #dialog #riderPick .locked::after,#dialog #riderPick .champion::after {left:0;right:auto;top:0;font-size:14px}
-#dialog #riderPick .photo::before {top:-10%}
-#dialog #riderPick :is([data-pilot=riff],[data-pilot=zen]) .photo::before {top:0}
 #dialog .garage {
   display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.13fr);
   gap:clamp(12px,1.45vw,24px); text-align:left;

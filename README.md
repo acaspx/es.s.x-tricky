@@ -8,6 +8,10 @@ Seven mountains. Eight riders. Five rivals who remember the score. Carve through
 
 [First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Graphics and camera](docs/Graphics.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
+## New in 0.51.0
+
+Take the cyan tunnel or launch from the gold roof on all seven mountains. Every rider can now choose a Boost, Turn or Air board in the silver Locker. Listen for the new opening mix when you start the game.
+
 ## New in 0.50.0
 
 Tap **X** on a rail for a Bluntslide or press **Space + X** for Crossbow. Ride the raised gold ends of 21 new launch lines for big air. **Space** jumps and **X** grabs in flight. Visit the Locker for a close look at the eight new jacket cuts and prints.

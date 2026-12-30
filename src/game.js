@@ -287,11 +287,15 @@
   const calendarEvents = () => calendar().events;
   const gearFor = (id) =>
     Locker.kit(id, best.gear[id], best.medals[id]?.length || 0, Locker.rewards(id, best));
+  function gearBonus(id,slot,value) {
+    const stat=Roster.gearStat(id,slot,value);
+    return stat ? '+1 ' + stat : '';
+  }
   function winsSince(before, id) {
     return Locker.rewards(id, best)
       .filter((prize, i) => prize.open && !before[i].open)
       .map((prize) => prize.name + (prize.slot === 'coat' ? ' jacket' : ' board') +
-        (prize.value === 6 ? ' +1 ' + Roster.get(id).weakest : ''));
+        (' ' + gearBonus(id,prize.slot,prize.value)).trimEnd());
   }
   const booth = commentary(best, $('caption'), () => {
     if (document.body.dataset.view === 'menu') syncMenuMusic();
@@ -337,7 +341,7 @@
       row.setAttribute('role', 'meter');
       row.setAttribute('aria-label', label + ' · ' + description);
       row.setAttribute('aria-valuemin', 0);
-      row.setAttribute('aria-valuemax', 10);
+      row.setAttribute('aria-valuemax', Math.max(10,stats[key]));
       row.setAttribute('aria-valuenow', stats[key]);
       row.setAttribute('aria-valuetext', stats[key] + ' out of 10');
       const dots = node('i');
@@ -346,7 +350,8 @@
         dots.append(node('span', null, n < base[key] ? 'filled' : n < stats[key] ? 'bonus' : ''));
       if (stats[key] > base[key]) {
         row.className = 'improved';
-        row.setAttribute('aria-valuetext', stats[key] + ' out of 10 including ' + (stats[key]-base[key]) + ' gear points');
+        if (stats[key]>10) dots.lastElementChild.classList.add('bonus');
+        row.setAttribute('aria-valuetext', base[key] + ' base plus ' + (stats[key]-base[key]) + ' from gear, ' + stats[key] + ' total');
       }
       const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       const use = document.createElementNS(icon.namespaceURI, 'use');
@@ -599,19 +604,33 @@
       },700);
     }
   }
-  let greeted = false;
+  // One automatic title per open tab. A normal navigation (including a
+  // newly opened tab with cloned storage) starts a new listening session.
+  const introKey = 'psx.opening.51';
+  let openingHome = true;
+  try {
+    if (['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type))
+      openingHome = sessionStorage.getItem(introKey)!=='played';
+    else sessionStorage.removeItem(introKey);
+  } catch {} // Restricted storage still has the in-memory guard.
+  function welcomeHome() {
+    if (!openingHome || scene!=='menu' || document.hidden) return;
+    booth.welcome(() => {
+      openingHome=false;
+      try { sessionStorage.setItem(introKey,'played'); } catch {}
+    });
+  }
   for (const type of ['pointerdown','keydown','click']) window.addEventListener(type, event => {
     if (!unlocked || ctx?.state === 'suspended') {
       unlocked = true;
       syncMenuMusic();
-      if (!greeted && scene === 'menu' && !best.mute && best.announcer &&
-          best.voiceLevel && !document.hidden && !$('sound').contains(event.target)) {
-        greeted = true;
-        booth.call('lobby',true);
-      }
     }
+    if (!$('sound').contains(event.target) && event.code!=='KeyM') welcomeHome();
   }, true);
-  document.addEventListener('visibilitychange', syncMenuMusic);
+  document.addEventListener('visibilitychange', () => {
+    syncMenuMusic();
+    if (!document.hidden) welcomeHome();
+  });
   function syncAudio() {
     syncMenuMusic();
     if (best.mute || !best.announcer || document.hidden || !best.voiceLevel) booth.stop();
@@ -661,6 +680,7 @@
 
   function mute() {
     best.mute = !best.mute;
+    if (!best.mute) welcomeHome();
     store();
     syncAudio();
   }
@@ -763,6 +783,7 @@
   }
 
   function view(name) {
+    if (name!=='menu' || scene!=='menu') openingHome=false;
     if (name!=='count' || !state?.chapter || !gridPose?.flyover) $('tourLoad').hidden=true;
     closePrize();
     clearCeremony();
@@ -2481,7 +2502,7 @@
           sign.className = r.high ? 'high' : 'low';
           sign.replaceChildren(
             node('span', side < 0 ? '← ' + r.name : r.name + ' →'),
-            node('small', r.high ? 'High · Trick' : nextFork.id === 5 ? 'Rail transfer' : nextFork.id === 4 ? 'Tunnel · Rail' : nextFork.id % 2 ? 'Low · Boost' : 'Tunnel · Gates')
+            node('small', nextFork.id===1 ? (r.high ? 'Roof · Jump' : 'Tunnel · Gates') : r.high ? 'High · Trick' : nextFork.id === 5 ? 'Rail transfer' : nextFork.id === 4 ? 'Tunnel · Rail' : nextFork.id % 2 ? 'Low · Boost' : 'Tunnel · Gates')
           );
         }
       }
@@ -2491,6 +2512,7 @@
         s.routeCue = cue;
         const describe = (side) => {
           const r = Ride.route(nextFork, side);
+          if (nextFork.id===1) return r.name + (r.high ? ', roof jump' : ', tunnel gates');
           return r.name + (r.high ? ', high trick' : nextFork.id === 5 ? ', gold rail transfer' : nextFork.id === 4 ? ', tunnel rail' : nextFork.id % 2 ? ', low boost' : ', tunnel gates');
         };
         $('status').textContent = 'Fork ahead. Left, ' + describe(-1) + '. Right, ' + describe(1) + '.';
@@ -2852,7 +2874,7 @@
         const box = node('button', null, (r.high ? 'high' : 'low') + (won ? ' mastered' : ''));
         box.append(
           node('b', (d < 0 ? '← ' : '') + r.name + (d > 0 ? ' →' : '')),
-          node('span', r.high ? 'High · Ramp trick' : f.id === 5 ? 'Rail transfer · Gates' : f.id === 4 ? 'Rail · Two gates' : f.id%2 ? 'Low · Two gates' : 'Tunnel · Two gates'),
+          node('span', f.id===1 ? (r.high ? 'Roof · Jump' : 'Tunnel · Two gates') : r.high ? 'High · Ramp trick' : f.id === 5 ? 'Rail transfer · Gates' : f.id === 4 ? 'Rail · Two gates' : f.id%2 ? 'Low · Two gates' : 'Tunnel · Two gates'),
           node('small', won ? '★ Mastered' : found ? 'Explored' : 'New'),
           node('strong', record ? 'Best ' + Ride.clock(record) : 'Practice')
         );
@@ -2965,7 +2987,7 @@
       const { open, hint } = access(id);
       // The same catalogue as the 3D race rig, even for locked previews.
       const demo = Locker.remoteKit({ rider: id, ...worn, [slot]: item.superMove ? worn.variation : selected });
-      const bonus = selected === 6 ? ' +1 ' + profile.weakest : '';
+      const bonus = gearBonus(id,slot,selected);
       const equipped = open && worn[slot] === selected;
       const enabled = open && item.open;
       const action = $('equipItem');
@@ -2974,13 +2996,13 @@
       const practice = menuActions[1];
       practice.disabled = !open || (slot === 'variation' && !equipped && !item.superMove);
       practice.textContent = !open ? 'Rider locked' : practice.disabled ? 'Equip to practice' : item.superMove ? 'Practice super' : 'Practice signature';
-      $('itemTitle').textContent = item.name + bonus;
+      $('itemTitle').textContent = item.name + (bonus ? ' ' + bonus : '');
       const progress = Locker.mastery(id, best);
       const objective = slot === 'board' && selected === 6
         ? 'Mastery ' + progress.progress + '/3 · ' + progress.goal
         : item.goal;
       let tip = slot === 'board' ? FieldPrint.lengthCM(id, selected) + ' cm · Drag to rotate or flip' : 'Drag the rider to turn';
-      if (bonus) tip = 'Solo & Cup · Adds to your lowest stat';
+      if (bonus) tip = '';
       if (!item.open) tip = objective;
       if (!item.open && slot === 'board' && selected < 4) {
         const badges = best.medals[id] || [];
@@ -2997,7 +3019,8 @@
         button.querySelector('small').textContent = status === 'Equipped' || status === 'Super' ? status : '';
         button.classList.toggle('locked', status === 'Locked');
         button.dataset.equipped = status === 'Equipped';
-        button.setAttribute('aria-label', items[i].name + ' · ' + status + (i === 6 ? ' · +1 ' + profile.weakest : '') +
+        const badge=gearBonus(id,slot,i);
+        button.setAttribute('aria-label', items[i].name + ' · ' + status + (badge ? ' · ' + badge : '') +
           (!open ? ' · ' + hint : !items[i].open ? ' · ' + items[i].goal : ''));
       }
       stage.style.setProperty('--tint', demo.color);
@@ -3051,7 +3074,8 @@
           b.append(art);
         }
         b.append(node('b', item.name), node('small'));
-        if (item.value === 6) b.append(node('em', '+1 ' + r.weakest));
+        const badge = gearBonus(id,slot,item.value);
+        if (badge) b.append(node('em',badge));
         gallery.append(b);
       }
       compare();
@@ -3787,6 +3811,7 @@
   syncAudio();
   $('startNotice').remove();
   openInvitation();
+  welcomeHome();
   window.addEventListener('hashchange', openInvitation);
   requestAnimationFrame(frame);
 })();

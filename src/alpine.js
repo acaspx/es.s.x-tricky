@@ -691,8 +691,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   function lightStrip({ positions: p, colors, frost }, before, after) {
     const pitch = 3 * stride;
     for (let i=0; i<p.length; i+=3) {
-      const left = i % pitch === 0 ? i : i-3;
-      const right = (i+3) % pitch === 0 ? i : i+3;
+      const split=Ride.overpass && -p[i+2]>=1204 && -p[i+2]<=1324;
+      const left = i % pitch === 0 || (split && i%pitch===3*((stride+1)/2)) ? i : i-3;
+      const right = (i+3) % pitch === 0 || (split && i%pitch===3*((stride-3)/2)) ? i : i+3;
       const dx = Math.max(.01,p[right]-p[left]);
       const sx = (p[right+1]-p[left+1])/dx;
       const a = i < pitch && before ? before.positions : p;
@@ -733,7 +734,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const gap = Ride.gapAt(z);
       for (let j = 0; j < stride - 1; j++) {
         const i = r * stride + j;
-        if (gap && Ride.insideGap(gap, (lateral[j] + lateral[j + 1]) * .5)) {
+        // The two lanes overlap in world X here. Joining their innermost
+        // vertices would put a giant diagonal sheet through the tunnel.
+        const divided = Ride.overpass && z>=1204 && z<1324 && (lateral[j]===0 || lateral[j+1]===0);
+        if (divided || gap && Ride.insideGap(gap, (lateral[j] + lateral[j + 1]) * .5)) {
           data.indices.fill(i, n, n + 6);
           n += 6;
           continue;
@@ -752,13 +756,19 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   // Query the two actual triangles under a world-space point. Reuse the
   // uploaded rows, including split widths, banks and the diagonal winding.
   // Bilinear height would float above a sharp crest on the opposite diagonal.
-  function snowHeight(x,z) {
+  function snowHeight(x,z,lane) {
     if (z< -16 || z>=endZ) return -Infinity;
     const base=z<0 ? -16 : Math.floor(z/64)*64;
     const panel=panels[z<0 ? 0 : base/64+1];
     const row=(z-base)*.5, r=Math.floor(row), f=row-r;
     const p=panel.positions, pitch=stride*3;
     let lo=0, hi=stride-1;
+    if (Ride.overpass && z>=1204 && z<1324) {
+      // Each branch is monotonic. A search across both returns the roof
+      // for a rider down in the cut (including their tracks and lens).
+      if (lane<0) hi=(stride-3)/2;
+      else lo=(stride+1)/2;
+    }
     while (lo+1<hi) {
       const m=(lo+hi)>>1, i=r*pitch+m*3;
       if (x<p[i]+(p[i+pitch]-p[i])*f) hi=m;
@@ -1196,6 +1206,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const gallery = Ride.galleryAt(z);
     for (const d of [-1, 1]) {
       const x = d * 11.4;
+      if (Ride.overpass && z>1200 && z<1330) continue;
       if (gallery?.side === d || Ride.galleryAt(z,16)?.side===d) continue;
       if (tunnel) {
         // Broad arc with recessed ribs. Bake into the existing 64 m strips
@@ -1334,12 +1345,51 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     beam(z, path(x, z, 0.3), path(x, z + 4, 0.3), 0.16, 0.14, violet, solid);
     if ((z - shelf.start - 6) % 12 === 0) box(x, z, 0.4, 0.24, 0.88, 0.26, navy);
   }
+  // Finish both stacked runs in the same strips as the surrounding piste.
+  // Cyan edge lights descend to the slalom, gold climbs to the launch.
+  const bridge=Ride.overpass;
+  if (bridge && bridge.start-40<endZ) {
+    const {start,end,side,trim}=bridge;
+    const slate=[0x2e5180,0x773747,0x373865,0x306c93,0x34397e,0x286594,0x78374d][Ride.course];
+    for(let z=1204;z<Math.min(1324,endZ);z+=4) {
+      for(const d of [-1,1]) {
+        const upper=d===side;
+        const rim=upper ? gold : cyan;
+        const t=(u,at,h)=>path(d*u,at,h);
+        // Thin raised edges with a dark return. Leave sightlines clear.
+        quad(z,t(.34,z,-.62),t(.34,z,.33),t(.34,z+4,.33),t(.34,z+4,-.62),navy);
+        beam(z,t(.45,z,.33),t(.45,z+4,.33),.22,.22,rim,solid);
+        beam(z,t(10.88,z,.36),t(10.88,z+4,.36),.19,.18,rim,solid);
+        if(z%12===0 && z<start) {
+          for(const w of [-1,1]) {
+            quad(z,t(5,z+3,.12),t(5+w*1.8,z,.12),t(5+w*1.8,z+.65,.12),t(5,z+3.65,.12),rim);
+          }
+        }
+      }
+      if (z<start || z>=end) continue;
+      const pt=(i,at)=>path(...Ride.underpassPoint(i,at));
+      for(let i=0;i<8;i++) {
+        const a=pt(i,z), b=pt(i+1,z), c=pt(i+1,z+4), d=pt(i,z+4);
+        quad(z,a,b,c,d,(i+z/4)%3===0 ? navy : slate);
+        if (z===start || z===end-4 || (z-start)%12===0) {
+          const last=z===end-4;
+          beam(z,last?d:a,last?c:b,.32,.33,z===start||last ? cyan : trim,solid);
+        }
+        if (i===1 || i===7) beam(z,a,d,.19,.19,trim,solid);
+        if (z===start && i>=1 && i<7) {
+          const high=q=>path(side*(Math.max(.38,17.3/(1+Ride.width(z)/11)-Math.abs(Ride.underpassPoint(q,z)[0]))),z,-.09);
+          quad(z,a,b,high(i+1),high(i),slate);
+          beam(z,high(i),high(i+1),.19,.17,gold,solid);
+        }
+      }
+    }
+  }
   for (const f of Ride.forks) {
     if (f.start > endZ) continue;
     // The spine hides the other line at the crest, then drops away so
     // riders can see each other accelerate into the merge.
     const middle = (f.start + f.end) / 2;
-    for (let z = middle - (f.id ? 22 : 36); z <= middle + (f.id ? 22 : 36); z += city ? 18 : canyon ? 11 : 7) {
+    if (!bridge || f.id!==1) for (let z = middle - (f.id ? 22 : 36); z <= middle + (f.id ? 22 : 36); z += city ? 18 : canyon ? 11 : 7) {
       if (city || canyon || storm) landmark(0, z, 6 + random() * 8);
       else pine(0, z, 4.5 + random() * 5);
     }
@@ -1347,7 +1397,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const r = Ride.route(f, side);
       const tint = r.high ? gold : cyan;
       const z = f.start;
-      const label = r.name.toUpperCase();
+      const label = bridge && f.id===1 ? (r.high ? 'ROOF JUMP' : 'TUNNEL') : r.name.toUpperCase();
       // Keep the aerial corridor clear above the approach jump.
       box(side * 11.5, z, 2.1, 0.26, 4.5, 0.26, navy);
       box(side * 14.85, z, 4.22, 7.49, 0.19, 0.26, tint, 0, solid);
@@ -1529,7 +1579,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       continue;
     }
     const pad = f.type === 'pad';
-    const trim = f.sky ? pink : f.wire ? gold : f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? gold : f.shape === 'kicker' ? cyan : lime;
+    const trim = bridge && z>=bridge.start && z<bridge.end && !pad ? gold : f.sky ? pink : f.wire ? gold : f.gap ? orange : f.secret ? violet : f.shape === 'bank' ? gold : f.shape === 'kicker' ? cyan : lime;
     const arrows = f.run ? 2 : pad ? 3 : f.shape === 'table' ? 2 : f.sky ? 4 : 3;
     const p = (u, d, h = 0) => path(x + u * w, z + d, h + 0.049 + (pad ? 0 : Ride.rampHeight(f, z + d, x + u * w)));
     const stops = pad ? [-1, -.5, 0, .5, 1] : f.stops;
@@ -2073,8 +2123,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           const nx=q.nx=Math.cos(yaw), nz=q.nz=Math.sin(yaw);
           const shift=q.bias*q.w*.35+q.tail;
           const left=shift-q.w, right=shift+q.w;
-          q.left.set(q.p.x+nx*left,snowHeight(q.p.x+nx*left,a.z-nz*left),q.p.z+nz*left);
-          q.right.set(q.p.x+nx*right,snowHeight(q.p.x+nx*right,a.z-nz*right),q.p.z+nz*right);
+          q.left.set(q.p.x+nx*left,snowHeight(q.p.x+nx*left,a.z-nz*left,a.x),q.p.z+nz*left);
+          q.right.set(q.p.x+nx*right,snowHeight(q.p.x+nx*right,a.z-nz*right,a.x),q.p.z+nz*right);
           if (!Number.isFinite(q.left.y+q.right.y)) {
             q.grounded=false;
             q.left.y=q.right.y=q.p.y;
@@ -2919,13 +2969,13 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // On a blind drop, lift the lens just clear of the snow behind
       // the board. Counter-pitch around the focus so boots stay in shot.
       const behind = -camera.position.z;
-      const floor = snowHeight(camera.position.x,behind)+.58;
+      const floor = snowHeight(camera.position.x,behind,s.x)+.58;
       const focus = place(targetChest,s.x,z,s.h+1.01);
       let clearance = Math.max(0,floor-camera.position.y);
       // Keep a blind knuckle between the board and the lens out of frame.
       for (let i=1;i<4;i++) {
         const f=.25*i;
-        const y=snowHeight(focus.x+(camera.position.x-focus.x)*f,z+(behind-z)*f);
+        const y=snowHeight(focus.x+(camera.position.x-focus.x)*f,z+(behind-z)*f,s.x);
         clearance=Math.max(clearance,(y+.23-focus.y)/f + focus.y-camera.position.y);
       }
       camera.position.y += clearance;

@@ -45,7 +45,7 @@ test('Riley needs Elise and three distinct saved Peak Cup winners, including pre
   Ride.setCourse(0);
 });
 
-test('both final unlocks improve only the original lowest stat and reflect earned gear', () => {
+test('the champion jacket and three board upgrades apply only when earned', () => {
   for (const rider of ids) {
     const { stats, weakest } = get(rider);
     assert.equal(stats[weakest], Math.min(...Object.values(stats)));
@@ -53,7 +53,12 @@ test('both final unlocks improve only the original lowest stat and reflect earne
     const best = { titles: {}, gear: { [rider]: choices } };
     const worn = () => Locker.kit(rider, choices, 5, Locker.rewards(rider, best));
     const read = () => loadout(rider, worn()).stats;
-    const expected = n => ({ ...stats, [weakest]: stats[weakest] + n });
+    const expected = (jacket,board=0) => {
+      const next={...stats};
+      if (jacket) next[weakest]++;
+      if (board) next[['boost','turn','air'][board-6]]++;
+      return next;
+    };
     assert.equal(Locker.catalogue(rider, best).at(-1).open, false);
     assert.deepEqual(read(), expected(0));
     best.titles[rider] = 1;
@@ -62,18 +67,26 @@ test('both final unlocks improve only the original lowest stat and reflect earne
     assert.equal(worn().board, 0);
     Locker.recordMastery(best, { finish: true, rider, course: 3, mastered: [5] });
     assert.equal(worn().board, 6);
-    assert.deepEqual(read(), expected(2));
-    choices.coat = 0;
-    assert.deepEqual(read(), expected(1));
+    assert.deepEqual(read(), expected(1,6));
+    best.worldTour={[rider]:{events:[{stars:1},{stars:0},{stars:1}]}};
+    for (const board of [6,7,8]) {
+      choices.board=board;
+      assert.equal(worn().board,board);
+      assert.equal(Ride.roster.gearStat(rider,'board',board),['boost','turn','air'][board-6]);
+      for (const coat of [6,0]) {
+        choices.coat=coat;
+        assert.deepEqual(read(),expected(coat,board));
+      }
+    }
     choices.board = 0;
     assert.deepEqual(read(), expected(0));
     assert.equal(Object.values(stats).reduce((a,b) => a+b), 22);
   }
 });
 
-test('the seven upgrade paths change actual solo and Cup handling, never online or practice', () => {
+test('the three board paths for all eight riders change actual solo and Cup handling, never online or practice', () => {
   for (const id of ids) {
-    const action = get(id).weakest;
+    for (const [board,action] of [[6,'boost'],[7,'turn'],[8,'air']]) {
     function sample(mode, gear) {
       const s = mode === 'practice' ? Ride.practice('carve', id) : Ride.start('race', id);
       if (mode === 'online') s.online = true;
@@ -90,10 +103,11 @@ test('the seven upgrade paths change actual solo and Cup handling, never online 
     }
     for (const mode of ['solo', 'cup', 'practice', 'online']) {
       const base = sample(mode, {});
-      const single = sample(mode, { board: 6 });
-      const both = sample(mode, { board: 6, coat: 6 });
-      if (mode === 'solo' || mode === 'cup') assert.ok(base < single && single < both, id + ' ' + mode);
+      const single = sample(mode, { board });
+      const both = sample(mode, { board, coat: 6 });
+      if (mode === 'solo' || mode === 'cup') assert.ok(base < single && (get(id).weakest!==action || single < both), id + ' ' + mode + ' ' + action);
       else assert.ok(base === single && base === both);
+    }
     }
   }
 });

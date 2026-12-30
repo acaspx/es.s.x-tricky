@@ -121,5 +121,69 @@ test('a saved 0.37.1 sprint replays on the older descent and restores the new mo
   assert.equal(replay.score,2860);
   assert.equal(Math.round(replay.time/Ride.dt),947);
   assert.ok(Ride.lineAt(735));
-  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],24);
+  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],25);
+});
+
+test('the second split stacks two rideable lanes and launches off each roof', () => {
+  const profiles = new Set();
+  for (let course=0;course<7;course++) {
+    Ride.setCourse(course);
+    const r=Ride.overpass, z=(r.start+r.end)/2;
+    profiles.add([r.start,r.end,r.rise,r.depth,r.lip].join('/'));
+    const center=r.side*8.65/(1+Ride.width(z)/11);
+    const worldX=x=>Ride.offset(x,z)+x*(1+Ride.width(z)/11);
+    assert.ok(Math.abs(worldX(center)-worldX(-center))<.001);
+    assert.ok(Ride.surface(center,z)-Ride.surface(-center,z)>12);
+    assert.equal(Ride.shelter(center,z),0);
+    assert.equal(Ride.shelter(-center,z),1);
+    for (const v of [28,47]) {
+      const x=r.side*5;
+      const s=Object.assign(Ride.start('style','nova'),{v,x,z:1197.8,charge:100,assist:true});
+      const k={...Ride.empty(),boost:v>36};
+      let pop=0, land=0;
+      for (let i=0;i<900 && s.z<1400 && !land;i++) {
+        k.x=(s.air||s.rail)?0:Ride.clamp((x-s.x-.1*s.vx)/2,-1,1);
+        k.grab=!!s.air&&s.air<.04;
+        Ride.tick(s,k);
+        if (!pop && s.air) pop=s.z;
+        if (pop && !s.air) land=s.z;
+      }
+      assert.ok(pop>=r.start && pop<=r.end && land>r.end && land<1400,
+        'course '+course+' roof flight '+pop+' to '+land);
+    }
+  }
+  assert.equal(profiles.size,7);
+  Ride.setCourse(0);
+});
+
+test('charged feeders clear the actual interpolated roof on the tunnel line', () => {
+  for (let course=0;course<7;course++) {
+    Ride.setCourse(course);
+    const r=Ride.overpass;
+    for (const v of [34,48]) for (const lane of [2.5,4.5,6.4,8.7,9.6,10]) {
+      const x=-r.side*lane;
+      const s=Object.assign(Ride.start('style','nova'),{
+        v,x,z:1090,charge:100,assist:false,gear:{board:8},windup:1,load:1
+      });
+      const k={...Ride.empty(),boost:v>36};
+      let measured=0;
+      for (let i=0;i<2200 && s.z<r.end;i++) {
+        k.x=(s.air||s.rail)?0:Ride.clamp((x-s.x-.1*s.vx)/2,-1,1);
+        k.jump=s.z<(course===1?1165.2:1171.2);
+        Ride.tick(s,k);
+        if (s.z<r.start || s.z>r.end) continue;
+        for (let j=2;j<=7;j++) {
+          const a=Ride.underpassPoint(j-1,s.z),b=Ride.underpassPoint(j,s.z);
+          const u=(s.x-a[0])/(b[0]-a[0]);
+          if (u<0 || u>1) continue;
+          const height=p=>Ride.surface(p[0],s.z)+p[2];
+          const gap=height(a)*(1-u)+height(b)*u-Ride.surface(s.x,s.z)-s.h;
+          assert.ok(gap>4,'course '+course+' clearance '+gap+' at '+s.z);
+          measured++;
+        }
+      }
+      assert.ok(measured>10 && s.z>=r.end,'rider must pass through tunnel '+course+' lane '+lane);
+    }
+  }
+  Ride.setCourse(0);
 });

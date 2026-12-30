@@ -10,7 +10,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   const shadeInk='#'+lightKey.shade.toString(16).padStart(6,'0');
   // A cold start should only request the selected light and mountain.
   const skies = new Map();
-  let night=false;
+  let night=false, lane=0;
   const { clamp, rise, length } = Ride, pi = Math.PI;
   const bend = z => trail.sweep * Ride.bend(z);
   let W, H, F, horizon, eye, camX, camZ, angle, ground, now;
@@ -205,6 +205,22 @@ function mountain(canvas, slowDevice=false, preview=false) {
   function snow(z, d) {
     const a = Math.max(z, camZ + 1), b = z + d;
     if (b <= a) return;
+    const bridge=Ride.overpass;
+    if (bridge && z>=1204 && z<1324) {
+      // Painter order cannot interleave coincident decks. Follow the
+      // chosen branch only once the rider has committed at the divider.
+      for (const side of [-1,1]) {
+        if (ground>=1198 && lane!==side) continue;
+        const low=side!==bridge.side;
+        const sheltered=low && z>=bridge.start && z<bridge.end;
+        strip(a,b,.3*side,12*side,sheltered?'#5484ae':dunes?'#ffd496':night?'#91b2ed':'#edf8ff');
+        for(const edge of [.52,10.9]) {
+          const start=point(side*edge,a,.2), end=point(side*edge,b,.2);
+          stroke(start,end,Math.max(1,end[2]*.18),low?'#46ffff':'#ffbc13');
+        }
+      }
+      return;
+    }
     const p = point(0, a);
     // Cull whole strips behind the chase camera on large jumps.
     const end = point(0,b);
@@ -504,6 +520,18 @@ function mountain(canvas, slowDevice=false, preview=false) {
 
   if (!preview) Festival.prepare(Ride.course, sprite);
 
+  function underpass(z) {
+    const roof=Ride.overpass;
+    if (!roof || z<roof.start || z>=roof.end || z+4<=camZ+1 || (ground>=1198 && lane===roof.side)) return;
+    const a=Math.max(z,camZ+1);
+    const p=(i,at)=>point(...Ride.underpassPoint(i,at));
+    for (let i=0;i<8;i++) {
+      const u=p(i,a), v=p(i+1,a), w=p(i+1,z+4), t=p(i,z+4);
+      poly([u,v,w,t],(i+z/4)%3 ? (canyon?'#70374a':'#244577') : ink);
+      if (z===roof.start || (z-roof.start)%12===0) stroke(u,v,Math.max(1,u[2]*.2),'#'+roof.trim.toString(16).padStart(6,'0'));
+      if (i===1 || i===7) stroke(u,t,Math.max(1,t[2]*.16),'#4fffff');
+    }
+  }
   function tunnel(z, gallery=false) {
     if (z + 8 <= camZ + 1) return;
     const a = Math.max(z, camZ + 1), b = z + 8;
@@ -557,6 +585,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
   }
 
   function gear(f) {
+    if (Ride.overpass && ground>=1198 && f.z>1200 && f.z<1324 && f.x*lane<0) return;
     const { z, x, w, end, type } = f;
     if (end < camZ + 1) return;
     if (type === 'rail') {
@@ -611,7 +640,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     function pr(u, d, up = 0) {
       return point(x + u * w, d, (pad ? 0.016 : Ride.rampHeight(f,d,x + u * w)) + up);
     }
-    const col = pad ? '#006af6' : f.sky ? '#ff1283' : f.wire ? '#ffba00' : f.gap ? red : f.shape === 'bank' ? '#ffbd20' : f.shape === 'kicker' ? '#4befff' : lime;
+    const col = pad ? '#006af6' : Ride.overpass && z>=Ride.overpass.start && z<Ride.overpass.end ? '#ffbc13' : f.sky ? '#ff1283' : f.wire ? '#ffba00' : f.gap ? red : f.shape === 'bank' ? '#ffbd20' : f.shape === 'kicker' ? '#4befff' : lime;
     if (!pad) {
       for (const s of[-1, 1]) for(let d=end;d>near;d-=2) {
         const b=Math.max(near,d-2);
@@ -735,17 +764,19 @@ function mountain(canvas, slowDevice=false, preview=false) {
         const r=Ride.route(f,side), inkColor=r.high?'#ffd649':'#60ffff';
         rect(u-3.75*k,v-.72*k,7.5*k,1.44*k,ink);
         rect(u-3.75*k,v-.72*k,7.5*k,.14*k,inkColor);
-        txt((side<0?'← ':'')+r.name.toUpperCase()+(side>0?' →':''),u,v,.86*k,inkColor);
+        const label=Ride.overpass && f.id===1 ? (r.high?'ROOF JUMP':'TUNNEL') : r.name.toUpperCase();
+        txt((side<0?'← ':'')+label+(side>0?' →':''),u,v,.86*k,inkColor);
         rect(u-side*3.35*k,v,.22*k,k*3.6,ink);
       }
     }});
     gateMarkers(f.gates,false);
-    for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
+    if (!Ride.overpass || f.id!==1) for(let at=z+42;at<f.end-39;at+=10) obstacles.push({z:at,draw:()=>pine(0,at,5+rand(at)*4,at%5)});
   }
   gateMarkers(Ride.courses[Ride.course].cutback.gates,true);
   function gateMarkers(gates,technical) {
     const tint=technical?'#b84aff':'#26efff', half=Ride.gateWidth;
     for(const {x,z} of gates) obstacles.push({z,draw:()=>{
+      if (Ride.overpass && ground>=1198 && z>1200 && z<1324 && x*lane<0) return;
       if(z<ground-1) return;
       for(const d of [-1,1]){
         const [u,v,k]=point(x+half*d,z);
@@ -860,6 +891,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     const distance = F / (portrait ? Math.min(H * 0.122, W * 0.25) : H * 0.144) * (1 - 0.19 * flight.close) + wide * 5.4 - highlight*.24 - .36*flight.frame;
     horizon = H * (0.38 - .085*chute - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
+    lane = s.x<0 ? -1 : 1;
     camZ = ground - distance;
     angle = preview ? sight + Rhythm.lookAhead(s) : Math.tan(rig.yaw);
     camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + rig.lead*(portrait ? .58 : 1);
@@ -1101,7 +1133,9 @@ function mountain(canvas, slowDevice=false, preview=false) {
           if (roof) tunnel(z,roof);
         }
       }
-      if (z < visibleEnd && z > camZ + 0.7 && !(Ride.vault(z))) {
+      const split=Ride.overpass && z>=1204 && z<1324;
+      if (split) underpass(z);
+      if (!split && z < visibleEnd && z > camZ + 0.7 && !(Ride.vault(z))) {
         for (let side of[-1, 1]) {
           if (Ride.galleryAt(z,16)?.side===side || (dunes && Festival.saltFlat(z)>.62)) continue;
           const v = rand(z + 23 * side), v2 = rand(z * 13 + side);

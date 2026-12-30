@@ -40,13 +40,6 @@
   #menu .eventCard strong {font-size:min(13cqw,36cqh)}
   #menu .eventCard span {padding-top:.23em;font-size:clamp(10px,23cqh,16px)}
 }
-#dialog #gallery[data-slot=board]:has(button:nth-child(8)) button:nth-child(7) {
-  display:flex!important;grid-column:auto;position:relative;
-}
-#dialog #gallery[data-slot=board]:has(button:nth-child(8)) button:nth-child(7) em {
-  position:absolute;left:4%;top:5%;font-size:.64em;padding:.18em .27em
-}
-#dialog #gallery[data-slot=board]:has(button:nth-child(8)) button:nth-child(7) canvas {height:clamp(33px,6.3dvh,72px)}
 #dialog #gallery[data-slot=coat]:has(button:nth-child(10)) {grid-template-rows:repeat(4,minmax(0,1fr))}
 #dialog #gallery[data-slot=coat] button:nth-child(10) {grid-column:1/-1;flex-direction:row;gap:1em}
 #dialog #gallery[data-slot=coat] button:nth-child(10) canvas {width:36%}

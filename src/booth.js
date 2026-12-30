@@ -85,7 +85,7 @@ function commentary(prefs, caption, activity = () => {}) {
     chain: "Still going. That’s three!",
     signature2: "Now that’s how you land it.",
     lead: "And we’ve got a new leader!",
-    lobby: "Welcome to PeakShredX!"
+    lobby: "Welcome to Peak Shred X!"
   };
   // The new host is mastered offline with the preroll and stereo tail
   // inside each file. The original arena calls keep their individual trims.
@@ -128,7 +128,7 @@ function commentary(prefs, caption, activity = () => {}) {
     light: 2574,
     lights: 2744,
     linked: 2233,
-    lobby: 2811,
+    lobby: 3139,
     mikaMove: 2120,
     missJam: 2316,
     missQual: 2367,
@@ -216,7 +216,7 @@ function commentary(prefs, caption, activity = () => {}) {
   const voices = new Map(), decoded = new Map(), loading = new Set();
   // Refresh replaced calls and their captions together on returning clients.
   // Local copies need plain paths for the media element.
-  const edition = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? '?v=49' : '';
+  const edition = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? '?v=51' : '';
   // Arena delays are baked into the three calls. One source per shout
   // keeps the dry voice and its tail together on interrupts and mute.
   const path = key => 'assets/booth/' + key + '.mp3' +
@@ -325,7 +325,15 @@ function commentary(prefs, caption, activity = () => {}) {
     source.start(context.currentTime,offset);
     activity();
   }
-  function call(key, preview = false) {
+  // Only retry autoplay denial. A stop, another cue or a successful play
+  // ends this opening, even when visibility or audio settings change later.
+  let opening = 'ready';
+  function welcome(remember) {
+    if (opening!=='ready' || prefs.mute || !prefs.announcer || !prefs.voiceLevel) return;
+    opening='trying';
+    call('lobby',true,remember);
+  }
+  function call(key, preview = false, remember) {
     if (!prefs.announcer || !lines[key]) return;
     activeKey = key;
     if (!preview) heard.add(key);
@@ -342,7 +350,16 @@ function commentary(prefs, caption, activity = () => {}) {
       if (mic === host) mic.src = path(key);
       mic.currentTime = lead/1000;
       level();
-      mic.play().catch(() => {});
+      if (!remember) {
+        mic.play().catch(() => {});
+        return;
+      }
+      mic.play().then(() => {
+        opening='done';
+        remember();
+      }, error => {
+        opening=error?.name==='NotAllowedError' && activeKey==='lobby' ? 'ready' : 'done';
+      });
     }
   }
   // Only call a play when it happens. A later quiet stretch must not
@@ -444,6 +461,7 @@ function commentary(prefs, caption, activity = () => {}) {
   }
   return {
     attach,
+    welcome,
     call,
     preview: course => call(summit[course], true),
     stop,

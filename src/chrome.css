@@ -67,7 +67,7 @@
   background:var(--brush),var(--gunmetal);box-shadow:var(--machined)
 }
 #menu #bigAir svg {height:1.25em;width:1.25em;stroke-linejoin:round}
-#menu .utilityPlate {
+#menu .utilityPlate, #dialog:has(.garage) {
   background:var(--brush),linear-gradient(118deg,#fff3,transparent 36%,#b2dfff5c 53%,transparent 69%),var(--nickel);
   box-shadow:inset 0 2px #fff9,inset 0 -2px #172d52,0 3px #02081b;
 }
@@ -76,7 +76,8 @@
 }
 #menu #locker:not(:hover,:focus-visible) .legend {color:var(--lime)}
 #dialog:has(.garage) {
-  background:var(--brush),linear-gradient(123deg,#395882,#0b162d 46%,#273957 78%,#0b1834);
+  height:min(96dvh,896px);
+  --panel-ink:#0a1c3c;
   box-shadow:inset 0 2px #cdefff,inset 0 -3px #546991,0 14px 44px #030817bb;
 }
 #dialog #sportTabs {grid-template-columns:repeat(4,minmax(0,1fr));font-size:clamp(14px,min(2.35dvh,2.3vw),22px)}
@@ -280,20 +281,83 @@
 
 /* Match the World Tour roster. Portraits fill their tile even as the
    home preview changes aspect. The name stays on a short ink fade. */
-#menu #homeRiders button {
+#menu #homeRiders button, #dialog #riderPick button {
   container-type:inline-size;border:1px solid #91afd0;border-radius:.56em .12em;
   color:white;isolation:isolate;
 }
-#menu #homeRiders button[aria-pressed=true],#menu #homeRiders button:hover {
+#menu #homeRiders button[aria-pressed=true],#menu #homeRiders button:hover,
+#dialog #riderPick button:is([aria-pressed=true],:hover) {
   border-color:var(--lime);box-shadow:0 0 0 1.5px var(--lime);color:var(--lime)
 }
 #menu #homeRiders button .photo {height:auto;aspect-ratio:1.14;max-height:14.6cqh}
-#menu #homeRiders button b {
+#menu #homeRiders button b, #dialog #riderPick button b {
   position:absolute;inset:auto 0 0;padding:.94em 0 .29em;line-height:1;
   background:linear-gradient(transparent,#010b26e8 74%);font-size:clamp(10px,18cqw,23px);
   font-style:italic;text-shadow:0 1px 2px #000;letter-spacing:0;transform:none;
 }
-#menu #homeRiders button[data-pilot=zen] b {font-size:clamp(9px,16cqw,21px)}
+#menu #homeRiders button[data-pilot=zen] b, #dialog #riderPick button[data-pilot=zen] b {font-size:clamp(10px,16cqw,21px)}
 @media(max-width:540px) and (min-height:555px) and (orientation:portrait) {
   #menu #homeRiders button .photo {height:clamp(44px,6.7dvh,63px)}
+}
+
+/* Fixed shell and tracks keep the board and tabs aligned when perk copy wraps. */
+#dialog:has(.garage) #heading {
+  color:var(--panel-ink); text-shadow:0 1px #fff; -webkit-text-stroke:0;
+}
+#dialog:has(.garage) #details {display:grid;grid-template-rows:auto minmax(min-content,1fr);scrollbar-gutter:stable both-edges}
+#dialog #riderPick {gap:clamp(4px,.65vw,10px);margin:2px 3px clamp(9px,1.6dvh,18px)}
+#dialog #riderPick button {display:block;position:relative;min-width:0;padding:0}
+#dialog #riderPick button .photo {display:block;width:100%;height:clamp(46px,min(7.8vw,9.4dvh),96px);max-height:none;clip-path:none}
+#dialog #riderPick button .photo::before {top:50%;left:50%}
+#dialog #riderPick button:is(.locked,.champion)::after {right:3%;left:auto;top:3%;font-size:clamp(13px,17cqw,19px)}
+#dialog #riderPick button[aria-pressed=true] {outline:2px solid var(--lime);outline-offset:-2px}
+#dialog #riderPick button:focus-visible {outline:3px solid var(--cyan);outline-offset:0}
+#dialog .liveModel:not([data-slot=variation]) {
+  background:radial-gradient(ellipse at 45% 42%,#fff 0%,#edfbff77 51%,transparent 80%),var(--brush),linear-gradient(127deg,#d5ecff,#92acca 36%,#e2f6ff 74%,#8babc9)
+}
+#dialog .liveModel::after {background:linear-gradient(transparent 70%,#0a2046d9),url(../assets/grain.svg)}
+#dialog .riderStage {grid-template-rows:minmax(0,1fr) auto auto;min-width:0}
+#dialog .riderStage #pilotStatus {
+  display:flex;align-items:center;background:#102441;color:white;min-height:3.08em;padding:.33em .6em;
+  margin:.44em 0 0;border-radius:8px 2px 0 0;line-height:1.14;font-size:clamp(14px,min(1.96dvh,1.88vw),20px)
+}
+#dialog #lockerStats {color:white;background:var(--brush),#142c4e;border-radius:0 0 8px 2px;margin:0;padding:.34em .55em .56em}
+#dialog .gearVerdict {color:#fff;background:var(--brush),#102441;padding:.4em .6em;border-radius:8px 2px;min-height:4.1em}
+#dialog #goalText:empty {display:none}
+@media(min-width:701px) {
+  #dialog .gearPane:has(#gallery[data-slot=board]) {grid-template-rows:auto minmax(248px,1fr) minmax(86px,auto)}
+  #dialog .gearVerdict>div {min-width:0}
+  #dialog .gearVerdict #equipItem {flex-shrink:0}
+}
+#dialog #itemTitle {font-size:clamp(18px,min(2.8dvh,2.55vw),28px)}
+#dialog #gallery[data-slot=board] button {position:relative;min-height:0}
+#dialog #gallery[data-slot=board] button:nth-child(n+7) {
+  display:flex!important;grid-column:auto;align-items:center;
+}
+#dialog #gallery[data-slot=board] button canvas {min-height:0}
+#dialog #gallery[data-slot=board] button:nth-child(n+7) :is(canvas,small,em) {grid-area:auto}
+#dialog #gallery[data-slot=board] button:nth-child(7) b {align-self:center}
+#dialog #gallery[data-slot=board] button:nth-child(n+7) em {
+  position:absolute;left:4%;top:5%;font-size:clamp(11px,1.42dvh,15px);padding:.17em .35em;
+  color:#061532;background:var(--lime);opacity:1;filter:none;line-height:1.05
+}
+#dialog #gallery[data-slot=board] button:nth-child(n+7) {padding-top:1.08em}
+#dialog #gallery[data-slot=board] button:nth-child(n+7) canvas {height:clamp(30px,6.1dvh,69px)}
+#dialog #gallery[data-slot=board] button b {align-self:center;white-space:nowrap}
+#dialog #gallery[data-slot=board] button small:not(:empty) {position:absolute;bottom:3%;left:5%;font-size:clamp(10px,1.4dvh,15px)}
+#dialog #gallery[data-slot=board] button[data-equipped=true] {padding-bottom:1em}
+@media(max-width:700px) {
+  #dialog:has(.garage) #details {scrollbar-gutter:auto}
+  #dialog #riderPick {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #dialog #riderPick button .photo {height:clamp(46px,7.2dvh,68px)}
+  #dialog .riderStage #pilotStatus {min-height:2.95em}
+  #dialog .gearPane {grid-template-rows:auto minmax(270px,1fr) auto}
+  #dialog .gearPane:has([data-slot=variation][aria-pressed=true]) {grid-template-rows:auto auto auto}
+  #dialog #gallery[data-slot=board] button b {font-size:clamp(12px,3.45vw,18px)}
+  #dialog #gallery[data-slot=board] button:nth-child(n+7) em {font-size:10px}
+  #dialog #gallery[data-slot=board] button.locked::after {font-size:11px;right:2px}
+}
+@media(max-height:620px) and (min-width:701px) {
+  #dialog #riderPick button .photo {height:42px}
+  #dialog .gearPane {grid-template-rows:auto minmax(232px,1fr) auto}
 }

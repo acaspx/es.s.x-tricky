@@ -213,7 +213,7 @@ test('returning players fetch matching voice takes for decoded and streaming aud
     })({announcer:true,voiceLevel:45},{});
     booth.warmRanks({createBufferSource(){},decodeAudioData:async bytes=>bytes},3);
     booth.preview(3);
-    const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=49');
+    const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=51');
     assert.equal(requested.at(-1), expected);
     assert.equal(requested.filter(url=>url===expected).length,2);
     for (const key of ['icy','frosty','peak']) {
@@ -382,4 +382,34 @@ test('downloaded builds use a timed element-volume crossfade with immediate hard
   deck.stop(true);
   advance(3000);
   assert.ok(a.paused && b.paused);
+});
+
+test('the title host retries blocked playback once unlocked and ignores later visits', async()=>{
+  const calls=[];
+  class Mic {
+    pause() {}
+    play() {
+      calls.push(this.src);
+      return calls.length===1 ? Promise.reject({name:'NotAllowedError'}) : Promise.resolve();
+    }
+  }
+  const prefs={announcer:true,voiceLevel:90,mute:true};
+  const open=read('booth','commentary',{Audio:Mic});
+  const booth=open(prefs,{});
+  let greeted=0;
+  const mark=()=>greeted++;
+  booth.welcome(mark);
+  assert.equal(calls.length,0);
+  prefs.mute=false;
+  booth.welcome(mark); booth.welcome(mark);
+  await Promise.resolve();
+  assert.equal(greeted,0);
+  booth.welcome(mark);
+  await Promise.resolve();
+  booth.stop(); booth.welcome(mark);
+  assert.deepEqual(calls,Array(2).fill('assets/booth/lobby.mp3'));
+  assert.equal(greeted,1);
+  open(prefs,{}).welcome(mark);
+  await Promise.resolve();
+  assert.equal(greeted,2);
 });

@@ -1,5 +1,7 @@
 # SkyShredX 0.16.0 · Locker and desktop rendering review
 
+This report describes the original 0.16.0 Locker. See the [rider guide](Rider-Guide.md) for the current board and jacket bonuses.
+
 **Private playtest verdict** — The career and rendering checks passed. Frame delivery on a desktop GPU is still an open release issue. The remote browser missed the 60 Hz target by a wide margin, including during a minimal WebGL control.
 
 ## What changed for players
