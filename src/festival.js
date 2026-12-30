@@ -688,6 +688,67 @@ const Festival = (() => {
   stands.push(3348,3544,3856,4052,4200,4412,4532,4634,4920,5068,5316,5536,5660,5690,5720,5744);
   flight.push(3380,3570,3884,4096,4280,4444,4664,4900,5092,5296,5384,5604,5712);
   for (let z=3360; z<mountains.length; z+=96) stakes.push(z);
+  // Windward grandstands. The same three-dimensional panels are baked into
+  // the mountain strips in WebGL and projected from the side in Classic.
+  // Heights describe the two masts and the low point of the canopy.
+  const venues = [
+    {name:'Spinnaker', cloth:0xf5fcff, fold:0x91c8ea, stripe:0x2067f3, lamp:0xcaefff, roof:[10,5,7]},
+    {name:'Switchback',cloth:0xffc87e, fold:0xc54b28, stripe:0x963744, lamp:0xffe8b2, roof:[5,6,9]},
+    {name:'Laser',     cloth:0x4345c9, fold:0x24246a, stripe:0xff56c7, lamp:0x7defff, roof:[8,5,8]},
+    {name:'Stormbreak',cloth:0x117997, fold:0x174358, stripe:0xff763a, lamp:0xd5ffff, roof:[7,4.8,5]},
+    {name:'Lantern',   cloth:0x1789bb, fold:0x153566, stripe:0xffb347, lamp:0xffe0a4, roof:[7,8,7]},
+    {name:'Ice fin',   cloth:0xc8f3ff, fold:0x3184ca, stripe:0x172e89, lamp:0xe1ffff, roof:[6,5,12]},
+    {name:'Sirocco',   cloth:0xffedca, fold:0xf7903a, stripe:0x008794, lamp:0xffd488, roof:[9,5,9]}
+  ];
+  const terraces = venues.map((v,id) => stands.filter(z =>
+    (z===18 || z===136 || z===525 || z===1638 || z===1974 || z===2446 ||
+     z===3252 || z===3856 || z===4532 || z===5316 || z>=5690) &&
+    !(id===3 && z>30 && z<1600) && !mountains.galleryAt(id,z+8,24) &&
+    !mountains.cover(id,z+8,24)));
+  function grandstand(course, face) {
+    const {cloth,fold,stripe,lamp,roof} = venues[course];
+    // Local x points away from the line, z follows the course. Build
+    // from the back forward so Classic can paint without a depth buffer.
+    const strip=(color,x,y,X,Y,z=0,Z=16) =>
+      face(color,[x,y,z],[X,Y,z],[X,Y,Z],[x,y,Z]);
+    strip(ink,13.6,-2,18.4,3.7);
+    for (let j=0;j<3;j++) {
+      const h=.38+.94*j, x=13.7+1.34*j;
+      strip(j===2?stripe:ink,x,h-.57,x,h+.32);
+      strip(j===1?fold:cloth,x,h+.32,x+1.34,h+.6);
+      strip(lamp,x-.04,h+.24,x-.04,h+.34);
+      for(let k=0;k<11;k++) {
+        const z=.4+1.39*k;
+        const high=h+.83+.16*sin(k*3+j*13);
+        const jersey=[stripe,0x172853,fold,0xf38538,0xedfafc,0x2965bb][(k*5+j+course)%6];
+        face(jersey,[x+.36,h+.4,z],[x+.36,h+.4,z+1],[x+.45,high,z+.76],[x+.45,high,z+.18]);
+      }
+    }
+    for (const z of [0,16]) {
+      const h=roof[z/8]+.85;
+      face(ink,[17,-2,z],[17.53,-2,z],[14.5,h,z],[14.26,h,z]);
+      strip(ink,14.26,h,17,-2,z-.11,z+.11);
+      strip(lamp,14.26,h,14.5,h,z-.14,z+.14);
+    }
+    // Alternating triangular facets give the fabric a tension ridge.
+    // Night venues pick up recessed light bars under the leading edge.
+    for (let j=0;j<8;j++) {
+      const z=j*2;
+      const point=(i,setback=0,dy=0) => {
+        const f=i/4, a=i<4?0:1, t=f-a;
+        const y=roof[a]+(roof[a+1]-roof[a])*t - (course===4 ? 1.9 : .88)*t*(1-t);
+        return [13.4+setback+.65*sin(PI*f/2),y+dy,i*2];
+      };
+      const a=point(j), b=point(j+1);
+      const l=[19,4.1+.16*(j%2),z], r=[19,4.1+.16*((j+1)%2),z+2];
+      face(j===1||j===6?stripe:cloth,a,l,b);
+      face(fold,l,r,b);
+      face(ink,a,b,point(j+1,0,-.38),point(j,0,-.38));
+      face(j%3===1?stripe:lamp,point(j,-.035,-.08),point(j+1,-.035,-.08),
+        point(j+1,-.035,-.24),point(j,-.035,-.24));
+    }
+  }
+
   function visit(course, s, range, add) {
     const t = s.reduced ? 0 : s.time;
     const near = (z) => z > s.z - 12 && z < s.z + range;
@@ -937,6 +998,6 @@ const Festival = (() => {
     const t = Math.max(0,Math.min(1,(wave-.45)*2.22));
     return t*t*(3-2*t);
   }
-  return { lighting, shelter, saltFlat, startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
+  return { lighting, venues, terraces, grandstand, shelter, saltFlat, startingGate, facade, models, prepare, visit, clear, skyline, weather, gust, marker };
 })();
 if (typeof module !== 'undefined') module.exports = Festival;

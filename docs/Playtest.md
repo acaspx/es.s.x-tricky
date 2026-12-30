@@ -1,6 +1,13 @@
-# Playtest log · 0.51.0
+# Playtest log · 0.52.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## On edge · 0.52.0
+
+- Inspect all eight riders in Jackets, then switch to Boots for the strap and sole. Check both stances during turns and a one-foot kick. Compare the broad shoulders on Monk and Dom with the narrower cuts on Nova, Yuna and Elise.
+- Check the crest, PSX outline, main lettering and boot close-up at game size. Look down the centre of the Whiteout start and verify the ramp clears the new stands.
+- The automated suite passed 349 tests, including 2,728 poses, both course renderers, 84 routes, 126 ghost challenges and 39,354 rail contacts. Four new tests cover the header bounds, planted feet and strap geometry, hip motion and venue placement.
+- The [graphics measurements](Graphics.md) cover all seven courses. Desktop and phone presentation timing still needs a physical device check.
 
 ## Over the top · 0.51.0
 

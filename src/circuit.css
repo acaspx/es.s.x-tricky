@@ -34,11 +34,11 @@
   overflow:hidden;
 }
 #menu .imprint h1 {
-  width:min(45.35cqw,628cqh); height:97%; transform:none; display:grid; place-items:center;
+  width:min(46.1cqw,646cqh); height:97%; transform:none; display:grid; place-items:center;
   grid-template:minmax(0,1fr)/minmax(0,1fr);min-width:0;
 }
 .imprint h1 img {width:100%;height:100%;object-fit:contain;min-height:0;min-width:0;}
-#menu .emblem {width:min(10.8cqw,145cqh);height:80%}
+#menu .emblem {width:min(11.7cqw,151cqh);height:87%}
 #menu .discipline {margin-left:14.4cqw; font:italic 700 min(1.13cqw,21cqh)/1 var(--type); letter-spacing:.055em}
 #menu .edition {gap:3.45cqw;}
 #menu .edition span {color:#cef6ff;font:italic 700 min(1.22cqw,22cqh)/1 var(--type);letter-spacing:.08em}
@@ -182,7 +182,7 @@
 @media (max-aspect-ratio:6/5) {
   #menu .imprint h1 {width:min(59.7cqw,597cqh)}
   #menu .imprint {background:linear-gradient(112deg,var(--lime) 16%,#1149b3 16.2%,#072060 80%,#5fefff 80.2%)}
-  #menu .emblem {width:13cqw}
+  #menu .emblem {width:13.65cqw}
   #menu .edition svg {width:13cqw}
   #menu .eventCard {justify-content:space-between;padding:min(var(--pad),2vw)}
   #menu .eventCard strong,#menu #cup.shortSeries strong {font-size:min(15cqw,21cqh);max-width:100%}

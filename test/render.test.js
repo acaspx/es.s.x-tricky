@@ -1171,3 +1171,105 @@ test('close and chase hardware stays closed and outward facing in the same insta
   }
   rider.releasePrints();submit.dispose();make.dispose();
 });
+
+test('low heel cups and straps share one watertight mesh and follow both boot axes', () => {
+  const make=riderFactory(THREE,new THREE.Scene());
+  let shape;
+  const builds=new Set();
+  for (const rider of Ride.roster.ids) {
+    const rig=make(rider);
+    const boots=rig.root.getObjectsByProperty('name','Boot');
+    const mounts=rig.root.getObjectByName('Bindings').children;
+    const fit=Rhythm.build(rider);
+    builds.add([fit.shoulder,fit.pelvis,fit.arm,fit.head].join(','));
+    for (const mount of mounts) {
+      assert.equal(mount.children.length,2);
+      const geometry=mount.children[1].geometry;
+      if (!shape) {
+        shape=geometry;
+        checkClosed(shape);
+        checkFaces(shape);
+        shape.computeBoundingBox();
+        assert.ok(shape.boundingBox.max.y<.14);
+      }
+      assert.equal(geometry,shape);
+    }
+    for (const stance of ['regular','goofy']) {
+      for (const pose of [{v:38,edgeLoad:.9,lean:-.81}, {air:1,airLength:2,stunt:1},
+        {air:1,airLength:2,stunt:-1},{air:1,airLength:2,arch:1}]) {
+        rig.pose({rider,stance,...pose},1);
+        rig.root.updateMatrixWorld(true);
+        for (let j=0;j<2;j++) {
+          if(j===0 && pose.stunt===-1) continue;
+          const mount=mounts[stance==='regular'?1-j:j];
+          const a=boots[j].matrixWorld, b=mount.matrixWorld;
+          for (const v of [new THREE.Vector3(),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)])
+            assert.ok(v.clone().applyMatrix4(a).distanceTo(v.applyMatrix4(b))<1e-5,rider+' '+stance);
+        }
+      }
+    }
+    rig.releasePrints();
+  }
+  assert.equal(builds.size,8);
+  make.dispose();
+});
+
+test('pelvic counter-rotation settles across turns and contacts without extra motion in reduced mode',()=>{
+  for (const rider of Ride.roster.ids) for (const stance of ['regular','goofy']) {
+    let previous;
+    for(let i=0;i<=120;i++){
+      const lean=Math.cos(i*Math.PI/120);
+      const state={rider,stance,v:34,lean,carveLean:lean,edgeLoad:Math.abs(lean),time:i/120};
+      const p=Rhythm.pose(state);
+      assert.ok(Math.abs(p.hips)<.268 && Math.abs(p.hipRoll)<=Math.abs(p.roll)+1e-6);
+      if(previous) {
+        for(const key of ['hipYaw','hipRoll','top','hips'])
+          assert.ok(Math.abs(p[key]-previous[key])<.035,rider+' '+key);
+      }
+      previous=p;
+    }
+    const s={rider,stance,time:1.135,v:32};
+    assert.ok(Rhythm.pose({...s,landingTime:1}).top<Rhythm.pose(s).top);
+    assert.equal(Rhythm.pose({...s,reduced:true,landingTime:1}).top,Rhythm.pose({...s,reduced:true}).top);
+  }
+});
+
+test('grandstands flank the course outside the portals on all seven mountains',()=>{
+  assert.equal(new Set(Festival.venues.map(v=>v.roof.join(','))).size,7);
+  for(const [id,trail] of Ride.courses.entries()){
+    const rows=Festival.terraces[id];
+    assert.ok(rows.includes(18) && rows.at(-1)>Ride.length-72,trail.name);
+    let tris=0;
+    Festival.grandstand(id,(color,...points)=>{
+      assert.ok(Number.isInteger(color));
+      tris+=points.length-2;
+      for (const [x,y,z] of points) {
+        assert.ok(x>=13 && y<=13 && z>=-1 && z<=17);
+        for (const start of rows) {
+          assert.ok(!trail.passages.some(([a,b])=>start+z>=a && start+z<b));
+          assert.ok(!trail.galleries.some(({start:a,end:b})=>start+z>=a && start+z<b));
+        }
+      }
+    });
+    assert.ok(tris>0 && tris<190);
+  }
+});
+
+test('header keeps the full swept X and its outer bevel inside both viewports',()=>{
+  for(const file of ['psx','peakshredx']){
+    const svg=fs.readFileSync(path.join(__dirname,'../assets',file+'.svg'),'utf8');
+    const [,width,height]=svg.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+    const [,tx,ty,skew]=svg.match(/translate\((\d+) (\d+)\) skewX\((-?\d+)\)/).map(Number);
+    const [,offset,commands]=svg.match(/id="x" transform="translate\((\d+)\)" d="([^"]+)"/);
+    let x,y;
+    for (const [,verb,coords] of commands.matchAll(/([MLHV])([\d .-]+)/g)) {
+      const values=coords.trim().split(/\s+/).map(Number);
+      while(values.length) {
+        if (verb!=='V') x=values.shift();
+        if (verb!=='H') y=values.shift();
+        const px=tx+Number(offset)+x+Math.tan(skew*Math.PI/180)*y;
+        assert.ok(px>13 && px<width-13 && ty+y>10 && ty+y<height-17,file);
+      }
+    }
+  }
+});

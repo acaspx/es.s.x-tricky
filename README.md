@@ -8,6 +8,10 @@ Seven mountains. Eight riders. Five rivals who remember the score. Carve through
 
 [First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Graphics and camera](docs/Graphics.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
+## New in 0.52.0
+
+Try a heel-to-toe turn and watch the knees lead the shoulders. Each rider has a different stance and silhouette, with compact bindings and a tailored kit. Look for the split sails at Prism Heights and the tall blue fins at Everest Icefall. [Read the rendering checks](docs/Graphics.md).
+
 ## New in 0.51.0
 
 Take the cyan tunnel or launch from the gold roof on all seven mountains. Every rider can now choose a Boost, Turn or Air board in the silver Locker. Listen for the new opening mix when you start the game.

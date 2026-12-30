@@ -1,8 +1,30 @@
 # How PeakShredX draws a line down the mountain
 
-**0.48.0 · Graphics and camera review · December 29, 2026**
+**0.52.0 · Graphics and camera review · December 29, 2026**
 
 [Home](../README.md) · [Test protocol](Development.md) · [Release notes](Release-Notes.md)
+
+## Rider fit and course detail · 0.52.0
+
+The pelvis turns independently of the jacket. Grounded knees track the boots while the upper body can lean and counter-rotate. The extra landing compression lasts 270 ms and follows the simulation clock. Whole-body tricks retain their own contact targets. The boot orientation composes the deck rotation with each binding angle.
+
+Each foot uses a sole plate and a mesh shared across all kits for the instep strap and low heel cup. A six-rider start submits 287 parts in ten visible instanced meshes. The Locker uses 58 to 81 parts in up to eight batches. The stands use the existing opaque scenery pass. WebGL bakes the light pools into terrain colours, while Classic projects the same panel data.
+
+### Measured workload
+
+The geometry comparison samples the main colour pass every 13 metres at 445 positions per course. The extra binding batch and stands added 0.83% to the mean triangle count across the seven runs. Draw calls rose by about one per frame. Counts exclude shadows. The timing column comes from a separate 324-sample carve and landing stress test per course, on the CPU with a matrix-only driver. No combined sample exceeded 16.67 ms. These figures do not measure GPU rendering, display FPS or phone performance.
+
+| Mountain | Triangles 0.51 | Triangles 0.52 | Draws 0.52 | CPU p95 (ms) |
+|---|---:|---:|---:|---:|
+| Kestrel Ridge | 62,286 | 62,876 | 28.90 | 3.538 |
+| Ember Canyon | 61,321 | 61,830 | 30.79 | 1.900 |
+| Prism Heights | 62,320 | 62,726 | 31.51 | 1.821 |
+| Whiteout Pass | 57,858 | 58,253 | 29.58 | 1.956 |
+| Talgar Lights | 63,017 | 63,605 | 30.63 | 1.458 |
+| Everest Icefall | 60,039 | 60,461 | 30.71 | 1.579 |
+| Saffron Rift | 51,922 | 52,506 | 28.92 | 1.329 |
+
+Reproduce with `node scripts/benchmark.js --geometry` on each revision and `node scripts/benchmark.js --carve` on 0.52.0. Use `npm run check` to exercise both projections and binding geometry.
 
 ## Edge tracks and rider detail · 0.48.0
 

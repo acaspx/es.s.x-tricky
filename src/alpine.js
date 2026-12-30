@@ -286,7 +286,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           // Wind lips break up the groomed lines on the slower powder.
           float sweep = dot(groundUv,vec2(3.4,.83))+1.65*sin(.64*groundUv.y-.47*groundUv.x);
           float powder = loose*(1.-smoothstep(.5,2.6,fwidth(sweep)));
-          outgoingLight *= 1.+powder*(.115*sin(sweep)+.035*cos(sweep*2.));
+          // Wind packs the leading face and exposes a cool lee edge.
+          // Reuse the same derivative mask across both sides of the lip.
+          float driftFace = sin(sweep);
+          outgoingLight *= 1.+powder*(.115*driftFace+.035*(1.-2.*driftFace*driftFace));
+          outgoingLight += powder*max(0.,-driftFace)*vec3(-.046,-.009,.044);
           vec2 fleck = groundUv*13.;
           vec2 cell = floor(fleck);
           float seed = fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
@@ -334,6 +338,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
               float rimIce = max(0.,rimSnow);
               rimIce = rimIce*rimIce*rimIce;
               float band = .5+.5*sin(.73*line+grain*2.+viewSnow.x*5.);
+              // A second, much broader glacial seam. Filter to a pixel
+              // using the existing footprint from uniform control flow.
+              float seam = abs(fract(sheet.x*.34-sheet.y*.087+grain*.6)-.5);
+              float vein = 1.-smoothstep(.0,.020+footprint*.46,seam);
+              outgoingLight += vec3(.11,.18,.22)*glaze*vein*(1.-smoothstep(.04,.29,footprint));
               outgoingLight += glaze*(vec3(.18,.29,.35)*gleam +
                 vec3(.32,.56,.63)*rimIce*(.3+.7*band));
             }
@@ -491,6 +500,32 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     strip(z).g.add(panel);
     return panel;
   }
+  // Bin the pools of reflected light as well as the sail faces. Reuse
+  // the existing opaque batch with no new materials or light passes.
+  const standRows = new Map();
+  const venue = Festival.venues[Ride.course];
+  for (const start of Festival.terraces[Ride.course]) {
+    if (start+16>=endZ) continue;
+    for (let z=start-6;z<=start+22;z++) standRows.set(z,z-start);
+    for (const dir of [-1,1]) {
+      // Mount each bay on the inner bank so a distant tree or a ridge
+      // cannot distort one corner of the sail. Follow local grade.
+      const front=path(dir*13.4,start), rear=path(dir*13.4,start+16);
+      function locate([x,y,z]) {
+        const p=front.clone().lerp(rear,z/16);
+        p.x+=dir*(x-13.4);
+        p.y+=y;
+        return p;
+      }
+      Festival.grandstand(Ride.course,(ink,...points)=>{
+        const list=batch(start,solid);
+        const first=list.positions.length/3;
+        for (const pt of points) vert(list,locate(pt),ink);
+        list.indices.push(first,first+1,first+2);
+        if (points.length===4) list.indices.push(first,first+2,first+3);
+      });
+    }
+  }
   // Precompute sky occlusion, tree shadows, bank highlights and tunnel light pools.
   const spill = new T.Color();
   // Project short, soft shadows from real obstacles down the key light.
@@ -642,6 +677,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const lee = .16*shelter + .21*Math.max(0,flank) + castShade(x,z);
     p.tint.lerp(color(lightKey.shade),lee*(1-.76*pool)*(1-.63*cover));
     p.tint.lerp(color(lightKey.bounce),.155*Math.max(0,-flank)*(1-shelter));
+    const row = standRows.get(z);
+    if (row!==undefined) {
+      const side = Math.abs(x);
+      const patch = clamp(1-Math.max(0,Math.abs(row-8)-6)/8,0,1);
+      const rim = Math.max(0,1-Math.abs(side-9)*.2);
+      p.tint.lerp(color(lightKey.shade),.36*edge*patch);
+      p.tint.lerp(color(venue.lamp),patch*rim*rim*(city || talgar ? .55 : .19));
+    }
     const tunnel = Ride.cavernLight(z,x);
     if (tunnel) {
       const edgeLight = clamp((Math.abs(x) + 1) / 13, 0, 1);

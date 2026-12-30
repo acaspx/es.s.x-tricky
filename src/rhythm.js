@@ -309,16 +309,16 @@ const Rhythm = (() => {
   }
   // Art proportions in board space. The collision capsule, turn response
   // and scoring are deliberately independent of the silhouette.
-  const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1};
+  const neutral = {width:1, height:1, legs:1, sleeve:1, pants:1, stance:.345, lean:1, shoulder:0.226, pelvis:0.112, arm:0.9, head:0.8, flare:1};
   const builds = {
-    nova:   {width:.86, height:.96, legs:1.01, sleeve:.88, pants:.95, stance:.337, lean:1.08},
-    jett:   {width:1.12,height:1.01,legs:1.06, sleeve:1.19, pants:1.22, stance:.35,  lean:.87},
-    mika:   {width:.83, height:.89, legs:.89,  sleeve:.85, pants:.89, stance:.308, lean:1.19},
-    rook:   {width:1.21,height:1.10,legs:1.15, sleeve:1.19,pants:1.15,stance:.392, lean:.74},
-    vesper: {width:.87, height:1.03,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03},
-    cosmo:  {width:1.02,height:1.03,legs:1.12,sleeve:1.06,pants:1.09,stance:.36,lean:1.14},
-    zen:    {width:1.06,height:1.02,legs:1.04,sleeve:1.10,pants:1.04,stance:.35,lean:.97},
-    riff:   {width:.93, height:1.06,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14}
+    nova:   {width:.86, height:1.01, legs:1.01, sleeve:.88, pants:.95, stance:.337, lean:1.08, shoulder:0.211, pelvis:0.133, arm:0.88, head:0.79, flare:0.97},
+    jett:   {width:1.12,height:1.07,legs:1.06, sleeve:1.19, pants:1.22, stance:.35,  lean:.87, shoulder:0.238, pelvis:0.109, arm:0.9, head:0.77, flare:1.09},
+    mika:   {width:.83, height:0.946, legs:.89,  sleeve:.85, pants:.89, stance:.308, lean:1.19, shoulder:0.216, pelvis:0.135, arm:0.88, head:0.81, flare:1.14},
+    rook:   {width:1.21,height:1.144,legs:1.15, sleeve:1.19,pants:1.15,stance:.392, lean:.74, shoulder:0.241, pelvis:0.117, arm:0.92, head:0.755, flare:1.08},
+    vesper: {width:.87, height:1.09,legs:1.13, sleeve:.83, pants:.89, stance:.353, lean:1.03, shoulder:0.208, pelvis:0.128, arm:0.89, head:0.77, flare:0.94},
+    cosmo:  {width:1.02,height:1.074,legs:1.12,sleeve:1.06,pants:1.09,stance:.36,lean:1.14, shoulder:0.225, pelvis:0.111, arm:0.94, head:0.76, flare:1.13},
+    zen:    {width:1.06,height:1.085,legs:1.04,sleeve:1.10,pants:1.04,stance:.35,lean:.97, shoulder:0.227, pelvis:0.11, arm:0.91, head:0.781, flare:1.05},
+    riff:   {width:.93, height:1.107,legs:1.05, sleeve:.96, pants:1.02,stance:.366, lean:1.14, shoulder:0.222, pelvis:0.108, arm:0.91, head:0.798, flare:1.01}
   };
   // Extra stance on a loaded edge. Drop and reach are in board units,
   // counter-rotation in radians. Keep the feet pinned to the original stance.
@@ -616,6 +616,19 @@ const Rhythm = (() => {
     out.bend = bend;
     out.nova = nova;
     finishPose(out, s);
+    // Plant the lower spine relative to the bindings. Keep enough
+    // freedom above the waist to counter-rotate through edge changes.
+    const plant = out.contact ? 0 : transfer*(1-kick)*(1-reach)*(1-Math.abs(crash));
+    const loadPulse = !s.reduced && impactAge > 0 && impactAge < .27
+      ? sin(PI*impactAge/.27)**2 * plant : 0;
+    out.planted = plant;
+    out.hips += plant*(.267*Math.tanh(out.hips/.267)-out.hips);
+    out.top -= .036*loadPulse;
+    out.shift += .022*loadPulse;
+    out.pitch -= .043*loadPulse;
+    out.hipYaw = out.twist*(1-.67*plant) + .056*plant*weight;
+    out.hipRoll = out.roll*(1-.68*plant) - .047*plant*change;
+    out.armScale = 1-(1-fit.arm)*plant;
     out.boardYaw *= lead;
     return out;
   }
@@ -844,6 +857,10 @@ const Rhythm = (() => {
       top+.012+.048*swing-d*(.137*p.arc+.055*turn)+.185*floating+
         .085*p.spring-.076*p.load+.066*open-.07*speed-.061*folded,
       p.shift-.071-.167*swing+.238*speed+.065*d*p.arc+.07*p.settle);
+    const relax = quiet*p.planted*(1-dance);
+    hand[0] -= d*(.073-.028*speed)*relax;
+    hand[1] -= (.082-.04*speed+.035*d*p.change)*relax;
+    hand[2] += (.054*d*p.weight-.034*p.change)*relax;
     const reachDown=Math.max(0,d*p.edgeHold)*quiet;
     hand[0]+=d*.092*reachDown;
     hand[1]-=.235*reachDown;

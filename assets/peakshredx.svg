@@ -1,18 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-51 0 1024 144" role="img" aria-label="PeakShredX">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 144" role="img" aria-label="PeakShredX">
   <defs>
-    <linearGradient id="wake" gradientUnits="userSpaceOnUse" x1="-48" y1="0" x2="49" y2="0">
-      <stop stop-color="#177bff"/><stop offset=".44" stop-color="#21dfff"/>
-      <stop offset=".79" stop-color="#b6faff"/><stop offset="1" stop-color="#fff"/>
-    </linearGradient>
-    <g id="wing" fill="url(#wake)" stroke-linejoin="round">
-      <path d="M-47 64 63 48 55 87Z M-27 94 52 86 45 99Z" stroke="#081d47" stroke-width="4"/>
-      <path d="M-47 64 63 48 55 87Z M-27 94 52 86 45 99Z"/>
-      <path d="M-47 64 62 48 60 54Z" fill="#aeedff"/>
-      <path d="M-47 64 57 76 55 87Z" fill="#1265d2" opacity=".45"/>
-      <path d="M-21 49 52 34 48 42Z"/>
+    <linearGradient id="metal" x2="0" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="15%" stop-color="#bcd5fa"/><stop offset="38%" stop-color="#fff"/><stop offset="44%" stop-color="#e0feff"/><stop offset="45%" stop-color="#769ed6"/><stop offset="55%" stop-color="#9bc2e8"/><stop offset="75%" stop-color="#f7ffff"/><stop offset="77%" stop-color="#5cbef5"/><stop offset="95%" stop-color="#205faf"/><stop offset="100%" stop-color="#73f4ff"/></linearGradient>
+    <linearGradient id="pulse" x2="0" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="15%" stop-color="#faffac"/><stop offset="40%" stop-color="#faff17"/><stop offset="49%" stop-color="#eaff00"/><stop offset="50%" stop-color="#b4df00"/><stop offset="91%" stop-color="#82b702"/><stop offset="100%" stop-color="#ecff40"/></linearGradient>
+    <linearGradient id="ice"><stop stop-color="#1365f6"/><stop offset=".44" stop-color="#50edff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <g id="wing">
+      <path fill="#061538" d="M5 76 145 20l13 95-130-10 50-17z"/>
+      <path fill="url(#ice)" d="M3 74 167 25l-10 61zm28 29 125-21-2 29z"/>
+      <path fill="#fbffff" d="M4 74 160 38l-8 10zm25 30 117-15-16 7z"/>
+      <path fill="#44eaff" d="m34 47 133-31-13 6zm15 74 89-8-10 5z"/>
     </g>
-    <linearGradient id="metal" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="17%" stop-color="#dae9ff"/><stop offset="41%" stop-color="#fcffff"/><stop offset="45%" stop-color="#edfaff"/><stop offset="47%" stop-color="#8aa8d9"/><stop offset="64%" stop-color="#c8e4ff"/><stop offset="78%" stop-color="#f8ffff"/><stop offset="80%" stop-color="#62cdff"/><stop offset="100%" stop-color="#2664b7"/></linearGradient>
-    <linearGradient id="acid" x2="0" y2="1"><stop offset="0%" stop-color="#ffffdd"/><stop offset="15%" stop-color="#f6ff38"/><stop offset="46%" stop-color="#f6ff38"/><stop offset="48%" stop-color="#cbec00"/><stop offset="100%" stop-color="#81af00"/></linearGradient>
     <g id="type"><path transform="translate(0)" d="M0 0H65L78 13V43L63 58H27V80H0ZM27 20V38H51V20Z"/>
       <path transform="translate(83)" d="M0 0H72L67 20H26V30H63L58 49H26V60H72L67 80H0Z"/>
       <path transform="translate(154)" d="M0 80 17 0H69L84 80H56L54 66H30L27 80ZM33 47H51L46 19H39Z"/>
@@ -22,18 +18,25 @@
       <path transform="translate(494)" d="M0 0H65L78 13V39L65 52 84 80H53L37 54H27V80H0ZM27 20V35H51V20Z"/>
       <path transform="translate(581)" d="M0 0H72L67 20H26V30H63L58 49H26V60H72L67 80H0Z"/>
       <path transform="translate(658)" d="M0 0H61L78 17V62L60 80H0ZM27 21V59H48L51 56V24L48 21Z"/></g>
-    <g id="x"><path transform="translate(740)" d="M-4 -6H30L48 21 72 -11 110 -15 66 39 101 86H65L46 58 24 87H-13L29 38Z"/></g>
-    <g id="outline"><use href="#type"/><use href="#x"/></g>
+    <path id="x" transform="translate(740)" d="M-6 -7H29L48 20 73 -10 119 -17 67 39 102 87H66L46 60 22 89H-17L29 39Z"/>
+    <g id="logo"><use href="#type"/><use href="#x"/></g>
+    <path id="spark" fill="#fff" d="M0 -13 2 -2 16 0 2 2 0 13 -2 2 -16 0 -2 -2Z"/>
   </defs>
   <use href="#wing"/>
-  <use href="#wing" transform="translate(922 0) scale(-1 1)"/>
-  <g fill-rule="evenodd" stroke-linejoin="round" transform="translate(53 32) skewX(-17)">
-    <use href="#outline" y="6" fill="#091433" stroke="#08112e" stroke-width="15"/>
-    <use href="#outline" fill="#15294d" stroke="#e2f6ff" stroke-width="15"/>
-    <use href="#outline" fill="#07112e" stroke="#07112e" stroke-width="11"/>
-    <use href="#type" y="3" fill="#235196"/>
-    <use href="#type" fill="url(#metal)" stroke="#efffff" stroke-width="1.4"/>
-    <use href="#x" y="3" fill="#081332" stroke="#081332" stroke-width="8"/>
-    <use href="#x" fill="url(#acid)" stroke="#ffffdd" stroke-width="2"/>
+  <use href="#wing" transform="translate(1024 0) scale(-1 1)"/>
+  <path fill="#adfeff" d="M32 97Q467-22 986 37 442-10 32 97Z"/>
+  <path fill="#50eaff" d="M1004 56Q571 177 46 111 595 168 1004 56Z"/>
+  <g transform="translate(106 30) skewX(-17)" fill-rule="evenodd" stroke-linejoin="round">
+    <use href="#logo" y="7" fill="#020b23" stroke="#020b23" stroke-width="19"/>
+    <use href="#logo" y="5" fill="#0d4e8f" stroke="#116ccd" stroke-width="13"/>
+    <use href="#logo" fill="#081534" stroke="#e0faff" stroke-width="17"/>
+    <use href="#logo" fill="#0a1733" stroke="#051638" stroke-width="12"/>
+    <use href="#type" y="4" fill="#397fc8" stroke="#081837" stroke-width="2"/>
+    <use href="#type" fill="url(#metal)" stroke="#ebffff" stroke-width="1.6"/>
+    <use href="#x" y="4" fill="#06527b" stroke="#061634" stroke-width="10"/>
+    <use href="#x" fill="url(#pulse)" stroke="#fffffc" stroke-width="2.7"/>
+    <path transform="translate(740)" fill="#eeff53" d="M35 40 3 -3H24L48 31 77 -6 108 -13 50 43 90 82H70L46 51 17 84H-4Z"/>
+    <path transform="translate(740)" fill="#fff" d="M47 28 74 -8 113 -15 77 -4Z"/>
   </g>
+  <use href="#spark" transform="translate(965 14) skewX(-21)"/>
 </svg>

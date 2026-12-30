@@ -721,6 +721,39 @@ function mountain(canvas, slowDevice=false, preview=false) {
       stroke(a,b,a[2]*0.34,side<0?'#65fbff':lime);
     }
   }});
+  // Project the same course-specific sails as the WebGL renderer. Cache
+  // the face list and paint once. Skip passed panels at the near plane.
+  const panels=[], corners=[];
+  const byPoint=new Map();
+  function corner(pt) {
+    const key=pt.join();
+    if (!byPoint.has(key)) {
+      const entry={x:pt[0],y:pt[1],z:pt[2],pixel:null};
+      byPoint.set(key,entry);
+      corners.push(entry);
+    }
+    return byPoint.get(key);
+  }
+  Festival.grandstand(Ride.course,(tint,...points)=>{
+    panels.push({pts:points.map(corner),fill:'#'+tint.toString(16).padStart(6,'0')});
+  });
+  for(const start of Festival.terraces[Ride.course]) for(const side of [-1,1]) {
+    obstacles.push({z:start+8,end:start+16,draw:()=>{
+      if (start+16<camZ+1) return;
+      const [u,,k]=point(side*13.4,start+8);
+      if (side>0 ? u>W+12*k : u< -12*k) return;
+      for (const pt of corners)
+        pt.pixel=start+pt.z>camZ+1 ? point(side*pt.x,start+pt.z,pt.y) : null;
+      for (const {pts,fill} of panels) {
+        if (!pts[0].pixel || !pts[1].pixel || !pts[2].pixel || (pts[3] && !pts[3].pixel)) continue;
+        c.fillStyle=fill;
+        c.beginPath();
+        c.moveTo(pts[0].pixel[0],pts[0].pixel[1]);
+        for(let i=1;i<pts.length;i++) c.lineTo(pts[i].pixel[0],pts[i].pixel[1]);
+        c.fill();
+      }
+    }});
+  }
   function roadside(x,z,label,tint) {
     const outside=Ride.wallAt(z)>0 && Math.abs(x)>7;
     if (outside) x=Math.sign(x)*13;

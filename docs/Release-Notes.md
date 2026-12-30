@@ -2,6 +2,14 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.52.0 · On edge
+
+- PSX has a wider frame for the full X. The chrome PeakShredX lettering and two-peak summit mark share the same swept highlights.
+- Each of the eight riders has a separate fit for the shoulders, hips, arms, helmet and boot cuffs. Hip movement, knee tracking and a brief landing compression help the rider settle over the board. Reduced motion skips the extra landing pulse.
+- A low heel cup and one curved strap replace the stacked binding pieces. Boots follow the deck angle on one-foot tricks.
+- Seven sets of grandstands bring local colours, lamps and fabric silhouettes to open sections of the course. Powder picks up a cooler shaded edge and ice catches a broader reflection.
+- Existing scores, controls, unlocks, course layouts and replay physics are unchanged.
+
 ## 0.51.0 · Over the top
 
 - All seven courses have a stacked second fork, three steeper descents and reshaped cave interiors. The high line earns a trick bonus. Use the sheltered low line to hit both gates. Previous challenge versions retain their course rules.
