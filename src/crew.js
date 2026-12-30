@@ -22,10 +22,13 @@ function snowLight(shader) {
       float horizon = reflected.y;
       // A dark treeline below a cool sky band travels across the visor.
       float peaks = abs(fract(reflected.x * 2.4 + reflected.z * .8) - .5) * .32;
-      float ridge = smoothstep(-.035, .035, horizon - peaks + .07);
+      // Filter the reflected horizon across distant goggles and hardware.
+      float band = horizon - peaks + .07;
+      float softness = max(.035, .65*fwidth(band));
+      float ridge = smoothstep(-softness, softness, band);
       outgoingLight *= .62 + .38 * ridge;
       outgoingLight += vec3(.085,.165,.19) * smoothstep(.08,.72,-horizon);
-      outgoingLight += vec3(.24,.17,.11) * (1.-smoothstep(.015,.084,abs(horizon-peaks+.055)));
+      outgoingLight += vec3(.24,.17,.11) * ((1.-smoothstep(.015,.049+softness,abs(band-.015)))*(.035/softness));
       outgoingLight += vec3(.11, .18, .28) * ridge * (1.0 - smoothstep(.1, .9, horizon));
       outgoingLight += vec3(0.40, 0.66, 0.83) * (1.0 - smoothstep(0.01, 0.14, abs(horizon + 0.14)));
     }
@@ -138,6 +141,12 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
       const row = first + i*sides;
       for (let j=0; j<sides; j++) {
         paint.set(panel(limb,i,j,rows[i][2]));
+        // Contact under the jacket hem, knee folds and boot collar.
+        // Bake into the existing thread colours, shared by both pose paths.
+        const fold = i===9 || i===14;
+        const hem = !(limb%2) && (i<2 || i===collar-1);
+        const cuff = i===17 || (!(limb%2) && i===collar);
+        paint.multiplyScalar(hem ? .62 : fold ? .79 : cuff ? 1.13 : 1);
         const a = row+j, b = row+(j+1)%sides;
         if (gpu) {
           const { t, rise, slope, radius, tilt } = (limb%2 ? arm : leg)[i];
@@ -150,7 +159,7 @@ function ridingSuit(T, body, fit, id, palette, gpu) {
         // A dark underarm / inseam reads even with a pale jacket.
         const seam = j === sides/2 || j === (limb<2 ? 4 : sides-4);
         const shade = (seam ? .69 : 1) * (i === 10 || i === 17 ? .8 : i===11 || i===18 ? 1.12 : 1);
-        tint.setXYZ(a, paint.r*shade, paint.g*shade, paint.b*shade);
+        tint.setXYZ(a, Math.min(1,paint.r*shade), Math.min(1,paint.g*shade), Math.min(1,paint.b*shade));
         if (i) indices.push(a-sides,b-sides,a, a,b-sides,b);
       }
     }

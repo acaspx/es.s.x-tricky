@@ -1120,6 +1120,7 @@
       (best.showFPS
         ? rendererLabel() + ' · p95 ' + report.p95.toFixed(1) + ' ms · ' + meter.stalls + ' over 25 ms' +
           interval('Game update', meter.update) + interval('Scene + HUD', meter.draw) + interval('Between frames', meter.between) +
+          interval('GPU draw sample', meter.gpu) +
           interval('Big air', meter.flight) + interval('Signature', meter.signature) +
           interval('Carving', meter.carving) + interval('Super landing', meter.touchdown) +
           (render.stats ? ' · ' + render.stats.calls + ' draws · ' + format(render.stats.triangles) + ' triangles' : '')
@@ -2240,7 +2241,7 @@
     $('hud').classList.toggle('staging', staging);
     hide($('startIntro'), !staging);
     if (staging) return showGrid(s);
-    if (scene !== 'count') render(Run.present(beforeTick, s, accumulator / Ride.dt, displayPose));
+    if (scene !== 'count') render(Run.present(beforeTick, s, accumulator / Ride.dt, displayPose), best.showFPS ? meter : null);
     const line = s.practice,
       tour = s.tour;
     const dots = $('field').children;

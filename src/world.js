@@ -83,6 +83,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     return a - Math.floor(a);
   }
 
+  // Immutable seeds are independent of frame rate, viewport and exposure.
+  const climate = trail.climate;
+  const flakes = Array.from({length: storm ? 300 : 96}, (_, j) => ({
+    x: rand(j), y: rand(-j), vx: (14+j%27)*trail.wind/6,
+    vy: (43+j%64)*Math.sqrt(climate.fall/2),
+    radius: climate.size*(.63+.45*(j%3))*(.69+.55*rand(j+172))
+  }));
+
   // Most points on a cross section share the same centre and horizon.
   const sections = new Map();
   const points = [], rows = [];
@@ -228,7 +236,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
         band(8.2*d,11.2*d,surface);
       }else if (bowl) {
         band(6*d,7.25*d,surface);
-        band(7.25*d,8.3*d,dunes?'#f5ad63':night?'#7ea5dc':'#c9e7fb');
+        band(7.25*d,8.3*d,dunes?'#e79754':storm?(night?'#46739b':'#89b6d5'):night?'#687ebf':'#adcfee');
         band(8.3*d,9.3*d,dunes?'#eb9f52':night?'#6b92c6':'#afd4f7');
         band(9.3*d,10.5*d,dunes?'#dc8844':night?'#5d7dad':'#98c0ec');
         band(10.5*d,11.2*d,surface);
@@ -1101,18 +1109,17 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     if(!s.reduced) {
       const count=gust*(storm?(quality?300:150):(quality?96:42));
-      const climate=trail.climate;
       c.fillStyle='#'+climate.tint.toString(16).padStart(6,'0');
       for (let band=0;band<3;band++) {
         c.beginPath();
         c.globalAlpha=.31+.2*band;
         for (let j=band;j<count;j+=3) {
-          const phase=j*2.4+now*(.69+rand(j));
-          const a=(rand(j)*W+W+now*(14+j%27)*trail.wind/6+12*Math.sin(phase))%W;
-          const rise=(rand(-j)*H+H+now*(43+j%64)*Math.sqrt(climate.fall/2)+5*Math.cos(phase))%H;
+          const {x,y,vx,vy,radius:r}=flakes[j];
+          const phase=j*2.4+now*(.69+x), wave=Math.cos(phase);
+          const a=(x*W+W+now*vx+12*Math.sin(phase))%W;
+          const rise=(y*H+H+now*vy+5*wave)%H;
           const b=dunes ? H*.58 + rise*.42 : rise;
-          const r=climate.size*(.63+.45*band)*(.69+.55*rand(j+172));
-          const tilt=climate.tilt+.21*Math.cos(phase);
+          const tilt=climate.tilt+.21*wave;
           c.moveTo(a+r*Math.cos(tilt),b+r*Math.sin(tilt));
           c.ellipse(a,b,r,r*(1+.52*climate.stretch),tilt,0,2*pi);
         }

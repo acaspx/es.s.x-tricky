@@ -282,12 +282,23 @@ const Ride = (() => {
     const goal=Math.atan2(drift*radius,speed);
     const reverse=clamp(-input*s.vx/9,0,1);
     const biteRate=1+(.24*trim+.18*bite+.34*reverse)*(1-s.ice);
+    // Restore the first few centimetres of thumbstick travel lost when the
+    // binding and sidecut filters are both loading. Leave settled radius,
+    // neutral coasting and the maximum speed on each surface unchanged.
+    if (!s.oldResponse && !brake && input) {
+      const loading = Math.min(1,Math.abs(input-s.sidecut)/Math.abs(input));
+      const crossing = reverse * (1-reverse) * Math.abs(input);
+      response *= 1 + (.44*trim*loading + .9*crossing)*(1-.65*s.ice);
+    }
     const step=(goal-turn)*(1-Math.exp(-response*t*biteRate));
     // Cap angular sweep, not travel. A speed check allows a tighter turn.
     // Crossing through flat takes longer at speed and on polished ice.
     const limit=(brake ? 18 : (16.6-5.2*smooth((speed-28)/16))*(1-.31*s.ice))*t;
     const projected=speed*Math.tan(turn+clamp(step,-limit,limit));
-    const impulse=(s.lastAxis*input<0 ? 274 : 456)*t;
+    // Spread the strongest change in direction over the edge transfer.
+    // In particular, don't jump directly from 274 to 456 on tick two.
+    const impulse=(s.lastAxis*input<0 ? 274 :
+      s.oldResponse || brake ? 456 : 456-48*reverse)*t;
     s.vx=drift===s.vx && !trim ? drift : clamp(s.vx+clamp(projected-s.vx,-impulse,impulse),-15.2,15.2);
   }
 
@@ -2151,7 +2162,13 @@ const Ride = (() => {
       s.load = 1;
     }
   }
-  function aerial(s, k, t, previousX, previousZ) {
+  // An engaged air command has a lower release threshold, just like the
+  // input clock. A wavering stick must not arm another spin or landing turn.
+  function commandAxis(s,x) {
+    const held = !s.oldResponse && s.air && x*s.lastAxis>0;
+    return Math.abs(x) >= (held ? .27 : .35) ? Math.sign(x) : 0;
+  }
+  function aerial(s, k, t, previousX, previousZ, axis) {
     // Keep ranked rooms and practice ghosts comparable across the whole roster.
     const [spinTime, flipTime, reachTime] = cadence(s);
     s.air += t;
@@ -2261,7 +2278,6 @@ const Ride = (() => {
     const selecting = (s.cork && s.cork < 1) || s.switchBuffer > 0 || (s.swapFrom && s.swapAge < 0.16);
     // A fresh edge command after a completed trick is a landing setup.
     // Keeping the stick held from a spin never arms an accidental carve.
-    const axis = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
     if (!selecting && canCarve(s) && axis && axis !== s.lastAxis) s.edgeIntent = axis;
     if (laneOpen(s) && axis && axis !== s.lastAxis && !(k.grab && !s.prevGrab) && !s.switchBuffer) {
       s.lane = axis;
@@ -2903,7 +2919,7 @@ const Ride = (() => {
         k=filtered;
       }
     }
-    const direction = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
+    const direction = commandAxis(s,k.x);
     if (
       (k.grab && !s.prevGrab) ||
       (k.jump && !s.prevJump) ||
@@ -2937,7 +2953,10 @@ const Ride = (() => {
       }
     } else if (!k.jump) {
       if (s.prevJump && !s.lockJump) {
-        s.buffer = !s.oldControls && s.air && s.airLength - s.air < 0.105 ? 0.29 : 0.17;
+        // Allow a deliberate release during the last 140 ms to survive
+        // the 160 ms touchdown recovery. Air chords still own their release.
+        const late = s.air && s.airLength-s.air < (s.oldResponse ? .105 : .14);
+        s.buffer = !s.oldControls && late ? (s.oldResponse ? .29 : .32) : .17;
         s.load = s.windup;
         s.releaseZ = s.z;
         // Latch the chosen rotation to this charge when a nearby ramp
@@ -3284,7 +3303,7 @@ const Ride = (() => {
     }
     const wasAirborne = !!s.air;
     if (wasAirborne && (k.grab || k.special || Math.abs(k.x) >= .23 || Math.abs(k.y) >= .5)) s.airIntent = true;
-    if (wasAirborne) aerial(s, k, t, previousX, previousZ);
+    if (wasAirborne) aerial(s, k, t, previousX, previousZ, direction);
     if (!oldPiste && s.down && !s.air) {
       const f=deckAt(s);
       if (f || s.deck) s.h=f ? rampHeight(f,s.z,s.x) : 0;
@@ -3307,12 +3326,16 @@ const Ride = (() => {
           onRamp = true;
           if (!oldPiste) s.deck=f;
           s.h = rampHeight(f, s.z, s.x, s.oldAir, s.oldPark);
-          if (s.z >= f.end || (s.buffer && s.z > (f.drop || f.wire ? f.end - 2.5 : f.z + (f.gap ? 10 : 6)))) {
+          // Ride up a flight ramp before spending a buffered jump. Gaps
+          // keep their calibrated takeoff, shorter kickers keep early pops.
+          const climb = !s.oldResponse && f.shape === 'flight' && !f.gap && !f.drop && !f.wire;
+          const lip = f.drop || f.wire || climb ? f.end-2.5 : f.z+(f.gap ? 10 : 6);
+          if (s.z >= f.end || (s.buffer && s.z > lip)) {
             s.used.add(f.id);
             const perfect = !s.assist && s.buffer > 0 && s.load > 0.58 && s.z >= f.end - 2.7 &&
               // A queued signature preloads its own jump. Only an actual
               // manual release needs to cross the painted stripe.
-              (!f.run || s.releaseZ >= f.end - 2.7 || (s.signatureQueue>0 && s.releaseZ<f.z));
+              ((!f.run && !climb) || s.releaseZ >= f.end - 2.7 || (s.signatureQueue>0 && s.releaseZ<f.z));
             const lift = s.oldAir ? 0 : skyLip(f, s.x);
             // Ride the high edge of a bank for a little extra pop.
             const pop = !s.oldPark && f.shape === 'bank' ? 1.35 * clamp((s.x - f.x) * Math.sign(f.x) / f.w, 0, 1) : 0;
@@ -3407,7 +3430,7 @@ const Ride = (() => {
       s.h + 0.56
     );
     s.previousY = k.y;
-    s.lastAxis = Math.abs(k.x) >= 0.35 ? Math.sign(k.x) : 0;
+    s.lastAxis = direction;
     if (k.grab && !s.prevGrab) s.lastGrip = s.time;
     s.prevGrab = raw.grab;
     s.inWake = false;

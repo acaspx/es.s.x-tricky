@@ -111,6 +111,13 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     compile(scene) {
       this.compiles = (this.compiles || 0) + 1;
       this.maps = new Set();
+      const snow = scene.getObjectByName('Weather');
+      const shader = { uniforms:{}, vertexShader:THREE.ShaderLib.basic.vertexShader,
+        fragmentShader:THREE.ShaderLib.basic.fragmentShader };
+      snow.material.onBeforeCompile(shader);
+      assert.equal(snow.geometry.attributes.flakeOrigin,undefined);
+      assert.match(shader.vertexShader,/weatherPath\[j\+1\]/);
+      this.weather = shader.uniforms;
       for (const name of ['Snow spray', 'Snow plume', 'Edge light'])
         assert.ok(scene.getObjectByName(name).instanceColor);
     }
@@ -121,6 +128,19 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     render(scene, camera) {
       scene.updateMatrixWorld();
       assert.equal(this.compiles, 1);
+      const field = scene.getObjectByName('Weather');
+      if (field.visible) {
+        const path = this.weather.weatherPath.value;
+        assert.equal(path.byteLength,288);
+        const z = this.weather.weatherClock.value.w;
+        const start = Math.floor(z)-3;
+        for (let j=0;j<36;j++) {
+          const at=start+j;
+          assert.equal(path[j*2],Math.fround(Ride.courses[Ride.course].sweep*Ride.bend(at)));
+          assert.equal(path[j*2+1],Math.fround(Ride.rise(at)-.072*at));
+        }
+        assert.ok(field.geometry.instanceCount <= field.geometry.attributes.flakeSize.count);
+      }
       view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const sun = scene.children.find(o => o.isDirectionalLight);
       assert.equal(sun.shadow.mapSize.x, 256);
@@ -197,7 +217,7 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
       0, 64, 110, 265, 301, 362, 431, 480, 512, 590, 702, 728, 784, 816, 828, 1014, 1046, 1090, 1148, 1210, 1264, 1290, 1511,
       1654, 1752, 1944, 2010, 2050, 2116, 2162, 2248, 2316, 2390, 2478, 2594, 2640, 2673, 2802, 2858, 2924, 3030, 3118, 3192, 3224, 3264, 3312,
       3340, 3540, 3832, 3888, 4090, 4412, 4442, 4610, 4710, 4800, 4900, 5079, 5120, 5121, 5192, 5350, 5500, 5560, 5688, Ride.length - 16,
-      5101, 1760, 81
+      5101, 1760, 81, 81.99, 82.1, 83, 94, 128.7, 128.1, 127.9
     ]) {
       s.time = z / 26;
       s.z = z;
@@ -232,7 +252,7 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
     for (const count of snow.values()) assert.equal(count, 1);
     snow.clear();
   }
-  assert.equal(frames, 71 * Ride.courses.length);
+  assert.equal(frames, 78 * Ride.courses.length);
   assert.ok(omitted > 1000);
 });
 

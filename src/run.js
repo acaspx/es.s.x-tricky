@@ -211,6 +211,7 @@ const Run = (() => {
       update: distribution(),
       draw: distribution(),
       between: distribution(),
+      gpu: distribution(),
       msPerTick: 0,
       lastEnd: null,
       flight: distribution(),
@@ -246,6 +247,43 @@ const Run = (() => {
     }
     sample(m.update, updateMs / 1000);
     sample(m.draw, drawMs / 1000);
+  }
+  // Diagnostics only. Keep one timer per live context, poll on a later
+  // frame, and never wait for a result. An unavailable extension leaves
+  // the GPU row absent. CPU and presentation stats remain independent.
+  function gpuTimer(gl) {
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (!ext) return null;
+    const query = gl.createQuery();
+    if (!query) return null;
+    let pending = null, skip = 0;
+    return {
+      begin(m) {
+        if (skip > 0) { skip--; return false; }
+        if (pending) {
+          if (!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)) {
+            skip = 3;
+            return false;
+          }
+          const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+          if (!disjoint && pending === m) {
+            const ns = gl.getQueryParameter(query,gl.QUERY_RESULT);
+            if (Number.isFinite(ns) && ns > 0) sample(m.gpu,ns/1e9);
+          }
+        } else gl.getParameter(ext.GPU_DISJOINT_EXT);
+        pending = m;
+        gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
+        return true;
+      },
+      end() {
+        gl.endQuery(ext.TIME_ELAPSED_EXT);
+        skip = 11;
+      },
+      dispose() {
+        gl.deleteQuery(query);
+        pending = null;
+      }
+    };
   }
   // Three consecutive stalls during staging are enough to identify
   // software rendering. Ignore isolated shader compilation hitches.
@@ -484,6 +522,7 @@ const Run = (() => {
     tickCost,
     load,
     meter,
+    gpuTimer,
     work,
     frame,
     stalled,

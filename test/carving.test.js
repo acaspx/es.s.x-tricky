@@ -103,7 +103,7 @@ test('a v17 challenge plays on its recorded terrain and restores the widened cou
   Ride.setCourse(0,'v17');
   const s=Ride.practice('sprint','jett');
   const log=Challenges.begin(s);
-  assert.equal(log.bytes[0],21);
+  assert.equal(log.bytes[0],22);
   log.bytes[0]=17;
   while (!s.finish && s.time<30) {
     const k={...Ride.empty(),x:s.time<.32?-.8:0,boost:s.time<.65};
@@ -205,4 +205,143 @@ test('catch-up follows tick cost, excludes paused gaps and keeps the FPS counter
   Run.tickCost(m, 4, 0);
   Run.tickCost(m, 4, .04);
   assert.equal(Run.schedule(4, Ride.dt, {}, m).steps, 180);
+});
+
+test('partial pressure engages earlier without changing the full cut or snapping through neutral', () => {
+  let trims = 0, reversals = 0;
+  for (const id of Ride.courses.keys()) {
+    Ride.setCourse(id);
+    for (const v of [25,35,44]) for (const side of [-1,1]) for (const x of [.25,.55,1]) {
+      function probe(oldResponse) {
+        const s = rider({v,x:0,z:10,oldResponse});
+        for (let i=0; i<6; i++) tick(s,{x:x*side});
+        const first = side*s.vx;
+        for (let i=6; i<30; i++) tick(s,{x:x*side});
+        const peak = side*s.vx;
+        let zero = 0, max = 0;
+        for (let i=1; i<=24; i++) {
+          const previous = s.vx;
+          tick(s,{x:-x*side});
+          max = Math.max(max,Math.abs(s.vx-previous));
+          if (!zero && s.vx*side<0) zero=i;
+        }
+        return {first,peak,zero,max};
+      }
+      const a=probe(true), b=probe(false);
+      assert.ok(b.zero>1 && b.zero<=a.zero);
+      assert.ok(Math.abs(a.peak-b.peak)<.12 && b.peak<=15.2);
+      if (x<1) {
+        assert.ok(b.first>a.first);
+        trims++;
+      } else {
+        assert.equal(b.first,a.first);
+        assert.ok(b.max<a.max);
+        reversals++;
+      }
+    }
+  }
+  assert.equal(trims,84);
+  assert.equal(reversals,42);
+});
+
+test('holding the stick in the hysteresis band never creates a second landing command', () => {
+  Ride.setCourse(3);
+  const s=Ride.practice('carve','nova');
+  s.assist=true;
+  while (!s.air && !s.finish) tick(s);
+  while (s.air && !Ride.canCarve(s)) tick(s,{x:.4,grab:true});
+  assert.ok(Ride.canCarve(s));
+  for (const x of [.31,.38,.28,.36]) {
+    tick(s,{x,grab:true});
+    assert.equal(s.lastAxis,1);
+    assert.equal(s.edgeIntent,0);
+  }
+  tick(s,{x:0,grab:true});
+  tick(s,{x:-.38,grab:true});
+  assert.equal(s.edgeIntent,-1);
+});
+
+test('a late manual release survives recovery once, an early one expires', () => {
+  for (const id of Ride.courses.keys()) {
+    Ride.setCourse(id);
+    for (const pro of [false,true]) for (const lead of [.125,.17]) {
+      const s=rider({assist:false,pro,z:6,x:0,v:20});
+      for (let i=0;i<16;i++) tick(s,{jump:true});
+      tick(s);
+      assert.ok(s.air);
+      while (s.air && s.airLength-s.air>lead+Ride.dt) tick(s);
+      tick(s,{jump:true});
+      tick(s);
+      while (s.air) tick(s);
+      for(let i=0;i<21;i++) tick(s);
+      assert.equal(!!s.air,lead<.14);
+      assert.equal(s.buffer,0);
+      assert.equal(s.bails,0);
+    }
+  }
+});
+
+test('a recorded v21 Whiteout line keeps its original lateral samples', () => {
+  Ride.setCourse(3);
+  const replay=Challenges.resolve('FQMAAb8JKkcJIX8J_38J_38J_38JPw');
+  assert.equal(Math.round(replay.time/Ride.dt),903);
+  assert.equal(require(path.join(src,'ghost')).playback(replay.track,.41).x,1.8);
+});
+
+test('opt-in GPU timing never waits, credits a different run or reports disjoint results', () => {
+  const Run=require(path.join(src,'run'));
+  assert.equal(Run.gpuTimer({getExtension:()=>null}),null);
+  const m=Run.meter(), retry=Run.meter();
+  let ready=false, disjoint=false, open=false, deleted=0, reads=0;
+  const query={};
+  const timer=Run.gpuTimer({
+    QUERY_RESULT_AVAILABLE:1, QUERY_RESULT:2,
+    getExtension:()=>({TIME_ELAPSED_EXT:3,GPU_DISJOINT_EXT:4}),
+    createQuery:()=>query,
+    getParameter:()=>disjoint,
+    getQueryParameter(q,k){
+      assert.equal(q,query);
+      if(k===1) return ready;
+      assert.ok(ready&&!disjoint);
+      reads++;
+      return 4250000;
+    },
+    beginQuery(){ assert.ok(!open); open=true; },
+    endQuery(){ assert.ok(open); open=false; },
+    deleteQuery(){ deleted++; }
+  });
+  function draw(m,n){for(let i=0;i<n;i++) if(timer.begin(m)) timer.end();}
+  draw(m,13);
+  assert.equal(reads,0);
+  ready=true;
+  draw(m,4);
+  assert.equal(m.gpu.samples,1);
+  assert.equal(m.gpu.duration,.00425);
+  disjoint=true;
+  draw(m,12);
+  disjoint=false;
+  draw(retry,12);
+  assert.equal(retry.gpu.samples,0);
+  assert.equal(reads,1);
+  draw(retry,12);
+  assert.equal(retry.gpu.samples,1);
+  timer.dispose();
+  assert.equal(deleted,1);
+});
+
+test('a buffered assisted jump stays on all 63 ordinary flight ramps up to the lip', () => {
+  let total=0;
+  for (const course of Ride.courses.keys()) {
+    Ride.setCourse(course);
+    for (const f of Ride.features) {
+      if (f.type!=='jump'||f.shape!=='flight'||f.gap||f.drop||f.wire) continue;
+      const s=rider({v:32,x:f.x,z:f.z-1});
+      for (let i=0;i<90 && !s.air;i++) tick(s,{jump:i===0});
+      assert.equal(s.launchFrom,'ramp');
+      assert.ok(f.end-s.z>1.7 && f.end-s.z<=2.5);
+      assert.ok(!s.perfect);
+      total++;
+    }
+  }
+  assert.equal(total,63);
 });

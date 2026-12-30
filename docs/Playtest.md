@@ -1,6 +1,10 @@
-# Playtest log · 0.39.0
+# Playtest log · 0.40.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Whiteout Pass · 0.40.0
+
+The [review and test matrix](Whiteout-Review.md) cover all seven courses, stick response, ramp timing, material changes and the remaining display stall. The remote Chrome control reproduced the delay even with one blank WebGL clear. **60 FPS remains an open hardware check.**
 
 ## Frame delivery · 0.39.0
 

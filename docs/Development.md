@@ -8,7 +8,7 @@ The Kestrel chapter lives in [world-tour.js](../src/world-tour.js). The [present
 
 ## Development
 
-### Checking frame delivery in 0.39.0
+### Checking frame delivery in 0.40.0
 
 Enable **Settings → Show frame rate** and run Quick Race. Use **3D · Full quality** for comparisons. Match the drawing-buffer dimensions, rider, lighting and course. Pause after a long carve and a big landing. The live counter uses elapsed animation intervals. The run summary separates game update, scene submission and HUD work from **Between frames**, the gap from the end of one measured draw to the next measured update. A normal gap includes time waiting for refresh. A very large gap can also include rendering, scheduling and other browser work. Each p95 describes a separate distribution. Adding them would be misleading.
 
@@ -17,7 +17,7 @@ Enable **Settings → Show frame rate** and run Quick Race. Use **3D · Full qua
 - Run `node scripts/benchmark.js --shared --full --thread` for a full race on each course and `node scripts/benchmark.js --shared --carve --prizes --thread` for simultaneous six-rider edge changes and supers. Use Node 24 with thread timing support. These tests exclude rasterization, sound, browser UI and display.
 - The optional `HEADED=1 GRAPHICS=full SECONDS_PER_RUN=60 npm run benchmark:browser` requires Playwright and Chromium on a graphics-enabled test machine. Use the reported device and size to compare runs. Confirm the course, check the frame distribution and repeat through the busiest sections. The benchmark uses an isolated profile with both bonus courses available. It enters Quick Race via the carousel.
 
-See the [frame delivery investigation](Playtest.md#frame-delivery--0390) for measurements and the open hardware check.
+On supported WebGL 2 devices, **GPU draw sample** times the commands inside the Three.js render call. Only the frame rate display enables it. One query can be in flight per context. It is checked after 12 frames and revisited later if the result is unavailable. The game discards disjoint results and samples from a different run. A missing row can mean unsupported timers, Classic mode or too few valid samples. The GPU figure excludes presentation, style and layout, audio and JavaScript outside the draw. See the [Whiteout investigation](Whiteout-Review.md) for the release measurements and the open hardware check.
 
 ### 0.23.0 gameplay checks
 

@@ -211,11 +211,14 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
               float line = sheet.x + .19*sheet.y;
               float grain = .13*sin(sheet.y*.8+sheet.x*1.3);
               float score = abs(fract(2.4*line+grain)-.5);
-              float gleam = (1.-smoothstep(.003,.035+footprint,score))
-                 * (1.-smoothstep(7.,24.,vFogDepth));
-              vec3 eyeIce=normalize(cameraPosition-vWorldPositionIce);
-              float rimIce = pow(1.-clamp(abs(dot(worldN,eyeIce)),0.,1.),3.);
-              float band = .5+.5*sin(.73*line+grain*2.+eyeIce.x*5.);
+              // A widened scratch needs less energy per pixel. Fade it out
+              // before the reflected stripe spans a complete repeat.
+              float widthIce = .035 + footprint;
+              float gleam = (1.-smoothstep(.003,widthIce,score)) * (.035/widthIce)
+                 * (1.-smoothstep(.16,.42,footprint)) * (1.-smoothstep(7.,24.,vFogDepth));
+              float rimIce = max(0.,rimSnow);
+              rimIce = rimIce*rimIce*rimIce;
+              float band = .5+.5*sin(.73*line+grain*2.+viewSnow.x*5.);
               outgoingLight += glaze*(vec3(.18,.29,.35)*gleam +
                 vec3(.32,.56,.63)*rimIce*(.3+.7*band));
             }
@@ -234,7 +237,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   }
   const chunks = new Map();
   const colorCache = new Map(), skyBlend = new T.Color();
-  let lastCover = 0;
+  let lastCover = -1, skyX = NaN, skyY = NaN;
   function color(c) {
     if (c instanceof T.Color) return c;
     if (!colorCache.has(c)) colorCache.set(c, new T.Color(c));
@@ -493,6 +496,16 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     // the tunnel. Keep edges readable against the far mountain silhouette.
     const shelter = Festival.shelter(Ride.course,x,z);
     const flank = clamp(ridge*.68,-1,1);
+    // Bake the transition into a rideable wall. Contact shade at the
+    // foot and reflected sky on the upper curve survive flat storm light.
+    if (Math.abs(x) >= 7 && Math.abs(x) <= 10.5) {
+      const load = clamp(Ride.wallAt(z)/4,0,1);
+      const across = Math.abs(x);
+      const foot = Math.max(0,1-Math.abs(across-8)*.82);
+      const lip = clamp((across-9)*.81,0,1);
+      p.tint.lerp(color(lightKey.shade),foot*load*(storm ? .36 : .22));
+      p.tint.lerp(color(dunes ? 0xffdfa0 : 0xddfaff),lip*load*.28);
+    }
     const lee = .16*shelter + .21*Math.max(0,flank) + castShade(x,z);
     p.tint.lerp(color(lightKey.shade),lee*(1-.76*pool)*(1-.63*cover));
     p.tint.lerp(color(lightKey.bounce),.155*Math.max(0,-flank)*(1-shelter));
@@ -1981,15 +1994,12 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   flurries.name = 'Weather';
   flurries.frustumCulled = false;
   scene.add(flurries);
-  // The board moves through a 33 m volume. Only a wrap needs a new
-  // world origin. Wind, fall and curl are continuous functions of the
-  // simulation clock, including after a restart or a quality transition.
-  // A flake only translates. Send xyz instead of a full 4x4 transform.
-  const origins = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(T.DynamicDrawUsage);
-  field.setAttribute('flakeOrigin', origins);
-  const snowTile = new Float64Array(capacity).fill(NaN);
-  const flakes = origins.array;
-  const weatherClock = new T.Vector3();
+  // A sliding one-metre section of the same centre line used by Ride.
+  // All 540 crystals share 36 pairs, including the endpoints needed to
+  // interpolate [-2.4, 30.6) at any fractional board position.
+  const weatherPath = new Float32Array(36 * 2);
+  let weatherStart = NaN;
+  const weatherClock = new T.Vector4();
   const weatherParams = new T.Vector3(trail.wind / 3.6, climate.fall, climate.tilt);
   const size = new Float32Array(capacity * 2);
   for (let i = 0; i < capacity; i++) {
@@ -2002,15 +2012,25 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   // Billboard after view transformation. Gust phases are integrated in
   // position, so the velocity never steps at a wrap or on a camera cut.
   flurries.material.onBeforeCompile = (shader) => {
+    shader.uniforms.weatherPath = { value: weatherPath };
     shader.uniforms.weatherClock = { value: weatherClock };
     shader.uniforms.weatherParams = { value: weatherParams };
     shader.vertexShader = `
-      uniform vec3 weatherClock, weatherParams;
+      uniform vec2 weatherPath[36];
+      uniform vec4 weatherClock;
+      uniform vec3 weatherParams;
       attribute vec2 flakeSize;
-      attribute vec3 flakeOrigin;
       varying vec3 vCrystal;
     ` + shader.vertexShader.replace('#include <begin_vertex>', `
       float i = float(gl_InstanceID);
+      // Keep phase in integer centimetres until the final interpolation.
+      // Wrapping on the GPU also covers retries, seeks and density changes.
+      float z = weatherClock.w;
+      float phaseZ = float((gl_InstanceID * 1719) % 3300) * .01;
+      float at = mod(phaseZ - mod(z,33.),33.) + z - 2.4;
+      float sampleZ = at - floor(z) + 3.;
+      int j = int(floor(sampleZ));
+      vec3 flakeOrigin = vec3(mix(weatherPath[j],weatherPath[j+1],fract(sampleZ)),-at);
       float t = weatherClock.x;
       float seed = fract(i*.7548777);
       float phase = i*2.39996 + t*(.63+seed);
@@ -2031,6 +2051,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       float depth = -mvPosition.z;
       float fade = smoothstep(.8,3.1,depth)*(1.-smoothstep(23.,30.,depth));
       vCrystal = vec3(position.xy*2., fade*wrap*(.78+.22*sin(phase*2.)));
+      if (fade == 0.) {
+        gl_Position = vec4(2.,2.,2.,1.);
+        return;
+      }
       float c = cos(angle), sn = sin(angle);
       mvPosition.xy += mat2(c,sn,-sn,c) * (position.xy*flakeSize);
       gl_Position = projectionMatrix * mvPosition;
@@ -2048,19 +2072,17 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   };
   function moveWeather(s, z) {
     if (!field.instanceCount) return;
-    weatherClock.set(s.time, Ride.offset(s.x, z)+Ride.spread(s.x,z)-s.x, Ride.surface(s.x, z) + (dunes ? 0 : s.h * 0.5));
-    let changed = false;
-    for (let i = 0; i < field.instanceCount; i++) {
-      const tile = Math.floor((i * 17.19 - z) / 33);
-      if (snowTile[i] === tile) continue;
-      snowTile[i] = tile;
-      const at = i * 17.19 - tile * 33 - 2.4, k = i * 3;
-      flakes[k] = mid(at);
-      flakes[k + 1] = ground(at);
-      flakes[k + 2] = -at;
-      changed = true;
+    weatherClock.set(s.time, Ride.offset(s.x, z)+Ride.spread(s.x,z)-s.x, Ride.surface(s.x, z) + (dunes ? 0 : s.h * 0.5), z);
+    const start = Math.floor(z) - 3;
+    if (weatherStart === start) return;
+    const shift = start - weatherStart;
+    const keep = shift > 0 && shift < 36 ? 36 - shift : 0;
+    if (keep) weatherPath.copyWithin(0, shift * 2);
+    for (let i = keep; i < 36; ++i) {
+      weatherPath[2*i] = mid(start + i);
+      weatherPath[2*i+1] = ground(start + i);
     }
-    if (changed) upload(origins, field.instanceCount);
+    weatherStart = start;
   }
   const spray = new T.InstancedMesh(new T.OctahedronGeometry(.72), new T.MeshBasicMaterial(), 154);
   spray.name = 'Snow spray';
@@ -2439,7 +2461,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     gates.setColorAt(i, color(tint));
   }
   let primed = false;
-  function draw(s) {
+  let timer;
+  function draw(s, metrics) {
     const w = width || canvas.clientWidth,
       h = width ? height : canvas.clientHeight;
     if (!w || !h) return;
@@ -2482,6 +2505,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         const wideSky = storm || talgar || (!s.night && (city || canyon));
         skyWidth = Math.max(1.23 * w, (wideSky ? 2.5 : 1.94) * h);
         skyHeight = Math.ceil(skyWidth / (wideSky ? 3.059 : 2.33));
+        lastCover = -1;
         panorama.hidden = false;
         panorama.style.backgroundColor = talgar ? '#354a91' : s.night ? '#132c69' : '#c1e6fd';
         panorama.style.setProperty('--sky-tint', storm ? (s.night ? '#071c48aa' : '#5ea0ae2a') : !s.night ? 'transparent' : canyon ? '#fd541934' : city ? '#842fff32' : 'transparent');
@@ -2570,7 +2594,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     sun.color.lerp(color(lightKey.bounce),.11*(1-cloud)*(1-cover));
     scene.fog.color.lerp(color(lightKey.sky),.12*cloud*(s.night ? .25 : 1));
     scene.fog.color.lerp(color(0x202c60), cover * 0.61);
-    if (panorama) {
+    if (panorama && cover !== lastCover) {
       // Fade on the composited sky layer. The photo masks into this same
       // backing colour, so its horizon stays continuous on entering shade.
       if (cover || lastCover) {
@@ -2679,8 +2703,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         h * (0.395 - (moving ? 0.05 * airborne + 0.16 * flight.dive : 0)) - skyHeight * (s.night && !storm ? 0.56 : 0.65)
       );
       const x = (w - skyWidth) * (0.5 + Math.round(orbit * 265) / 500);
-      panorama.firstElementChild.style.transform =
-        'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+      if (skyX !== Math.round(x) || skyY !== Math.round(y)) {
+        skyX = Math.round(x);
+        skyY = Math.round(y);
+        panorama.firstElementChild.style.transform = 'translate3d(' + skyX + 'px,' + skyY + 'px,0)';
+      }
     }
 
     let placed = 0;
@@ -2860,7 +2887,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
         });
       }
     }
-    driver.render(scene, camera);
+    if (metrics?.gpu && timer === undefined) timer = Run.gpuTimer(gl);
+    if (metrics?.gpu && timer?.begin(metrics)) {
+      try { driver.render(scene, camera); }
+      finally { timer.end(); }
+    } else driver.render(scene, camera);
     // Three r160 advances the upload cache key between the colour list
     // and shadow pass. A caster then has *next* frame's key already. With
     // shadows off at takeoff, its instance matrices would lag by one draw.
@@ -2913,6 +2944,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     for (const resource of resources) resource.dispose();
     if (panorama) panorama.hidden = true;
     sun.shadow.dispose();
+    timer?.dispose();
     driver.dispose();
     if (!gl.isContextLost()) driver.forceContextLoss();
   };

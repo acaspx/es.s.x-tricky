@@ -68,20 +68,18 @@
   width:max(100%,150cqh);height:auto;aspect-ratio:1.5;left:50%;top:50%;
   transform:translate(-50%,-50%);background:var(--portraits) var(--tile) / 201% 201% no-repeat;
 }
-/* Shared stencil, depth and highlight for all three event titles. */
+/* One ink edge and a short bevel keep the counters open on small cards. */
 #menu .eventCard strong {
-  --rim:#f4ffff;
-  --bounce:#55caff;
-  color:#081936;
+  --rim:#041535;
+  color:#fff;
   transform:skew(-12deg) rotate(-2deg);
   transform-origin:left bottom;
+  letter-spacing:.005em;
   paint-order:stroke fill;
-  -webkit-text-stroke:.14em var(--rim);
-  text-shadow:0 .039em var(--rim),-.035em .072em var(--rim),
-    -.064em .114em var(--bounce),-.082em .148em #081633,-.09em .19em .14em #020c2c99;
+  -webkit-text-stroke:.09em var(--rim);
+  text-shadow:0 .045em var(--rim),0 .1em .13em #01092280;
 }
-#menu #race strong {--rim:#ecff64;--bounce:#9dce08}
-#menu #style strong {--bounce:#59b3eb}
+#menu #style strong {color:#0a2046;--rim:#f6fcff}
 #menu :is(#pilotName,#courseName,.extras button) {
   paint-order:stroke fill;
   -webkit-text-stroke:.08em #05132d;

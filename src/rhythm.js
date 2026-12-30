@@ -398,12 +398,16 @@ const Rhythm = (() => {
     // Release the hand before crossing flat or reaching for a grab.
     const edgeHold=flow*(s.sidecut || 0)*(1-release)*smooth(Math.abs(arc));
     const tuckIn=flow*(s.approach || 0);
+    // As the rider releases one edge, lead the board with the head and
+    // unwind the shoulders through flat. Preserve loaded grab targets.
+    const look = flow * ((s.edgeAxis ?? lean) - (s.sidecut ?? lean)) * (1-brake);
+    const switchWeight = Math.min(1,Math.abs(look));
     const impactAge = s.landingTime >= 0 ? s.time - s.landingTime : -1;
     const settleHit = impactAge > 0 ? flow*(s.powder||0)*sin(PI*clamp(impactAge/.32))**2 : 0;
     const catchRail = s.reduced ? 0 : rail*sin(PI*clamp((s.railTime||0)/.22))**2;
     const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
-      .074*Math.abs(edgeHold)+.048*tuckIn+.041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
+      -.033*switchWeight + .074*Math.abs(edgeHold)+.048*tuckIn+.041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
       .093*wallFlex + .086*spinLoad - .082*rebound +
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -439,7 +443,7 @@ const Rhythm = (() => {
       -0.22 +
       (nova ? 0.37 : -0.18) * dance +
       (nova ? 0.15 : -0.17) * floating +
-      .19*spinLoad*(s.spinDir || 0) + .083*rebound*lean - .32*railSet + accent.twist*hold + .12*shiftEdge + .29 * lean - .19 * set + .15 * press +
+      -.085*look + .19*spinLoad*(s.spinDir || 0) + .083*rebound*lean - .32*railSet + accent.twist*hold + .12*shiftEdge + .29 * lean - .19 * set + .15 * press +
       0.2 * turn +
       0.42 * folded -
       0.32 * rail +
@@ -467,7 +471,7 @@ const Rhythm = (() => {
       0.29 * kick +
       0.14 * floating * (nova ? 1 : -1) +
       0.8 * crash;
-    const head = -.14*change + .083*bite - .105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
+    const head = -.17*look - .14*change + .083*bite - .105 * arc -0.74 - .32 * speed + .21 * set - .21 * press - 0.29 * counter - 0.14 * offAxis - 0.28 * lean - 0.35 * turn + 0.38 * side * reach + 0.3 * dance;
     // Each rig owns one output, so an entire pack can change edges or
     // land together without creating a new object for every pose.
     out.id = id;
@@ -498,6 +502,7 @@ const Rhythm = (() => {
     out.coil = coil;
     out.move = move;
     out.top = top;
+    out.look = look;
     out.hips = hips;
     out.pitch = pitch;
     out.twist = twist;
@@ -695,7 +700,7 @@ const Rhythm = (() => {
     // Balance with a relaxed leading forearm as the inside knee loads.
     const follow = p.weight - .34 * p.change;
     hand[0] -= d * (.112 * p.settle + .038 * p.flex) + .065 * follow;
-    hand[1] += (.072 - .083 * swing) * p.settle + d * (.17 * follow + .1 * p.change);
+    hand[1] += (.072 - .083 * swing) * p.settle + d * (.17 * follow + .1 * p.change + .064 * p.look);
     hand[2] += (.06 - .17 * swing) * p.settle + .16 * d * follow - .08 * p.change;
     // One quiet wrist target for an edge, with the inside hand low.
     // Keep contact, rail and aerial targets independent of the carve.

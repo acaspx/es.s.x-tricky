@@ -59,7 +59,7 @@ function jump(f,release) {
     });
     if (!flying && s.air) {
       assert.equal(s.launchFrom,'ramp');
-      takeoff={perfect:s.perfect,energy:s.cleanTakeoff,seconds:s.airLength};
+      takeoff={remaining:f.end-s.z,perfect:s.perfect,energy:s.cleanTakeoff,seconds:s.airLength};
     }
     peak=Math.max(peak,s.h);
     if (flying && !s.air) {
@@ -86,6 +86,7 @@ test('35 polished runs have a downhill approach and a real, timing-sensitive lip
       assert.equal(Ride.chuteView({...state,reduced:true}),0);
       assert.equal(Ride.chuteView({...state,z:end}),0);
       const early=jump(f,7), timed=jump(f,1.3);
+      assert.ok(early.remaining<=2.5 && timed.remaining<=1.31,label);
       assert.ok(!early.perfect && timed.perfect && timed.energy>early.energy,label);
       assert.ok(timed.seconds>early.seconds && timed.peak>early.peak,label);
     }
@@ -120,5 +121,5 @@ test('a saved 0.37.1 sprint replays on the older descent and restores the new mo
   assert.equal(replay.score,2860);
   assert.equal(Math.round(replay.time/Ride.dt),947);
   assert.ok(Ride.lineAt(735));
-  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],21);
+  assert.equal(Challenges.begin(Ride.practice('sprint','nova')).bytes[0],22);
 });

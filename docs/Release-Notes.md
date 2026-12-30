@@ -2,6 +2,14 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.40.0 · Through the storm
+
+- Set an edge earlier with a small stick movement. A quick reversal unloads the board more smoothly, with the rider looking into the turn.
+- Queue a Manual or Pro jump in the last 140 ms before landing. A jump held on a flight ramp rides higher up the face. Gap takeoffs retain their previous timing.
+- See the foot and lip of curved walls more clearly. Ice, visors and fabric get cleaner highlights. Story Mode, Trick Run and Cup titles keep their depth with a single outline.
+- Track GPU samples on supported devices with **Settings → Display → Show frame rate**. The [Whiteout review](Whiteout-Review.md) separates measured fixes from the unresolved remote frame delay.
+- New challenge links use replay format 22. Older links retain their original handling. Both players should update before exchanging new challenges.
+
 ## 0.39.0 · Holding the edge
 
 - Catch up after a long frame without changing the board’s 120 Hz physics. Recovery uses recent simulation cost to keep steering events in order.
