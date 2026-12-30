@@ -1,4 +1,4 @@
-/* SkyShredX | Simulation in metres and seconds. The renderer and input layer are separate. */
+/* PeakShredX | Simulation in metres and seconds. The renderer and input layer are separate. */
 'use strict';
 const Ride = (() => {
   const roster = typeof module !== 'undefined' ? require('./roster') : Roster;
@@ -1058,6 +1058,7 @@ const Ride = (() => {
       salute: 0,
       expression: 0,
       tuck: 0,
+      boostFlow: 0,
       tuckHeld: false,
       tuckInput: empty(),
       grindPose: 0,
@@ -3047,6 +3048,9 @@ const Ride = (() => {
     s.boost = !s.down && (s.surge > 0 || s.rush > 0 || ((s.assist ? s.boostLatch : boost) && s.charge > 0));
     const straight = s.tuckHeld && !s.air && !s.rail && !s.down && !s.windup && !s.load
       ? (1 - Math.abs(steer)) ** 2 : 0;
+    // A presentation envelope on the fixed clock. Never feeds speed, grip or scoring.
+    const power = s.boost ? 1 : 0;
+    s.boostFlow = s.down ? 0 : s.boostFlow + (power - s.boostFlow) * Math.min(1, (power ? 19 : 14) * t);
     const tuck = s.boost && !s.air && !s.rail ? 1 : straight;
     s.tuck += (tuck - s.tuck) * Math.min(1, 8 * t);
     s.grindPose += (Number(!!s.rail) - s.grindPose) * Math.min(1, 18 * t);

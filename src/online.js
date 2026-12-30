@@ -103,7 +103,7 @@ function privateRace({ canRide, onLobby, onStart, onResults, onError, onConnecti
     });
     const data = await result.json().catch(() => null);
     if (!data && result.status >= 500) throw new Error('Server unavailable.');
-    if (!data) throw new Error('This host needs the SkyShredX room server. Use npm start for local play.');
+    if (!data) throw new Error('This host needs the PeakShredX room server. Use npm start for local play.');
     if (!result.ok) throw Object.assign(new Error(data.error), { status: result.status });
     if (data.token) token = data.token;
     info = data;

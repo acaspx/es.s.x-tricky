@@ -222,6 +222,9 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
       s.time = z / 26;
       s.z = z;
       s.night = z > 400;
+      s.boost = z >= 301 && z < 5350;
+      s.boostFlow = Number(s.boost);
+      s.v = s.boost ? 39 : 22;
       s.x = z % 2 ? -5 : 5;
       s.ghost = z === 362 || z === 1290 ? { ...Ride.start('race', 'jett'), x: -s.x, z: z + 10 } : null;
       if (z === 301) {
@@ -424,6 +427,17 @@ test('six riders share contact and name buffers, tracks stop at takeoff and rese
   draw(s);
   assert.ok(smoke.visible && smoke.count > 0 && smoke.count <= smoke.instanceMatrix.count);
   assert.ok(smoke.instanceMatrix.array.every(Number.isFinite));
+  Object.assign(s,{ boost:true, boostFlow:1, v:40, charge:78 });
+  draw(s);
+  assert.ok(ribbon.visible);
+  assert.equal(ribbon.geometry.drawRange.count,96);
+  const rgba=ribbon.geometry.attributes.color;
+  for (let i=0; i<64; i++) {
+    assert.ok(rgba.getW(i)>=0 && rgba.getW(i)<=.56);
+    const z=ribbon.geometry.attributes.position.getZ(i);
+    assert.ok(Math.abs(z+s.z)<4);
+  }
+  assert.ok(rgba.getW(1)>.3 && rgba.getW(15)===0);
   Object.assign(s, { signature: true, h: 3, air: 0.4, special: 0.35 });
   for (let i = 0; i < 30; i++) {
     s.time += 1 / 60;

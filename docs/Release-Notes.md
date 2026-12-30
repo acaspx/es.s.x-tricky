@@ -1,6 +1,13 @@
-# SkyShredX release notes
+# PeakShredX release notes
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
+
+## 0.41.0 · PeakShredX
+
+- Look for PSX on the home screen. The game keeps your progress at the same address. Open **Locker** for boards and **Preview** to practice your rider’s move.
+- Follow a pair of translucent trails as the rider tucks into a boost. Gold shows your remaining percentage. A cyan countdown means free speed. Reduced motion keeps the readout and removes the trails.
+- Listen for 43 new calls across two voices. The mountain host gives course advice and the event announcer tracks Kai, calls signature landings and celebrates World Tour rewards. A new jump or a fall clears the last reaction.
+- Open **How to Play** for the basic controls. Expand the sections you need for combinations, unlocks, controller or touch play.
 
 ## 0.40.0 · Through the storm
 

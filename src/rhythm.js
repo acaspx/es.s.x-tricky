@@ -398,6 +398,9 @@ const Rhythm = (() => {
     // Release the hand before crossing flat or reaching for a grab.
     const edgeHold=flow*(s.sidecut || 0)*(1-release)*smooth(Math.abs(arc));
     const tuckIn=flow*(s.approach || 0);
+    // On a straight, trail the elbows and lower the shoulders into the wind.
+    // Open the leading arm back up for balance as pressure builds on an edge.
+    const sprint = flow * (s.boostFlow || 0) * speed * (1 - .8*brake) * (1 - Math.min(1,pressure));
     // As the rider releases one edge, lead the board with the head and
     // unwind the shoulders through flat. Preserve loaded grab targets.
     const look = flow * ((s.edgeAxis ?? lean) - (s.sidecut ?? lean)) * (1-brake);
@@ -407,7 +410,7 @@ const Rhythm = (() => {
     const catchRail = s.reduced ? 0 : rail*sin(PI*clamp((s.railTime||0)/.22))**2;
     const spinLoad = air * Math.sin(PI*clamp(s.roll || 0))**2 * (1-reach) * (1-brace);
     const dip =
-      -.033*switchWeight + .074*Math.abs(edgeHold)+.048*tuckIn+.041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
+      .043*sprint - .033*switchWeight + .074*Math.abs(edgeHold)+.048*tuckIn+.041*Math.abs(bite) - .036*release + .058*catchRail + .038*settleHit +
       .093*wallFlex + .086*spinLoad - .082*rebound +
       stance.drop * pressure +
       poseBeat * (id === 'rook' ? .15 : id === 'jett' ? .1 : -.055) +
@@ -433,7 +436,7 @@ const Rhythm = (() => {
     const top = .16 + (restHeight - .16) * (1 + (fit.legs - 1) * (1 - .65*reach));
     const hips = .048*edgeHold+.037*bite - .046*weight + .038*change + .18*railSet + .049*shiftEdge - .053*skid + .082 * arc + (0.14 + 0.075 * edge) * lean + 0.21 * tilt - .07 * press + (tip ? 0.18 : 0.07) * side * reach + 0.04 * turn + 0.12 * counter;
     const pitch =
-      .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
+      -.078*sprint + .26 * lotus -0.25 * (s.coilY || 0) + 0.22 * brake - 0.15 - 0.83 * (0.88 - restHeight) - 0.43 * reach - 0.28 * speed - 0.12 * folded + 0.15 * dance;
     const twist =
       .17*change - .065*bite - .15*weight + .10*settle + stance.counter * (drive * turn - arc) + .31 * lotus + poseBeat * (id === 'riff' ? -.54 : id === 'vesper' ? .64 : id === 'mika' ? -.35 : .25) +
       -0.51 * (s.coilX || 0) + 0.54 * offAxis + 0.23 * counter +
@@ -515,6 +518,7 @@ const Rhythm = (() => {
     out.lean = lean;
     out.rail = rail;
     out.speed = speed;
+    out.sprint = sprint;
     out.kick = kick;
     out.tilt = tilt;
     out.air = air;
@@ -688,7 +692,8 @@ const Rhythm = (() => {
     hand[2] += 0.31 * p.load - 0.18 * p.spring;
     // Drop the inside glove and sweep the trailing hand through the edge
     // change. The grab blend below retains final control of contact.
-    hand[0] += d * p.reachBias;
+    hand[0] += d * (p.reachBias - .055*p.sprint);
+    hand[2] += (lead ? .052 : .13)*p.sprint;
     hand[1] -= .22 * Math.max(0, d * p.arc) + d*.11*p.shiftEdge;
     hand[2] += .115 * d * p.arc;
     hand[1] -= .32 * d * rail * tilt;
@@ -860,6 +865,22 @@ const Rhythm = (() => {
     return 1 - 0.8 * u * u;
   }
 
+  // A short, tapered pressure wake under the board, separate from the
+  // coloured trick tips. Both cameras use the same reserve and slip signal.
+  function boostTrail(s, out) {
+    const flow = s.boostFlow ?? Number(!!s.boost);
+    if (s.reduced || s.flyover || s.down || s.finish || flow < .035 || s.v < 3) return false;
+    const free = Math.max(s.rush || 0,s.surge || 0);
+    const speed = smooth((s.v - 10) / 34);
+    const fuel = free ? clamp(free / 1.5) : clamp((s.charge || 0) / 100);
+    out.tint = free ? '#03d9ff' : '#ffac12';
+    out.width = (.142 + .082 * fuel) * flow;
+    out.length = (1.08 + 1.72 * speed + .56 * fuel) * flow;
+    out.slip = Math.max(-.52, Math.min(.52, (s.vx || 0) / Math.max(12,s.v)));
+    out.bend = (s.carveLean || 0) * .23;
+    out.opacity = flow * (.435 + .115 * fuel) * (s.air || s.rail ? .46 : 1);
+    return true;
+  }
   const trailSamples = 48;
   function ribbons(capacity = trailSamples, hz = 145) {
     const points = Array.from({ length: capacity }, () => ({ a: {}, b: {} }));
@@ -938,6 +959,6 @@ const Rhythm = (() => {
     b.x=x; b.y=y; b.w=w; b.h=h;
     return y;
   }
-  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, riderTrail, pulse, trailSamples };
+  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, boostTrail, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

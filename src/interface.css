@@ -603,9 +603,6 @@ body[data-view='run'] #caption {
 #menu .utilityPlate #locker:focus-visible {
   outline-offset: 0;
 }
-#menu .boardNav button {
-  min-height: 44px;
-}
 #menu .pilotList button:not([aria-pressed='true']):hover {
   background: #2f5292;
 }
@@ -646,9 +643,6 @@ body[data-view='run'] #caption {
 @media (max-height: 560px) and (aspect-ratio>6/5) {
   #menu #cup.shortSeries strong {
     font-size: min(13cqw, 37cqh);
-  }
-  #menu .boardNav button {
-    min-height: 32px;
   }
   #menu #filmToggle {
     min-height: 22px;

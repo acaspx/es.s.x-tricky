@@ -471,7 +471,7 @@ const FieldPrint = (() => {
         flash(c,343,0,572,192,dark);
         for (let i=0;i<23;i++) flash(c,299+23*i,18,10,15,accent);
         type(c,roster.get(id).name.toUpperCase(),ice,519,83,114,230,'center');
-        type(c,'S K Y S H R E D   /   ' + serial,color,515,139,21,207,'center');
+        type(c,'P E A K S H R E D X   /   ' + serial,color,515,139,21,207,'center');
         emblem(c,id,146,94,76,dark,ice);
         disk(c,877,96,63,dark);
         type(c,r.number,color,877,87,121,107,'center');

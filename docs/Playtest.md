@@ -1,6 +1,18 @@
-# Playtest log · 0.40.0
+# Playtest log · 0.41.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## PeakShredX · 0.41.0
+
+**Movement.** All 136 scripted runs across seven courses produced the same result data as 0.40.0. The rider lowers their shoulders and sweeps their arms back as boost builds. Edge pressure and braking ease out the pose. Local tests exercise all 56 rider and course combinations, the free boost timer, recovery after release, reduced motion and both drawing paths. The 3D wake shares the trick trail buffer and reserves 64 vertices.
+
+**Listening.** Checked the 43 new calls after splitting and leveling, removed two audible counts and aligned captions with the takes. The radio host gives guidance. A second voice covers events, Kai and rider highlights. Following a landing, the reaction waits for a rider cheer and expires at 2.45 seconds, the next jump or a fall. Combo tier calls take priority. General reactions still include earlier recordings.
+
+**Design references.** The [SSX Tricky review](https://gamefaqs.gamespot.com/ps2/469884-ssx-tricky/reviews/34729) and [SSX 3 radio retrospective](https://www.nme.com/features/ssx-3s-vibes-are-the-reason-we-got-burnout-paradise-and-forza-horizon-3015507) informed the split between hype and mountain guidance. The [Halo Infinite sound team](https://www.halowaypoint.com/news/inside-infinite-march-2021) and [Rocket League mix breakdown](https://www.rocketleague.com/news/under-the-hood--an-inside-look-at-hdr-audio-coming-to-rocket-league?lang=en) informed which sounds get space during a call.
+
+**Browser and performance.** In remote Chrome, checked the header, rider tiles, Boards tab, help, pause and restart. A Whiteout run with Nova showed 11% remaining at 129 km/h while boosting. The wake was faint on pale snow, so the final tuning widens and deepens the colour. The pause display again read **2 FPS** in 3D. This remains unresolved on the remote display. A separate 324-sample stress test per course gave 0.66–2.19 ms at p95 for simulation and scene work, with two frames over 16.67 ms on Ember and one on Everest. This CPU test excludes GPU drawing and display time.
+
+**Next checks.** On a physical GPU, compare Whiteout with Kestrel at the same resolution. Check the gold wake on sunlit snow and salt, then listen for the shift from rail to free boost with music on. Confirm the countdown remains readable at phone width.
 
 ## Whiteout Pass · 0.40.0
 

@@ -23,6 +23,8 @@
     linear-gradient(115deg,#08122a 15%,#4482bb 26%,#9acbff 33%,#305480 39%,#091a3d 55%,#204e85 69%,#071636 85%);
 }
 #menu .imprint::after { height:100%;background:linear-gradient(179deg,#ffffff36,transparent 45%,#0c18321f 46%,transparent 87%,#efffff48) }
+#menu .forecast.wind {gap:.32em}
+#menu .forecast.wind small {font-size:.73em;text-transform:none;color:#d4efff}
 #menu .imprint h1 {filter:drop-shadow(0 3px 2px #02051d88)}
 #menu .discipline,#menu .edition span {text-shadow:0 1px 3px #011336,0 0 8px #031635}
 #menu .eventsPlate,#menu .riderPlate,#menu .mountainPlate {

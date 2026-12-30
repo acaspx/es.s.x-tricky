@@ -93,9 +93,10 @@ test('radio follows the actual race, gives the rider space, then calls the highl
     }
     listen(70,.5);
     listen(80,.6,['superLand'],false);
-    listen(81,.61);
+    listen(80.12,.61);
     assert.deepEqual(calls.slice(old),[mid]);
-    listen(84,.63);
+    listen(81,.63);
+    assert.deepEqual(calls.slice(old),[mid,'wall']);
     listen(128,.90);
     const win = mode==='race' && place===1;
     radio.finish(win);
@@ -114,10 +115,10 @@ test('radio follows the actual race, gives the rider space, then calls the highl
     if (time === 60) s.events.push('superLand');
     radio.observe(s,false);
     s.events = [];
-    s.time += 2;
-    radio.observe(s);
+    s.time += 1;
+    radio.observe(s,false);
     assert.equal(calls.length,old+time/30-1);
-    s.time += 2;
+    s.time += .5;
     radio.observe(s);
     radio.stop();
   }

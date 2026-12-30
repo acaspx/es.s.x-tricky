@@ -51,10 +51,14 @@ const Soundscape = (() => {
     const breeze = .73 + .32*gust + .045*Math.sin((s.time || 0)*1.34 + id);
     out.railHz = c.steel + s.v * 24 + 340 * (s.balance || 0);
     out.air *= .42 * breeze * (1-.74*shade) * (talking ? .63 : 1);
+    // Shape the existing wind filter with the same attack/release as the
+    // wake. A soft low rush leaves the announcer's consonants clear.
+    const boost = s.down ? 0 : (s.boostFlow || 0);
+    out.air += boost * speed * (talking ? .018 : .044) * (1 - .65*shade);
     out.edge = flying ? 0.016 * (1 - solo) : (s.rail ? 0.038 :
       0.035 + .046 * pressure + .11 * pressureHit + .018 * (s.compression || 0)) * speed;
     out.brightness = 120 + 320*c.grain + 85*gust + 18 * s.v + 710 * s.edgeLoad + 800 * pressureHit + 210 * pitch + 950 * s.braking -
-      250 * s.looseSnow + (s.rail ? 2400 : 0) + (s.boost ? 460 : 0) + (s.ice || 0)*870 + (s.driveTime ? 315 : 0);
+      250 * s.looseSnow + (s.rail ? 2400 : 0) + boost*540 + (s.ice || 0)*870 + (s.driveTime ? 315 : 0);
     out.effects = 1 - solo;
     return out;
   }

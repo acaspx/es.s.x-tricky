@@ -1,4 +1,4 @@
-/* SkyShredX • rider selection, equipment and common menu controls */
+/* PeakShredX • rider selection, equipment and common menu controls */
 [data-pilot="zen"] .photo::before, [data-pilot="riff"] .photo::before {
   background-image:url(../assets/riff.webp);
   background-position:50% 0;
@@ -69,11 +69,11 @@
 #menu #locker { flex-direction:row; }
 #menu #locker .legend { padding:0; gap:.46em; justify-content:center; font-size:inherit; }
 #menu #locker .legend::after { display:none; }
-#menu #locker .productShot, #menu .boardNav, #menu .deckInfo, #menu #deckState { display:none; }
+#menu #locker .productShot, #menu .deckInfo { display:none; }
 #menu #locker:hover .deckInfo { background:none; color:inherit; }
 #menu .utilityPlate button:hover, #menu #menuTools button:hover { background:var(--lime); color:var(--ink); }
 @media(min-width:760px) and (min-height:510px) {
-  #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 8% 17% 16% 13%; }
+  #menu .utilityPlate { grid-template-columns: minmax(0,1fr) 18% 17% 14%; }
   #menu #locker {
     display:grid; grid-template-columns:17% minmax(0,1fr) 24%; grid-template-rows:1fr 1fr;
     column-gap:.5vw; row-gap:0; padding:0 1vw; text-align:left; justify-content:stretch;
@@ -86,14 +86,7 @@
     grid-area:1/3/3/4; display:flex; align-self:center; justify-content:start; gap:.36em;
     min-height:0; font-size:clamp(14px,1.38vw,26px);
   }
-  #menu #locker:has(.locked) .deckInfo { grid-area:1/3; align-self:end; }
-  #menu #deckState.locked {
-    display:block; grid-area:2/3; align-self:start; margin-top:3px;
-    font:700 clamp(11px,1vw,19px)/1 var(--type); white-space:nowrap;
-    overflow:hidden; text-overflow:ellipsis;
-  }
-  #menu .boardNav { display:flex; gap:4px; }
-  #menu .boardNav button { height:100%; font:400 32px/1 Arial,sans-serif; }
+
 }
 @media(max-width:540px) {
   #menu #homeRiders {font-size:clamp(10px,2.5vw,13px)}

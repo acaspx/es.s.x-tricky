@@ -1221,7 +1221,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       box(side*6.8, 10, 4.86, 6.75, .64, .4, navy);
       box(side*6.8, 9.76, 4.86, 6.75, .09, .1, cyan, 0, solid);
     }
-    sign('SKYSHREDX', 0, 9.65, 4.86, 7.2, 1.09, '#061633', '#e4ff25');
+    sign('PEAKSHREDX', 0, 9.65, 4.86, 7.2, 1.09, '#061633', '#e4ff25');
   }
   // The old overhead gantry crossed the new landing arc.
   if (trail.finale.start < endZ) sign(trail.finale.name.toUpperCase(), 8.3, trail.finale.start - 13, 2.72, 5.6, 1.2);
@@ -2115,7 +2115,10 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   scene.add(mist);
   const rivalSamples = 14;
   const traces = crew.map((_, i) => i ? Rhythm.ribbons(rivalSamples, 72) : Rhythm.ribbons());
-  const vertexCount = 4 * (Rhythm.trailSamples * 4 + (crew.length - 1) * rivalSamples * 2);
+  // Two feathered strips, two halves per strip, four spans per half.
+  // Reserve 64 vertices in the existing transparent batch. No extra pass.
+  const wakeSteps = 4;
+  const vertexCount = 4 * (4 * wakeSteps + Rhythm.trailSamples * 4 + (crew.length - 1) * rivalSamples * 2);
   const streaks = new T.BufferGeometry();
   const trailIndices = [];
   for (let i = 0; i < vertexCount; i += 4) trailIndices.push(i, i+1, i+2, i+2, i+1, i+3);
@@ -2176,6 +2179,31 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
   }
+  const wake = {}, wakePoint = new V();
+  function wakeVertex(matrix, tint, side, edge, t) {
+    const fade = 1 - t;
+    const distance = t * wake.length;
+    // The root follows the slope and bank, independent of trick rotations.
+    const drift = distance * (-wake.slip + wake.bend*t);
+    const gap = .21 + .14*t;
+    wakePoint.set(drift + side*gap + edge*wake.width*(1-.68*t), .118+.055*t, .12+distance)
+      .applyMatrix4(matrix);
+    strokePos.setXYZ(cursor, wakePoint.x, wakePoint.y, wakePoint.z);
+    strokeColor.setXYZW(cursor++, tint.r, tint.g, tint.b, edge === 0 ? wake.opacity*fade : 0);
+  }
+  function boostWake(s, root) {
+    if (!root.visible || !Rhythm.boostTrail(s, wake)) return;
+    const tint = color(wake.tint);
+    for (let side=-1; side<=1; side+=2) for (let edge=-1; edge<1; edge++) {
+      for (let i=0; i<wakeSteps; i++) {
+        const a=i/wakeSteps, b=(i+1)/wakeSteps;
+        wakeVertex(root.matrixWorld,tint,side,edge,a);
+        wakeVertex(root.matrixWorld,tint,side,edge+1,a);
+        wakeVertex(root.matrixWorld,tint,side,edge,b);
+        wakeVertex(root.matrixWorld,tint,side,edge+1,b);
+      }
+    }
+  }
   function boardTrail(s) {
     cursor = 0;
     for (let i = 0; i < crew.length; i++) {
@@ -2190,6 +2218,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
       traces[i](s.time, active, tipA, tipB, streak, edgeTrail.duration);
     }
+    boostWake(s, crew[0].root);
     ribbon.visible = cursor > 0;
     if (cursor) {
       streaks.setDrawRange(0, cursor / 4 * 6);

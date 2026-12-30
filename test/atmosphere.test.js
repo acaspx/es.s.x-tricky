@@ -142,7 +142,7 @@ test('commentator respects silence, real events, captions, cooldowns and a new a
   observe(20, { stylePower: 100 });
   observe(28, { specials: 1, events: ['bank', 'signature'] });
   observe(35, { skims: 1, events: ['bank', 'signature'] });
-  assert.deepEqual(calls.slice(1), ['linked.mp3', 'surge.mp3', 'signature2.mp3', 'tight.mp3']);
+  assert.deepEqual(calls.slice(1), ['linked.mp3', 'surge.mp3', 'jettMove.mp3', 'tight.mp3']);
   prefs.mute = true;
   booth.begin(s);
   assert.equal(calls.length, 5);

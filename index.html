@@ -4,12 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#095bea" />
-    <title>SkyShredX • Arcade Snowboarding</title>
-    <link rel="preload" as="image" href="assets/skyshredx.webp" />
-    <link rel="icon" href="assets/mark.svg" />
-    <link rel="preload" as="image" href="assets/faces-a.webp" />
-    <link rel="preload" as="image" href="assets/faces-b.webp" />
-    <link rel="preload" as="image" href="assets/peaks/view-0.webp" />
+    <title>PeakShredX • Arcade Snowboarding</title>
+    <link rel="preload" as="image" href="assets/peakshredx.svg" />
+    <link rel="icon" href="assets/psx.svg" />
+    <link rel="preload" as="image" fetchpriority="high" href="assets/faces-a.webp" />
+    <link rel="preload" as="image" fetchpriority="high" href="assets/faces-b.webp" />
+    <script>
+      // Request the returning player's actual mountain before the renderer and audio load.
+      (() => {
+        let course = 0;
+        try {
+          const saved = JSON.parse(localStorage.getItem('driftline.records.v1'))?.course;
+          if (Number.isInteger(saved) && saved >= 0 && saved < 7) course = saved;
+        } catch {}
+        const photo = document.createElement('link');
+        photo.rel = 'preload';
+        photo.as = 'image';
+        photo.fetchPriority = 'high';
+        photo.href = 'assets/peaks/' + (course === 6 ? 'liwa' : 'view-' + course) + '.webp';
+        document.head.append(photo);
+      })();
+    </script>
     <link rel="prefetch" as="image" href="assets/peaks/liwa.webp" />
     <link rel="prefetch" as="image" href="assets/ridge.png" />
     <link rel="prefetch" as="image" href="assets/aurora.png" />
@@ -152,11 +167,11 @@
     </aside>
     <main id="menu" data-selected="nova">
       <div class="folio imprint">
-        <img class="emblem" alt="SSX" src="assets/mark.svg" />
-        <h1><img src="assets/skyshredx.webp" width="1580" height="247" alt="SkyShredX" /></h1>
+        <img class="emblem" alt="PSX" src="assets/psx.svg" />
+        <h1><img src="assets/peakshredx.svg" width="926" height="144" alt="PeakShredX" /></h1>
         <span class="discipline">Arcade snowboarding</span>
         <div class="edition">
-          <span>V. 0.40.0</span>
+          <span>V. 0.41.0</span>
           <a href="https://github.com/acaspx" target="_blank" rel="noopener noreferrer"
              aria-label="by acaspx on GitHub (opens in a new tab)">
             <svg aria-hidden="true"><use href="#peaks"/></svg>
@@ -180,7 +195,7 @@
             <svg viewBox="0 0 28 28" aria-hidden="true">
               <path d="M4 9h11a3.5 3.5 0 1 0-3.5-3.5M2 14h20a3 3 0 1 0-3-3M5 19h10a3.5 3.5 0 1 1-3.5 3.5" />
             </svg>
-            <b id="windSpeed">12</b>
+            <b id="windSpeed">12</b><small>km/h</small>
           </span>
           <span class="peakSpace"></span>
           <span class="peakData"><b id="difficulty">Beginner</b></span>
@@ -263,12 +278,7 @@
             <canvas id="boardArt" width="680" height="178" aria-hidden="true"></canvas>
           </span>
           <span class="deckInfo"><span id="deckName">Factory</span></span>
-          <span id="deckState" aria-live="polite"></span>
         </button>
-        <div class="boardNav" aria-label="Browse boards" role="group">
-          <button id="deckBack" aria-label="Previous board">‹</button>
-          <button id="deckNext" aria-label="Next board">›</button>
-        </div>
         <button id="help">
           <svg><use href="#pad" /></svg>How to play
         </button>
@@ -339,6 +349,7 @@
         <div id="bar" role="meter" aria-label="Boost reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <svg><use href="#bolt" /></svg>
           <div><i id="charge"></i></div>
+          <b id="boostReadout" aria-hidden="true"></b>
         </div>
         <b id="hint">Shift · Boost</b>
         <div id="stylePanel">
@@ -484,22 +495,24 @@
       <p id="roomHint" role="status"></p>
     </template>
     <template id="guide">
-      <p>Your board accelerates automatically. Steer into a ramp, grab in the air and let go before landing.</p>
+      <p>Speed builds automatically. Line up a ramp and release your grab before landing.</p>
       <div class="guide">
-        <div><b data-bind="steer"></b><span>Steer on snow, spin in the air</span></div>
+        <div><b data-bind="steer"></b><span>Carve on snow · Spin in air</span></div>
         <div><b data-bind="Space"></b><span id="jumpGuide"></span></div>
         <div><b data-bind="flip"></b><span id="flipGuide">Up tucks, Down brakes. Press again in the air to flip.</span></div>
         <div><b data-bind="KeyX"></b><span id="trickGuide"></span></div>
-        <div><b data-bind="KeyV"></b><span>Hold in air to kick the board behind you. LT on controller.</span></div>
-        <div><b data-bind="KeyC"></b><span>Hold on snow to save a combo for up to 2 s. Costs speed.</span></div>
+        <div><b data-bind="KeyV"></b><span>Hold in air to arch back · LT on controller</span></div>
+        <div><b data-bind="KeyC"></b><span>Tail press · Trade speed for 2 s of combo time</span></div>
         <div><b data-bind="ShiftLeft"></b><span id="boostGuide"></span></div>
         <div><b>Enter</b><span>Signature or super · charged meter</span></div>
         <div><b>P</b> / <b>R</b><span>Pause / restart</span></div>
       </div>
+      <details><summary>Controller &amp; touch</summary>
       <p class="padGuide">
         Gamepad · Left stick or D-pad, A jump, X trick or grab, RT boost, LB tail press, Start pause, Y restart offline. In
         Assisted mode turn on Extra touch buttons in Settings for separate Jump and Flip controls.
       </p>
+      </details>
       <details><summary>Story mode &amp; rewards</summary>
       <p>Select a rider with left or right, swipe, or tap a portrait. In <b>First Tracks</b>,
         place in the top three, score 18,000 in Skyline Jam, then beat Kai one on one.
@@ -511,8 +524,7 @@
       <details><summary>Race &amp; routes</summary>
       <p>
         Beat five rivals in <b>Quick Race</b> or chase the Trick Run targets for this mountain.
-        <b id="medalTargets"></b>. Your board accelerates automatically. Finish a personal best in Race to chase its ghost on the next
-        run. For <b>Summit Tour</b>, choose the mountain name and ride all five in sequence. Each goal adds 5,000
+        <b id="medalTargets"></b>. Set a personal best to chase your ghost on the next run. For <b>Summit Tour</b>, choose the mountain name and ride all five in sequence. Each goal adds 5,000
         points to your tour score.
       </p>
       <p>
@@ -653,7 +665,7 @@
             <option value=".6">60%</option>
           </select></label
         >
-        <label>Controller vibration<input id="rumble" type="checkbox" /></label>
+        <label>Vibration<input id="rumble" type="checkbox" /></label>
         <label>Extra touch buttons<input type="checkbox" id="extraTouch" /></label>
         <label for="touchOpacity">Touch opacity <output id="touchOut" for="touchOpacity"></output>
           <input id="touchOpacity" type="range" min="25" max="100" step="5" />

@@ -755,7 +755,27 @@ function mountain(canvas, slowDevice=false, preview=false) {
   const flight = {};
   const plates = [];
   const traces = Array.from({ length: 6 }, (_, i) => i ? Rhythm.ribbons(14,72) : Rhythm.ribbons());
-  const ribbon = {};
+  const ribbon = {}, wake = {};
+  function boostWake(s,x,y,k) {
+    if (!Rhythm.boostTrail(s,wake)) return;
+    const h = k*wake.length*.53;
+    const gradient = c.createLinearGradient(x,y,x,y+h);
+    gradient.addColorStop(0,wake.tint);
+    gradient.addColorStop(1,wake.tint+'00');
+    c.globalAlpha = wake.opacity;
+    c.fillStyle = gradient;
+    for (let side=-1; side<=1; side+=2) {
+      const start = x+side*k*.21, end = x+side*k*.35 + h*(wake.bend-wake.slip);
+      const width = k*wake.width*.72;
+      c.beginPath();
+      c.moveTo(start-width,y);
+      c.lineTo(start+width,y);
+      c.quadraticCurveTo(start+width-h*wake.slip*.52,y+h*.52,end,y+h);
+      c.quadraticCurveTo(start-width-h*wake.slip*.52,y+h*.52,start-width,y);
+      c.fill();
+    }
+    c.globalAlpha=1;
+  }
   function trailTips(s, tips, x, y, k, slot, reduced) {
     const rival = slot !== 0;
     const active = !reduced && Rhythm.riderTrail(s, ribbon, rival);
@@ -1181,6 +1201,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
           c.globalCompositeOperation='source-over';
         }
       }
+      boostWake(s,x,y,k);
       const tips=drawRider(c, s, x, y, k, '#ff521b', true);
       trailTips(s, tips, x, y, k, 0, s.reduced);
     }

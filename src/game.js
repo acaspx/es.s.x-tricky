@@ -368,7 +368,6 @@
   const homeDeck = Showcase.turntable($('boardArt'), false, best);
   const deckVisible = matchMedia('(min-width: 760px) and (min-height: 510px)');
   let homeKit,
-    browsing,
     pausedFilm = false,
     lockerFrame;
   function playLabel() {
@@ -377,35 +376,16 @@
     $('filmToggle').textContent = stopped ? '▶' : 'Ⅱ';
     $('filmToggle').setAttribute('aria-label', stopped ? 'Play rider preview' : 'Pause rider preview');
   }
-  function browse(delta = 0) {
-    const list = Locker.catalogue(best.rider, best);
-    const index = ((browsing ?? outfit().board) + delta + list.length) % list.length;
-    browsing = index;
-    const item = list[index];
-    homeDeck.set(best.rider, item.kit);
-    $('deckName').textContent = item.name;
-    $('deckState').textContent = item.equipped
-      ? 'Equipped'
-      : item.open
-        ? 'Available'
-        : 'Locked · ' + item.goal.replace('Earn ', '');
-    $('deckState').classList.toggle('locked', !item.open);
-    $('locker').style.setProperty('--paint', item.kit.deck);
-    $('locker').setAttribute(
-      'aria-label',
-      'Locker · ' + item.name + ' · ' + (item.open ? $('deckState').textContent : 'Locked · ' + item.goal)
-    );
-  }
   function showHome() {
     const kit = outfit();
     const key = [best.rider, kit.coat, kit.board, kit.boots, kit.variation, best.course, best.light, best.reduced, best.graphics].join('/');
     if (key !== homeKit) {
-      browsing = undefined;
       pausedFilm = false;
       reel.restart();
     }
     homeKit = key;
-    browse();
+    homeDeck.set(best.rider, kit);
+    $('locker').setAttribute('aria-label', 'Locker · ' + $('deckName').textContent + ' equipped');
     reel.select(best.rider, kit, best.course, best.light === 'night');
     playLabel();
   }
@@ -719,7 +699,7 @@
     o.frequency.setValueAtTime(lo * (1 + charge * .45 + impact * .28), now);
     o.frequency.exponentialRampToValueAtTime(hi * (1 + .56 * charge), now + t);
     g.gain.setValueAtTime(0, now);
-    const priority = riderMic.paused ? 1 : .24;
+    const priority = !riderMic.paused ? .24 : booth.active() ? .58 : 1;
     g.gain.linearRampToValueAtTime(.00068 * priority * best.effects * (1 + .64 * impact), now + .007);
     g.gain.exponentialRampToValueAtTime(0.0001, now + t);
     o.connect(g).connect(effectsBus);
@@ -792,7 +772,7 @@
     }
     if (!best.mute && best.announcer && best.voiceLevel) {
       setupAudio();
-      booth.warmRanks(location.protocol === 'file:' ? null : ctx,state.course);
+      booth.warmRanks(location.protocol === 'file:' ? null : ctx,state.course,state);
     }
     finishShot = null;
     state.outing = !live && !line ? outing++ % 4 : 0;
@@ -941,7 +921,7 @@
       } else menu();
     };
     scene = 'settings';
-    dialog('Settings', 'Ride preferences', $('preferences').content.cloneNode(true), [['Done', menuReturn]]);
+    dialog('Settings', mountainName(), $('preferences').content.cloneNode(true), [['Done', menuReturn]]);
     const sections = [...document.querySelectorAll('.prefs section')];
     const tabs = [...document.querySelectorAll('.prefs .switchRow button')];
     tabs.forEach((button, i) => {
@@ -1096,7 +1076,7 @@
     $('trickGuide').textContent = assisted
       ? 'Tap for a trick or hold in the air to grab'
       : 'Hold to grab in the air';
-    $('boostGuide').textContent = assisted ? 'Tap to toggle boost' : 'Hold to boost';
+    $('boostGuide').textContent = (assisted ? 'Tap to toggle boost' : 'Hold to boost') + ' · Watch the bar below your speed';
     $('move').textContent = Roster.moveFor(best.rider, outfit().variation).signature;
     const { gold, platinum } = Run.targets[Ride.course];
     $('medalTargets').textContent = 'Gold ' + format(gold) + ' · Platinum ' + format(platinum);
@@ -1269,7 +1249,7 @@
       input = node('input', null, 'ghostLink');
     input.type = 'text';
     input.maxLength = 15000;
-    input.placeholder = 'Paste a SkyShredX link or code';
+    input.placeholder = 'Paste a link or code';
     input.setAttribute('aria-label', input.placeholder);
     input.autocomplete = 'off';
     const message = node('p', 'You can also open a shared link directly in your browser.');
@@ -1762,8 +1742,8 @@
     if (r.stars) {
       cheerPodium();
       tourSound(r.index===2?'stomp':'surge');
-      booth.call(r.index===2?'upset':r.index===1?'payoff':s.place===1?'win':'crowd');
-    } else booth.call('again');
+    }
+    booth.chapterResult(r);
   }
 
   function tableFor(history, id) {
@@ -1897,7 +1877,7 @@
           : 'Save to advance or retry for more points.'
       )
     );
-    booth.call(rank === 0 ? 'win' : 'finish');
+    booth.call(rank !== 0 ? 'finish' : s.mode === 'race' ? 'win' : 'crowd');
     function commit() {
       const before = Locker.rewards(id, best);
       const locked = Roster.ids.filter(name=>!access(name).open);
@@ -2134,7 +2114,7 @@
       const gear = me ? s.gear : Locker.remoteKit({rider, coat: 1+Cup.rivals.indexOf(name)%3, board:1});
       return {rider, gear, name:me ? Roster.get(rider).name : name, me};
     });
-    if (championship) booth.finish(win);
+    if (championship) booth.call(win && venue === 'Peak Cup' ? 'cupChamp' : win ? 'upset' : 'finish');
     const {title}=Podium.outcome(riders,championship);
     const rank=order.indexOf(s.rider);
     const subtitle=rank<0 ? venue : venue+' · '+labels[rank]+' place';
@@ -2289,7 +2269,10 @@
       $('scoreBox').classList.toggle('urgent', seconds < 1);
     }
 
-    $('energy').classList.toggle('boosting', !!s.boost);
+    const usingBoost = !!s.boost && !s.down && !s.finish;
+    const freeBoost = Math.max(s.surge || 0, s.rush || 0);
+    $('energy').classList.toggle('boosting', usingBoost);
+    $('energy').classList.toggle('freeBoost', usingBoost && freeBoost > 0);
     const wallTip = !line && !s.wallAirs && !s.down && !s.rail && !s.h && !s.wallDelay &&
       Math.abs(s.x)>4 && Ride.wallAt(s.z+12)>=3.1 && s.vx*s.x>8;
     hide($('hint'), !best.tips || focus || s.air > 0 || (!wallTip && (s.boost || (s.time > 5 && s.charge > 0))));
@@ -2493,6 +2476,7 @@
     const reserve = String(Math.round(s.charge));
     if ($('bar').getAttribute('aria-valuenow') !== reserve) $('bar').setAttribute('aria-valuenow', reserve);
     $('charge').style.transform = 'scaleX(' + s.charge / 100 + ')';
+    show('boostReadout', usingBoost ? freeBoost ? (Math.ceil(freeBoost * 10) / 10).toFixed(1) + 's' : reserve + '%' : '');
     const touch = touchScreen.matches;
     const trick = padActive ? 'X' : touch ? (s.assist ? 'Trick' : 'Grab') : binding('KeyX');
     const boostKey = padActive ? 'RT' : touch ? 'Boost' : binding('ShiftLeft');
@@ -2756,7 +2740,7 @@
       if (next !== menu) store();
       next();
     };
-    dialog('Select mountain', 'World tour', guide.root, [
+    dialog('Choose course', 'Mountain guide', guide.root, [
       ['Select course', choose(menu)],
       ['Practice lines', choose(practiceMenu)],
       ['Trail map', choose(trailMap)],
@@ -2775,10 +2759,10 @@
 
   // Keep one gear browser. Switching riders or tabs resets the comparison
   // to the worn item. Only Equip writes a preview back to the profile.
-  function locker(inspecting = best.rider, preview = false, boardIndex) {
+  function locker(inspecting = best.rider, preview = false) {
     scene = 'locker';
-    let slot = preview ? 'variation' : boardIndex !== undefined && boardIndex !== gearFor(inspecting).board ? 'board' : 'coat';
-    let selected = slot === 'board' ? boardIndex : gearFor(inspecting)[slot];
+    let slot = preview ? 'variation' : 'board';
+    let selected = gearFor(inspecting)[slot];
     let stand, inspector, film, items;
     function close() {
       lockerFrame = undefined;
@@ -2787,7 +2771,6 @@
     }
     menuReturn = () => {
       close();
-      browsing = undefined;
       menu();
     };
     dialog('Locker', 'Rider setup', $('garage').content.cloneNode(true), [
@@ -3142,9 +3125,7 @@
   $('help').onclick = help;
   $('settings').onclick = settings;
   $('mountains').onclick = mountains;
-  $('locker').onclick = () => locker(best.rider, false, browsing);
-  $('deckBack').onclick = () => browse(-1);
-  $('deckNext').onclick = () => browse(1);
+  $('locker').onclick = () => locker();
   $('filmToggle').onclick = () => {
     pausedFilm = !pausedFilm;
     playLabel();
@@ -3568,7 +3549,7 @@
           if (musicFilter) glide(musicFilter.frequency, mix.cutoff, now, 0.06);
           glide(effectsBus.gain, mix.effects, now, 0.012);
           glide(railTone.frequency, mix.railHz, now, 0.038);
-          slopes?.update(state, fxLevel);
+          slopes?.update(state, fxLevel * (booth.active() ? .74 : 1));
           const synth = slopes?.ready() ? .18 : 1;
           glide(railGain.gain, state.rail ? fxLevel * .21 * synth : 0, now, 0.027);
           glide(windGain.gain, mix.edge * fxLevel * synth * (state.air ? .36 : .78), now, 0.035);

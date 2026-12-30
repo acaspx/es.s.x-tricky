@@ -116,3 +116,105 @@ test('two music decks keep power through the middle, duck quickly and return gra
   deck.level(.6,false);
   assert.ok(taus.at(-2)<taus.at(-1));
 });
+
+test('World Tour calls the current goal, duel pass, outcome and first nine-star sweep',()=>{
+  const calls=[], caption={};
+  class Mic {
+    paused=true;
+    pause() {this.paused=true;}
+    play() {calls.push(path.basename(this.src,'.mp3'));return Promise.resolve();}
+  }
+  const booth=read('booth','commentary',{Audio:Mic})({announcer:true,voiceLevel:65,captions:true},caption);
+  const s=Ride.start('race','nova');
+  for (let index=0;index<3;index++) {
+    s.chapter={index};
+    booth.begin(s);
+    booth.chapterResult({index,stars:0,before:{stars:0},after:{stars:0}});
+    booth.chapterResult({index,stars:2,before:{stars:2},after:{stars:4}});
+  }
+  assert.deepEqual(calls,['qualifier','missQual','qualified','jam','missJam','jamClear','duel','duelLoss','duelClear']);
+  s.place=2;
+  booth.begin(s);
+  s.place=1;
+  s.time=9;
+  booth.observe(s);
+  assert.equal(calls.at(-1),'catchKai');
+  booth.chapterResult({index:2,stars:3,before:{stars:7},after:{stars:9}});
+  assert.equal(calls.at(-1),'sweep');
+  assert.match(caption.textContent,/nine stars/i);
+});
+
+test('each default signature gets its own call, never after a new jump or an expired reaction',()=>{
+  const calls=[];
+  class Mic {
+    paused=true;
+    pause() {this.paused=true;}
+    play() {calls.push(path.basename(this.src,'.mp3'));return Promise.resolve();}
+  }
+  const booth=read('booth','commentary',{Audio:Mic})({announcer:true,voiceLevel:55},{});
+  for (const id of Ride.roster.ids) {
+    for (const style of ['base','alternate','late','jump','bail']) {
+      const s=Ride.start('style',id);
+      s.gear={variation:Number(style==='alternate')};
+      booth.begin(s);
+      const n=calls.length;
+      Object.assign(s,{time:10,specials:1,down:style==='bail',events:['bank','apex','signature']});
+      booth.observe(s,false);
+      Object.assign(s,{time: style==='late' ? 13 : 11, air: style==='jump' ? .1 : 0, down: false, events:[]});
+      booth.observe(s);
+      if (style==='base') assert.equal(calls.at(-1),id+'Move');
+      else if (style==='bail') assert.deepEqual(calls.slice(n),['scrub']);
+      else if (style==='alternate') assert.ok(!calls.slice(n).includes(id+'Move'));
+      else assert.equal(calls.length,n);
+    }
+  }
+});
+
+test('boost fades across seven mountains, free speed preserves charge and reduced motion suppresses trails',()=>{
+  const wake={};
+  for (let c=0;c<7;c++) {
+    Ride.setCourse(c);
+    for (const id of Ride.roster.ids) {
+      const s=Ride.start('style',id), keys=Ride.empty();
+      Object.assign(s,{v:30,charge:84,assist:false});
+      assert.ok(!Rhythm.boostTrail(s,wake));
+      keys.boost=true;
+      for(let i=0;i<21;i++) Ride.tick(s,keys);
+      assert.ok(s.boostFlow>.93 && s.charge<84 && Rhythm.boostTrail(s,wake));
+      assert.ok(wake.length<3.4 && wake.length>1 && wake.width>0 && wake.opacity<=.55);
+      const paid=wake.tint, power=Rhythm.pose(s);
+      assert.ok(power.sprint>0);
+      assert.ok(Rhythm.arm(power,1).every(Number.isFinite));
+      for (const flag of ['reduced','down','finish','flyover'])
+        assert.ok(!Rhythm.boostTrail({...s,[flag]:true},wake));
+      const reserve=s.charge;
+      keys.boost=false;
+      s.rush=.2;
+      Ride.tick(s,keys);
+      assert.ok(Rhythm.boostTrail(s,wake) && wake.tint!==paid && s.charge===reserve);
+      s.rush=0;
+      Ride.tick(s,keys);
+      assert.ok(!s.boost && s.boostFlow>.5);
+      for(let i=0;i<32;i++) Ride.tick(s,keys);
+      assert.ok(!Rhythm.boostTrail(s,wake));
+    }
+  }
+});
+
+test('returning players fetch matching voice takes for decoded and streaming audio',()=>{
+  for (const protocol of ['https:', 'file:']) {
+    const requested=[];
+    class Voice {
+      pause() {}
+      play() {requested.push(this.src);return Promise.resolve();}
+    }
+    const booth=read('booth','commentary',{Audio: Voice, location: {protocol},
+      fetch: async url=>{requested.push(url);return {arrayBuffer:async()=>url};}
+    })({announcer:true,voiceLevel:45},{});
+    booth.warmRanks({createBufferSource(){},decodeAudioData:async bytes=>bytes},3);
+    booth.preview(3);
+    const expected='assets/booth/storm.mp3'+(protocol==='file:'?'':'?v=41');
+    assert.equal(requested.at(-1), expected);
+    assert.equal(requested.filter(url=>url===expected).length,2);
+  }
+});

@@ -1,4 +1,4 @@
-# SkyShredX 🏂
+# PeakShredX 🏂
 
 **Kai’s taking the high line. Think you can beat him through the gates?**
 
@@ -78,6 +78,8 @@ The nine stars under Story Mode belong to your current rider. Earn all nine for 
 | Signature | Enter | Right bumper |
 | Pause | Esc | Start |
 
+**Gold means you’re spending boost.** The percentage under your speed shows how much is left. A cyan trail and a countdown mean you’re riding on free boost. Try linking a long combo, then save your reserve for the finish.
+
 On a phone, use the on-screen controls. **Settings → Extra touch buttons** gives you separate Jump and Flip controls. The [full guide](docs/Rider-Guide.md) covers Pro takeoffs, transfers, secret routes, unlocks and multiplayer.
 
 ## Give us your worst landing
@@ -86,9 +88,9 @@ If you clip through a ramp, lose a combo or see a blank mountain, tell us the **
 
 ## Under the board
 
-The game runs a 120 Hz simulation with WebGL and a Classic canvas fallback. Run `npm run check` for the regression suite. Explore the [development guide](docs/Development.md) or [replay the 129 balance probes](docs/Playtest.md).
+The game runs a 120 Hz simulation with WebGL and a Classic canvas fallback. Run `npm run check` for the regression suite. Explore the [development guide](docs/Development.md) or [review the playtests](docs/Playtest.md).
 
 ## Assets and licenses
 
 The title art, rider portraits, background panoramas, mountain selection illustrations, original instrumentals **Kickflip**, **First Light**, **Lift Ticket** and **Night Shift**, wind loop and crowd effect were generated for this project. The original English commentary in `assets/booth` was generated with OpenAI Sound, trimmed to individual calls and level-adjusted. The board, riders and props are rendered from code. The browser synthesizes board edge noise, metallic rail resonance and impact cues. The project distributes [Barlow Condensed under the OFL](assets/OFL.txt) and the unmodified classic browser build of [Three.js 0.160.1 under MIT](src/vendor/three-LICENSE.txt) for offline use.
-The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). SkyShredX uses its own game logic, courses, characters and audio. No EA executable or game data is included.
+The browser gamepad adapter in [pad.js](src/pad.js) adapts controller mapping and feedback from [xboxrecomp in OpenTricky](https://github.com/GiZcesi/OpenTricky/blob/221803f0699988ceed61d33372ef49ae48407704/xboxrecomp/src/input/xinput_device.c), copyright 2026 sp00nz, [MIT license](src/vendor/xboxrecomp-LICENSE.txt). PeakShredX uses its own game logic, courses, characters and audio. No EA executable or game data is included.
