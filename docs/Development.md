@@ -6,6 +6,8 @@ Use Node 22.13 or newer. Run `npm start` for the local game and rooms. Run `npm 
 
 The Kestrel chapter lives in [world-tour.js](../src/world-tour.js). The [presentation layer](../src/tour-stage.js) owns the carousel, awards and progress indicators. Keep the event result independent of the menu and preserve prior saves when adding a new rider or course.
 
+Use `node scripts/qa/line-review.cjs --ratings` to verify every Platinum target with eight riders against five rivals. This runs the full 120-event rotation in Assisted mode, reloads the profile between events and checks each individual finish. The regular comparison still emits 136 runs.
+
 ## Development
 
 ### Checking frame delivery in 0.40.0

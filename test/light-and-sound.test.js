@@ -218,3 +218,28 @@ test('returning players fetch matching voice takes for decoded and streaming aud
     assert.equal(requested.filter(url=>url===expected).length,2);
   }
 });
+
+test('replay rivals never trigger a Kai introduction, overtake or result',()=>{
+  const calls=[], caption={};
+  class Mic {
+    paused=true;
+    pause(){this.paused=true;}
+    play(){calls.push(path.basename(this.src,'.mp3'));return Promise.resolve();}
+  }
+  const booth=read('booth','commentary',{Audio:Mic})({announcer:true,voiceLevel:65,captions:false},caption);
+  const s=Ride.start('race','nova');
+  s.chapter={index:2,name:'Sol'};
+  s.place=2;
+  booth.begin(s);
+  assert.equal(calls.at(-1),'start');
+  s.time=9;
+  s.place=1;
+  booth.observe(s);
+  const result={...s.chapter,stars:2,before:{stars:6},after:{stars:8}};
+  booth.chapterResult(result);
+  booth.chapterResult({...result,stars:0});
+  booth.chapterResult({...result,index:1});
+  assert.deepEqual(calls.slice(-3),['win','finish','crowd']);
+  assert.ok(!calls.some(c=>/kai|duel/i.test(c)));
+  assert.ok(!caption.textContent);
+});

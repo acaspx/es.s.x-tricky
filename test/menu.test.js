@@ -128,3 +128,37 @@ test('reduced motion starts paused, manual browsing works and locked hints stay 
   v.advance(11000);
   assert.match(v.tip(),/Catwheel/);
 });
+
+test('tour ratings show all three bests and the selected challenge with the current rival',()=>{
+  const data=WorldTour.restore({clears:2,events:[166,120000,167].map(best=>({best,attempts:1,stars:3}))});
+  let selected=0;
+  const [hero,summary,list,target]=stage.ratings(data,0,i=>selected=i).children;
+  assert.equal(hero.children.find(c=>c.className==='wtOpponent').dataset.name,'Sol');
+  assert.equal(summary.children[2].textContent,'1 / 3 Platinum');
+  assert.equal(list.children.length,3);
+  assert.equal(list.children[1].children[2].textContent,'Platinum');
+  assert.match(target.children[1].textContent,/02:45.00/);
+  list.children[1].onclick();
+  assert.equal(selected,1);
+  assert.match(target.children[1].textContent,/120,000/);
+  list.children[2].onclick();
+  assert.deepEqual(list.children.map(b=>b['aria-pressed']),['false','false','true']);
+  assert.match(target.children[1].textContent,/75 m in 02:43.00/);
+});
+
+test('a rematch shows the right rival, current result and delta even after a slower or losing run',()=>{
+  const d=WorldTour.restore({clears:1,events:[166,120000,162].map(best=>({best,attempts:1,stars:3}))});
+  assert.ok(WorldTour.startReplay(d));
+  Ride.setCourse(0);
+  const s=Ride.start('race','nova');
+  WorldTour.setup(s,d,2);
+  Object.assign(s,{finish:true,time:164.25,place:2});
+  s.chapter.margin=-6;
+  const r=WorldTour.award(d,s);
+  const [hero,quote,summary]=stage.result(d,s,r,[],[],()=>{}).children;
+  assert.equal(hero.children[1].children[1].textContent,'Sol wins');
+  assert.equal(quote.children[0].textContent,'Sol');
+  assert.equal(summary.children[2].textContent,'+2.25 s vs best');
+  assert.equal(d.events[2].best,162);
+  assert.equal(d.replay.length,0);
+});

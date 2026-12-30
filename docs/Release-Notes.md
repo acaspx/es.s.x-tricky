@@ -2,6 +2,13 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.42.0 · One more lap
+
+- Finish Kestrel Ridge to unlock **Tour ratings** for your rider. Replay a single event or run the full tour against the next rival. Full tours save between events.
+- Each event now has a Platinum target. Earn all three for **Platinum Ace**. Older saves keep their stars, gear, Kai record and best marks. A qualifying Jam score counts right away. Earn race Platinum on a new run so the game can verify both the time and the win.
+- Track the rival by their colour on the progress bar. Race splits compare with your own event best. The results screen shows how much time you gained or how many points you added.
+- In-run captions and banter start off for all profiles, including existing saves. Voice audio and on-course warnings stay available. Restore the text under **Settings → Sound**.
+
 ## 0.41.0 · PeakShredX
 
 - Look for PSX on the home screen. The game keeps your progress at the same address. Open **Locker** for boards and **Preview** to practice your rider’s move.

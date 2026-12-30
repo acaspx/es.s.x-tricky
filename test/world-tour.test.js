@@ -10,12 +10,12 @@ const Cup=require(path.join(base,'cup'));
 const Roster=require(path.join(base,'roster'));
 const Locker=require(path.join(base,'locker'));
 
-function event(data,i,values={},distance=1) {
+function event(data,i,values={},distance=1,series=false) {
   Ride.setCourse(0);
   const s=Ride.start(W.events[i].mode,data.rider);
-  W.setup(s,data,i);
+  W.setup(s,data,i,series);
   Object.assign(s,{finish:true,time:170,z:Ride.length},values);
-  if(s.chapter.kai) s.chapter.margin=distance;
+  if(s.chapter.rival) s.chapter.margin=distance;
   return s;
 }
 function simulate(data,i,active) {
@@ -84,13 +84,13 @@ test('Kai remembers the player’s lines, a close loss and late passes',()=>{
   const run=event(data,2,{routes:[0,2,4]},79);
   run.chapter.high=2;
   W.award(data,run);
-  assert.equal(event(data,2).chapter.kai.cover,1);
+  assert.equal(event(data,2).chapter.rival.cover,1);
   const last=event(data,2,{finish:false,z:Ride.length-110});
   last.chapter.margin=null;
-  last.chapter.kai.z=last.z-20;
+  last.chapter.rival.z=last.z-20;
   W.observe(last,Ride.length);
-  last.chapter.kai.z=Ride.length;
-  last.chapter.kai.done=170;
+  last.chapter.rival.z=Ride.length;
+  last.chapter.rival.done=170;
   last.z=Ride.length-4;
   W.observe(last,Ride.length);
   last.z=Ride.length;
@@ -142,10 +142,103 @@ test('Kai sets a bounded duel pace at the grid and all riders have their own ope
     for(let i=0;i<3;i++) voices.add(W.reply(d,i));
     W.award(d,event(d,0,{time:183}));
     W.award(d,event(d,1,{score:19000}));
-    const slow=event(d,2).chapter.kai;
+    const slow=event(d,2).chapter.rival;
     W.award(d,event(d,0,{time:154}));
     assert.equal(slow.pace,31.65);
-    assert.equal(event(d,2).chapter.kai.pace,33.55);
+    assert.equal(event(d,2).chapter.rival.pace,33.55);
   }
   assert.equal(voices.size,24);
+});
+
+test('Platinum needs one qualifying run, survives slower reruns and never adds XP beyond nine stars',()=>{
+  const d=W.restore();
+  assert.equal(W.startReplay(d),false);
+  const settle=(i,values,margin)=>W.award(d,event(d,i,values,margin));
+  assert.equal(settle(0,{place:1,time:165.01}).level,3);
+  assert.equal(settle(0,{place:2,time:164}).level,2);
+  assert.equal(W.grade(d.events[0]),3);
+  const win=settle(0,{place:1,time:165});
+  assert.equal(win.level,4);
+  assert.equal(win.promoted,true);
+  assert.equal(win.change,1);
+  assert.equal(win.earned,0);
+  assert.equal(settle(1,{score:119999}).level,3);
+  assert.equal(settle(1,{score:120000}).change,1);
+  assert.equal(settle(2,{time:161},74).completed,true);
+  assert.equal(settle(2,{time:163.01},89).level,3);
+  assert.equal(W.status(d).platinums,2);
+  assert.equal(settle(2,{time:163},75).level,4);
+  assert.equal(settle(2,{time:179},-12).level,0);
+  const restored=W.restore(JSON.parse(JSON.stringify(d)));
+  assert.equal(W.status(restored).xp,900);
+  assert.equal(W.status(restored).rank,'Platinum ace');
+  assert.equal(restored.clears,1);
+  assert.equal(restored.events[2].best,161);
+});
+
+test('legacy champions retain progress, Kai records and verifiable medals only',()=>{
+  const d=W.restore({wins:4,kai:2,events:[162,120000,162].map(best=>({best,attempts:2,stars:3}))});
+  assert.deepEqual(W.record(d),{wins:4,losses:2});
+  assert.equal(W.status(d).platinums,1);
+  assert.equal(d.clears,1);
+  assert.equal(W.opponent(d,true).name,'Sol');
+  assert.equal(W.restore({...d,replay:[{mark:150,grade:5}]}).replay,null);
+  assert.equal(W.restore({...d,replay:[{mark:150,grade:1},{mark:100,grade:4}]}).replay,null);
+});
+
+test('each rider can resume a full replay through the entire rival rotation, alongside independent retries',()=>{
+  for(const id of Roster.ids) {
+    let d=W.restore(null,id);
+    for(const [n,name] of ['Kai','Sol','Bea','Rex','Azul','Kai'].entries()) {
+      if(n) {
+        assert.equal(W.opponent(d,true).name,name);
+        assert.equal(W.startReplay(d),true);
+        assert.equal(W.startReplay(d),false);
+        assert.throws(()=>event(d,1,{},1,true),RangeError);
+        W.award(d,event(d,2,{time:178},80));
+        assert.equal(d.replay.length,0);
+      }
+      for(const i of [0,1,2]) {
+        d=W.restore(JSON.parse(JSON.stringify(d)),id);
+        assert.equal(W.opponent(d).name,name);
+        if(n && i===1) {
+          const fail=W.award(d,event(d,i,{score:200},0,true));
+          assert.equal(fail.stars,0);
+          assert.equal(d.replay.length,1);
+          W.award(d,event(d,1,{score:55000}));
+          assert.equal(d.replay.length,1);
+        }
+        const s=event(d,i,{place:1,time:164+n,score:53000+n,splits:[41,81,120]},85,!!n);
+        if(i===2) assert.deepEqual(s.rivals.map(r=>r.name),[name.toUpperCase()]);
+        const r=W.award(d,s);
+        assert.equal(W.award(d,s),null);
+        assert.equal(r.completed,i===2);
+        assert.equal(r.unlocked,!n);
+        if(n) assert.equal(r.earned,0);
+      }
+      assert.equal(d.clears,n+1);
+      assert.equal(d.replay,null);
+      assert.equal(d.events[0].best,164);
+      assert.deepEqual(d.events[0].splits,[41,81,120]);
+      assert.equal(W.record(d).wins,n===0?2:n===5?5:3);
+      if(n) assert.deepEqual(d.lastTour.map(r=>r.mark),[164+n,53000+n,164+n]);
+    }
+  }
+});
+
+test('race splits follow the fastest event run and jam targets track the rider’s next best',()=>{
+  const d=W.restore();
+  W.award(d,event(d,0,{place:2,time:172,splits:[44,85,120]}));
+  W.award(d,event(d,0,{place:1,time:173,splits:[41,86,125]}));
+  const profile=W.restore(d);
+  const s=event(profile,0);
+  assert.deepEqual(s.chapter.splits,[44,85,120]);
+  assert.equal(s.chapter.rival.tourColor,'#53e531');
+  W.award(profile,event(profile,1,{score:70000}));
+  const jam=event(profile,1,{score:64000});
+  assert.match(W.live(jam),/6,001 to beat best/);
+  jam.score=88000;
+  assert.match(W.live(jam),/32,000 to 120K/);
+  jam.score=121000;
+  assert.match(W.live(jam),/Platinum/);
 });

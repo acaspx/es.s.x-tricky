@@ -1041,14 +1041,15 @@ function mountain(canvas, slowDevice=false, preview=false) {
           const [x, y, k] = point(a.x, a.z, Ride.boardHeight(a)), xx = point(a.x, a.z);
           if (x < -k || x > W + k) return;
           ellipse(x, xx[1], k * 0.84, k * 0.15, '#3763a644');
-          const tips = drawRider(c, a, x, y, k, kits[i],!!a.rider);
+          const kit = a.tourColor || kits[i];
+          const tips = drawRider(c, a, x, y, k, kit,!!a.rider);
           if (a.z - ground < 39) trailTips(a, tips, x, y, k, i + 1, s.reduced);
           if (a.z - ground < 68 && a.z > ground + 0.5) {
             const t = clamp(k * 0.56, 12, 19);
             const half = Math.max(1.28, a.name.length * .32) * t;
             const labelY = -Rhythm.placeLabel(plates, placed++, x, 1.76*k+t-y, half+2, .72*t);
             rect(x-half, labelY-t*.62, half*2, t*1.32, ink);
-            txt(a.name, x, labelY, t, kits[i]);
+            txt(a.name, x, labelY, t, kit);
           }
         }
       });

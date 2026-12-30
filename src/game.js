@@ -199,7 +199,8 @@
     gear: {},
     announcer: true,
     riderVoices: true,
-    captions: true
+    captions: false,
+    captionVersion: 1
   };
   // Keep a usable session if the browser refuses storage. A damaged
   // record must not be silently overwritten by the first menu paint.
@@ -210,6 +211,9 @@
     const saved = JSON.parse(savedRecord ?? '{}');
     if (Roster.restoreProfile(best, saved)) {
       readable = true;
+      // Earlier builds saved captions as enabled even on untouched profiles.
+      best.captions = saved.captionVersion===1 && saved.captions===true;
+      best.captionVersion = 1;
       // The old build persisted Kickflip on first paint, including for
       // players who never opened Settings. Keep both older tracks available.
       for (const [key, fallback] of [['voiceLevel', 45], ['musicLevel', 75], ['effects', 75]])
@@ -753,7 +757,7 @@
     backTo.focus({ preventScroll: true });
   }
 
-  function start(mode, quick = false, live = null, line = null, round = null, attempt = null, worldIndex = null) {
+  function start(mode, quick = false, live = null, line = null, round = null, attempt = null, worldIndex = null, series = false) {
     const tour = mode === 'tour';
     const world = worldIndex !== null;
     if (world) Ride.setCourse(0);
@@ -768,7 +772,7 @@
           : Ride.start(mode, best.rider));
     if (world) {
       lastFocus=$('race');
-      WorldTour.setup(state,tourData(),worldIndex);
+      WorldTour.setup(state,tourData(),worldIndex,series);
     }
     if (!best.mute && best.announcer && best.voiceLevel) {
       setupAudio();
@@ -818,7 +822,7 @@
     beforeTick = undefined;
     const challenge = Run.goals(Ride.course, best.stamps[Ride.course], state);
     trailHint = state.practice ? state.practice.goal : challenge.next?.eligible ? challenge.hint : '';
-    if (world) trailHint=WorldTour.events[worldIndex].target;
+    if (world) trailHint=WorldTour.goal(tourData(),worldIndex);
     if (round != null) {
       const event = calendarEvents()[round];
       trailHint =
@@ -827,7 +831,11 @@
         ' · ' +
         (event.scores ? 'Beat ' + format(Math.max(...event.scores)) + ' pts' : mountainName());
     }
-    $('field').replaceChildren(...state.rivals.map(() => document.createElement('b')));
+    $('field').replaceChildren(...state.rivals.map(rival=>{
+      const dot=document.createElement('b');
+      if (world && rival===state.chapter.rival) dot.style.setProperty('--rival',rival.tourColor);
+      return dot;
+    }));
     accumulator = budgetStep.deferred = 0;
     previous = undefined;
     view(quick ? 'ride' : 'count');
@@ -975,6 +983,10 @@
         if (el.id === 'track') playIndex = 0;
         if (el.id === 'graphics') slowDevice = false;
         best[el.id] = el.type === 'range' ? Number(el.value) : el[prop];
+        if (el.id==='captions' && !best.captions) {
+          $('caption').textContent='';
+          hide($('riderLine'),true);
+        }
         store();
         update();
         syncAudio();
@@ -1159,7 +1171,8 @@
       }
     }
     if (state && !state.online)
-      start(state.tour ? 'tour' : state.mode, true, null, state.practice?.id, state.round, state.challenge, state.chapter?.index ?? null);
+      start(state.tour ? 'tour' : state.mode, true, null, state.practice?.id, state.round, state.challenge, state.chapter?.index ?? null,
+        !!(state.chapter?.series && tourData().replay?.length===state.chapter.index));
   }
 
   // Challenge runs have their own records. Changing mountains for a shared
@@ -1595,7 +1608,9 @@
     const choose = (id,open,resume) => {
       selected=id;
       const [story,quick]=menuActions;
-      story.textContent=open ? (resume?'Continue as ':'Start as ')+Roster.get(id).name : 'Rider locked';
+      const name=Roster.get(id).name;
+      story.textContent=!open ? 'Rider locked' : WorldTour.status(best.worldTour[id]).complete
+        ? name+' · Tour ratings' : (resume?'Continue as ':'Start as ')+name;
       story.disabled=quick.disabled=!open;
       if (open) story.focus({preventScroll:true});
       else $('details').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -1636,7 +1651,37 @@
       slopes?.reward(name, best.effects*.004, name==='shard' ? 1.16 : .96);
     fx(name==='stomp' ? 'apex' : name==='surge' ? 'ready' : 'press');
   }
-  function chapter(i = WorldTour.status(tourData()).next, focusTab = false) {
+  function ratings(i) {
+    closePrize();
+    if (scene!=='worldTour') menu();
+    scene='worldTour';
+    lastFocus=$('race');
+    menuReturn=()=>openStory();
+    const data=tourData(), levels=data.events.map(WorldTour.grade);
+    let selected=i ?? data.replay?.length ?? levels.indexOf(Math.min(...levels));
+    const replayLabel=()=> 'Replay '+['qualifier','jam','duel'][selected];
+    const panel=TourStage.ratings(data,selected,j=>{
+      selected=j;
+      menuActions[1].textContent=replayLabel();
+      tourSound('shard');
+    });
+    const full=data.replay ? 'Resume · '+WorldTour.events[data.replay.length].title :
+      'Replay tour · '+WorldTour.opponent(data,true).name;
+    const resume=()=>{
+      if (!data.replay) {
+        if (!WorldTour.startReplay(data)) return;
+        store();
+      }
+      launchWorld(data.replay.length,true);
+    };
+    dialog('Tour ratings','Kestrel Ridge',panel,[
+      [full,resume],[replayLabel(),()=>launchWorld(selected)],['Riders',menuReturn]
+    ]);
+  }
+  function chapter(i = null, focusTab = false) {
+    const progress=WorldTour.status(tourData());
+    if (progress.complete) return ratings(i);
+    i ??= progress.next;
     closePrize();
     if (scene!=='worldTour') menu();
     scene='worldTour';
@@ -1652,7 +1697,7 @@
     const event=WorldTour.events[i];
     const ready=locked ? status.next : i;
     const cue=locked ? 'Play '+WorldTour.events[ready].title : data.events[i].stars
-      ? i===2 ? 'Rematch Kai' : 'Replay event' : 'Start '+event.title;
+      ? 'Replay event' : 'Start '+event.title;
     dialog('Kestrel Ridge','Stage 1',
       panel,[[cue,()=>launchWorld(ready)],['Riders',openStory],['Back',menu]]);
     if (focusTab) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -1684,7 +1729,7 @@
     }
     if (first) tourSound('surge');
   }
-  function launchWorld(i) {
+  function launchWorld(i,series=false) {
     closePrize();
     const ticket=++loadingTicket;
     scene='tourLoad';
@@ -1693,10 +1738,10 @@
     tourSound('shard');
     // Let the artwork reach the screen before a cold course renderer compiles.
     // The reveal uses the existing scout clock, adding no timed wait.
-    TourStage.load($('tourLoad'),tourData(),i,skipFlyover);
+    TourStage.load($('tourLoad'),tourData(),i,skipFlyover,series);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       if (scene!=='tourLoad' || ticket!==loadingTicket) return;
-      start(WorldTour.events[i].mode,false,null,null,null,null,i);
+      start(WorldTour.events[i].mode,false,null,null,null,null,i,series);
       if (document.hidden) showPause();
     }));
   }
@@ -1732,12 +1777,15 @@
       if (need>boardCount && need<=best.medals[s.rider].length) extras.push(name+' board');
     }
     extras.push(...winsSince(before,s.rider).filter(name=>name!==WorldTour.events[r.index].reward));
-    const next=()=>chapter(r.stars ? r.after.next : r.index);
+    const next=()=>r.after.complete ? ratings(r.completed || (r.series && r.stars) ? null : r.index) : chapter(r.stars ? r.after.next : r.index);
     const reveal=()=>showPrize(r.index,true,next);
     menuReturn=next;
-    const buttons=r.unlocked ? [['Reveal reward',reveal],['Retry',restart],['World Tour',next]]
-      : r.stars ? [['World Tour',next],['Retry',restart]] : [['Retry',restart],['World Tour',next]];
-    dialog('Kestrel Ridge', 'World Tour  /  '+(r.index===2 && r.stars ? 'First Tracks complete' : 'First Tracks'),
+    const back=[r.after.complete?'Tour ratings':'World Tour',next];
+    const buttons=r.unlocked ? [['Reveal reward',reveal],['Retry',restart],back]
+      : r.series && r.stars && !r.completed
+        ? [['Next · '+WorldTour.events[r.index+1].title,()=>launchWorld(r.index+1,true)],back]
+        : r.stars ? [back,['Retry',restart]] : [['Retry',restart],back];
+    dialog('Kestrel Ridge',r.completed?'Tour complete':WorldTour.events[r.index].title,
       TourStage.result(tourData(),s,r,extras,recruits,openStory),buttons);
     if (r.stars) {
       cheerPodium();
@@ -2392,7 +2440,7 @@
       secret: (s.onShelf || best.tips) && secretTip,
       goal,
       guidance,
-      taunt: s.talk && !s.air && !s.flash ? s.taunt : ''
+      taunt: best.captions && s.talk && !s.air && !s.flash ? s.taunt : ''
     });
     if (warning && s.warned !== cue) {
       $('status').textContent = warning;
@@ -2407,15 +2455,16 @@
       'gap',
       s.chapter ? WorldTour.live(s) : attempt?.target && s.time >= attempt.target.time
         ? attempt.label + ' finished · ' + Ride.clock(attempt.target.time)
-        : s.ghost && s.time > 1 && Math.abs(gap) >= 1 && !s.talk && (!s.air || attempt)
+        : s.ghost && s.time > 1 && Math.abs(gap) >= 1 && (!best.captions || !s.talk) && (!s.air || attempt)
           ? (attempt?.label || 'Best') + ' · ' + Math.abs(gap) + ' m ' + (gap > 0 ? 'behind' : 'ahead')
           : ''
     );
     const index = s.splits.length - 1;
-    const delta = s.splits[index] - best.splits?.[index];
+    const reference = s.chapter ? s.chapter.splits : best.splits;
+    const delta = s.splits[index] - reference?.[index];
     show(
       'split',
-      recording && Number.isFinite(delta) && s.time - s.splits[index] < 2.5
+      (recording || (s.chapter?.rival && !s.air)) && Number.isFinite(delta) && s.time - s.splits[index] < 2.5
         ? 'Split ' + (index + 1) + '  /  ' + (delta > 0 ? '+' : '') + delta.toFixed(2) + ' s vs best'
         : ''
     );

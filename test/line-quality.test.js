@@ -130,7 +130,7 @@ function duel(player,kai) {
   const data=W.restore({events:[{stars:1,attempts:1,best:173},{stars:1,attempts:1,best:18000}]},'nova');
   const s=R.start('race','nova');
   W.setup(s,data,2);
-  const rival=s.chapter.kai;
+  const rival=s.chapter.rival;
   Object.assign(s,{time:172,v:35,z:R.length-player});
   Object.assign(rival,{v:30,z:R.length-kai});
   step(s);

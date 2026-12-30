@@ -8,7 +8,7 @@ const WorldTour = (() => {
     { title: 'Skyline jam', mode: 'style', target: 'Score 18,000 points', reward: 'Polar flare jacket',
       stars: ['18,000', '30,000', '45,000'], tip: 'Grab as you take off. Change grip in the air to build your combo.' },
     { title: 'Rival duel', mode: 'race', target: 'Beat Kai to the finish', reward: 'Goldwing board',
-      stars: ['Win', 'Win by 30 m', 'Win by 75 m'], tip: 'Follow Kai to draft, then use your boost to slingshot past him.' }
+      stars: ['Win', 'Win by 30 m', 'Win by 75 m'], tip: 'Draft behind your rival. Boost past on the last straight.' }
   ];
   const ranks = ['Rookie', 'Amateur', 'Contender', 'Pro', 'Ridge ace'];
   const jamTargets = [18000, 30000, 45000];
@@ -18,8 +18,58 @@ const WorldTour = (() => {
     {slot:'coat', value:9, name:'Polar flare', color:'#5affdd', trim:'#4331a4', goal:'World Tour · Earn 18,000 in Skyline jam'},
     {slot:'board', value:8, name:'Goldwing', color:'#ffd451', goal:'World Tour · Defeat Kai in the duel'}
   ];
+  // Replays keep the same three goals. A new rival is drawn only when a
+  // full tour begins, never on retry, reload or a single-event replay.
+  const opponents = [
+    {name:'Kai', color:'#53e531', finish:'You read every turn. Guess I need a new line.', pace:0, line:'I’ll cover the next fork. Pick your line.'},
+    {name:'Sol', color:'#ffb000', finish:'I hit every boost pad. You still got there first.', pace:.18, line:'See that blue pad past the trees? I’ll be on it.'},
+    {name:'Bea', color:'#9438fa', finish:'I saw you pull ahead from the roof. How’d you carry that speed?', pace:.46, line:'I’m going over the roofs. Meet you at the landing.'},
+    {name:'Rex', color:'#ff3346', finish:'I had your draft until that last turn. Then you were gone.', pace:.50, line:'Leave me a little room in your slipstream.'},
+    {name:'Azul', color:'#0083ed', finish:'I saved my sprint. You had one more gear.', pace:.24, line:'I saved the last two gates for the sprint.'}
+  ];
+  const opponent = (data, upcoming=false) => opponents[
+    Math.max(0,data.clears - (data.replay || upcoming ? 0 : 1)) % opponents.length
+  ];
+  const record = data => data.records[opponent(data).name];
+  const rating = ['Unrated','Bronze','Silver','Gold','Platinum'];
+  const limits = [165,120000,163];
+  const grade = row => row.platinum ? 4 : row.stars;
+  // A medal requires a single qualifying finish. Never combine an old
+  // winning margin with a faster time from a loss.
+  const centis = time => Math.floor(time * 100 + .00001);
+  const platinum = (i,stars,mark) => stars===3 && (i===1 ? mark>=limits[i] :
+    mark>0 && centis(mark)<=100*limits[i]);
+  function goal(data,i) {
+    return i===2 ? 'Beat '+opponent(data).name+' to the finish' : events[i].target;
+  }
+  function startReplay(data) {
+    if (!status(data).complete || data.replay) return false;
+    data.replay=[];
+    return true;
+  }
+  function validLeg(leg,i) {
+    return Number.isFinite(leg?.mark) && leg.mark>0 && leg.mark<1e9 &&
+      Number.isInteger(leg.grade) && leg.grade>=1 && leg.grade<=4 &&
+      (i!==1 || leg.mark>=jamTargets[Math.min(2,leg.grade-1)]) &&
+      (leg.grade!==4 || platinum(i,3,leg.mark));
+  }
+  function legs(raw,n) {
+    if (!Array.isArray(raw) || raw.length!==n || n>3) return null;
+    const list=[];
+    for (let i=0;i<n;i++) {
+      if (!validLeg(raw[i],i)) return null;
+      list.push({mark:raw[i].mark,grade:raw[i].grade});
+    }
+    return list;
+  }
   function restore(raw,rider='nova') {
-    const data = {rider, events:[], wins:count(raw?.wins), kai:count(raw?.kai)};
+    const records={};
+    for (const {name} of opponents) {
+      const row=raw?.records?.[name];
+      records[name]={wins:count(row?.wins ?? (name==='Kai' && raw?.wins)),
+        losses:count(row?.losses ?? (name==='Kai' && raw?.kai))};
+    }
+    const data = {rider, events:[], records, clears:0, replay:null, lastTour:null};
     for (const i of events.keys()) {
       const row = raw?.events?.[i];
       const accessible = !i || data.events[i-1].stars > 0;
@@ -29,9 +79,17 @@ const WorldTour = (() => {
       // Duel margins can be fractional. Jam scores stay whole.
       const last = !attempts ? 0 : i !== 1 && row.last > 0 && row.last < 1 && Number.isFinite(row.last)
         ? row.last : count(row.last);
-      data.events.push({ stars, best, attempts, last,
+      const splits = i!==1 && best && Array.isArray(row?.splits) && row.splits.length===3 &&
+        row.splits.every((v,j,a)=>Number.isFinite(v) && v>(j?a[j-1]:0) && v<best) ? row.splits.slice() : [];
+      data.events.push({ stars, best, attempts, last, splits,
+        platinum:platinum(i,stars,best) && (i===1 || row.platinum===true),
         won:!!attempts && row.won === true, close:!!attempts && row.close === true,
         late:!!attempts && row.late === true, high:!!attempts && row.high === true });
+    }
+    if (data.events.every(row=>row.stars)) {
+      data.clears=count(raw?.clears)||1;
+      data.lastTour=legs(raw?.lastTour,3);
+      if (raw?.replay?.length<3) data.replay=legs(raw.replay,raw.replay.length);
     }
     return data;
   }
@@ -39,10 +97,20 @@ const WorldTour = (() => {
     const stars = data.events.reduce((sum,row)=>sum+row.stars,0);
     const next = data.events.findIndex(row=>!row.stars);
     const rank = stars === 9 ? 4 : next < 0 ? 3 : next;
-    return {stars, xp:stars*100, rank:ranks[rank], complete:next<0, next:next<0 ? 2 : next};
+    const platinums=data.events.filter(row=>row.platinum).length;
+    return {stars, xp:stars*100, platinums, rank:platinums===3 ? 'Platinum ace' : ranks[rank],
+      complete:next<0, next:next<0 ? 2 : next};
   }
   function quote(data, index) {
     const row = data.events[index];
+    const rival=opponent(data);
+    if (data.clears && index===2 && row.won && !row.close && !row.late) return rival.finish;
+    if (data.clears && rival.name!=='Kai') {
+      if (index===1) return row.won ? 'Nice switch. Save some of that for the duel.' :
+        'One long combo beats a dozen little ones.';
+      if (index===0) return row.won ? 'You got past me. Let’s see your rail line.' : rival.line;
+      if (!row.close && !row.late) return rival.line;
+    }
     if (row.attempts) {
       if (index === 1) return row.won
         ? 'All right, I saw that. Now try to catch me.'
@@ -82,6 +150,8 @@ const WorldTour = (() => {
     cosmo: ['First chair, first track. Let’s dance.', 'This one’s for the night crew.', 'Save me a spot by the turntables, Kai.']
   };
   function reply(data,i) {
+    if (data.clears) return ['I know where I can pick up a second.',
+      'I’ve got a new line through the rails.', 'See you at the last turn, '+opponent(data).name+'.'][i];
     const row=data.events[i];
     if (!row.attempts) return lines[data.rider][i];
     if (i===1) return row.won ? 'I can squeeze in one more trick.' : 'Bigger air. Cleaner landing. Got it.';
@@ -89,37 +159,42 @@ const WorldTour = (() => {
     if (row.won) return row.high ? 'Going to follow me up high again?' : 'Think you know my line now?';
     return 'I know where I lost you. Run it back.';
   }
-  function setup(s, data, index) {
+  function setup(s, data, index, series=false) {
     if (!events[index] || index > status(data).next || s.rider !== data.rider ||
         s.mode !== events[index].mode || s.course !== 0) throw RangeError('Invalid World Tour start');
-    const kai = s.rivals.find(r=>r.name==='KAI');
-    s.chapter = {index, kai, high:0, lastLead:0, late:false, margin:null, saved:false};
-    if (index === 0) kai.pace = 31.9;
-    if (index === 2) {
-      s.rivals = [kai];
-      kai.lane = kai.x = 2.6;
-      const last = data.events[2];
-      kai.cover = last.won ? (last.high ? 1 : -1) : 0;
-      // Match skilled qualifiers at the grid. Keep this base pace fixed
-      // throughout the duel so a clean, fast run can still win by distance.
+    if (series && data.replay?.length!==index) throw RangeError('Replay stage out of order');
+    const {name,pace,color}=opponent(data);
+    const rival = s.rivals.find(r=>r.name===name.toUpperCase());
+    if (index!==1 && !rival) throw RangeError('Missing story rival');
+    if (rival) rival.tourColor=color;
+    const row=data.events[index];
+    s.chapter = {index, rival, name, series, clears:data.clears, previous:row.best, splits:row.splits,
+      high:0, lastLead:0, late:false, margin:null, saved:false};
+    if (index===0) rival.pace=31.9+pace;
+    if (index===2) {
+      s.rivals = [rival];
+      rival.lane = rival.x = 2.6;
+      rival.cover = row.won ? (row.high ? 1 : -1) : 0;
+      // Keep the base pace fixed after the gate. Rival-specific lines
+      // and passing behaviour still come from the race AI.
       const time=data.events[0].best;
-      const paceTier=time>0 ? Math.min(1,Math.max(0,(178-time)/15)) : 0;
-      kai.pace = 31.65 + 1.9*paceTier;
+      const tier=time>0 ? Math.min(1,Math.max(0,(178-time)/15)) : 0;
+      rival.pace = 31.65 + 1.9*tier + pace;
     }
   }
   // Read both positions on the first tick either rider crosses. A deficit
-  // measured at the player's finish would otherwise always be zero against Kai.
+  // measured at the player's finish would otherwise always be zero against a rival.
   function observe(s, length) {
     const c = s.chapter;
-    if (!c.kai || c.margin != null) return;
-    const gap = s.z - c.kai.z;
+    if (!c.rival || c.margin != null) return;
+    const gap = s.z - c.rival.z;
     if (Math.abs(gap)>1) {
       const lead = Math.sign(gap);
       if (c.lastLead && c.lastLead !== lead && s.z > length*.88) c.late = true;
       c.lastLead = lead;
     }
-    if (c.kai.done || s.finish) {
-      const rival = c.kai;
+    if (c.rival.done || s.finish) {
+      const rival = c.rival;
       const win = s.finish && (!rival.done || s.time <= rival.done);
       const both = s.finish && rival.done;
       c.tie = !!both && s.time === rival.done;
@@ -136,7 +211,8 @@ const WorldTour = (() => {
   }
   function award(data,s) {
     const c = s.chapter, i = c?.index;
-    if (!s.finish || !events[i] || c.saved || s.rider !== data.rider || s.course !== 0 ||
+    if (!s.finish || !events[i] || c.saved || c.clears!==data.clears ||
+        c.name!==opponent(data).name || (c.series && data.replay?.length!==i) || s.rider !== data.rider || s.course !== 0 ||
         s.mode !== events[i].mode || s.online || s.round != null || s.challenge || s.practice || s.tour ||
         i > status(data).next || (i !== 1 && c.margin == null)) return null;
     c.saved = true;
@@ -147,32 +223,55 @@ const WorldTour = (() => {
     const stars = score ? jamTargets.filter(min=>s.score>=min).length :
       i===0 ? Math.max(0,4-s.place) : won ? 1 + Number(c.margin>=30) + Number(c.margin>=75) : 0;
     const mark = score ? s.score : s.time;
-    const improved = !row.attempts || (score ? mark>row.best : mark<row.best);
-    const record = improved && row.attempts>0;
+    const previous=row.best;
+    const level=platinum(i,stars,mark) ? 4 : stars;
+    const promoted=level>grade(row);
+    const improved = !row.attempts || (!score && !row.best) || (score ? mark>row.best : mark<row.best);
+    const record = improved && row.attempts>0 && (score || centis(previous)>centis(mark));
     const unlocked = !row.stars && stars>0;
     row.stars = Math.max(row.stars, stars);
-    if (improved) row.best = mark;
+    if (level===4) row.platinum=true;
+    if (improved) {
+      row.best = mark;
+      if (!score) row.splits=s.splits.slice(0,3);
+    }
     row.attempts++;
     row.won = won;
     row.close = Math.abs(c.margin) <= 6;
     row.late = c.late;
     row.last = score ? s.score : Math.abs(c.margin);
     row.high = c.high > s.routes.length/2;
-    if (!score) data[won ? 'wins' : 'kai']++;
+    if (!score) data.records[c.name][won ? 'wins' : 'losses']++;
     const after = status(data);
-    return {before,after,index:i,stars,won,record,unlocked,earned:after.xp-before.xp};
+    let completed=!before.complete && after.complete;
+    if (c.series && stars) {
+      data.replay.push({mark,grade:level});
+      if (data.replay.length===events.length) {
+        data.lastTour=data.replay;
+        data.replay=null;
+        completed=true;
+      }
+    }
+    if (completed) data.clears++;
+    const change=!previous ? null : score ? mark-previous : (centis(mark)-centis(previous))/100;
+    return {before,after,index:i,stars,won,record,unlocked,earned:after.xp-before.xp,
+      level,promoted,change,completed,name:c.name,series:c.series};
   }
   function live(s) {
     const c = s.chapter;
     if (c.index===1) {
-      const next = jamTargets.find(goal=>s.score<goal);
-      return next ? (next-s.score).toLocaleString('en-US')+' to '+(next/1000)+'K' : '45K cleared · 3 stars';
+      const next = jamTargets.find(goal=>s.score<goal) || (s.score<limits[1] ? limits[1] : 0);
+      const chasingBest = c.previous<limits[1] || s.score>=limits[1];
+      if (chasingBest && s.score>=45000 && s.score<=c.previous)
+        return (c.previous+1-s.score).toLocaleString('en-US')+' to beat best';
+      return next ? (next-s.score).toLocaleString('en-US')+' to '+(next/1000)+'K' :
+        c.previous ? 'Platinum · +'+(s.score-c.previous).toLocaleString('en-US')+' pts' : 'Platinum';
     }
-    const delta = Math.round(s.z-c.kai.z);
+    const delta = Math.round(s.z-c.rival.z);
     const duel = c.index===2;
-    return (duel ? 'Duel' : 'Top 3')+'  /  '+(c.kai.done ? 'Kai finished' : !delta ? 'Even with Kai' :
-      'Kai '+Math.abs(delta)+' m '+(delta>0?'behind':'ahead'));
+    return (duel ? 'Duel' : 'Top 3')+'  /  '+(c.rival.done ? c.name+' finished' : !delta ? 'Even with '+c.name :
+      c.name+' '+Math.abs(delta)+' m '+(delta>0?'behind':'ahead'));
   }
-  return {events,prizes,restore,status,quote,reply,setup,observe,award,live};
+  return {events,prizes,restore,status,quote,reply,setup,observe,award,live,opponent,record,rating,limits,grade,goal,startReplay};
 })();
 if (typeof module !== 'undefined') module.exports = WorldTour;

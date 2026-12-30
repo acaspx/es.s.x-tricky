@@ -1,6 +1,14 @@
-# Playtest log · 0.41.0
+# Playtest log · 0.42.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Tour ratings · 0.42.0
+
+**Balance** — All eight riders cleared all three Platinum targets against all five tour rivals with scripted Assisted controls. Across the 40 combinations, the slowest winning qualifier on the gate line was 2:44.73, the lowest Jam score on the trick line was 139,210 and the narrowest winning duel on the cutback was 87 m. These are feasibility checks. Human Platinum completion rates still need playtesting.
+
+**Progression** — The browser check used a separate completed Nova profile. The ratings menu showed her three medals and changed the retry button and target when selecting Jam. A new full tour introduced Sol. Reloading kept Sol and the correct resume point. An independent duel opened against Sol. The automated checks cover duplicate finishes, missed goals, returning riders, legacy saves and the wrap back to Kai.
+
+**Next playtest** — Watch where first-time riders miss the cutback and whether they understand the time and margin must come from the same duel. Try a personal ghost as an optional way to learn a faster line.
 
 ## PeakShredX · 0.41.0
 

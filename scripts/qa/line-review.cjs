@@ -11,7 +11,7 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   const s=R.start(mode,id), keys=R.empty();
   s.assist=scheme==='assist';
   s.pro=scheme==='pro';
-  if(data) W.setup(s,data,index);
+  if(data) W.setup(s,data,index,!!data.replay);
   const drive=['drive','guide','gates','high','cutback'].includes(policy);
   const [entry,exit]=R.courses[course].cutback.gates;
   const rail=R.features.find(f=>f.cutback);
@@ -48,8 +48,29 @@ function run(course,id,mode,policy,data,index,scheme='assist') {
   const out={scheme,course,id,mode,policy,time:+s.time.toFixed(2),place:s.place,first:+first.toFixed(1),score:s.score,
     stars:reward?.stars,margin:s.chapter?.margin,bails:s.bails,lastForkGates:s.gates,rails,turns,landed:s.landed,switches:s.switches,pads:s.pads,grinds:s.grinds,wall:s.wallAirs,gaps:s.gaps,mastery:s.mastered.length,
     apexLines:s.racingLines,cutbacks:s.cutbacks,freeSlides:s.freeSlides,pressTransfers:s.switchTransfers};
+  if (data && process.argv.includes('--ratings')) {
+    out.rival=reward.name;
+    out.grade=W.rating[reward.level];
+    assert.equal(reward.level,4,id+' vs '+reward.name+' in '+W.events[index].title);
+  }
   shots.push(out);
   return out;
+}
+// Optional mastery suite. Keep the default 136-run comparison unchanged.
+if (process.argv.includes('--ratings')) {
+  for (const id of R.roster.ids) {
+    let data=W.restore(null,id);
+    for (let n=0;n<5;n++) {
+      if (n) assert.ok(W.startReplay(data));
+      for (const [i,policy] of ['gates','guide','cutback'].entries()) {
+        run(0,id,W.events[i].mode,policy,data,i);
+        data=W.restore(JSON.parse(JSON.stringify(data)),id);
+      }
+      assert.equal(data.clears,n+1);
+    }
+  }
+  console.log(JSON.stringify(shots,null,2));
+  return;
 }
 for (const id of R.roster.ids) {
   const profile=W.restore(null,id);

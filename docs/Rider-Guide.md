@@ -8,6 +8,20 @@ Choose **Story Mode** and pick a rider. The Open Qualifier unlocks Northstar for
 
 Choose **Quick Race** in the same rider menu to race on the mountain you selected at home.
 
+## Chasing Platinum
+
+Finish the Rival Duel and continue through the gear reveal to **Tour ratings**. Return any time by choosing the same rider in Story Mode. The game highlights your lowest medal unless a full replay is in progress. Select any card for its target and use the middle button for a single event. Bronze, Silver and Gold correspond to one, two and three stars. Platinum requires a three-star finish and an extra challenge in that same run.
+
+| Kestrel Ridge event | Platinum target | Line to try |
+|---|---|---|
+| Open Qualifier | Win in 2:45.00 or faster | Link the blue gates and spend boost on the exits. |
+| Skyline Jam | Score at least 120,000 | Change grips on long airs and land your combos before the next feature. |
+| Rival Duel | Win by at least 75 m in 2:43.00 or faster | Take the cutback rail and pop off the end for a fast exit. |
+
+Choose **Replay tour** to face Sol, then Bea, Rex, Azul and eventually Kai again. Keep the same rival for the whole tour. Beat the original goal to advance. **Resume** picks up at the next unfinished event, even after a reload. Individual retries leave that place intact. The time or score beside a medal is your lifetime best for that rider and event. It can come from a different attempt. A slower run never takes a medal away. Each opponent has a separate head-to-head record.
+
+Race splits compare against your fastest run of that event. Skyline Jam shows points left to the next target. Use **Settings → Sound → Voice captions & banter** to bring back speech text while riding.
+
 ## First run
 
 Open **index.html** in a recent desktop browser. All game assets and scripts are local. No game disc, package install or account is needed for the local copy.

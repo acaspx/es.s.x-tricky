@@ -1106,7 +1106,7 @@ body:has(#overlay:not([hidden])) #caption {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  background: #41dfff;
+  background: var(--rival, #41dfff);
   border: 2px solid #06204c;
   width: 11px;
   height: 11px;

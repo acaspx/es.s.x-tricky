@@ -52,6 +52,8 @@ Choose **Kestrel Ridge → Practice lines → Fir Switch**. Cross the first viol
 
 The nine stars under Story Mode belong to your current rider. Earn all nine for **Ridge Ace**. A fresh rider gets a fresh rivalry.
 
+**Beat Kai? Your season just opened up.** Select your rider again to see **Tour ratings**. Pick a card to replay a single event, or line up against Sol, Bea, Rex and Azul on successive full tours. Three Platinum medals earn **Platinum Ace**. [See the targets](docs/Rider-Guide.md#chasing-platinum).
+
 ## Pick your trouble
 
 | I want to… | Drop in here |

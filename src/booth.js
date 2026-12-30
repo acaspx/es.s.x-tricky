@@ -197,9 +197,15 @@ function commentary(prefs, caption) {
   const events = ['qualifier', 'jam', 'duel'];
   const wins = ['qualified', 'jamClear', 'duelClear'];
   const misses = ['missQual', 'missJam', 'duelLoss'];
+  const rematch = story => story?.name && story.name!=='Kai';
+  function storyCalls(story) {
+    const i=story.index;
+    if (rematch(story) && i===2) return ['start','win','finish'];
+    return [events[i],rematch(story) && i===1 ? 'crowd' : wins[i],misses[i]];
+  }
   function chapterResult(result) {
     if (result.after.stars === 9 && result.before.stars < 9) return call('sweep');
-    call((result.stars ? wins : misses)[result.index]);
+    call(storyCalls(result)[result.stars ? 1 : 2]);
   }
   const ranks = ['', 'icy', 'frosty', 'peak'];
   const voices = new Map(), decoded = new Map(), loading = new Set();
@@ -218,8 +224,8 @@ function commentary(prefs, caption) {
         keys.push(state.rider+'Move', 'surge', 'crown');
         if (state.chapter) {
           const i = state.chapter.index;
-          keys.push(events[i],wins[i],misses[i]);
-          if (i === 2) keys.push('catchKai','kaiTail');
+          keys.push(...storyCalls(state.chapter));
+          if (i === 2 && !rematch(state.chapter)) keys.push('catchKai','kaiTail');
         }
       }
       selected = new Set(keys);
@@ -349,7 +355,7 @@ function commentary(prefs, caption) {
     if (s.down || s.air || s.time - highlight > 2.45) highlight = -1;
     const named = bank && s.specials > previous.specials && !superLanded &&
       s.gear?.variation !== 1 && lines[s.rider+'Move'] && !heard.has(s.rider+'Move');
-    const duel = s.chapter?.index === 2;
+    const duel = s.chapter?.index === 2 && !rematch(s.chapter);
     if (!s.down && !s.air && (superLanded || ((disco || named) && s.events.includes('apex')))) {
       highlight = s.time;
       highlightKey = !superLanded ? disco ? 'disco' : s.rider+'Move' :
@@ -430,7 +436,7 @@ function commentary(prefs, caption) {
       highlight = -1;
       last = 0;
       const intro = take++ % 4;
-      if (s.chapter) return call(events[s.chapter.index]);
+      if (s.chapter) return call(storyCalls(s.chapter)[0]);
       call((intro === 3 ? 'start' : intro === 1
         ? openings[s.course] : summit[s.course]) || 'start');
     }
