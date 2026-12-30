@@ -79,6 +79,11 @@ test('the six-rider start batches matching opaque parts without losing joints or
     mesh.getColorAt(i, color);
     assert.ok(matrix.elements.every((v, j) => Math.abs(v - node.matrixWorld.elements[j]) < 1e-5));
     assert.ok(color.toArray().every((v, j) => Math.abs(v - node.material.color.toArray()[j]) < 1e-5));
+    if (node.geometry.type === 'BoxGeometry') {
+      const finish = mesh.geometry.attributes.metal;
+      assert.ok(finish.isInstancedBufferAttribute && finish.normalized);
+      assert.equal(finish.array[i],node.material.shininess > 10 ? 255 : 0);
+    }
     cursor.set(mesh, i + 1);
   }
   const rev = scene.children.map((m) => m.instanceColor?.version);
@@ -118,6 +123,31 @@ test('both render paths build all seven courses and draw day, night, tunnels, cr
       assert.equal(snow.geometry.attributes.flakeOrigin,undefined);
       assert.match(shader.vertexShader,/weatherPath\[j\+1\]/);
       this.weather = shader.uniforms;
+      const strips = [];
+      scene.traverse(o => {
+        if (o.geometry?.attributes.frost) strips.push(o);
+      });
+      assert.ok(strips.length > 2);
+      strips.sort((a,b) => b.geometry.attributes.position.getZ(0)-a.geometry.attributes.position.getZ(0));
+      const ground = { ...THREE.ShaderLib.basic };
+      strips[0].material.onBeforeCompile(ground);
+      assert.match(ground.vertexShader,/attribute vec4 frost/);
+      assert.match(ground.fragmentShader,/normalize\(vSnowNormal\)/);
+      let previous;
+      for (const strip of strips) {
+        const {frost,color,position} = strip.geometry.attributes;
+        assert.equal(frost.itemSize,4);
+        assert.equal(frost.count,position.count);
+        assert.ok(frost.normalized);
+        assert.ok(color.array.every(Number.isFinite));
+        // The lighting and grip fields on shared edges must agree exactly.
+        for (const field of [frost,color]) {
+          const length = 29*field.itemSize;
+          if (previous) assert.deepEqual(field.array.subarray(0,length),
+            previous[field===frost?'frost':'color'].array.subarray(-length));
+        }
+        previous = strip.geometry.attributes;
+      }
       for (const name of ['Snow spray', 'Snow plume', 'Edge light'])
         assert.ok(scene.getObjectByName(name).instanceColor);
     }
@@ -532,6 +562,16 @@ test('visible shadow tiles retain the exact snow triangles and resume after big 
       this.info.render.frame++;
       if (this.shadowMap.autoUpdate) this.lastShadow = this.info.render.frame;
       const sun = scene.children.find(n => n.isDirectionalLight);
+      if (this.info.render.frame===1) {
+        const rock = scene.getObjectByName('Mountain scenery');
+        const {position,stone} = rock.geometry.attributes;
+        assert.equal(stone.count,position.count);
+        assert.ok(stone.array.includes(0) && stone.array.includes(1));
+        const shader = {...THREE.ShaderLib.lambert};
+        rock.material.onBeforeCompile(shader);
+        assert.match(shader.vertexShader,/vStone=stone/);
+        assert.match(shader.fragmentShader,/vCliff-.22/);
+      }
       assert.equal(sun.shadow.mapSize.x, 1536);
       assert.equal(sun.shadow.camera.right - sun.shadow.camera.left, 16);
       const light = sun.shadow.getFrustum();

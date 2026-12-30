@@ -97,6 +97,36 @@ test('the shared flight camera follows the arc continuously and respects reduced
   assert.ok(close > 0.95 && dive > 0.9);
 });
 
+test('chase filters the view independently of steering and drops old history on resets', () => {
+  Ride.setCourse(3);
+  const s = Object.assign(Ride.start('style','nova'),{z:460,v:30,grade:-.31,time:4});
+  const camera = (rig,s,bearing) => {
+    const phase = {};
+    Rhythm.flight(s,phase);
+    return Rhythm.chase(rig,Ride,s,phase,Ride.courses[3].sweep,bearing,0);
+  };
+  const start = camera({}, s, 0);
+  const target = Object.freeze({...s, time:4+1/60, carveLean:1, noseAngle:.6, grade:-.95});
+  const next = camera({...start},target,.6);
+  assert.ok(next.yaw>start.yaw && next.yaw-start.yaw<=2.35/60+1e-8);
+  assert.ok(next.bank>0 && next.lens>start.lens && next.lens-start.lens<=29/60+1e-8);
+  const half = camera({...start},{...target,time:4+1/120},.6);
+  const stepped = camera(half,target,.6);
+  // Pitch and FOV follow the filtered plunge. Allow a tenth of one
+  // degree between one 60 Hz frame and two 120 Hz frames on a cliff.
+  assert.ok(Math.abs(stepped.pitch-next.pitch) < Math.PI/1800);
+  assert.ok(Math.abs(stepped.lens-next.lens) < .1);
+  for (const key of ['yaw','bank','lead','plunge'])
+    assert.ok(Math.abs(stepped[key]-next[key])<1e-8,key);
+  for (const cut of [{time:0,z:0},{time:6},{z:890},{course:1},{reduced:true}]) {
+    const s = {...target,...cut};
+    assert.deepEqual(camera({...next},s,.18),camera({},s,.18));
+  }
+  const idle = camera(next,{...target,reduced:true},.17);
+  assert.equal(idle.yaw,.17);
+  for (const key of ['bank','pitch','lens','lead','plunge']) assert.equal(idle[key],0);
+});
+
 test('old challenge links retain their original launch and scoring, new ghost frames carry cork phase', () => {
   Ride.setCourse(0);
   // v0.10.0, Nova on Fir Crest with one grab on the launch.

@@ -2,6 +2,15 @@
 
 [Home](../README.md) · [Rider guide](Rider-Guide.md) · [Development](Development.md)
 
+## 0.47.0 · Read the slope
+
+- The chase camera looks into the next bend and eases the horizon and zoom over a drop. Both 3D and Classic keep the board under direct control.
+- In 3D, look for stitched fabric, softer folds, a moving reflection on the board and a sky line in the goggles. The bright metal clasps and matte boot panels share a single draw.
+- Light follows the curves of the terrain. Try Full quality for windblown powder, layered ice on Whiteout and Everest and sandstone bands in the canyon and desert.
+- **Choose Course** lights up neon green on hover or keyboard focus. The PeakShredX wordmark gains longer blue-to-white side accents.
+
+See the [seven-course camera comparison, performance limits and graphics roadmap](Graphics.md).
+
 ## 0.46.0 · Follow the nose
 
 - Pick **Regular** or **Goofy** in **Settings → Controls → Stance**. The board leads into the carve, the shoulders follow, and the tail slides longer on ice.

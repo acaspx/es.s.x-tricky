@@ -1,6 +1,10 @@
-# Playtest log · 0.46.0
+# Playtest log · 0.47.0
 
 [Home](../README.md) · [Development guide](Development.md) · [Release notes](Release-Notes.md)
+
+## Camera and materials · 0.47.0
+
+The camera benchmark projected the rider into frame in all 78,108 samples. The worst field-of-view change fell from 6.130° to 0.604° per simulated frame. Whiteout Pass had the largest improvement in pitch. Saffron Rift had a small rise in its peak pitch change and a lower 99th percentile. See the [course table and reproducible commands](Graphics.md). Browser checks covered the two new cliff materials and a Whiteout race. Physical mobile GPU timings remain open.
 
 ## Stance and carving · 0.46.0
 

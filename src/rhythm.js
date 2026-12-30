@@ -1068,6 +1068,56 @@ const Rhythm = (() => {
     const slope = smooth((-(s.grade || 0)-.24)/.68) * (1-smooth(s.h/6));
     return Math.max(cliff, slope);
   }
+  // Presentation only. A spatial preview follows the chosen branch. Keep
+  // the board at the live contact, damp only the lens and the viewing axes.
+  function follow(old, target, dt, rate, limit) {
+    if (dt < 0) return target;
+    const d = (target-old)*(1-Math.exp(-rate*dt));
+    return old+Math.max(-limit*dt, Math.min(limit*dt,d));
+  }
+  function chase(rig, ride, s, flight, sweep, angle, chute) {
+    const z=s.z, x=s.x, age=s.time-rig.time;
+    const still=s.reduced || s.flyover;
+    const reset=still || rig.still || !(age>=0 && age<.22) || z<rig.z ||
+      Math.abs(z-rig.z)>1+age*85 || rig.course!==s.course;
+    const dt=reset ? -1 : age;
+    rig.time=s.time;
+    rig.z=z;
+    rig.still=!!still;
+    rig.course=s.course;
+    const speed=still ? 0 : smooth(((s.v||0)-9)/24);
+    const lift=smooth((s.h||0)/6);
+    const lead=lift+(1-lift)*speed;
+    const span=21+speed*8+flight.high*5;
+    const ahead=z+span;
+    const dx=sweep*(ride.bend(ahead)-ride.bend(z))+
+      ride.offset(x,ahead)-ride.offset(x,z)+ride.spread(x,ahead)-ride.spread(x,z);
+    const bend=Math.max(-.36,Math.min(.36,Math.atan(dx/span)-angle));
+    const anticipation=still ? 0 : bend*lead*(.36+.64*flight.high);
+    const grade=s.grade||0;
+    const incline=still ? 0 : mix(grade,ride.grade(x,z+6+.22*(s.v||0)),
+      .32*speed*(1-lift));
+    const nose=(s.noseAngle||0)*speed*(1-lift);
+    const bank=still ? 0 : (s.carveLean||0)*.024+(s.sidecut||0)*.018+.013*(s.lean||0)+.021*nose;
+    // Orbit quickly through a cutback, but let the horizon and lens breathe
+    // more slowly. A discontinuous recovery cannot throw the camera forward.
+    rig.yaw=follow(rig.yaw,angle+anticipation+lookAhead(s)+.055*nose,dt,22,2.35);
+    rig.bank=follow(rig.bank,bank,dt,13,.62);
+    rig.lead=follow(rig.lead,still ? 0 : .32*nose+.48*anticipation,dt,16,1.8);
+    rig.plunge=follow(rig.plunge,plunge(s,flight),dt,18,3.8);
+    const power=still ? 0 : clamp(((s.v||0)-26)/14);
+    const highlight=still || !s.signature ? 0 : sin(PI*s.special)**2;
+    const slope=Math.max(-.24,Math.min(.24,incline));
+    const vista=still ? 0 : Math.max(-1,Math.min(2.6,-12*incline))*(1-lift);
+    const zoom=vista+3.2*chute+7*rig.plunge+6*power+2.6*clamp(s.surge||0)
+      -3.2*highlight-2.2*flight.close+2*flight.dive;
+    rig.lens=follow(rig.lens,still ? 0 : zoom,dt,11,29);
+    const pitch=.315*rig.plunge+.074*lift+.052*flight.close+.25*flight.dive
+      -.036*chute-(1-flight.high)*.42*slope+.068*(s.squat||0)*(1-(s.squat||0));
+    rig.pitch=follow(rig.pitch,still ? 0 : pitch,dt,18,1.32);
+    return rig;
+  }
+
   // Both projections use positive-up coordinates here. At most five
   // previous riders can obstruct a label. Each step clears one forever.
   function placeLabel(boxes, count, x, y, w, h) {
@@ -1085,6 +1135,6 @@ const Rhythm = (() => {
     b.x=x; b.y=y; b.w=w; b.h=h;
     return y;
   }
-  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, lookAhead, boostTrail, riderTrail, pulse, trailSamples };
+  return { placeLabel, plunge, build, deckPoint, foot, rivalId: name => rivals[name], pose, arm, signature, superPose, ribbons, flight, chase, lookAhead, boostTrail, riderTrail, pulse, trailSamples };
 })();
 if (typeof module !== 'undefined') module.exports = Rhythm;

@@ -50,6 +50,35 @@ function measure(mesh) {
   inspect(mesh.instanceColor);
   for (const name in mesh.geometry.attributes) inspect(mesh.geometry.attributes[name]);
 }
+const traceCamera = process.argv.includes('--camera');
+let projectionCamera;
+// Measure angular discontinuities and project a point on the rider. The
+// camera positions alone cannot verify occlusion or GPU frame pacing.
+function trackView(course) {
+  const mark = new THREE.Vector3(), changes = [[],[],[],[]];
+  let previous, outside = 0;
+  return {
+    sample({x,z,h}) {
+      const camera = projectionCamera, {rotation} = camera;
+      const angles = [rotation.x,rotation.y,rotation.z].map(a=>a*180/Math.PI);
+      angles.push(camera.fov);
+      if (!angles.every(Number.isFinite)) throw Error('Nonfinite camera axis');
+      if (previous) angles.forEach((a,i)=>changes[i].push(Math.abs(a-previous[i])));
+      previous = angles;
+      const lateral = course.sweep*Ride.bend(z)+Ride.spread(x,z)+Ride.offset(x,z);
+      const height = Ride.rise(z)-.072*z+Ride.surface(x,z)+h+.8;
+      mark.set(lateral,height,-z).project(camera);
+      if (!(Math.max(Math.abs(mark.x),Math.abs(mark.y),Math.abs(mark.z))<=1)) outside++;
+    },
+    report() {
+      console.log(outside, 'rider centre samples outside the frustum');
+      console.table(['pitch','yaw','roll','FOV'].map((axis,i)=>{
+        const {p99,max} = stats(changes[i]);
+        return {axis,p99,max};
+      }));
+    }
+  };
+}
 class MatrixDriver {
   shadowMap = {};
   capabilities = { getMaxAnisotropy: () => 4 };
@@ -67,6 +96,7 @@ class MatrixDriver {
   render(scene, camera) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
+    if (traceCamera) projectionCamera = camera;
     if (geometry) {
       view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       scene.traverseVisible(countGeometry);
@@ -108,6 +138,7 @@ function stats(marks) {
 console.log(
   geometry ? 'Mean colour pass mesh workload at 13 m intervals. Excludes shadow pass, GPU and display timing.' :
   uploads ? 'Requested dynamic updates per scene frame, excluding initial buffer creation.' :
+  traceCamera ? 'Absolute change in degrees per consecutive simulated 60 Hz frame. No GPU timing.' :
   'CPU milliseconds per two physics ticks and one scene update at 1080p. Excludes GPU, DOM, audio and display.'
 );
 for (const [id, c] of Ride.courses.entries()) {
@@ -143,6 +174,7 @@ for (const [id, c] of Ride.courses.entries()) {
     draw.dispose();
     continue;
   }
+  const trace = traceCamera && trackView(c);
   const edges = [], landings = [], active = [];
   const updates = [],
     sim = [],
@@ -183,6 +215,7 @@ for (const [id, c] of Ride.courses.entries()) {
       const delta = process.threadCpuUsage(used);
       active.push((delta.user + delta.system) / 1000);
     }
+    if (trace) trace.sample(view);
     sim.push(render - start);
     updates.push(end - render);
     total.push(end - start);
@@ -207,6 +240,7 @@ for (const [id, c] of Ride.courses.entries()) {
       (100 * (1 - submitted / full)).toFixed(1) + '% fewer bytes requested');
     continue;
   }
+  if (trace) { trace.report(); continue; }
   if (spikes.length) console.table(spikes);
   console.table({ simulation: stats(sim), scene: stats(updates), combined: stats(total),
     ...(thread && { thread: stats(active) }),

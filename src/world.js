@@ -759,7 +759,7 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }});
   }
   const tracks = [], particles = [];
-  const flight = {};
+  const flight = {}, rig = {};
   const plates = [];
   const traces = Array.from({ length: 6 }, (_, i) => i ? Rhythm.ribbons(14,72) : Rhythm.ribbons());
   const ribbon = {}, wake = {};
@@ -846,10 +846,12 @@ function mountain(canvas, slowDevice=false, preview=false) {
     let elapsed = Math.max(0, now - lastT);
     lastT = now;
     Rhythm.flight(s, flight);
-    const plunge = Rhythm.plunge(s, flight);
     const chute = preview ? 0 : Ride.chuteView(s);
+    const sight = Ride.sightline(s,trail.sweep);
+    Rhythm.chase(rig,Ride,s,flight,trail.sweep,Math.atan(sight),chute);
+    const plunge = rig.plunge;
     const fly = clamp(s.h / 5, 0, 1);
-    F = Math.min(H * 0.948, W * 1.03) * (1 - .045*chute - plunge*.1 - (s.reduced ? 0 : 0.097) * clamp((s.v - 26) / 16, 0, 1));
+    F = Math.min(H * 0.948, W * 1.03) * (1 - .013*rig.lens);
     const portrait = W < H;
     const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
     const highlight = !s.reduced && s.signature ? Math.sin(pi*s.special)**2 : 0;
@@ -857,9 +859,14 @@ function mountain(canvas, slowDevice=false, preview=false) {
     horizon = H * (0.38 - .085*chute - plunge*.32 - (s.reduced ? 0 : 0.065) * fly - 0.18 * flight.dive - 0.05 * flight.close);
     ground = s.z;
     camZ = ground - distance;
-    angle = Ride.sightline(s, trail.sweep) + Rhythm.lookAhead(s);
-    camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + (s.reduced ? 0 : 0.19 * (s.carveLean || 0));
+    angle = preview ? sight + Rhythm.lookAhead(s) : Math.tan(rig.yaw);
+    camX = bend(ground) + Ride.offset(s.x,ground) + Ride.spread(s.x,ground) * (1 - wide) * (portrait ? 0.97 : 0.86) + s.lean * (portrait ? 0.23 : 0.54) + rig.lead*(portrait ? .58 : 1);
     eye = rise(ground) + Ride.surface(s.x,ground) + 2.94 - .42*chute + 2.12*plunge - 0.37 * flight.close + 0.86 * flight.dive + wide * 1.95 + Ride.chaseHeight(s);
+    if (!s.flyover && !preview) {
+      const clearance=Math.max(0,rise(camZ)+Ride.surface(s.x,camZ)+.58-eye);
+      eye+=clearance;
+      horizon-=F*clearance/distance;
+    }
     if (s.flyover) {
       camZ = ground;
       eye = rise(ground) + s.lookHeight;
@@ -877,9 +884,9 @@ function mountain(canvas, slowDevice=false, preview=false) {
     }
     c.save();
     const wobble = s.down > 0 ? Math.sin(s.time * 60) * s.down * 0.016 : 0;
-    if (!s.reduced && (Math.abs(s.lean) > 0.01 || wobble)) {
+    if (!s.reduced && (Math.abs(rig.bank) > .0005 || wobble)) {
       c.translate(W * 0.5, H * 0.5);
-      c.rotate(s.lean * 0.039 + .019*(s.sidecut || 0) + wobble);
+      c.rotate(rig.bank + wobble);
       c.scale(1.04, 1.04);
       c.translate(-W * 0.5, -H * 0.5);
     }

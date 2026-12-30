@@ -6,7 +6,7 @@
 
 Seven mountains. Eight riders. Five rivals who remember the score. Carve through the trees, switch your press inside an ice tunnel, then take a snowboard into the desert.
 
-[First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
+[First run](#first-run) · [Launch review](docs/Release-2027.md) · [Rider guide](docs/Rider-Guide.md) · [Graphics and camera](docs/Graphics.md) · [Playtest log](docs/Playtest.md) · [Release notes](docs/Release-Notes.md)
 
 ## First run
 

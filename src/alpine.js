@@ -15,7 +15,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     trail = Ride.courses[Ride.course];
   const lightKey = Festival.lighting[Ride.course];
   const upload = batchRiders.upload;
-  const flight = {};
+  const flight = {}, rig = {};
   const T = THREE,
     V = T.Vector3,
     pi = Math.PI,
@@ -153,13 +153,49 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
   });
   const solid = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
   const lit = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // Nearby exposed rock shares the opaque landmark pass. Ice uses a
+  // second, slightly recessed fracture pattern. Sandstone keeps fixed beds.
+  const strata = full && (storm || canyon);
+  function stoneLight(shader) {
+    const inputs = 'varying vec3 vCliff; varying float vStone;\n';
+    shader.vertexShader = 'attribute float stone; '+inputs+
+      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vStone=stone;
+        vCliff=position;`);
+    const layers = storm ? `
+      vec3 ray = normalize(cameraPosition-vCliff);
+      vec3 below = vCliff-.22*ray;
+      float path = .42*below.x+.37*below.z;
+      float vein = .62*below.y+path+.38*abs(fract(.61*path)-.5);
+      float facet = abs(fract(vein+.16*sin(1.67*below.y))-.5);
+      float fault = abs(fract(.53*vCliff.x-.28*vCliff.z-.24*vCliff.y+.19*abs(fract(vein)-.5))-.5);
+      float rim = 1.-abs(dot(normal,normalize(vViewPosition)));
+      vec3 depth = vec3(.019,.135,.19)*(1.-smoothstep(.01,.14,facet));
+      vec3 frostEdge = vec3(.21,.32,.36)*(1.-smoothstep(.0,.022,fault));
+      outgoingLight += nearFace*(depth+frostEdge*smoothstep(.22,.46,facet)+
+        vec3(.08,.24,.28)*rim*rim);
+    ` : `
+      float along = .57*vCliff.x+.43*vCliff.z;
+      float strataY = vCliff.y+.27*sin(.5*along)+.068*sin(along*2.4+.37*vCliff.y);
+      float bedding = sin(strataY*5.1)+.38*sin(strataY*13.8);
+      float ledge = abs(fract(.82*strataY)-.5);
+      outgoingLight *= 1.+nearFace*(.104*bedding-.19*(1.-smoothstep(.0,.09,ledge)));
+    `;
+    shader.fragmentShader = inputs+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      if (vStone>.5 && vFogDepth<56.) {
+        float nearFace = 1.-smoothstep(14.,56.,vFogDepth);
+        ${layers}
+      }
+      #include <opaque_fragment>`);
+  }
   // The distant ridge shares the alpha canvas with a panoramic sky. Write
   // premultiplied coverage directly into the opaque depth pass so neither
   // the ends of visible chunks nor the sides of the snow form a hard cutout.
   for (const surface of [snowMaterial, solid, lit]) {
     surface.premultipliedAlpha = true;
     surface.onBeforeCompile = (shader) => {
-      // The frost mask costs a byte per snow vertex. A glancing reflection
+      if (strata && surface===lit) stoneLight(shader);
+      // One RGBA8 attribute holds both grip masks and the slope. A reflection
       // and a pair of scored lines read at speed without a reflection pass.
       if (surface===snowMaterial) {
         // World-locked microrelief. Fade high spatial frequencies before
@@ -171,7 +207,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           float detail = (1.-smoothstep(.4,2.8,fwidth(strand)))*(1.-smoothstep(6.,32.,vFogDepth));
           // Cross wind on the lee side breaks up long parallel dunes.
           float crossWind = sin(2.6*sand.y-5.2*sand.x+1.9*sin(.51*sand.y));
-          outgoingLight *= 1.+detail*(ripples*.126+.045*crossWind);
+          outgoingLight *= 1.+detail*(ripples*(.126+.046*loose)+.045*crossWind);
           outgoingLight += vec3(.089,.041,.009)*detail*max(0.,ripples-.45);
         ` : `
           vec2 groundUv = vMapUv * vec2(8.,9.);
@@ -179,7 +215,11 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           float row = comb.x+.41*sin(comb.y+.2*comb.x);
           float furrow = abs(fract(row)-.5);
           float fine = (1.-smoothstep(.14,.62,fwidth(row)))*(1.-smoothstep(5.,30.,vFogDepth));
-          outgoingLight *= 1. + fine*(smoothstep(.01,.23,furrow)-.76)*.104*(1.-glaze);
+          outgoingLight *= 1. + fine*(smoothstep(.01,.23,furrow)-.76)*.104*(1.-glaze)*(1.-loose);
+          // Wind lips break up the groomed lines on the slower powder.
+          float sweep = dot(groundUv,vec2(3.4,.83))+1.65*sin(.64*groundUv.y-.47*groundUv.x);
+          float powder = loose*(1.-smoothstep(.5,2.6,fwidth(sweep)));
+          outgoingLight *= 1.+powder*(.115*sin(sweep)+.035*cos(sweep*2.));
           vec2 fleck = groundUv*13.;
           vec2 cell = floor(fleck);
           float seed = fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
@@ -189,13 +229,21 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
           float glint = smoothstep(.964,1.,seed)*grainMask*fine*resolved;
           outgoingLight += glint*vec3(.40,.53,.62)*(.65+.35*glaze);
         `;
-        const varyings='varying vec3 vWorldPositionIce; varying float glaze;\n';
-        shader.vertexShader='attribute float frost; '+varyings+
+        const varyings='varying vec3 vWorldPositionIce, vSnowNormal; varying float glaze, loose;\n';
+        shader.vertexShader='attribute vec4 frost; '+varyings+
           shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-            glaze = frost; vWorldPositionIce = position;`);
+            glaze = frost.x;
+            loose = frost.y;
+            vWorldPositionIce = position;
+            vec2 slope = (frost.zw*255.-128.)/127.;
+            vSnowNormal = normalize(vec3(slope.x,max(0.,1.-abs(slope.x)-abs(slope.y)),slope.y));`);
         shader.fragmentShader=varyings+
           shader.fragmentShader.replace('#include <opaque_fragment>',`
-            vec3 worldN = normalize(cross(dFdx(vWorldPositionIce), dFdy(vWorldPositionIce)));
+            vec3 worldN = normalize(vSnowNormal);
+            // Broad, continuous light across rollers and banks, including
+            // the common row of adjacent independently culled strips.
+            float aspect = dot(worldN,vec3(-.56,.76,.32));
+            outgoingLight *= 1.+.22*(aspect-.72);
             float footprint = fwidth(vMapUv.x*8. + vMapUv.y*1.71);
             ${relief}
             // Wrap light across the banks and use a broad sheen on packed
@@ -289,6 +337,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     geo.setIndex(faces);
     return geo;
   }
+  const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
   const cube = rigid(new T.BoxGeometry(), MeshLayout.box),
     cone = rigid(new T.ConeGeometry(1, 1, 12), MeshLayout.pine);
   // Uneven branch tips break up the silhouette even at low resolution.
@@ -315,12 +364,24 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     // Occlusion at the roots of rocks, trees, towers and pylons. Store
     // it in existing packed vertex colours. No per-object shadow draws.
     const relief = mat===lit && h>1.15 ? Math.min(.46,.16+h*.024) : 0;
+    const rock = geometry===cliff && h>1.15;
+    if (strata && rock) (data.rock ||= []).push(base,base+a.count);
     const ink = color(tint);
+    // Cool skylight on the upper facets of the cliffs and trees. The
+    // corner facing away from the valley keeps the deeper base colour.
+    const returnLight = rock ? (storm ? .22 : .12) : geometry===cone ? .085 :
+      mat===lit && geometry===cube && h>5 && w>3 ? .075 : 0;
+    const bounce = returnLight && color(lightKey.sky);
     for (let i=0;i<a.count;i++) {
       const shade = 1-relief*clamp(.48-a.getY(i),0,1);
       point.fromBufferAttribute(a,i).applyMatrix4(transform);
       data.positions.push(point.x,point.y,point.z);
-      data.colors.push(ink.r*shade,ink.g*shade,ink.b*(.83*shade+.17));
+      const blue = ink.b*(.83*shade+.17);
+      if (returnLight && w && d) {
+        const wash = returnLight * (.55+.45*a.getY(i)) * clamp(
+          .43-.37*(point.x-center.x)/w+.41*(point.z-center.z)/d,0,1);
+        data.colors.push(ink.r*shade+wash*bounce.r,ink.g*shade+wash*bounce.g,blue+wash*bounce.b);
+      } else data.colors.push(ink.r*shade,ink.g*shade,blue);
     }
   }
   function box(x, z, y, w, h, d, c, rz = 0, mat = lit) {
@@ -456,7 +517,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     // Use the handling field itself, sampled once when the strip is built.
     {
       const ice = p.frost = Ride.iceAt(x,z);
-      const drift = Ride.driftAt(x,z,ice);
+      const drift = p.drift = Ride.driftAt(x,z,ice);
       if (drift) {
         const ridge = .5+.5*Math.sin(z*.65+x*2.8);
         p.tint.lerp(color(dunes ? 0xffe4a7 : 0xfffafa), drift*(.58+.36*ridge));
@@ -551,19 +612,51 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (i) snow(p, lateral[j], z);
       p.toArray(data.positions, k * 3);
       p.tint.toArray(data.colors, k * 3);
-      data.frost[k] = Math.round(p.frost * 255);
+      data.frost[k*4] = Math.round(p.frost * 255);
+      data.frost[k*4+1] = Math.round(p.drift * 255);
       data.uvs[k*2] = lateral[j] / 8;
       data.uvs[k*2+1] = z / 9;
     }
   }
+  // Use the actual bends, bank offsets and unequal lateral intervals.
+  // Neighbour strips overlap by one row, so skip the duplicate when
+  // calculating the longitudinal tangent. No extra surface samples.
+  function lightStrip({ positions: p, colors, frost }, before, after) {
+    const pitch = 3 * stride;
+    for (let i=0; i<p.length; i+=3) {
+      const left = i % pitch === 0 ? i : i-3;
+      const right = (i+3) % pitch === 0 ? i : i+3;
+      const dx = Math.max(.01,p[right]-p[left]);
+      const sx = (p[right+1]-p[left+1])/dx;
+      const a = i < pitch && before ? before.positions : p;
+      const b = i+pitch >= p.length && after ? after.positions : p;
+      const u = i >= pitch ? i-pitch : before ? a.length-2*pitch+i : i;
+      const v = i+pitch < p.length ? i+pitch : after ? i+2*pitch-p.length : i;
+      const sz = (b[v+1]-a[u+1]-sx*(b[v]-a[u]))/(a[u+2]-b[v+2]);
+      // Octahedral encoding on the upward hemisphere.
+      const scale = 127/(1+Math.abs(sx)+Math.abs(sz));
+      const k = i/3*4;
+      frost[k+2] = 128-Math.round(scale*sx);
+      frost[k+3] = 128+Math.round(scale*sz);
+      // Local occlusion where a wall curls up or a roller bottoms out.
+      const across = p[left+1]+sx*(p[i]-p[left])-p[i+1];
+      const along = .5*(a[u+1]+b[v+1]-sx*(a[u]+b[v]-2*p[i]))-p[i+1];
+      const shade = clamp(.45*across/dx+.14*along,0,.155);
+      colors[i] *= 1-shade;
+      colors[i+1] *= 1-.88*shade;
+      colors[i+2] *= 1-.68*shade;
+    }
+  }
+  const panels = [];
   for (let base = -16; base < endZ; ) {
     const end = Math.min(endZ, (Math.floor(base / 64) + 1) * 64);
     const rows = (end - base) / 2, size = (rows + 1) * stride;
     const data = {
       positions: new Float32Array(size * 3), colors: new Float32Array(size * 3),
-      uvs: new Float32Array(size * 2), frost: new Uint8Array(size),
+      uvs: new Float32Array(size * 2), frost: new Uint8Array(size*4),
       indices: new Uint16Array(rows * (stride - 1) * 6)
     };
+    panels.push(data);
     strip(base).batches.set(snowMaterial, data);
     addRow(data, base, 0);
     let n = 0;
@@ -588,6 +681,8 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     }
     base = end;
   }
+  for (let i=0;i<panels.length;i++) lightStrip(panels[i],panels[i-1],panels[i+1]);
+  panels.length=0;
   // Inlaid double stripes mark only the part of each wall that can pop.
   // Bake into the local strip so the markers cost no extra draw calls.
   for (let z=0; z<endZ; z+=2) {
@@ -735,7 +830,6 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       }
     }
   }
-  const cliff = rigid(new T.CylinderGeometry(0.78, 1, 1, 7), MeshLayout.rock);
   for (const { x, z, h } of trail.trees) {
     if (z > endZ) continue;
     if (dunes) {
@@ -1529,6 +1623,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       // Unsigned normalized RGB keeps dark linear-light shades intact
       // at half the original colour stream size. Positions stay float.
       colors = new T.Uint16BufferAttribute(vertices * 3, 3, true),
+      stone = mat===lit && strata ? new Uint8Array(vertices) : null,
       indices = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount),
       ranges = [];
     let offset = 0, first = 0;
@@ -1537,6 +1632,9 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       if (!data) continue;
       const end = first + data.indices.length;
       positions.set(data.positions, offset * 3);
+      if (stone && data.rock)
+        for (let i=0;i<data.rock.length;i+=2)
+          stone.fill(1, offset+data.rock[i], offset+data.rock[i+1]);
       for (let i = 0; i < data.colors.length; i++)
         colors.array[offset * 3 + i] = Math.round(65535 * clamp(data.colors[i], 0, 1));
       for (let j = 0; j < data.indices.length; j++) indices[first + j] = offset + data.indices[j];
@@ -1554,6 +1652,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
     geometry.setAttribute('color', colors);
+    if (stone) geometry.setAttribute('stone', new T.BufferAttribute(stone,1));
     geometry.setIndex(new T.BufferAttribute(indices, 1));
     const mesh = new T.Mesh(geometry, mat);
     mesh.frustumCulled = false;
@@ -1627,7 +1726,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.BufferAttribute(data.positions, 3));
       geo.setAttribute('color', new T.BufferAttribute(data.colors, 3));
-      if (data.frost) geo.setAttribute('frost',new T.BufferAttribute(data.frost,1,true));
+      if (data.frost) geo.setAttribute('frost',new T.BufferAttribute(data.frost,4,true));
       geo.setAttribute('uv', new T.BufferAttribute(data.uvs, 2));
       geo.setIndex(new T.BufferAttribute(data.indices, 1));
       // Flat-shaded landmarks derive their face normals in the shader.
@@ -2658,6 +2757,7 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
     const sideView = (0.93 * highlight + 2.05 * flight.sweep + .43*flight.frame) *
       (s.rider === 'mika' || s.rider === 'vesper' ? -0.16 : 0.16);
     let orbit;
+    if (shot || s.flyover) rig.time=undefined;
     if (shot) {
       const focus = place(point, s.x, z, s.h + 0.06);
       shot.frame(camera, focus, angle, s);
@@ -2668,36 +2768,30 @@ function alpine(canvas, gl, lineup, full = false, shot = null) {
       camera.lookAt(place(point, 0, z + 24, 1.15));
       orbit = angle;
     } else {
-      // The grade already drives edge acceleration. Widen through a
-      // descent, tighten in shade and keep the horizon steady in the air.
-      const vista = moving ? (clamp(-(s.grade || 0) * 12, -1, 2.6) - cover * 1.8) * (1 - airborne) : 0;
-      const plunge = Rhythm.plunge(s, flight);
-      camera.fov = (w < h ? 68 : 62) + vista + 3.2*chute + 7 * plunge + 6 * power + (moving ? 2.6 * clamp(s.surge || 0, 0, 1) : 0) - 3.2 * highlight - 2.2 * flight.close + 2 * flight.dive;
+      Rhythm.chase(rig,Ride,s,flight,trail.sweep,angle,chute);
+      const plunge=rig.plunge;
+      camera.fov = (w < h ? 68 : 62)+rig.lens-(moving ? cover*1.8*(1-airborne) : 0);
       camera.updateProjectionMatrix();
       // Frame the field at the gate, then ease into the chase view.
       const wide = !s.startLanes && s.rivals.length && !s.reduced ? Math.max(0, 1 - s.time / 2.25) ** 2 : 0;
       const dist = (w < h ? 6.42 : 6.18) + wide * 5.4 - .46*chute + .46 * plunge - 1.34 * flight.close - .36*flight.frame + (moving ? 0.45 * airborne + 0.23 * power : 0);
-      const eye = place(point, s.x * (1 - wide) + (moving ? 0.17 * (s.carveLean || 0) : 0), z, 3.25 - .53*chute + (moving ? Ride.chaseHeight(s) : s.h) + wide * 1.95);
-      // Look along the actual chord of the run. Following the slope directly
-      // under the board would pitch the view through a drop or sharp roller.
-      let bearing = angle;
-      if (flight.high) {
-        const ahead = z + 34;
-        const delta = mid(ahead) - mid(z) + Ride.offset(s.x, ahead) - Ride.offset(s.x, z) + Ride.spread(s.x,ahead) - Ride.spread(s.x,z);
-        bearing += (Math.atan(delta / 34) - bearing) * flight.high;
-      }
-      orbit = bearing + sideView + Rhythm.lookAhead(s);
+      const eye = place(point, s.x * (1 - wide) + rig.lead*(w < h ? .58 : 1), z, 3.25 - .53*chute + (moving ? Ride.chaseHeight(s) : s.h) + wide * 1.95);
+      orbit = rig.yaw + sideView;
       camera.position.set(
         eye.x - Math.sin(orbit) * dist,
         eye.y + 3.16 * plunge + 0.66 * flight.dive - 0.28 * highlight - 0.095 * settle,
         eye.z + Math.cos(orbit) * dist
       );
-      const pitch = .315 * plunge + 0.074 * airborne + 0.052 * flight.close + 0.25 * flight.dive
-        - .036*chute - (1 - flight.high) * 0.42 * clamp(s.grade, -0.24, 0.24) + 0.068 * s.squat * (1 - s.squat);
+      // On a blind drop, lift the lens just clear of the snow behind
+      // the board. Counter-pitch around the focus so boots stay in shot.
+      const behind = -camera.position.z;
+      const floor = ground(behind)+Ride.surface(s.x,behind)+.58;
+      const clearance = Math.max(0,floor-camera.position.y);
+      camera.position.y += clearance;
       camera.rotation.set(
-        -0.198 - (moving ? pitch : 0),
+        -.198 - rig.pitch - Math.atan2(clearance,dist)*.84,
         -orbit,
-        moving ? -.014 * s.lean - .022 * (s.carveLean || 0) - .026*(s.sidecut || 0) - sideView * 0.15 : 0,
+        -rig.bank - sideView * .15,
         'YXZ'
       );
     }
